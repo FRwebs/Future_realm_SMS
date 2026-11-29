@@ -11,7 +11,7 @@ type Notice = {
     school: { id: string; name: string; short: string; place: string; phone: string | null };
     children: string[];
     dpo: { name: string | null; email: string | null } | null;
-    hostedIn: string; regime: string | null;
+    hostedIn: string | null; regime: string | null;
     retention: Array<{ dataClass: string; kept: string; basis: string; hostedIn: string }>;
     permissions: Array<{ name: string; covers: string; basis: string; version: string | null }>;
     /** How many school days the school promises to answer a request for a copy of what it holds about the children. */
@@ -63,11 +63,11 @@ export async function privacyPage(): Promise<ParentContent> {
       ["The school", `${entry.school.name}${entry.school.place ? `, ${entry.school.place}` : ""}`, "Decides what is held about you and your children, and why. It is responsible for it"],
       ["The software", data.processor, "Holds the school's records on its behalf, and does only what the school tells it to"],
       ["Who to ask", entry.dpo ? [entry.dpo.name, entry.dpo.email].filter(Boolean).join(" · ") : entry.school.phone ? `The school office · ${entry.school.phone}` : "The school office", entry.dpo ? "The school's data protection contact" : "The school has not named a separate data protection contact"],
-      ["Where it is kept", entry.hostedIn || "—", "The records are hosted in this country or region"],
+      ["Where it is kept", entry.hostedIn || "Not recorded for this school", entry.hostedIn ? "The records are hosted in this country or region" : "The school has not said where its records are kept. Ask the school office, who must tell you"],
       ...(entry.regime ? [["The law that applies", entry.regime, "If you are not satisfied with the school's answer, you may complain to the authority that enforces it"] as PanelFact] : []),
     ];
     const kept: TableRow[] = entry.retention.map((item) => ({ cells: [text(item.dataClass, { strong: true }), text(item.kept), text(item.basis)] }));
-    const asked: ListItem[] = entry.permissions.map((item) => ({ label: item.name, sub: [item.covers, item.basis].filter(Boolean).join(" · "), pill: item.version ? `Wording of ${item.version}` : undefined, tone: "neutral" as const }));
+    const asked: ListItem[] = entry.permissions.map((item) => ({ label: item.name, sub: [item.covers, item.basis].filter(Boolean).join(" · "), pill: item.version && item.version !== "standard" ? `Wording of ${item.version}` : undefined, tone: "neutral" as const }));
     return [
       row("1fr", [{ type: "facts" as const, title: `Who is responsible${where}`, sub: "Two parties handle your family's information. Only one decides what to do with it.", per: 1, facts: responsible }]),
       row("minmax(0,1fr) minmax(0,1fr)", [

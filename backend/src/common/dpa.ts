@@ -71,15 +71,15 @@ export async function dpaInForce() {
 
 /** What the agreement says about this school: what is in force, what the school has accepted, by whom and when, and where its data is hosted. */
 export async function agreementOf(schoolId: string) {
-  const [school, current, subscription, retention] = await Promise.all([
+  const [school, current, subscription] = await Promise.all([
     prisma.school.findUniqueOrThrow({ where: { id: schoolId }, select: { name: true, country: true, dpaStatus: true, dpaVersion: true, dpaAcceptedAt: true, dpaAcceptedById: true } }),
     dpaInForce(),
     prisma.schoolSubscription.findUnique({ where: { schoolId }, select: { hosting: true, dpoName: true, dpoEmail: true } }),
-    prisma.retentionPolicy.findMany({ where: { schoolId }, select: { hostedIn: true } }),
   ]);
   const accepter = school.dpaAcceptedById ? await prisma.user.findUnique({ where: { id: school.dpaAcceptedById }, select: { firstName: true, lastName: true, role: true } }) : null;
   const signed = school.dpaStatus === "SIGNED";
-  const hosting = subscription?.hosting?.trim() || [...new Set(retention.map((row) => row.hostedIn))].join(", ") || school.country || null;
+  // Where the records are kept is only what the school's account states. It is never guessed from the school's own country or a default: a notice that names a country the records are not in is worse than one that says it is not recorded.
+  const hosting = subscription?.hosting?.trim() || null;
   return {
     status: signed ? ("SIGNED" as const) : ("PENDING" as const),
     version: school.dpaVersion,

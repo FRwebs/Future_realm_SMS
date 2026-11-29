@@ -52,7 +52,8 @@ export class ParentPrivacyService {
         school: { id: school.id, name: school.name, short: school.shortName?.trim() || school.name, place: [school.city, school.state, school.country].filter(Boolean).join(", "), phone: school.mainPhone ?? null },
         children: guardians.filter((guardian) => guardian.schoolId === schoolId).flatMap((guardian) => guardian.students.map((link) => link.student.firstName)),
         dpo: sub?.dpoName || sub?.dpoEmail ? { name: sub?.dpoName ?? null, email: sub?.dpoEmail ?? null } : null,
-        hostedIn: sub?.hosting?.trim() || [...new Set(schedule.map((row) => row.hostedIn))].join(", "),
+        // Only what the school's account states; never the school's country or a default, which may not be where the records really are.
+        hostedIn: sub?.hosting?.trim() || null,
         regime: regimes.find((entry) => entry.country === school.country)?.dataProtectionRegime ?? null,
         retention: schedule,
         permissions: types.map((type) => ({ name: type.name, covers: type.covers, basis: type.basis ? "Needed to hold the record at all" : type.required ? "Required" : "Your choice, withdrawable any time", version: type.version ?? null })),
