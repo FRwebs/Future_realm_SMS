@@ -1106,7 +1106,7 @@ export class AdmissionsService {
       className: formatClassName(student.currentClass?.name ?? className, student.currentClass?.arm),
       guardianName: application.guardianName,
       status: student.status,
-      attendanceRate: 0,
+      attendanceRate: null,
       averageScore: 0,
       outstandingBalance: 0
     };

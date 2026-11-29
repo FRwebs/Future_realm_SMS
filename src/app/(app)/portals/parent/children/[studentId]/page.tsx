@@ -53,7 +53,7 @@ export default async function ParentChildOverviewPage({ params }: PageProps) {
         {has("attendance") ? (
         <article className="surface-card p-5">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Attendance</p>
-          <p className="mt-2 text-[22px] font-bold text-(--color-text-primary)">{formatPercentage(child.attendanceRate)}</p>
+          <p className="mt-2 text-[22px] font-bold text-(--color-text-primary)">{child.attendanceRate === null ? "—" : formatPercentage(child.attendanceRate)}</p>
         </article>
         ) : null}
         {has("results") ? (

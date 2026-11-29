@@ -6,7 +6,9 @@ import { hasRole } from "../../../../src/lib/auth/roles";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { canSeeDashboardWidget, getDashboardQuickActions } from "../../../../src/lib/domain/dashboard";
 import { DashboardActionItem, DashboardSummary, SchoolContextView } from "../../../../src/lib/domain/types";
+import { attendanceRate as attendanceRateOf, countedDays, daysHere, tallyMarks } from "../../../../src/lib/domain/attendance-rate";
 import { formatNigeriaClassName } from "../../../../src/lib/school-options";
+import { loadPolicy } from "../attendance-management/attendance.shared";
 import { formatCurrency } from "../../../../src/lib/utils/formatters";
 
 type DashboardCacheEntry<T> = {
@@ -177,8 +179,11 @@ export class DashboardService {
 
     const currentSession = school.academicSessions[0]?.name ?? "No active session";
     const currentTerm = school.academicSessions[0]?.terms[0]?.name ?? "No active term";
-    const presentCount = todayAttendance.filter((record) => record.status !== "ABSENT").length;
-    const attendanceRate = todayAttendance.length ? (presentCount / todayAttendance.length) * 100 : 0;
+    // The one attendance rule: an excused day is not counted, a late day counts under the school's policy, and nothing counted is no figure.
+    const todayTally = tallyMarks(todayAttendance.map((record) => record.status));
+    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
+    const presentCount = daysHere(todayTally, lateCounts);
+    const attendanceRate = attendanceRateOf(todayTally, lateCounts);
     const collected = Number(invoiceAgg._sum.total ?? 0) - Number(invoiceAgg._sum.balance ?? 0);
     const admissionsInProgress = admissions
       .filter((item) => !["REJECTED", "DECLINED", "ENROLLED", "ACTIVE"].includes(item.status))
@@ -267,7 +272,7 @@ export class DashboardService {
         { label: "Total students", value: studentsCount.toLocaleString("en-NG"), change: "Active student register" },
         { label: "Total staff", value: staffCount.toLocaleString("en-NG"), change: "Staff profiles on record" },
         { label: "Admissions in progress", value: admissionsInProgress.toLocaleString("en-NG"), change: `${pendingApprovals} pending approvals/clearance` },
-        { label: "Attendance Today", value: `${attendanceRate.toFixed(1)}%`, change: `${presentCount}/${todayAttendance.length || 0} marked present or excused` }
+        { label: "Attendance Today", value: attendanceRate === null ? "—" : `${attendanceRate.toFixed(1)}%`, change: `${presentCount}/${countedDays(todayTally)} counted days present` }
       ],
       roleWidgets: [
         ...(canSeeDashboardWidget(session.role, "finance")
@@ -494,8 +499,7 @@ export class DashboardService {
     const balance = children.reduce((sum, student) => sum + student.invoices.reduce((inner, invoice) => inner + Number(invoice.balance), 0), 0);
     const publishedResults = children.reduce((sum, student) => sum + student.resultSheets.length, 0);
     const attendanceRecords = children.flatMap((student) => student.attendance);
-    const present = attendanceRecords.filter((record) => record.status !== "ABSENT").length;
-    const attendanceRate = attendanceRecords.length ? (present / attendanceRecords.length) * 100 : 0;
+    const attendanceRate = attendanceRateOf(tallyMarks(attendanceRecords.map((record) => record.status)), (await loadPolicy(session.schoolId)).lateCounts);
 
     return {
       schoolId: session.schoolId,
@@ -504,7 +508,7 @@ export class DashboardService {
         { label: "Linked children", value: String(children.length), change: "Children connected to this parent account" },
         { label: "Fee balance", value: formatCurrency(balance), change: balance > 0 ? "Outstanding across linked children" : "No outstanding balance" },
         { label: "Published results", value: String(publishedResults), change: "Visible report sheets" },
-        { label: "Attendance", value: `${attendanceRate.toFixed(1)}%`, change: "Recent attendance across linked children" }
+        { label: "Attendance", value: attendanceRate === null ? "—" : `${attendanceRate.toFixed(1)}%`, change: "Recent attendance across linked children" }
       ],
       roleWidgets: [],
       quickActions: [
@@ -531,15 +535,14 @@ export class DashboardService {
       }
     });
     const balance = student?.invoices.reduce((sum, invoice) => sum + Number(invoice.balance), 0) ?? 0;
-    const present = student?.attendance.filter((record) => record.status !== "ABSENT").length ?? 0;
-    const attendanceRate = student?.attendance.length ? (present / student.attendance.length) * 100 : 0;
+    const attendanceRate = attendanceRateOf(tallyMarks((student?.attendance ?? []).map((record) => record.status)), (await loadPolicy(session.schoolId)).lateCounts);
 
     return {
       schoolId: session.schoolId,
       ...context,
       metrics: [
         { label: "My class", value: student?.currentClass ? className(student.currentClass) : "Unassigned", change: "Current class placement" },
-        { label: "Attendance", value: `${attendanceRate.toFixed(1)}%`, change: "Recent school attendance" },
+        { label: "Attendance", value: attendanceRate === null ? "—" : `${attendanceRate.toFixed(1)}%`, change: "Recent school attendance" },
         { label: "Fee balance", value: balance > 0 ? formatCurrency(balance) : "Paid", change: "Current fee account" },
         { label: "Published results", value: String(student?.resultSheets.length ?? 0), change: "Visible report sheets" }
       ],

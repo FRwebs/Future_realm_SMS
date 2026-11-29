@@ -9,6 +9,8 @@ import { randomInt } from "node:crypto";
 import { hashPassword } from "../../../../src/lib/auth/password";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { PAYMENT_MODE } from "../fee-management/fees.shared";
+import { attendanceRate, countedDays, daysHere, emptyAttendanceTally, tallyCounts, type AttendanceTally } from "../../../../src/lib/domain/attendance-rate";
+import { loadPolicy } from "../attendance-management/attendance.shared";
 import { childFigures } from "../score-results/child-results";
 import { loadConsentTypes } from "./consent.shared";
 import { SupportPlansService } from "./support-plans.service";
@@ -148,7 +150,7 @@ export class RecordService {
     const classId = student.currentClassId;
 
     const [attendanceRows, sheets, cards, behaviour, counselling, visits, invoices, payments, subjectLinks, combination, classmates, audits, guardianContacts, feeContacts, consents, siblings] = await Promise.all([
-      prisma.studentAttendance.findMany({ where: { schoolId, studentId: id }, include: { term: { include: { academicSession: { select: { name: true } } } } }, orderBy: { date: "desc" } }),
+      prisma.studentAttendance.findMany({ where: { schoolId, studentId: id, subjectId: null }, include: { term: { include: { academicSession: { select: { name: true } } } } }, orderBy: { date: "desc" } }),
       prisma.resultSheet.findMany({ where: { schoolId, studentId: id }, include: { term: { include: { academicSession: { select: { name: true } } } }, scoreEntries: { include: { subject: { include: { subjectCategory: { select: { name: true } }, department: { select: { name: true } } } }, assessmentComponent: { select: { name: true, code: true, order: true, maxScore: true } } } } }, orderBy: { term: { startDate: "asc" } } }),
       prisma.reportCard.findMany({ where: { schoolId, studentId: id }, include: { term: { include: { academicSession: { select: { name: true } } } } }, orderBy: { term: { startDate: "desc" } } }),
       prisma.behaviorLog.findMany({ where: { studentId: id }, orderBy: { loggedAt: "desc" }, take: 30 }),
@@ -167,17 +169,17 @@ export class RecordService {
     ]);
 
     /* attendance, by session and term */
-    const sessions = new Map<string, { session: string; start: number; terms: Map<string, { term: string; start: number; days: number; present: number; absent: number; late: number; excused: number; current: boolean }> }>();
+    const sessions = new Map<string, { session: string; start: number; terms: Map<string, { term: string; start: number; present: number; absent: number; late: number; excused: number; current: boolean }> }>();
     const entries: Array<{ date: string; mark: string; reason: string | null; accepted: string; source: string }> = [];
     for (const row of attendanceRows) {
       const sessionName = row.term.academicSession?.name ?? "";
       const session0 = sessions.get(sessionName) ?? { session: sessionName, start: row.term.startDate.getTime(), terms: new Map() };
-      const entry = session0.terms.get(row.term.id) ?? { term: row.term.name, start: row.term.startDate.getTime(), days: 0, present: 0, absent: 0, late: 0, excused: 0, current: term?.id === row.term.id };
-      entry.days += 1;
-      if (row.status === "ABSENT") entry.absent += 1;
-      else entry.present += 1;
-      if (row.status === "LATE") entry.late += 1;
-      if (row.status === "EXCUSED") entry.excused += 1;
+      const entry = session0.terms.get(row.term.id) ?? { term: row.term.name, start: row.term.startDate.getTime(), present: 0, absent: 0, late: 0, excused: 0, current: term?.id === row.term.id };
+      // The raw marks; what they add up to is worked out once, below, by the one attendance rule.
+      if (row.status === "PRESENT") entry.present += 1;
+      else if (row.status === "LATE") entry.late += 1;
+      else if (row.status === "ABSENT") entry.absent += 1;
+      else if (row.status === "EXCUSED") entry.excused += 1;
       session0.terms.set(row.term.id, entry);
       session0.start = Math.min(session0.start, row.term.startDate.getTime());
       sessions.set(sessionName, session0);
@@ -185,22 +187,19 @@ export class RecordService {
         entries.push({ date: row.date.toISOString(), mark: row.status === "ABSENT" ? "Absent" : row.status === "LATE" ? "Late" : "Excused", reason: row.reason, accepted: row.status === "EXCUSED" ? "Accepted" : "—", source: row.reason ? "Form master" : "—" });
       }
     }
+    // One rule: an excused day is not counted, a late day counts as present under the school's own policy, and with nothing to count there is no percentage.
+    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
+    const shape = (tally: AttendanceTally) => ({ days: countedDays(tally), present: daysHere(tally, lateCounts), absent: tally.absent, late: tally.late, excused: tally.excused, pct: attendanceRate(tally, lateCounts) });
     const sessionList = Array.from(sessions.values())
       .sort((a, b) => b.start - a.start)
       .map((entry) => {
         const termsList = Array.from(entry.terms.values()).sort((a, b) => a.start - b.start);
-        const sum = (key: "days" | "present" | "absent" | "late" | "excused") => termsList.reduce((total, item) => total + item[key], 0);
-        const days = sum("days");
-        return { session: entry.session, terms: termsList.map((item) => ({ term: item.term, days: item.days, present: item.present, absent: item.absent, late: item.late, excused: item.excused, state: item.current ? "In progress" : "Complete" })), days, present: sum("present"), absent: sum("absent"), late: sum("late"), excused: sum("excused"), pct: days ? Math.round((sum("present") / days) * 1000) / 10 : null, marked: termsList.length };
+        const total = termsList.reduce((sum, item) => ({ present: sum.present + item.present, late: sum.late + item.late, absent: sum.absent + item.absent, excused: sum.excused + item.excused }), emptyAttendanceTally());
+        return { session: entry.session, terms: termsList.map((item) => ({ term: item.term, ...shape(item), state: item.current ? "In progress" : "Complete" })), ...shape(total), marked: termsList.length };
       });
     const nowTerm = term ? Array.from(sessions.values()).flatMap((entry) => Array.from(entry.terms.entries())).find(([termId]) => termId === term.id)?.[1] : undefined;
     const attendance = {
-      days: nowTerm?.days ?? 0,
-      present: nowTerm?.present ?? 0,
-      absent: nowTerm?.absent ?? 0,
-      late: nowTerm?.late ?? 0,
-      excused: nowTerm?.excused ?? 0,
-      pct: nowTerm && nowTerm.days ? Math.round((nowTerm.present / nowTerm.days) * 1000) / 10 : null,
+      ...(nowTerm ? shape(nowTerm) : { days: 0, present: 0, absent: 0, late: 0, excused: 0, pct: null }),
       sessions: sessionList,
       entries
     };
@@ -474,10 +473,10 @@ export class RecordService {
     const [school, learner, attendance] = await Promise.all([
       prisma.school.findUnique({ where: { id: schoolId }, select: { name: true, address: true, city: true, mainPhone: true, ownerEmail: true } }),
       prisma.student.findUniqueOrThrow({ where: { id }, select: { firstName: true, middleName: true, lastName: true, admissionNumber: true, gender: true } }),
-      prisma.studentAttendance.groupBy({ by: ["status"], where: { schoolId, studentId: id, termId }, _count: { _all: true } })
+      prisma.studentAttendance.groupBy({ by: ["status"], where: { schoolId, studentId: id, termId, subjectId: null }, _count: { _all: true } })
     ]);
-    const marked = attendance.reduce((sum, row) => sum + row._count._all, 0);
-    const absent = attendance.find((row) => row.status === "ABSENT")?._count._all ?? 0;
+    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
+    const tally = tallyCounts(attendance.map((row) => ({ status: row.status, count: row._count._all })));
     // A subject with nothing entered for this child and no approved figure has no line on the result.
     const shown = (figures?.subjects ?? []).filter((subject) => subject.approved || subject.components.some((component) => component.score !== null || component.absent));
     const columns = Array.from(new Map(shown.flatMap((subject) => subject.components).sort((a, b) => a.order - b.order).map((component) => [component.name, component.name])).values());
@@ -485,7 +484,7 @@ export class RecordService {
     return {
       school: { name: school?.name ?? "", address: [school?.address, school?.city].filter(Boolean).join(", "), phone: school?.mainPhone ?? "", email: school?.ownerEmail ?? "" },
       student: { name: [learner.firstName, learner.middleName, learner.lastName].filter(Boolean).join(" "), adm: learner.admissionNumber, gender: genderLabel(learner.gender) },
-      attendance: { days: marked, present: marked - absent, pct: marked ? Math.round(((marked - absent) / marked) * 1000) / 10 : null },
+      attendance: { days: countedDays(tally), present: daysHere(tally, lateCounts), pct: attendanceRate(tally, lateCounts) },
       term: { id: termId, name: sheet.term.name, session: sheet.term.academicSession?.name ?? "" },
       arm: armName(sheet.classRoom),
       avg: average === null ? null : Math.round(average * 10) / 10,

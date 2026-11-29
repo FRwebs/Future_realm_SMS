@@ -1068,7 +1068,7 @@ export interface StudentRecordView {
   className: string;
   guardianName: string;
   status: string;
-  attendanceRate: number;
+  attendanceRate: number | null;
   averageScore: number;
   outstandingBalance: number;
 }
@@ -1121,7 +1121,7 @@ export interface StudentProfileView {
   nationality: string;
   stateOfOrigin?: string;
   religion?: string;
-  attendanceRate: number;
+  attendanceRate: number | null;
   averageScore: number;
   outstandingBalance: number;
   riskFlags: string[];
@@ -2055,7 +2055,8 @@ export interface StudentPortalAttendanceView {
     absent: number;
     late: number;
     excused: number;
-    attendanceRate: number;
+    /** The one attendance rule's figure; null when no day counts yet (an excused day is not counted). */
+    attendanceRate: number | null;
     lowAttendanceWarning?: string;
   };
   records: StudentPortalAttendanceRecord[];
@@ -2133,7 +2134,7 @@ export interface ParentChildPortalView {
   admissionNumber?: string;
   className: string;
   profilePhotoUrl?: string;
-  attendanceRate: number;
+  attendanceRate: number | null;
   averageScore: number;
   outstandingBalance: number;
   nextClass: string;

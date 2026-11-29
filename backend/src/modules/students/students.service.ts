@@ -5,6 +5,8 @@ import { z } from "zod";
 import { checkContacts, emailText, phoneText } from "../../common/contact-check";
 
 import { prisma } from "../../../../src/lib/db/prisma";
+import { attendanceRate as attendanceRateOf, emptyAttendanceTally, tallyCounts, tallyMarks, type AttendanceTally } from "../../../../src/lib/domain/attendance-rate";
+import { loadPolicy } from "../attendance-management/attendance.shared";
 import {
   StudentBehaviorLogView,
   StudentProfileView,
@@ -54,14 +56,14 @@ const promotionSchema = z.object({
 });
 
 function resolveRiskFlags(student: {
-  attendanceRate: number;
+  attendanceRate: number | null;
   outstandingBalance: number;
   averageScore: number;
   behaviorLogs?: Array<{ severity: "LOW" | "MEDIUM" | "HIGH" | string }>;
 }) {
   const flags: string[] = [];
 
-  if (student.attendanceRate < 90) {
+  if (student.attendanceRate !== null && student.attendanceRate < 90) {
     flags.push("Low attendance");
   }
 
@@ -205,13 +207,13 @@ export class StudentsService {
       }),
     ]);
 
-    const attendanceMap = new Map<string, { total: number; presentLike: number }>();
+    // The one attendance rule: an excused day is not counted, a late day counts under the school's policy, and nothing counted is no figure.
+    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
+    const attendanceMap = new Map<string, AttendanceTally>();
     for (const row of attendanceStats) {
-      const current = attendanceMap.get(row.studentId) ?? { total: 0, presentLike: 0 };
-      current.total += row._count._all;
-      if (row.status !== "ABSENT") {
-        current.presentLike += row._count._all;
-      }
+      const current = attendanceMap.get(row.studentId) ?? emptyAttendanceTally();
+      const tally = tallyCounts([{ status: row.status, count: row._count._all }]);
+      for (const key of ["present", "late", "absent", "excused"] as const) current[key] += tally[key];
       attendanceMap.set(row.studentId, current);
     }
 
@@ -233,11 +235,7 @@ export class StudentsService {
         student.guardians[0]?.guardian.firstName ??
         "No guardian",
       status: student.status,
-      attendanceRate: (() => {
-        const stats = attendanceMap.get(student.id);
-        if (!stats || stats.total === 0) return 0;
-        return Number(((stats.presentLike / stats.total) * 100).toFixed(1));
-      })(),
+      attendanceRate: attendanceMap.has(student.id) ? attendanceRateOf(attendanceMap.get(student.id)!, lateCounts) : null,
       averageScore: resultAverageMap.get(student.id) ?? 0,
       outstandingBalance: invoiceBalanceMap.get(student.id) ?? 0,
     }));
@@ -296,16 +294,7 @@ export class StudentsService {
             ).map((item) => [item.id, formatClassName(item.name, item.arm)])
           );
 
-    const attendanceRate =
-      student.attendance.length === 0
-        ? 0
-        : Number(
-            (
-              (student.attendance.filter((record) => record.status !== "ABSENT").length /
-                student.attendance.length) *
-              100
-            ).toFixed(1)
-          );
+    const attendanceRate = attendanceRateOf(tallyMarks(student.attendance.map((record) => record.status)), (await loadPolicy(schoolId)).lateCounts);
     const averageScore = Number(student.resultSheets[0]?.averageScore ?? 0);
     const outstandingBalance = student.invoices.reduce((sum, invoice) => sum + Number(invoice.balance), 0);
     const primaryGuardian = student.guardians.find((item) => item.isPrimary)?.guardian ?? student.guardians[0]?.guardian;
@@ -432,7 +421,7 @@ export class StudentsService {
       className,
       guardianName: parsed.guardianName,
       status: student.status,
-      attendanceRate: 0,
+      attendanceRate: null,
       averageScore: 0,
       outstandingBalance: 0
     };

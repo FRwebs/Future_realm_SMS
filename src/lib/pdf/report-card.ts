@@ -41,7 +41,7 @@ export async function buildReportCardPdf(input: {
     `Student: ${input.student.fullName}`,
     `Admission No: ${input.student.admissionNumber}`,
     `Class: ${input.student.className}`,
-    `Attendance: ${input.student.attendanceRate.toFixed(1)}%`,
+    `Attendance: ${input.student.attendanceRate === null ? "—" : `${input.student.attendanceRate.toFixed(1)}%`}`,
     `Average: ${input.student.averageScore.toFixed(1)}%`
   ];
 

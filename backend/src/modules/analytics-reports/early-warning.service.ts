@@ -26,6 +26,7 @@ export class EarlyWarningService {
     const marks = await prisma.studentAttendance.findMany({ where: { schoolId, termId: term.id, subjectId: null }, select: { studentId: true, status: true, date: true } });
     const byStudent = new Map<string, { all: number; present: number; recent: number; recentPresent: number; before: number; beforePresent: number }>();
     for (const mark of marks) {
+      if (mark.status === "EXCUSED") continue; // an excused day is not counted, either way
       const entry = byStudent.get(mark.studentId) ?? { all: 0, present: 0, recent: 0, recentPresent: 0, before: 0, beforePresent: 0 };
       const here = mark.status === "PRESENT" || mark.status === "LATE" ? 1 : 0;
       entry.all += 1; entry.present += here;

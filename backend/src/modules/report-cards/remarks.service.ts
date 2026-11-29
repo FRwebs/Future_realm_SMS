@@ -5,7 +5,8 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { Access, TEACHING_ROLES, fullName, iso, shortDay } from "../attendance-management/attendance.shared";
+import { attendanceRate, countedDays, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
+import { Access, TEACHING_ROLES, fullName, iso, loadPolicy as loadAttendancePolicy, shortDay } from "../attendance-management/attendance.shared";
 import { loadAll, loadArm, loadStaffNames, studentResults } from "../score-results/arm";
 import { gradeOf, mean, ordinal, round1 } from "../score-results/scores.shared";
 import { BANDS, REVIEW_FLAGS, TONES, bandOf, childCards, loadPolicy, remarkState, suggestion, toneFor, type RemarkRow } from "./cards.shared";
@@ -122,10 +123,9 @@ export class RemarksService {
     const fm = remarkState(fmRow, sheet?.teacherComment);
     const pr = remarkState(prRow, sheet?.principalComment);
     const authors = await loadStaffNames(schoolId, [fmRow?.authorId ?? "", prRow?.authorId ?? ""]);
-    const days = attendance.reduce((total, row) => total + row._count._all, 0);
-    const absent = attendance.find((row) => row.status === "ABSENT")?._count._all ?? 0;
-    const excused = attendance.find((row) => row.status === "EXCUSED")?._count._all ?? 0;
-    const counted = days - excused;
+    const tally = tallyCounts(attendance.map((row) => ({ status: row.status, count: row._count._all })));
+    const days = countedDays(tally);
+    const absent = tally.absent;
     const first = learner.name.split(" ")[0];
     const subjects = arm.subjects.filter((subject) => subject.counts).map((subject) => {
       const row = subject.rows.find((entry) => entry.id === studentId);
@@ -144,7 +144,7 @@ export class RemarksService {
       school: await this.schoolName(schoolId), term: { id: term.id, name: term.name, session: term.session }, arm: { id: arm.room.id, name: arm.room.name, master: arm.room.classTeacherId ? staff.get(arm.room.classTeacherId) ?? null : null },
       student: { id: learner.id, name: learner.name, adm: learner.adm, first }, position: index + 1, of: arm.students.length, peers, next: arm.students[index + 1] ?? null, previous: arm.students[index - 1] ?? null,
       summary: { average: mine?.average ?? null, band: bandOf(mine?.average ?? null), pos: mine?.pos ?? null, outOf: results.filter((entry) => entry.pos !== null).length, grade: mine?.grade ?? null, armAverage: armMean === null ? null : round1(armMean), best, weakest, passed: scored.filter((subject) => (subject.total as number) >= arm.passMark).length, subjects: subjects.length, blocked: !me?.scores, blockedBy: me?.blockedBy ?? [], state: me?.state ?? "Blocked" },
-      attendance: { pct: counted > 0 ? Math.round(((counted - absent) / counted) * 1000) / 10 : null, absent, days },
+      attendance: { pct: attendanceRate(tally, (await loadAttendancePolicy(schoolId)).lateCounts), absent, days },
       subjects,
       teacher: { state: fm.state, text: fm.text, by: fmRow ? authors.get(fmRow.authorId) ?? null : arm.room.classTeacherId ? staff.get(arm.room.classTeacherId) ?? null : null, role: `Form master · ${arm.room.name}`, when: fmRow?.submittedAt ? shortDay(fmRow.submittedAt) : fm.state === "Draft" ? "Draft · not submitted" : fm.state === "Submitted" ? "On the result sheet" : "", onBehalf: Boolean(fmRow?.onBehalf), ownerId: arm.room.classTeacherId,
         // What the form master chose beside the words, so a draft comes back whole after a reload.

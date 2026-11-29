@@ -47,7 +47,7 @@ export default async function ParentChildrenPage() {
             )
           },
           { key: "className", header: "Class", render: (item) => formatNigeriaClassName(item.className) },
-          ...(hidden.has("attendance") ? [] : [{ key: "attendanceRate", header: "Attendance", render: (item: ParentChildPortalView) => formatPercentage(item.attendanceRate) }]),
+          ...(hidden.has("attendance") ? [] : [{ key: "attendanceRate", header: "Attendance", render: (item: ParentChildPortalView) => item.attendanceRate === null ? "—" : formatPercentage(item.attendanceRate) }]),
           ...(hidden.has("results") ? [] : [{ key: "averageScore", header: "Average", render: (item: ParentChildPortalView) => `${item.averageScore.toFixed(1)}%` }]),
           ...(hidden.has("fees") ? [] : [{ key: "balance", header: "Balance", render: (item: ParentChildPortalView) => formatCurrency(item.outstandingBalance) }])
         ]}

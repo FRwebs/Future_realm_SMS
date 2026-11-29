@@ -21,6 +21,8 @@ import {
   StudentPortalTransportView,
   StudentPortalView
 } from "../../../../src/lib/domain/types";
+import { attendanceRate as attendanceRateOf, tallyMarks } from "../../../../src/lib/domain/attendance-rate";
+import { loadPolicy } from "../attendance-management/attendance.shared";
 import { formatNigeriaClassName } from "../../../../src/lib/school-options";
 
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -54,13 +56,13 @@ function isStudentAudience(audience: string, className?: string) {
   );
 }
 
-function buildAttendanceView(records: Array<{ id: string; date: Date; status: string; reason?: string | null }>): StudentPortalAttendanceView {
+function buildAttendanceView(records: Array<{ id: string; date: Date; status: string; reason?: string | null }>, lateCounts = true): StudentPortalAttendanceView {
   const present = records.filter((item) => item.status === "PRESENT").length;
   const absent = records.filter((item) => item.status === "ABSENT").length;
   const late = records.filter((item) => item.status === "LATE").length;
   const excused = records.filter((item) => item.status === "EXCUSED").length;
-  const attended = present + late + excused;
-  const attendanceRate = records.length === 0 ? 0 : Number(((attended / records.length) * 100).toFixed(1));
+  // The one attendance rule: an excused day is not counted, a late day counts under the school's policy, and with nothing counted there is no rate — never a made-up 0%.
+  const rate = attendanceRateOf(tallyMarks(records.map((item) => item.status)), lateCounts);
 
   return {
     summary: {
@@ -69,8 +71,8 @@ function buildAttendanceView(records: Array<{ id: string; date: Date; status: st
       absent,
       late,
       excused,
-      attendanceRate,
-      lowAttendanceWarning: records.length > 0 && attendanceRate < 90 ? "Attendance is below the 90% watch threshold." : undefined
+      attendanceRate: rate,
+      lowAttendanceWarning: rate !== null && rate < 90 ? "Attendance is below the 90% watch threshold." : undefined
     },
     records: records.map((item) => ({
       id: item.id,
@@ -387,12 +389,12 @@ export class StudentPortalService {
     this.assertStudentSession(session);
     const student = await this.getStudentContext(session);
     const records = await prisma.studentAttendance.findMany({
-      where: { schoolId: session.schoolId, studentId: student.id },
+      where: { schoolId: session.schoolId, studentId: student.id, subjectId: null },
       orderBy: { date: "desc" },
       take: 120
     });
 
-    return buildAttendanceView(records);
+    return buildAttendanceView(records, (await loadPolicy(session.schoolId)).lateCounts);
   }
 
   async getStudentResults(session: SessionPayload): Promise<PortalResultHistory[]> {
@@ -747,7 +749,7 @@ export class StudentPortalService {
       term: profile.term,
       headline: "Your school week, results, fees, and notices in one place",
       stats: [
-        { label: "Attendance", value: `${attendance.summary.attendanceRate}%` },
+        { label: "Attendance", value: attendance.summary.attendanceRate === null ? "—" : `${attendance.summary.attendanceRate}%` },
         { label: "Latest average", value: latestResult ? `${latestResult.average.toFixed(1)}%` : "No result" },
         { label: "Outstanding", value: `NGN ${outstanding.toLocaleString("en-NG")}` }
       ],
