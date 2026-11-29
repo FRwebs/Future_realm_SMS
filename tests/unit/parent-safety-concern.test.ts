@@ -1,10 +1,10 @@
 import { requestsPage } from "@/lib/modules/live/parent/requests";
 
 const data = {
-  today: "2026-11-27", items: [], typical: null, children: [{ id: "k1", first: "Daniel", name: "Daniel Yusuf" }, { id: "k2", first: "Maryam", name: "Maryam Yusuf" }],
+  today: "2026-11-27", items: [], typical: null, children: [{ id: "k1", first: "Daniel", name: "Daniel Yusuf", holder: "the safeguarding lead and the Principal" }, { id: "k2", first: "Maryam", name: "Maryam Yusuf", holder: "the safeguarding lead and the Principal" }],
   types: [{ name: "Absence explanation", days: 2, reviewer: "Form master", accepted: true }, { name: "Meeting request", days: 5, reviewer: "Principal", accepted: true }],
   schoolPhone: "08036660016",
-  concerns: [{ id: "c1", child: "Daniel", urgent: true, closed: false, opened: "2026-11-26" }],
+  concerns: [{ id: "c1", child: "Daniel", urgent: true, closed: false, opened: "2026-11-26", holder: "the safeguarding lead and the Principal" }],
 };
 vi.mock("@/lib/api/server", () => ({ apiGet: async () => data, observe: () => undefined }));
 
@@ -39,8 +39,25 @@ describe("a parent's concern about a child's safety", () => {
   it("lists the concerns the parent raised as received — never what the school did", async () => {
     const mine = (await lists()).find((list) => list.title === "Concerns you raised")!;
     expect(mine.items).toHaveLength(1);
-    expect(mine.items[0]).toMatchObject({ label: "A concern about Daniel", pill: "With the safeguarding lead" });
+    expect(mine.items[0]).toMatchObject({ label: "A concern about Daniel", pill: "With the safeguarding lead and the Principal" });
     expect(mine.items[0]!.sub).toMatch(/marked urgent/);
     expect(mine.items[0]!.drawer).toBeUndefined();
+  });
+
+  it("names the person who really holds it — the Proprietor where the school has no Principal or counsellor", async () => {
+    const before = JSON.stringify(data);
+    for (const child of data.children) child.holder = "the Proprietor";
+    data.concerns[0]!.holder = "the Proprietor";
+    try {
+      const all = await lists();
+      const start = all.find((list) => list.title === "Start a request")!.items[0]!;
+      expect(start.sub).toMatch(/Goes privately to the Proprietor/);
+      expect(start.sub).not.toMatch(/Principal and|safeguarding lead/);
+      expect(start.drawer!.sub).toMatch(/Only the Proprietor can read this/);
+      expect((start.drawer as unknown as { commitDoneBody: string }).commitDoneBody).toBe("The Proprietor has been told. Nobody else can read it.");
+      expect(all.find((list) => list.title === "Concerns you raised")!.items[0]!.pill).toBe("With the Proprietor");
+    } finally {
+      Object.assign(data, JSON.parse(before));
+    }
   });
 });
