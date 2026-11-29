@@ -63,6 +63,19 @@ export type SectionName = "CRECHE" | "NURSERY" | "PRIMARY" | "JUNIOR_SECONDARY" 
 /** The key a component is saved under on a sheet, and the code of the stored component an assessment window is set against. */
 export const sectionColumnKey = (section: string, row: { code: string; type: string; maxScore: number }) => `${section}:${row.type === "EXAMINATION" ? "EXAM" : row.code}:${row.maxScore}`;
 
+/**
+ * The assessments that belong to a child's own section. A school's stored component carries its section in its code
+ * (`PRIMARY:TEST_1:10`), and a Primary child is never marked on a Junior Secondary one — so a family or a student is shown only their own
+ * section's, each once. A component with no section in its code (an older, school-wide one) is everyone's.
+ */
+export function componentsOfSection<T extends { code: string }>(rows: T[], section: string | null | undefined): T[] {
+  if (!section) return rows;
+  return rows.filter((row) => {
+    const owner = row.code.includes(":") ? row.code.split(":")[0] : null;
+    return !owner || owner === section;
+  });
+}
+
 export async function liveFramework(schoolId: string, termId: string, section: SectionName | null): Promise<Column[]> {
   if (!section) return [];
   const rows = await prisma.sectionAssessmentComponent.findMany({ where: { schoolId, section, isActive: true, OR: [{ termId }, { termId: null }] }, orderBy: [{ order: "asc" }] });

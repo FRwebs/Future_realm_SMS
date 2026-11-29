@@ -20,6 +20,8 @@ type Card = {
 };
 type Kid = {
   id: string; first: string; arm: string; cards: Card[];
+  /** The assessments that are this child's own (their section, their school). */
+  componentIds: string[];
   /** Named only when the family is at more than one school. */
   school?: string;
   released: Array<{ name: string; parts: Array<{ code: string; name: string; max: number; score: number | null; on: string | null }> }>;
@@ -226,7 +228,7 @@ function childResults(kid: Kid, data: Results, school: string, query: Record<str
 
   const newest = kid.cards[0] ?? null;
   const latest = newest?.held ? newest : withData[0] ?? null;
-  const soFar: PanelFact[] = data.components.map((component) => {
+  const soFar: PanelFact[] = data.components.filter((component) => kid.componentIds.includes(component.id)).map((component) => {
     const scores = kid.released.flatMap((subject) => subject.parts.filter((part) => part.code === component.code && part.score !== null).map((part) => part.score as number));
     const when = kid.released.flatMap((subject) => subject.parts.filter((part) => part.code === component.code && part.on).map((part) => part.on as string)).sort()[0];
     return scores.length

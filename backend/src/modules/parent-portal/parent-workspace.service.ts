@@ -24,6 +24,7 @@ import { readCard } from "../report-cards/published-card";
 import { isScoreReleased, schoolsShowingScoresEarly } from "../../common/score-release";
 import { linkSchool, schoolOffers } from "./school-links";
 import { clockIn, todayIn } from "./school-time";
+import { componentsOfSection } from "../score-results/scores.shared";
 
 /**
  * What a parent's own workspace reads.
@@ -1327,6 +1328,8 @@ export class ParentWorkspaceService {
         return {
           id: student.id, first: student.firstName, arm,
           schoolId: student.schoolId,
+          /** The assessments of this child's own section, each once — a Primary child is not shown a Junior Secondary Test 1. */
+          componentIds: componentsOfSection(components.filter((item) => item.schoolId === student.schoolId), student.currentClass?.classLevel?.schoolSection).map((item) => item.id),
           school: whose(student.schoolId),
           term: termAt(student.schoolId) ? { name: termAt(student.schoolId)!.name, session: termAt(student.schoolId)!.academicSession.name } : null,
           cards: cards.filter((card) => card.studentId === student.id).map((card) => {

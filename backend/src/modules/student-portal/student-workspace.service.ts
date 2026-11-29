@@ -15,6 +15,7 @@ import { formatNigeriaClassName } from "../../../../src/lib/school-options";
 import { isScoreReleased, schoolsShowingScoresEarly } from "../../common/score-release";
 import { countedDays, daysHere, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
 import { loadPolicy } from "../attendance-management/attendance.shared";
+import { componentsOfSection } from "../score-results/scores.shared";
 
 /**
  * The student's own workspace: what they are taught, set, marked on and told, read from the school's records as the student is entitled to
@@ -229,7 +230,7 @@ export class StudentWorkspaceService {
     return {
       slots, periods, published: entries.length > 0,
       exams: exams.map((exam) => ({ id: exam.id, subject: exam.subject.name, date: isoDay(exam.examDate), from: exam.startsAt, to: exam.endsAt, venue: exam.venue ?? "" })),
-      components: components.map((component) => ({ code: component.code, name: component.name, weight: component.weight, max: component.maxScore }))
+      components: componentsOfSection(components, student.currentClass?.classLevel?.schoolSection).map((component) => ({ code: component.code, name: component.name, weight: component.weight, max: component.maxScore }))
     };
   }
 
@@ -278,7 +279,7 @@ export class StudentWorkspaceService {
 
     const now = Date.now();
     return {
-      components: components.map((component) => ({ id: component.id, code: component.code, name: component.name, weight: component.weight, max: component.maxScore })),
+      components: componentsOfSection(components, student.currentClass?.classLevel?.schoolSection).map((component) => ({ id: component.id, code: component.code, name: component.name, weight: component.weight, max: component.maxScore })),
       subjects: offered.map((row) => {
         const own = slots.filter((slot) => slot.subjectId === row.subjectId);
         const open = assignments.filter((a) => a.subjectId === row.subjectId && !a.submissions[0]?.submittedAt);
@@ -288,7 +289,7 @@ export class StudentWorkspaceService {
           periods: own.length || row.subject.periodsPerWeek || 0, labs: own.filter((slot) => /lab/i.test(slot.venue ?? "")).length,
           topic: topicOf.get(row.subjectId) ?? null, open: open.length, nextDue: next[0] ? isoDay(next[0].dueAt) : null, late: open.filter((a) => a.dueAt.getTime() < now).length,
           released: released.has(row.subjectId),
-          parts: components.map((component) => ({ code: component.code, name: component.name, max: component.maxScore, score: released.has(row.subjectId) && opened(component.id) ? scoreOf.get(`${row.subjectId}|${component.id}`) ?? null : null, releaseOn: opened(component.id) || !releaseOf.has(component.id) ? null : isoDay(new Date(releaseOf.get(component.id)!)) }))
+          parts: componentsOfSection(components, student.currentClass?.classLevel?.schoolSection).map((component) => ({ code: component.code, name: component.name, max: component.maxScore, score: released.has(row.subjectId) && opened(component.id) ? scoreOf.get(`${row.subjectId}|${component.id}`) ?? null : null, releaseOn: opened(component.id) || !releaseOf.has(component.id) ? null : isoDay(new Date(releaseOf.get(component.id)!)) }))
         };
       })
     };
