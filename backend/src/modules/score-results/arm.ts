@@ -150,8 +150,11 @@ export async function loadArm(schoolId: string, term: Term, classId: string, sha
         }
         for (const key of absences[student.id] ?? []) if (key in cells) cells[key] = ABSENT;
         const sum = totalOf(columns, cells);
-        const band = gradeOf(bandInfo.bands, sum.total);
-        return { id: student.id, name: student.name, adm: student.adm, cells, total: sum.total, blank: sum.blank, absent: sum.absent, complete: sum.complete, grade: band?.label ?? null, rating: ratingOf(sum.total, bandInfo.bands, entry.passMark), pos: null, standing: "—" };
+        // One rule for a row with a blank: it has no total, no grade and no standing, and is left out of every figure that totals or ranks.
+        // What was typed so far stays in `cells`; it is not a result.
+        const total = isRanked(sum) ? sum.total : null;
+        const band = gradeOf(bandInfo.bands, total);
+        return { id: student.id, name: student.name, adm: student.adm, cells, total, blank: sum.blank, absent: sum.absent, complete: sum.complete, grade: band?.label ?? null, rating: ratingOf(total, bandInfo.bands, entry.passMark), pos: null, standing: "—" };
       });
       // Ranked, and counted in the class statistics: children whose row is complete and has a total. A half-entered row is neither.
       const scoredRows = rows.filter(isRanked);
@@ -177,7 +180,7 @@ export async function loadArm(schoolId: string, term: Term, classId: string, sha
 
   /* the anomaly check needs every other subject's total for the same child */
   const totalsByStudent = new Map<string, Array<{ subjectId: string; total: number }>>();
-  for (const subject of subjects) for (const row of subject.rows) if (row.total !== null) totalsByStudent.set(row.id, [...(totalsByStudent.get(row.id) ?? []), { subjectId: subject.subjectId, total: row.total }]);
+  for (const subject of subjects) for (const row of subject.rows) if (subject.state === "Approved" && row.total !== null) totalsByStudent.set(row.id, [...(totalsByStudent.get(row.id) ?? []), { subjectId: subject.subjectId, total: row.total }]);
   for (const subject of subjects) {
     if (subject.state !== "Submitted" && subject.state !== "In progress" && subject.state !== "Returned") continue;
     const flagRows = subject.rows.map((row) => {
