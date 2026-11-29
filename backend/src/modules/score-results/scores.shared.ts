@@ -1,9 +1,9 @@
 import { prisma } from "../../../../src/lib/db/prisma";
 import { nigerianTermGradeBands } from "../../../../src/lib/domain/grading";
-import { scoreTotal } from "../../../../src/lib/domain/score-total";
+import { round2, scoreTotal } from "../../../../src/lib/domain/score-total";
 import { armName, fullName } from "../attendance-management/attendance.shared";
 
-export { armName, fullName };
+export { armName, fullName, round2 };
 
 /**
  * What every Score Entry & Results tab reads the same way: the framework a sheet is entered under,
@@ -128,7 +128,6 @@ export const ratingOf = (total: number | null, bands: Band[], passMark: number):
 export const CREDIT_MARK = 50;
 
 export const round1 = (value: number) => Math.round(value * 10) / 10;
-export const round2 = (value: number) => Math.round(value * 100) / 100;
 export const mean = (values: number[]) => (values.length ? values.reduce((total, value) => total + value, 0) / values.length : null);
 
 export function ordinal(n: number): string {

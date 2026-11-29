@@ -11,7 +11,19 @@ export type ScoreCell = number | "ABS" | null;
 
 export type ScoreTotal = { total: number | null; blank: number; absent: number; entered: number; complete: boolean };
 
-const round2 = (value: number) => Math.round(value * 100) / 100;
+/**
+ * The one rounding rule for a mark or a total: two decimals, half up, applied once at the end. Trimming to 12 significant digits first
+ * keeps a value that is exactly on a half (89.555) from falling to the wrong side because of how binary numbers are stored.
+ */
+export const round2 = (value: number) => Math.round(Number((value * 100).toPrecision(12))) / 100;
+
+/** A mark is entered to at most two decimals, so what is typed is what is stored, graded and shown. */
+export const MARK_DECIMALS = 2;
+export const hasTooManyDecimals = (value: string | number) => {
+  const text = String(value).trim();
+  const point = text.indexOf(".");
+  return point !== -1 && text.length - point - 1 > MARK_DECIMALS;
+};
 
 export function scoreTotal(columns: Array<{ key: string; max: number }>, cells: Record<string, ScoreCell | undefined>): ScoreTotal {
   let total = 0;

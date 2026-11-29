@@ -54,6 +54,8 @@ export type Grid = {
   editable: boolean;
   mine: boolean;
   enteredBy: string[];
+  /** Who else has entered marks on this sheet — everyone but the person looking. */
+  othersEntered?: string[];
   submittedAt: string | null;
   returned: { note: string; at: string | null; by?: string | null; byRole?: string | null } | null;
   windows: Array<{ component: string; key: string; opensAt: string; closesAt: string; open: boolean; late: boolean }>;

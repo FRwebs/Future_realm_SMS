@@ -1,5 +1,5 @@
 import { area, checks, choice, fixed, select, text, toggle } from "@/lib/modules/live/m7-forms";
-import { dayLong, plural } from "@/lib/modules/live/m7-format";
+import { dayLong, plural, waited } from "@/lib/modules/live/m7-format";
 import type { Applicant, AdmissionOptions, AttendanceSession, ChangeItem, Changes, Dossier, EnrolOptions, Registry } from "@/lib/modules/live/m8-types";
 import type { DrawerSpec, FormField, PickerOption } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
@@ -74,7 +74,10 @@ export function enrolDrawer(data: EnrolOptions): DrawerSpec {
       {
         title: "Review",
         hint: "Everything you entered, and the consent that has to be recorded.",
-        fields: [checks("Consent recorded", CONSENTS, ["Core record processing"], { required: true, span: 2, hint: "Core record processing cannot be waived." })],
+        fields: [
+          checks("Consent recorded", CONSENTS, ["Core record processing"], { required: true, span: 2, hint: "Core record processing cannot be waived." }),
+          toggle("Duplicate check", false, "Enrol even if the school already has a child with this name", "Stop me if this looks like a child already on the roll", { span: 2, hint: "Two children can share a name. Turn this on only after checking the existing child is someone else." }),
+        ],
       },
     ],
     submit: {
@@ -98,6 +101,7 @@ export function enrolDrawer(data: EnrolOptions): DrawerSpec {
         Phone: "phone",
         Email: "email",
         "Consent recorded": "consent",
+        "Duplicate check": "allowDuplicate",
       },
     },
   };
@@ -179,7 +183,7 @@ export function decideChangeDrawer(item: ChangeItem): DrawerSpec {
     ["Before", item.before],
     ["After", item.after],
     ["Requested by", item.by.name, item.by.role],
-    ["Waiting", item.age ? plural(item.age, "day") : `${item.hours} ${item.hours === 1 ? "hour" : "hours"}`],
+    ["Waiting", waited(item)],
     ["Why", item.reason ?? "—"],
     ["Evidence", item.evidence ?? "None attached"],
   ];

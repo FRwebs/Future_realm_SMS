@@ -63,7 +63,9 @@ const enrolSchema = z.object({
   relation: z.string().default("Mother"),
   phone: phoneText().optional(),
   email: emailText().optional(),
-  consent: z.array(z.string()).default([])
+  consent: z.array(z.string()).default([]),
+  /** Set after the person has seen a likely duplicate and says the child is someone else. */
+  allowDuplicate: z.union([z.boolean(), z.string()]).optional()
 });
 
 @Injectable()
@@ -216,6 +218,25 @@ export class RegistryService {
         : rooms.find((room) => room.arm === input.arm || armName(room) === input.arm);
     if (!picked) throw new BadRequestException(input.arm === "Any arm with space" ? `Every ${level.name} arm is full.` : `${level.name} has no arm called ${input.arm}.`);
     if (picked._count.students >= picked.capacity) throw new BadRequestException(`${armName(picked)} is full — ${picked.capacity} of ${picked.capacity}.`);
+
+    // Two children can share a name, but a child already on the roll with the same name and date of birth — or the same name and a guardian
+    // the family already has — is far more often the same child enrolled twice. Ask before making a second record.
+    if (!(input.allowDuplicate === true || input.allowDuplicate === "true")) {
+      const phone = input.phone?.replace(/\D/g, "").slice(-10);
+      const linkedGuardian = Array.isArray(input.guardianId) ? input.guardianId[0] : input.guardianId;
+      const namesakes = await prisma.student.findMany({
+        where: { schoolId, status: { not: "WITHDRAWN" }, firstName: { equals: firstName, mode: "insensitive" }, lastName: { equals: lastName, mode: "insensitive" } },
+        select: { admissionNumber: true, dateOfBirth: true, currentClass: { select: { name: true, arm: true } }, guardians: { select: { guardianId: true, guardian: { select: { phone: true } } } } },
+      });
+      const likely = namesakes.find((other) =>
+        other.dateOfBirth.toISOString().slice(0, 10) === dateOfBirth.toISOString().slice(0, 10)
+        || (linkedGuardian ? other.guardians.some((link) => link.guardianId === linkedGuardian) : false)
+        || (phone ? other.guardians.some((link) => link.guardian.phone?.replace(/\D/g, "").slice(-10) === phone) : false));
+      if (likely) {
+        const where = likely.currentClass ? ` in ${[likely.currentClass.name, likely.currentClass.arm].filter(Boolean).join(" ")}` : "";
+        throw new BadRequestException(`${input.name.trim()} (${likely.admissionNumber}${where}) is already on the roll with the same date of birth or the same family. If this is a different child, turn on “Enrol even if the school already has a child with this name” in Review, and enrol again.`);
+      }
+    }
 
     const admission = input.adm?.trim() || (await nextAdmissionNumber(schoolId));
     if (await prisma.student.findFirst({ where: { schoolId, admissionNumber: admission } })) throw new BadRequestException(`${admission} is already taken by another child.`);

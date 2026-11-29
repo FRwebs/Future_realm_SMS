@@ -106,8 +106,17 @@ export function enterTab(c: Chooser): TabContent {
 
 export type Crumb = { crumb: { label: string; href: string } };
 
+/** Marks on a sheet that someone else typed. A draft belongs to the person who wrote it, so what another person entered is named, never passed off as the viewer's own. */
+export function othersEnteredNote(g: Grid): PanelRow | null {
+  const others = g.othersEntered ?? [];
+  if (!others.length) return null;
+  return { cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: `Some marks on this sheet were entered by ${others.join(" and ")}`, body: "They stay under that name — the calculation trace for each child says who entered every mark. They are not your own draft, and whoever entered a mark cannot approve it." }] };
+}
+
 export function gridPage(g: Grid): { content: TabContent & Crumb } {
   const rows: PanelRow[] = [];
+  const entered = othersEnteredNote(g);
+  if (entered) rows.push(entered);
   if (g.returned) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: "This sheet was sent back", body: `${g.returned.note || "No reason was recorded."} The scores already entered are kept — correct what was named and resubmit.` }] });
   const closed = g.windows.filter((window) => !window.open);
   if (closed.length) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: LOCK, title: `${closed.map((window) => window.component).join(", ")} ${closed.length === 1 ? "is" : "are"} closed to entry`, body: "The entry window for this component has ended and was not reopened. Marks already on the sheet stay; nothing in that column can change until the window is reopened in School Configuration." }] });

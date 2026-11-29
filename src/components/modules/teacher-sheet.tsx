@@ -5,7 +5,8 @@ import type { Route } from "next";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { PanelView } from "@/components/modules/panel-renderer";
-import { scoreTotal, type ScoreCell } from "@/lib/domain/score-total";
+import { isNamesake, namesakesOf } from "@/lib/domain/namesakes";
+import { hasTooManyDecimals, scoreTotal, type ScoreCell } from "@/lib/domain/score-total";
 import type { DrawerSpec, KpiCard, PanelAction, PanelTone, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { sendJson } from "@/lib/modules/submit";
 import { readDevicePreferences } from "@/lib/preferences";
@@ -88,7 +89,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
           if (value === "ABS") { parsed[column.key] = "ABS"; return; }
           if (value === "") { parsed[column.key] = null; return; }
           const number = Number(value);
-          if (Number.isNaN(number) || number > column.max) { bad += 1; parsed[column.key] = null; return; }
+          if (Number.isNaN(number) || number > column.max || hasTooManyDecimals(value)) { bad += 1; parsed[column.key] = null; return; }
           parsed[column.key] = number;
         });
         // The one rule the server uses: an absence is worked out over what was sat, a blank keeps the row out of the ranking.
@@ -102,6 +103,10 @@ export function TeacherSheet(props: TeacherSheetProps) {
       }),
     [bands, cells, columns, rows],
   );
+
+  // Two children can share a name: the admission number is always shown and a namesake is flagged, so a mark is never entered against the wrong one.
+  const twins = useMemo(() => namesakesOf(rows.map((row) => row.name)), [rows]);
+  const identity = (row: Row) => `Roll ${String(row.roll).padStart(2, "0")} · ${row.adm}${isNamesake(twins, row.name) ? " · Same name as another child" : ""}`;
 
   const stats = useMemo(() => {
     const ranked = read.filter((entry) => entry.ranked);
@@ -194,11 +199,11 @@ export function TeacherSheet(props: TeacherSheetProps) {
 
   const tableRows: TableRow[] = read.map((entry) => {
     const { row } = entry;
-    const out: TableCellKind[] = [{ kind: "name", name: row.name, sub: `Roll ${String(row.roll).padStart(2, "0")}` }];
+    const out: TableCellKind[] = [{ kind: "name", name: row.name, sub: identity(row) }];
     columns.forEach((column) => {
       const value = cells[row.id]?.[column.key] ?? "";
       const absent = value === "ABS";
-      const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) > column.max);
+      const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) > column.max || hasTooManyDecimals(value));
       out.push({
         kind: "node", plain: value,
         node: (
@@ -281,7 +286,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
                 <div className="flex items-start justify-between gap-[10px]">
                   <div className="min-w-0">
                     <p className="text-[15px] font-bold leading-[1.3]" style={{ color: "#0D2315" }}>{row.name}</p>
-                    <p className="mt-[1px] text-[12.5px] font-medium" style={{ color: entry.state === "Absent" ? "#6B4E9E" : entry.state === "Out of range" ? "#B23B3B" : "#5C6B62" }}>Roll {String(row.roll).padStart(2, "0")} · {entry.state}</p>
+                    <p className="mt-[1px] text-[12.5px] font-medium" style={{ color: entry.state === "Absent" ? "#6B4E9E" : entry.state === "Out of range" ? "#B23B3B" : "#5C6B62" }}>{identity(row)} · {entry.state}</p>
                   </div>
                   <div className="flex flex-none items-center gap-[8px]">
                     <span className="text-[20px] font-black leading-none tabular-nums" style={{ color: entry.complete ? "#0D2315" : "#B8C4BD" }}>{entry.complete ? entry.total : "—"}</span>
@@ -292,7 +297,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
                   {columns.map((column) => {
                     const value = cells[row.id]?.[column.key] ?? "";
                     const absent = value === "ABS";
-                    const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) > column.max);
+                    const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) > column.max || hasTooManyDecimals(value));
                     return (
                       <label key={column.key} className="grid gap-[4px]">
                         <span className="truncate text-[12px] font-bold" style={{ color: "#5C6B62" }}>{column.short} /{column.max}</span>

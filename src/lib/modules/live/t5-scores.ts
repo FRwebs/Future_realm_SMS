@@ -4,6 +4,7 @@ import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
 import { schoolPermissionKey } from "@/lib/modules/school-modules";
 import { gridHref, previewHref } from "@/lib/modules/live/m5-forms";
+import { othersEnteredNote } from "@/lib/modules/live/m5-enter";
 import type { Grid } from "@/lib/modules/live/m5-types";
 import { teacherObservationsTab } from "@/lib/modules/live/t5-observations";
 import type { DrawerSpec, PanelFact, PanelRow, PanelTone, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
@@ -264,7 +265,7 @@ export function teacherGridPage(g: Grid, v: SheetsView): Content {
     title: `Enter scores · ${g.subject.name} ${g.arm.name}`, desc: "Absent is not zero, and blank is not zero. Save a draft as you go — nothing leaves you until you submit it.",
     primary: { label: "Preview, then submit", icon: EYE, href: previewHref(g.arm.id, g.subject.id) },
     launchers: [{ label: "Results for this arm", href: resultHref(g.arm.id, g.subject.id) }],
-    rows: [embed("teacher-sheet", {
+    rows: [...(othersEnteredNote(g) ? [othersEnteredNote(g)!] : []), embed("teacher-sheet", {
       arm: g.arm.name, subject: g.subject.name, window: (v.windowName ?? "scores").toLowerCase(),
       columns: g.columns.map((column) => ({ key: column.key, id: column.id, name: column.name, short: column.short, max: column.max, weight: column.weight })),
       rows: g.rows.map((entry, index) => ({ id: entry.id, name: entry.name, adm: entry.adm, roll: index + 1, cells: entry.cells })),
@@ -658,7 +659,7 @@ export function studentWorkingPage(st: StudentResult): Content {
     head: ["Component", "Mark", "Share", "Class average"],
     rows: st.components.map((component) => ({
       cells: [
-        { kind: "name", name: component.name, sub: component.value === null ? "Not entered yet" : `Entered by ${component.enteredBy ?? "the subject teacher"}${component.enteredAt ? `, ${when(component.enteredAt)}` : ""}`, avatar: false },
+        { kind: "name", name: component.name, sub: component.value === null ? "Not entered yet" : component.value === "ABS" && !component.enteredBy ? "Marked absent · who marked it was not recorded" : `Entered by ${component.enteredBy ?? "the subject teacher"}${component.enteredAt ? `, ${when(component.enteredAt)}` : ""}`, avatar: false },
         component.value === null ? text("—", { tone: "neutral" }) : component.value === "ABS" ? pill("ABS", "withheld") : text(`${component.value} of ${component.max}`, { mono: true }),
         typeof component.value === "number" ? text(`${Math.round((component.value / component.max) * 100)}%`) : text("—", { tone: "neutral" }),
         component.classMean === null ? text("—", { tone: "neutral" }) : text(component.classMean.toFixed(1), { mono: true }),

@@ -53,3 +53,23 @@ describe("who is ranked on a sheet", () => {
     expect(scoreTotal(full, cells).total).toBe(totalOf(full, cells).total);
   });
 });
+
+describe("one rounding rule", () => {
+  it("rounds half up to two decimals, even where binary storage falls just short of the half", async () => {
+    const { round2 } = await import("@/lib/domain/score-total");
+    expect(round2(89.555)).toBe(89.56);
+    expect(round2(9.555)).toBe(9.56);
+    expect(round2(77.7777)).toBe(77.78);
+    expect(round2(68.885)).toBe(68.89);
+    expect(round2(70)).toBe(70);
+  });
+
+  it("refuses a mark with more than two decimals, and nothing else", async () => {
+    const { hasTooManyDecimals } = await import("@/lib/domain/score-total");
+    expect(hasTooManyDecimals("9.555")).toBe(true);
+    expect(hasTooManyDecimals("9.55")).toBe(false);
+    expect(hasTooManyDecimals("9.5")).toBe(false);
+    expect(hasTooManyDecimals("9")).toBe(false);
+    expect(hasTooManyDecimals(" 8.125 ")).toBe(true);
+  });
+});

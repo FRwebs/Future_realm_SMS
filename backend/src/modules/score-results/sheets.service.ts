@@ -111,7 +111,7 @@ export class SheetsService {
       rows: subject.rows.map((row) => ({ id: row.id, name: row.name, adm: row.adm, cells: row.cells, others: others.get(row.id) ?? null, total: row.total, grade: row.grade, pos: row.pos, rating: row.rating, standing: row.standing, blank: row.blank, absent: row.absent, complete: row.complete })),
       stats: { scored: subject.scored, roll: subject.roll, mean: subject.mean, high: subject.high, low: subject.low, passed: subject.passed, failed: subject.failed, armMean: armAverage(arm), blanks: subject.rows.filter((row) => !row.complete).length, absences: subject.rows.reduce((total, row) => total + row.absent, 0) },
       bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark })), passMark: subject.passMark,
-      blocked, editable: !blocked, mine: subject.teacherId === session.userId, enteredBy: names.map((user) => fullName(user)),
+      blocked, editable: !blocked, mine: subject.teacherId === session.userId, enteredBy: names.map((user) => fullName(user)), othersEntered: names.filter((user) => user.id !== session.userId).map((user) => fullName(user)),
       submittedAt: subject.sheet?.submittedAt?.toISOString() ?? null, returned: subject.state === "Returned" ? { note: subject.sheet?.decisionNote ?? "", at: subject.sheet?.returnedAt?.toISOString() ?? null, by: returnedBy ? fullName(returnedBy) : null, byRole: returnedBy ? String(returnedBy.role).replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()) : null } : null,
       windows, flags: subject.flags
     };
@@ -205,7 +205,7 @@ export class SheetsService {
         if (cell === null || cell === undefined || String(cell).trim() === "") continue;
         const typed = String(cell).trim();
         const value = this.parse(typed, column);
-        if (value === "ERR") { problems.push(`${row.name} · ${column.name}: “${typed}” is not a mark from 0 to ${column.max}, and not an A for absent.`); continue; }
+        if (value === "ERR") { problems.push(`${row.name} · ${column.name}: “${typed}” is not a mark from 0 to ${column.max} with at most two decimals, and not an A for absent.`); continue; }
         const current = row.cells[column.key];
         const same = value === current || (typeof value === "number" && typeof current === "number" && Math.abs(value - current) < 1e-9);
         if (same) { unchanged += 1; continue; }
@@ -238,7 +238,8 @@ export class SheetsService {
     const raw = (text ?? "").trim().toUpperCase();
     if (!raw) return null;
     if (raw === "A" || raw === "ABS") return ABSENT;
-    if (!/^\d+(\.\d+)?$/.test(raw)) return "ERR";
+    // At most two decimals: what is typed is what is stored, graded and shown (the one rounding rule is applied to totals only).
+    if (!/^\d+(\.\d{1,2})?$/.test(raw)) return "ERR";
     const value = Number(raw);
     return value > column.max ? "ERR" : value;
   }
@@ -301,7 +302,7 @@ export class SheetsService {
         if (!column) continue;
         const value = this.parse(text, column);
         if (value === "ERR") {
-          problems.push(`${student.name} · ${column.name}: "${text}" is not a mark from 0 to ${column.max}, and not an A for absent.`);
+          problems.push(`${student.name} · ${column.name}: "${text}" is not a mark from 0 to ${column.max} with at most two decimals, and not an A for absent.`);
           continue;
         }
         const current = entryOf.get(`${student.id}|${idOf.get(key)}`);

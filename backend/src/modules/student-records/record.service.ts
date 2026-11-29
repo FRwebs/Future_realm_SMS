@@ -13,6 +13,7 @@ import { attendanceRate, countedDays, daysHere, emptyAttendanceTally, tallyCount
 import { loadPolicy } from "../attendance-management/attendance.shared";
 import { NEEDS_PHOTO } from "../../common/collectors";
 import { childFigures } from "../score-results/child-results";
+import { round2 } from "../score-results/scores.shared";
 import { loadConsentTypes } from "./consent.shared";
 import { SupportPlansService } from "./support-plans.service";
 import {
@@ -249,7 +250,7 @@ export class RecordService {
           term: row.term.name,
           session: row.term.academicSession?.name ?? "",
           // The current term is read from the engine; a term already closed is read as it was issued.
-          avg: term?.id === row.termId && figures ? (figures.average === null ? 0 : Math.round(figures.average * 10) / 10) : Math.round(row.averageScore * 10) / 10,
+          avg: term?.id === row.termId && figures ? (figures.average === null ? 0 : round2(figures.average)) : round2(row.averageScore),
           pos: term?.id === row.termId && figures ? figures.position : row.position,
           grade: term?.id === row.termId && figures ? (figures.grade ?? "—") : row.grade ?? gradeOf(bands, row.averageScore),
           state: card?.status === "PUBLISHED" || row.status === "PUBLISHED" ? "Published" : row.status === "REJECTED" || row.status === "RETURNED" ? "Blocked" : card ? "Generated" : "Not generated",
@@ -265,7 +266,7 @@ export class RecordService {
         termId: card.termId,
         term: card.term.name,
         session: card.term.academicSession?.name ?? "",
-        avg: row ? Math.round(row.averageScore * 10) / 10 : null,
+        avg: row ? round2(row.averageScore) : null,
         pos: row?.position ?? null,
         grade: row?.grade ?? "—",
         state: card.status === "PUBLISHED" || card.status === "LOCKED" ? "Published" : card.status === "GENERATED" ? "Generated" : "Draft",
@@ -373,8 +374,8 @@ export class RecordService {
       academic: {
         sheet: sheet || figures
           ? figures
-            ? { avg: figures.average === null ? null : Math.round(figures.average * 10) / 10, total: figures.average === null ? null : Math.round(figures.subjects.reduce((sum, row) => sum + (row.total ?? 0), 0) * 10) / 10, grade: figures.grade, position: figures.position, outOf: figures.outOf, status: sheet?.status ?? "DRAFT", passed: scoredSubjects.filter((row) => (row.total ?? 0) >= passMark + 10).length }
-            : { avg: Math.round((sheet?.averageScore ?? 0) * 10) / 10, total: Math.round((sheet?.totalScore ?? 0) * 10) / 10, grade: sheet?.grade ?? gradeOf(bands, sheet?.averageScore ?? 0), position: sheet?.position ?? null, outOf: classmates, status: sheet?.status ?? "DRAFT", passed: scoredSubjects.filter((row) => (row.total ?? 0) >= passMark + 10).length }
+            ? { avg: figures.average === null ? null : round2(figures.average), total: figures.average === null ? null : round2(figures.subjects.reduce((sum, row) => sum + (row.total ?? 0), 0)), grade: figures.grade, position: figures.position, outOf: figures.outOf, status: sheet?.status ?? "DRAFT", passed: scoredSubjects.filter((row) => (row.total ?? 0) >= passMark + 10).length }
+            : { avg: round2(sheet?.averageScore ?? 0), total: round2(sheet?.totalScore ?? 0), grade: sheet?.grade ?? gradeOf(bands, sheet?.averageScore ?? 0), position: sheet?.position ?? null, outOf: classmates, status: sheet?.status ?? "DRAFT", passed: scoredSubjects.filter((row) => (row.total ?? 0) >= passMark + 10).length }
           : null,
         subjects,
         scored: scoredSubjects.length,
@@ -482,15 +483,15 @@ export class RecordService {
     // A subject with nothing entered for this child and no approved figure has no line on the result.
     const shown = (figures?.subjects ?? []).filter((subject) => subject.approved || subject.components.some((component) => component.score !== null || component.absent));
     const columns = Array.from(new Map(shown.flatMap((subject) => subject.components).sort((a, b) => a.order - b.order).map((component) => [component.name, component.name])).values());
-    const average = figures ? figures.average : Math.round(sheet.averageScore * 10) / 10;
+    const average = figures ? figures.average : round2(sheet.averageScore);
     return {
       school: { name: school?.name ?? "", address: [school?.address, school?.city].filter(Boolean).join(", "), phone: school?.mainPhone ?? "", email: school?.ownerEmail ?? "" },
       student: { name: [learner.firstName, learner.middleName, learner.lastName].filter(Boolean).join(" "), adm: learner.admissionNumber, gender: genderLabel(learner.gender) },
       attendance: { days: countedDays(tally), present: daysHere(tally, lateCounts), pct: attendanceRate(tally, lateCounts) },
       term: { id: termId, name: sheet.term.name, session: sheet.term.academicSession?.name ?? "" },
       arm: armName(sheet.classRoom),
-      avg: average === null ? null : Math.round(average * 10) / 10,
-      total: figures ? Math.round(shown.reduce((sum, subject) => sum + (subject.total ?? 0), 0) * 10) / 10 : Math.round(sheet.totalScore * 10) / 10,
+      avg: average === null ? null : round2(average),
+      total: figures ? round2(shown.reduce((sum, subject) => sum + (subject.total ?? 0), 0)) : round2(sheet.totalScore),
       grade: figures ? figures.grade : sheet.grade ?? gradeOf(bands, sheet.averageScore),
       position: figures ? figures.position : sheet.position,
       outOf: figures ? figures.outOf : peerCount,

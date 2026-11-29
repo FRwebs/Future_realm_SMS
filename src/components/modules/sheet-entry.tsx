@@ -5,7 +5,8 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-import { scoreTotal, type ScoreCell } from "@/lib/domain/score-total";
+import { isNamesake, namesakesOf } from "@/lib/domain/namesakes";
+import { hasTooManyDecimals, scoreTotal, type ScoreCell } from "@/lib/domain/score-total";
 import type { DrawerSpec, SheetEntryPanel } from "@/lib/modules/panels";
 import { sendJson } from "@/lib/modules/submit";
 import { INK, MUTED, toneOf } from "@/lib/modules/tones";
@@ -60,7 +61,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
           else if (value === "ABS") parsed[column.key] = "ABS";
           else {
             const number = Number(value);
-            if (Number.isNaN(number) || number > column.max) { bad += 1; parsed[column.key] = null; }
+            if (Number.isNaN(number) || number > column.max || hasTooManyDecimals(value)) { bad += 1; parsed[column.key] = null; }
             else parsed[column.key] = number;
           }
         }
@@ -86,6 +87,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
     };
   }, [read]);
 
+  const twins = useMemo(() => namesakesOf(panel.rows.map((row) => row.name)), [panel.rows]);
   const dirty = useMemo(() => panel.rows.some((row) => panel.columns.some((column) => (cells[row.id]?.[column.key] ?? "") !== (baseline[row.id]?.[column.key] ?? ""))), [baseline, cells, panel.columns, panel.rows]);
   useEffect(() => {
     if (!dirty || locked) return;
@@ -217,12 +219,12 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
                   <tr key={entry.row.id} className="border-t" style={{ borderColor: "#F0F5F2" }}>
                     <td className="px-[18px] py-[7px]">
                       <p className="text-[11.5px] font-semibold" style={{ color: INK }}>{entry.row.name}</p>
-                      <p className="font-mono text-[10px]" style={{ color: MUTED }}>{entry.row.adm}</p>
+                      <p className="font-mono text-[10px]" style={{ color: MUTED }}>{entry.row.adm}{isNamesake(twins, entry.row.name) ? <span className="ml-[6px] rounded-full px-[6px] py-[1px] font-sans text-[9.5px] font-semibold" style={{ background: "#FDF6E7", color: "#8A6410" }}>Same name as another child</span> : null}</p>
                     </td>
                     {panel.columns.map((column) => {
                       const value = cells[entry.row.id]?.[column.key] ?? "";
                       const absent = value === "ABS";
-                      const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) > column.max);
+                      const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) > column.max || hasTooManyDecimals(value));
                       return (
                         <td key={column.key} className="px-[4px] py-[5px] text-center">
                           <input

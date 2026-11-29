@@ -219,7 +219,7 @@ export class TeacherScoresService {
       prisma.scoreEntry.findMany({ where: { schoolId: session.schoolId, studentId, subjectId, resultSheet: { termId: term.id } }, select: { assessmentComponentId: true, recordedAt: true, enteredById: true } }),
       prisma.subjectComment.findMany({ where: { schoolId: session.schoolId, termId: term.id, classId, subjectId }, select: { studentId: true } }),
     ]);
-    const people = await prisma.user.findMany({ where: { id: { in: [...new Set(entries.map((entry) => entry.enteredById))] } }, select: { id: true, firstName: true, lastName: true } });
+    const people = await prisma.user.findMany({ where: { id: { in: [...new Set([...entries.map((entry) => entry.enteredById), ...subject.enteredByIds])] } }, select: { id: true, firstName: true, lastName: true } });
     const nameOf = new Map(people.map((person) => [person.id, fullName(person)]));
     const means = this.columnMeans(subject);
     const isRanked = rankedRow(row);
@@ -237,7 +237,7 @@ export class TeacherScoresService {
       components: subject.columns.map((column, at) => {
         const entry = entries.find((candidate) => candidate.assessmentComponentId === column.id);
         const mean = means[at]!;
-        return { key: column.key, name: column.name, short: column.short, max: column.max, exam: column.exam, value: row.cells[column.key] ?? null, classMean: mean.mean, enteredAt: entry?.recordedAt.toISOString() ?? null, enteredBy: entry ? nameOf.get(entry.enteredById) ?? null : null };
+        return { key: column.key, name: column.name, short: column.short, max: column.max, exam: column.exam, value: row.cells[column.key] ?? null, classMean: mean.mean, enteredAt: entry?.recordedAt.toISOString() ?? null, enteredBy: entry ? nameOf.get(entry.enteredById) ?? null : row.cells[column.key] === "ABS" && subject.enteredByIds.length === 1 ? nameOf.get(subject.enteredByIds[0]!) ?? null : null };
       }),
       comment: comment ? { text: comment.text, updatedAt: comment.updatedAt.toISOString() } : null,
       bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark })),
