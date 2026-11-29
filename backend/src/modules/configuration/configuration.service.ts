@@ -26,6 +26,17 @@ type ResourceDefinition = {
   fields: Array<{ name: string; label: string; type: "text" | "number" | "date" | "textarea" | "select"; required?: boolean; options?: Array<{ label: string; value: string }> }>;
 };
 
+/** Columns on a school that belong to the platform, not to the school: risk and health scores, the sign-up address, review and lifecycle notes, the agreement status. */
+const PLATFORM_FIELDS = ["riskScore", "riskSignals", "flaggedForReviewReason", "signupIp", "verificationRejectedAt", "verificationRejectionReason", "dormantAt", "dormancyNoticeAt", "addressReleaseDueAt", "lifecycleNote", "lifecycleAt", "healthScore", "accountManagerId", "apiUsageCount", "featureFlags", "dpaStatus", "dpaVersion", "dpaAcceptedAt", "dpaAcceptedById"] as const;
+function withoutPlatformFields<T extends object>(school: T): Omit<T, (typeof PLATFORM_FIELDS)[number]> {
+  const copy = { ...school } as Record<string, unknown>;
+  for (const key of PLATFORM_FIELDS) delete copy[key];
+  return copy as Omit<T, (typeof PLATFORM_FIELDS)[number]>;
+}
+
+/** What the school's own Profile form can change. Only these are written to the audit log, so a change names the field that changed and nothing else. */
+const SCHOOL_EDITABLE_FIELDS = ["name", "schoolType", "composition", "attendancePattern", "stagesOperated", "foundedYear", "mainPhone", "postalCode", "cacNumber", "ministryApprovalNumber", "regulatingAuthority", "approvalExpiresAt", "showMottoUnderLogo", "brandingAppliesTo", "logoUrl", "signatureUrl", "stampUrl", "shortName", "admissionPrefix", "motto", "vision", "schoolCode", "address", "city", "state", "country", "ownerName", "ownerEmail", "ownerPhone", "timezone", "primaryColor", "secondaryColor"];
+
 const resourceDefinitions: ResourceDefinition[] = [
   { key: "sessions-terms", label: "Sessions & Terms", group: "General", description: "Academic sessions, terms, and current period controls.", mode: "table", backend: "sessions_terms", actions: ["view", "create", "update", "delete", "manage"], fields: [] },
   { key: "school-information", label: "School Information", group: "General", description: "Registered school identity, contacts, branding, and locale.", mode: "settings", backend: "school", actions: ["view", "update"], fields: [] },
@@ -401,7 +412,7 @@ export class ConfigurationService {
       mode: "settings",
       record: school
         ? {
-            ...school,
+            ...withoutPlatformFields(school),
             // Both are shown on the profile and neither is stored there: the
             // principal is a user, and the levels are the class levels the
             // school actually operates rather than a field somebody typed.
@@ -899,10 +910,7 @@ export class ConfigurationService {
 
     if (parsed.stagesOperated) await this.assertStagesRemovable(session.schoolId, parsed.stagesOperated);
 
-    const before = await prisma.school.findUnique({
-      where: { id: session.schoolId },
-      select: { primaryColor: true, secondaryColor: true, logoUrl: true, brandingAppliesTo: true }
-    });
+    const before = await prisma.school.findUnique({ where: { id: session.schoolId } });
 
     const updated = await prisma.school.update({
       where: { id: session.schoolId },
@@ -942,8 +950,17 @@ export class ConfigurationService {
       }
     });
     await this.recordBrandingVersion(session, before, updated);
-    await this.audit(session, AuditAction.SETTINGS_UPDATE, "School", session.schoolId, this.about(updated.name, body), changeOf(before, updated));
-    return updated;
+    // Only the fields this form can change — never the platform's own columns (risk, health, sign-up address, plan, agreement status) —
+    // and a picture is recorded as "changed", not as the pages of text it is stored as.
+    const found = changeOf(before, updated, SCHOOL_EDITABLE_FIELDS);
+    const oldValue = { ...(found?.old ?? {}) } as Record<string, Prisma.InputJsonValue | null>;
+    const newValue = { ...(found?.new ?? {}) } as Record<string, Prisma.InputJsonValue | null>;
+    for (const key of ["logoUrl", "signatureUrl", "stampUrl"]) {
+      if (key in newValue) { oldValue[key] = oldValue[key] ? "A picture" : null; newValue[key] = newValue[key] ? "A new picture" : null; }
+    }
+    const change = found ? { old: oldValue as Prisma.InputJsonObject, new: newValue as Prisma.InputJsonObject } : null;
+    await this.audit(session, AuditAction.SETTINGS_UPDATE, "School", session.schoolId, this.about(updated.name, body), change);
+    return withoutPlatformFields(updated);
   }
 
   /**
@@ -1324,10 +1341,15 @@ export class ConfigurationService {
   }
 
   private async deleteAssessmentWindow(session: SessionPayload, id: string) {
-    const existing = await prisma.assessmentWindow.findFirst({ where: { id, schoolId: session.schoolId } });
+    const existing = await prisma.assessmentWindow.findFirst({ where: { id, schoolId: session.schoolId }, include: { component: { select: { name: true } }, term: { select: { name: true } } } });
     if (!existing) throw new NotFoundException("Assessment window not found.");
     await prisma.assessmentWindow.delete({ where: { id } });
-    await this.audit(session, AuditAction.DELETE, "AssessmentWindow", id);
+    // The record is gone, so the entry has to say what it was: which assessment, for which term, and the dates it ran.
+    const day = (value: Date) => value.toISOString().slice(0, 10);
+    await this.audit(session, AuditAction.DELETE, "AssessmentWindow", id, { name: `${existing.component.name} · ${existing.term.name}`, component: existing.component.name, term: existing.term.name }, {
+      old: { Assessment: existing.component.name, Term: existing.term.name, Opened: day(existing.opensAt), Closed: day(existing.closesAt), "Results released": day(existing.releaseAt), "Applies to": existing.appliesTo },
+      new: {}
+    });
     return { id };
   }
 

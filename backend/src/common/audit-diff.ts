@@ -35,3 +35,27 @@ export const reasonOf = (body: unknown): string | undefined => {
   const value = (body as { reason?: unknown } | null)?.reason;
   return typeof value === "string" && value.trim() ? value.trim().slice(0, 500) : undefined;
 };
+
+type ComponentShape = { code: string; name: string; weight: number; maxScore: number; type: string };
+
+/**
+ * What changed between two sets of assessment components, in the words the log shows: one line per thing that changed, by the component's
+ * own name — "Exam · Weight  40% → 50%" — and nothing for the components that stayed as they were.
+ */
+export function componentSetChange(before: ComponentShape[], after: ComponentShape[]): { before: Record<string, string | number | null>; after: Record<string, string | number | null> } {
+  const was: Record<string, string | number | null> = {};
+  const now: Record<string, string | number | null> = {};
+  const prior = new Map(before.map((row) => [row.code, row]));
+  const kept = new Set(after.map((row) => row.code));
+  const describe = (row: { weight: number; maxScore: number }) => `${row.weight}% of the total · marked out of ${row.maxScore}`;
+  for (const row of after) {
+    const old = prior.get(row.code);
+    if (!old) { was[row.name] = null; now[row.name] = `Added · ${describe(row)}`; continue; }
+    if (old.name !== row.name) { was[`${old.name} · Name`] = old.name; now[`${old.name} · Name`] = row.name; }
+    if (old.weight !== row.weight) { was[`${row.name} · Weight`] = `${old.weight}%`; now[`${row.name} · Weight`] = `${row.weight}%`; }
+    if (old.maxScore !== row.maxScore) { was[`${row.name} · Marked out of`] = old.maxScore; now[`${row.name} · Marked out of`] = row.maxScore; }
+    if (old.type !== row.type) { was[`${row.name} · Kind`] = old.type; now[`${row.name} · Kind`] = row.type; }
+  }
+  for (const row of before) if (!kept.has(row.code)) { was[row.name] = describe(row); now[row.name] = null; }
+  return { before: was, after: now };
+}

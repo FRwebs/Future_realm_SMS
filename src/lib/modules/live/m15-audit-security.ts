@@ -91,6 +91,7 @@ function shown(value: unknown): string {
     const date = new Date(value);
     if (!Number.isNaN(date.getTime())) return date.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   }
+  if (Array.isArray(value) && value.every((item) => typeof item === "string" || typeof item === "number")) return value.length ? value.join(", ") : "—";
   if (typeof value === "object") {
     const text = JSON.stringify(value);
     return text.length > 140 ? `${text.slice(0, 137)}…` : text;
@@ -103,7 +104,9 @@ function entryFacts(entry: AuditEntry): PanelFact[] {
   const meta = entry.metadata && typeof entry.metadata === "object" && !Array.isArray(entry.metadata) ? (entry.metadata as Record<string, unknown>) : {};
   const was = entry.oldValue && typeof entry.oldValue === "object" ? (entry.oldValue as Record<string, unknown>) : {};
   const now = entry.newValue && typeof entry.newValue === "object" ? (entry.newValue as Record<string, unknown>) : {};
-  const changes = Object.keys(now).map((key) => [readable(key), `${shown(was[key])} → ${shown(now[key])}`, "Was → now"] as PanelFact);
+  // A label already written for a person ("Exam · Weight") is kept as written; a field name (`startDate`) is made readable. A record that was deleted has only a "was".
+  const label = (key: string) => (/\s/.test(key) ? key : readable(key));
+  const changes = Array.from(new Set([...Object.keys(was), ...Object.keys(now)])).map((key) => [label(key), `${shown(was[key])} → ${shown(now[key])}`, "Was → now"] as PanelFact);
   // What the entry says beyond the lines above, in the words it was written with.
   const rest = Object.entries(meta)
     .filter(([key]) => !["reason", "device", "name"].includes(key))

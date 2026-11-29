@@ -427,6 +427,8 @@ function identityDrawer(school: SchoolRecord) {
     submit: {
       endpoint: SCHOOL_ENDPOINT(school),
       method: "PATCH" as const,
+      reasonKey: "reason",
+      reasonRequired: true,
       map: {
         "School name": "name",
         "Short name": "shortName",
@@ -527,6 +529,8 @@ function addressDrawer(school: SchoolRecord) {
     submit: {
       endpoint: SCHOOL_ENDPOINT(school),
       method: "PATCH" as const,
+      reasonKey: "reason",
+      reasonRequired: true,
       map: {
         Country: "country",
         "State / region": "state",
@@ -625,6 +629,8 @@ function brandingDrawer(school: SchoolRecord, branding: BrandingVersion[]) {
     submit: {
       endpoint: SCHOOL_ENDPOINT(school),
       method: "PATCH" as const,
+      reasonKey: "reason",
+      reasonRequired: true,
       map: {
         Logo: "logoUrl",
         "Primary brand colour": "primaryColor",

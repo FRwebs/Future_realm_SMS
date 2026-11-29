@@ -2,6 +2,7 @@ import { describeOffer, offeredAtLevel } from "../../../../src/lib/domain/subjec
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma, SchoolCategory, SchoolSection, UserRole } from "@prisma/client";
 import { z } from "zod";
+import { armName } from "../attendance-management/attendance.shared";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -932,7 +933,7 @@ export class ClassStructureService {
     const parsed = updateMappingSchema.parse(body);
     const existing = await prisma.classSubject.findFirst({
       where: { id, schoolId: session.schoolId },
-      include: { subject: true, classRoom: { select: { name: true } } }
+      include: { subject: true, classRoom: { select: { name: true, arm: true } } }
     });
     if (!existing) throw new NotFoundException("That subject-arm mapping does not exist.");
     if (parsed.teacherId) await this.assertTeacher(session.schoolId, parsed.teacherId);
@@ -952,6 +953,14 @@ export class ClassStructureService {
         );
       }
     }
+    const people = await prisma.user.findMany({
+      where: { id: { in: [existing.teacherId, existing.assistantTeacherId, parsed.teacherId, parsed.assistantTeacherId].filter((value): value is string => Boolean(value)) } },
+      select: { id: true, firstName: true, lastName: true }
+    });
+    const personName = (userId: string | null | undefined) => {
+      const person = people.find((row) => row.id === userId);
+      return person ? `${person.firstName} ${person.lastName}` : null;
+    };
     await prisma.classSubject.update({
       where: { id },
       data: {
@@ -962,10 +971,25 @@ export class ClassStructureService {
         ...(parsed.teacherId !== undefined ? { assignedById: session.userId, assignedAt: new Date() } : {})
       }
     });
-    await this.audit(session, AuditAction.UPDATE, "ClassSubject", id, {
-      subject: existing.subject.name,
-      arm: existing.classRoom.name,
-      reason: parsed.reason || parsed.overCeilingReason || undefined
+    // The record is named in words (the subject in the arm), and the change reads as it would to a person: who taught it, who teaches it now.
+    const arm = armName(existing.classRoom);
+    const nextTeacher = parsed.teacherId === undefined ? existing.teacherId : parsed.teacherId || null;
+    const nextAssistant = parsed.assistantTeacherId === undefined ? existing.assistantTeacherId : parsed.assistantTeacherId || null;
+    const nextPeriods = parsed.periodsPerWeek ?? existing.periodsPerWeek;
+    const nextCounts = parsed.countsToAverage ?? existing.countsToAverage;
+    const was: Record<string, string | number | boolean | null> = {};
+    const now: Record<string, string | number | boolean | null> = {};
+    const note = (label: string, a: string | number | boolean | null, b: string | number | boolean | null) => { if (a !== b) { was[label] = a ?? "Not assigned"; now[label] = b ?? "Not assigned"; } };
+    note("Teacher", personName(existing.teacherId), personName(nextTeacher));
+    note("Second teacher", personName(existing.assistantTeacherId), personName(nextAssistant));
+    note("Periods a week", existing.periodsPerWeek ?? existing.subject.periodsPerWeek, nextPeriods ?? existing.subject.periodsPerWeek);
+    note("Counts towards the average", existing.countsToAverage ? "Yes" : "No", nextCounts ? "Yes" : "No");
+    await prisma.auditLog.create({
+      data: {
+        schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "ClassSubject", entityId: id,
+        metadata: { name: `${existing.subject.name} · ${arm}`, subject: existing.subject.name, arm, reason: parsed.reason || parsed.overCeilingReason || undefined },
+        ...(Object.keys(now).length ? { oldValue: was, newValue: now } : {})
+      }
     });
     return { id };
   }
@@ -973,7 +997,7 @@ export class ClassStructureService {
   async removeMapping(session: SessionPayload, id: string) {
     const existing = await prisma.classSubject.findFirst({
       where: { id, schoolId: session.schoolId },
-      include: { subject: true, classRoom: { select: { name: true } } }
+      include: { subject: true, classRoom: { select: { name: true, arm: true } } }
     });
     if (!existing) throw new NotFoundException("That subject-arm mapping does not exist.");
     const scores = await prisma.scoreEntry.count({
@@ -985,7 +1009,7 @@ export class ClassStructureService {
       );
     }
     await prisma.classSubject.delete({ where: { id } });
-    await this.audit(session, AuditAction.DELETE, "ClassSubject", id, { subject: existing.subject.name, arm: existing.classRoom.name });
+    await this.audit(session, AuditAction.DELETE, "ClassSubject", id, { name: `${existing.subject.name} · ${armName(existing.classRoom)}`, subject: existing.subject.name, arm: armName(existing.classRoom) });
     return { id };
   }
 

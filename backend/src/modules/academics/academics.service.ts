@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
+import { componentSetChange, reasonOf } from "../../common/audit-diff";
 import { AuditAction, Prisma, UserRole } from "@prisma/client";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -456,7 +457,7 @@ export class AcademicsService {
   }
 
   /** Every change to a mark, a weight or a band is written down: who, what, and the values before and after. */
-  private async auditFramework(session: SessionPayload, action: AuditAction, entityType: string, entityId: string, change: { summary: string; before: unknown; after: unknown }) {
+  private async auditFramework(session: SessionPayload, action: AuditAction, entityType: string, entityId: string, change: { summary: string; before: unknown; after: unknown; reason?: string }) {
     await prisma.auditLog.create({
       data: {
         schoolId: session.schoolId,
@@ -466,7 +467,7 @@ export class AcademicsService {
         entityId,
         oldValue: (change.before ?? undefined) as never,
         newValue: (change.after ?? undefined) as never,
-        metadata: { summary: change.summary } as never
+        metadata: { summary: change.summary, ...(change.reason ? { reason: change.reason } : {}) } as never
       }
     });
   }
@@ -1870,8 +1871,8 @@ export class AcademicsService {
       const shape = (row: { code: string; name: string; weight: number; maxScore: number; type: string }) => ({ code: row.code, name: row.name, weight: row.weight, maxScore: row.maxScore, type: row.type });
       await this.auditFramework(session, AuditAction.UPDATE, "assessment-component-set", `${parsed.section}:${termId ?? "all"}`, {
         summary: `Assessment framework changed · ${parsed.section.replace(/_/g, " ").toLowerCase()}`,
-        before: before.map(shape),
-        after: written.map(shape)
+        reason: reasonOf(payload),
+        ...componentSetChange(before.map(shape), written.map(shape))
       });
     }
 
