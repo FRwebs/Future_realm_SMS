@@ -5,6 +5,7 @@ import { addApplicationDrawer, addSessionDrawer, advanceDrawer, applicantContact
 import type { AdmissionOptions, AdmissionsBoard, Applicant, ApplicantRow, DiarySession, Stage } from "@/lib/modules/live/m8-types";
 import { name as nameCell, pill, text, type KpiCard, type PanelTone, type StepItem, type TabContent, type TableRow } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
+import { timeAt } from "@/lib/school-clock";
 
 /**
  * Admissions: every applicant, where they are, and what moves them on. Each stage is a group of
@@ -25,7 +26,7 @@ export const pipelineHref = (state: string) => `/student-records/admissions/pipe
 
 const born = (iso: string) => formatDay(new Date(iso), { day: "numeric", month: "short", year: "numeric" });
 const when = (iso: string) => formatDay(new Date(iso), { weekday: "short", day: "numeric", month: "short" });
-const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const clock = (iso: string) => timeAt(iso);
 
 
 /** Where an applicant stands with the entrance assessment, as the Screening filter reads it. */

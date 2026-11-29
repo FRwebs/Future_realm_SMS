@@ -4,6 +4,7 @@ import { AR, buildReportDrawer, downloadCustom, downloadDataset, downloadStandar
 import type { ReportsOverview } from "@/lib/modules/live/m14-types";
 import { plural } from "@/lib/modules/live/m7-format";
 import { name as nameCell, text, type PanelRow, type TabContent } from "@/lib/modules/panels";
+import { stampAt } from "@/lib/school-clock";
 
 /** Reports — every document this school issues, and all of its data. */
 
@@ -11,7 +12,7 @@ export const loadReports = () => apiGet(`${AR}/reports`, observe<ReportsOverview
 
 const PLUS = "M12 5.5v13M5.5 12h13";
 const DOWNLOAD = "M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 19.5h15";
-const stamp = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Not yet");
+const stamp = (iso: string | null) => (iso ? stampAt(iso) : "Not yet");
 
 export function reportsTab(o: ReportsOverview): TabContent {
   const k = o.kpis;

@@ -32,3 +32,12 @@ export function lastSeen(row: { account: AccountState; accountDays: number; last
   if (row.accountDays === 1) return "Yesterday";
   return `${row.accountDays} days ago`;
 }
+
+/** How long something has waited, said as it is: a change made seconds ago has waited "under a minute", never "1 hour". */
+export function waited(item: { age: number; at: string }, now = Date.now()): string {
+  if (item.age >= 1) return plural(item.age, "day");
+  const minutes = Math.max(0, Math.floor((now - new Date(item.at).getTime()) / 60_000));
+  if (minutes < 1) return "Under a minute";
+  if (minutes < 60) return plural(minutes, "minute");
+  return plural(Math.floor(minutes / 60), "hour");
+}

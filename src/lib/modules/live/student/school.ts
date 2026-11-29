@@ -9,6 +9,7 @@ import type { StudentContent } from "@/lib/modules/live/student/shared";
 import type { DrawerSpec, ListItem } from "@/lib/modules/panels";
 import { row } from "@/lib/modules/panels";
 import { eventItem } from "@/lib/modules/live/student/today";
+import { timeAt, dayAt } from "@/lib/school-clock";
 
 /* ───────────────────────── calendar ───────────────────────── */
 
@@ -78,7 +79,7 @@ export async function calendarPage(query: Record<string, string | undefined>): P
 
 /* ───────────────────────── messages ───────────────────────── */
 
-const whenOf = (at: string, today: string) => (at.slice(0, 10) === today ? at.slice(11, 16) : dShort(at.slice(0, 10)));
+const whenOf = (at: string, today: string) => (dayAt(at) === today ? timeAt(at) : dShort(dayAt(at)));
 
 export async function messagesPage(query: Record<string, string | undefined>): Promise<StudentContent> {
   const [me, inbox, askable] = await Promise.all([loadMe(), loadMessages(), loadAskable()]);

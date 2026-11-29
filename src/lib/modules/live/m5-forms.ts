@@ -3,6 +3,7 @@ import { plural } from "@/lib/modules/live/m7-format";
 import type { Correction, CorrectionOptions, Grid, SheetPage } from "@/lib/modules/live/m5-types";
 import type { DrawerSpec, FormField, PanelFact, PickerOption } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
+import { stampAt } from "@/lib/school-clock";
 
 /** Every modal in Score Entry & Results, as data. */
 
@@ -80,7 +81,7 @@ export function decisionDrawer(page: SheetPage, kind: "approve" | "rework" | "de
 export function reverseDrawer(page: SheetPage): DrawerSpec {
   return {
     mode: "commit", kicker: `Score review · ${page.arm.name}`, title: `Take back the approval of ${page.subject.name}`, sub: "The sheet goes back to waiting for a decision. Nothing the teacher entered changes.",
-    facts: [["Sheet", `${page.subject.name} · ${page.arm.name}`, page.decision.decidedBy ? `Approved by ${page.decision.decidedBy} on ${when(page.decision.decidedAt)}` : ""], ["Open until", page.reverseUntil ? new Date(page.reverseUntil).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—", "Forty-eight hours from the approval"], ["Effect", "Its scores stop feeding the broadsheet", "Report cards in this arm are blocked again"]],
+    facts: [["Sheet", `${page.subject.name} · ${page.arm.name}`, page.decision.decidedBy ? `Approved by ${page.decision.decidedBy} on ${when(page.decision.decidedAt)}` : ""], ["Open until", page.reverseUntil ? stampAt(page.reverseUntil) : "—", "Forty-eight hours from the approval"], ["Effect", "Its scores stop feeding the broadsheet", "Report cards in this arm are blocked again"]],
     commitLabel: "Take the approval back", commitDone: "Approval taken back", commitDoneBody: "The sheet is waiting for a decision again. The reversal is in the audit log under your name.",
     next: { label: "Back to the sheet", href: sheetHref(page.arm.id, page.subject.id) },
     submit: { endpoint: `${SR}/review/${page.arm.id}/${page.subject.id}/reverse`, method: "POST", reasonKey: "reason", reasonLabel: "Why it is being taken back — required", reasonRequired: true },

@@ -10,6 +10,7 @@ import { daysSince } from "../student-records/records.shared";
 import { type SubjectView, armAverage, loadAll, loadArm, loadStaffNames, studentResults } from "./arm";
 import { FLAG_OUTCOMES, type FlagOutcome } from "./scores.shared";
 import { reopenResultSheets, syncResultSheets } from "./sync";
+import { timeAt, dayAt } from "../../../../src/lib/school-clock";
 
 /**
  * Review is the administrator's first question: which arms are done, and who is holding the rest up.
@@ -223,7 +224,7 @@ export class ReviewService {
       const synced = await syncResultSheets(session.schoolId, term, classId, session.userId);
       await this.audit(session, AuditAction.APPROVE, sheet.id, { summary: `Score sheet approved · ${subject.name} · ${arm.room.name}`, scored: subject.scored });
       if (input.tell && subject.teacherId) await notifyStaff(session.schoolId, session.userId, [subject.teacherId], { title: "Score review · sheet approved", body: `${subject.name} · ${arm.room.name} is approved. Its ${subject.scored} scores are final.`, channels: ["In-app inbox"] });
-      return { state: "Approved", classReady: synced.ready, fields: [["Sheet", `${subject.name} · ${arm.room.name}`], ["Scores now final", String(subject.scored)], ["Every sheet in the arm approved", synced.ready ? "Yes — its report cards can be generated" : "Not yet"], ["Reversible until", new Date(stamp.getTime() + REVERSIBLE_HOURS * 3_600_000).toISOString().slice(0, 16).replace("T", " ")]] };
+      return { state: "Approved", classReady: synced.ready, fields: [["Sheet", `${subject.name} · ${arm.room.name}`], ["Scores now final", String(subject.scored)], ["Every sheet in the arm approved", synced.ready ? "Yes — its report cards can be generated" : "Not yet"], ["Reversible until", (() => { const until = new Date(stamp.getTime() + REVERSIBLE_HOURS * 3_600_000); return `${dayAt(until)} ${timeAt(until)}`; })()]] };
     }
     if (kind === "rework") {
       await prisma.scoreSheet.update({ where: { id: sheet.id }, data: { status: "RETURNED", returnedAt: stamp, decisionNote: input.reason, decidedById: session.userId, decidedAt: stamp } });

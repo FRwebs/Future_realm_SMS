@@ -2,6 +2,7 @@ import type { Article, SyncConflict, Ticket } from "@/lib/modules/live/m16-types
 import { area, select, text } from "@/lib/modules/live/m7-forms";
 import { dayLong } from "@/lib/modules/live/m7-format";
 import type { DrawerSpec } from "@/lib/modules/panels";
+import { stampAt } from "@/lib/school-clock";
 
 /** Every modal in Sync & Support, as data. */
 
@@ -101,7 +102,7 @@ const SIDES: Array<[string, string]> = [["The version on the record", "school"],
 
 /** Two versions of one record: both are shown, one is chosen, and the person who captured it is told which. */
 export function resolveDrawer(conflict: SyncConflict): DrawerSpec {
-  const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+  const at = (iso: string | null) => (iso ? stampAt(iso) : "—");
   return {
     mode: "form",
     kicker: "Sync conflict",

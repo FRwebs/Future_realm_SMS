@@ -4,6 +4,7 @@ import { bulkDrawer, decideDrawer, HUB, itemHref, messageDrawer, routeHref } fro
 import type { ItemPage, ItemView, QueueOverview } from "@/lib/modules/live/m13-types";
 import { dayLong, plural } from "@/lib/modules/live/m7-format";
 import { name as nameCell, pill, text, type PanelRow, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
+import { stampAt } from "@/lib/school-clock";
 
 /** Queue — every decision waiting on anyone, read where it lives and decided where it is held. */
 
@@ -131,7 +132,7 @@ export type Section = (typeof SECTIONS)[number]["section"];
 
 export type ItemPageView = { content: TabContent & { crumb: { label: string; href: string } }; tabs: Array<{ href: string; label: string; count?: string }> };
 
-const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const clock = (iso: string) => stampAt(iso);
 
 export function itemPage(p: ItemPage, section: Section): ItemPageView {
   const decided = p.decided;

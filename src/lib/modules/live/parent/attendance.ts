@@ -4,6 +4,7 @@ import { name as nameCell, pill, row, text } from "@/lib/modules/panels";
 import type { DrawerSpec, ListItem, LinePoint, Panel, PanelFact, PanelRow, PanelTone, TableRow } from "@/lib/modules/panels";
 import { PW, dDow, dLong, dShort, loadMe } from "@/lib/modules/live/parent/shared";
 import type { ParentContent } from "@/lib/modules/live/parent/shared";
+import { timeAt, dayAt } from "@/lib/school-clock";
 
 type Term = {
   id: string; label: string; short: string; session: string; start: string; end: string; current: boolean;
@@ -61,7 +62,7 @@ const dayDrawer = (day: Day, childName: string): DrawerSpec => ({
   sub: `${childName} · ${WORD[day.status] ?? day.status}`,
   facts: [
     ["Mark", WORD[day.status] ?? day.status, day.status === "LATE" ? "Counted as present" : "", TONE[day.status] ?? ""] as PanelFact,
-    ["Marked by", day.by || "Not recorded", day.at ? `${dLong(day.at.slice(0, 10))} · ${day.at.slice(11, 16)}` : "The time was not recorded"],
+    ["Marked by", day.by || "Not recorded", day.at ? `${dLong(dayAt(day.at))} · ${timeAt(day.at)}` : "The time was not recorded"],
     ["Reason", day.reason ?? (day.explained ? "Your explanation is with the school" : day.status === "ABSENT" ? "None recorded yet" : "—"), day.code ?? ""],
   ],
 });
@@ -119,7 +120,7 @@ function familyAttendance(data: Attendance, school: string): ParentContent {
           const mark = entry.today;
           return {
             avatar: initialsOf(entry.name), label: entry.name, href: `/portals/parent/attendance?child=${entry.id}`,
-            sub: mark ? `Marked${mark.at ? ` ${mark.at.slice(11, 16)}` : ""}${mark.reason ? ` · ${mark.reason}` : ""}` : "Not marked yet today",
+            sub: mark ? `Marked${mark.at ? ` ${timeAt(mark.at)}` : ""}${mark.reason ? ` · ${mark.reason}` : ""}` : "Not marked yet today",
             pill: mark ? WORD[mark.status] ?? mark.status : "Not marked", tone: mark ? TONE[mark.status] ?? "neutral" : "neutral",
           };
         }),

@@ -46,6 +46,7 @@ import {
   type TableRow,
 } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
+import { stampAt } from "@/lib/school-clock";
 
 /**
  * M03 Class & Timetable, read from `/api/v1/class-structure`.
@@ -921,7 +922,7 @@ function publishFacts(entry: TimetableList["publishes"][number]): PanelFact[] {
     state?: string;
     saturdayNotPublished?: boolean;
   };
-  const when = new Date(entry.at).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const when = stampAt(entry.at, { long: true });
   if (entry.action === "discard_version") {
     return [
       ["Timetable", detail.version ?? "A draft"],

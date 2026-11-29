@@ -1,6 +1,6 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
-import { dayLabel, plural } from "@/lib/modules/live/m7-format";
+import { dayLabel, plural, waited } from "@/lib/modules/live/m7-format";
 import { decideChangeDrawer, listDrawer, migrationDrawer, requestChangeDrawer, SR } from "@/lib/modules/live/m8-forms";
 import { studentHref } from "@/lib/modules/live/m8-registry";
 import type { Changes, Registry } from "@/lib/modules/live/m8-types";
@@ -14,7 +14,7 @@ import { name as nameCell, pill, text, type PanelTone, type TabContent, type Tab
 
 export const loadChanges = () => apiGet(`${SR}/changes`, observe<Changes>(localContracts["src/lib/modules/live/m8-changes.ts#8aa57de6"]));
 
-const ageText = (item: { age: number; hours: number }) => (item.age >= 1 ? plural(item.age, "day") : `${item.hours} ${item.hours === 1 ? "hour" : "hours"}`);
+const ageText = waited;
 
 export function changesTab(data: Changes, registry: Registry | null): TabContent {
   const request = { label: "Request a change", drawer: requestChangeDrawer(data.fields, registry?.rows ?? []) };

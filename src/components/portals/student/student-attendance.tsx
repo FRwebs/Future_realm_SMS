@@ -7,6 +7,7 @@ import type { LineKey, LinePoint } from "@/components/modules/line-chart";
 import { attendanceRate, countedDays, daysHere, tallyMarks } from "@/lib/domain/attendance-rate";
 import { toneOf } from "@/lib/modules/tones";
 import type { DrawerSpec, PanelTone } from "@/lib/modules/panels";
+import { timeAt, dayAt } from "@/lib/school-clock";
 
 type Rec = { date: string; status: string; term: string; reason: string | null; code: string | null; by: string; at: string | null };
 type Term = { id: string; name: string; session: string; start: string; end: string; arm: string };
@@ -127,7 +128,7 @@ export function StudentAttendance({ terms, records, today, current, first, guard
       kicker: "Attendance", title: long(date), mode: "view", readOnly: true,
       sub: record ? NAME[record.status] ?? record.status : "No register was taken",
       facts: record ? [
-        ["Status", NAME[record.status] ?? record.status, record.status === "LATE" ? "Counted as present" : ""], ["Marked by", record.by || "—", record.at ? `${long(record.at.slice(0, 10))} · ${record.at.slice(11, 16)}` : "The time was not recorded"],
+        ["Status", NAME[record.status] ?? record.status, record.status === "LATE" ? "Counted as present" : ""], ["Marked by", record.by || "—", record.at ? `${long(dayAt(record.at))} · ${timeAt(record.at)}` : "The time was not recorded"],
         ["Reason", record.reason ?? (record.status === "ABSENT" ? "None recorded yet" : "—"), record.code ?? ""],
       ] : [["Register", "None for this day", "Either it was not a school day, or no register was taken."]],
     });

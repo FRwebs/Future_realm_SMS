@@ -1,4 +1,5 @@
 import { DATE_FORMATS, DEFAULT_PREFERENCES } from "@/lib/preferences";
+import { SCHOOL_ZONE } from "@/lib/school-clock";
 
 /**
  * How a date is written in each of the formats a person may choose (Preferences → Date format). With the default it is exactly what
@@ -6,8 +7,10 @@ import { DATE_FORMATS, DEFAULT_PREFERENCES } from "@/lib/preferences";
  */
 export type DateFormat = (typeof DATE_FORMATS)[number];
 
-export function formatDayAs(format: DateFormat, input: Date | string | number, options: Intl.DateTimeFormatOptions, locale = "en-GB"): string {
+export function formatDayAs(format: DateFormat, input: Date | string | number, rawOptions: Intl.DateTimeFormatOptions, locale = "en-GB"): string {
   const date = input instanceof Date ? input : new Date(input);
+  // A time of day is only meaningful in a zone: unless the caller names one it is the school's, never whatever the server happens to run on.
+  const options: Intl.DateTimeFormatOptions = rawOptions.timeZone || !(rawOptions.hour || rawOptions.minute || rawOptions.timeStyle) ? rawOptions : { ...rawOptions, timeZone: SCHOOL_ZONE };
   const written = new Intl.DateTimeFormat(locale, options);
   if (format === DEFAULT_PREFERENCES.dateFormat || Number.isNaN(date.getTime()) || !options.day || !options.month) return written.format(date);
 
