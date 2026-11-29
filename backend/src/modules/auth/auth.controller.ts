@@ -25,6 +25,7 @@ import {
 import { verifySessionToken } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { CurrentSession } from "../../auth/current-session.decorator";
+import { supportAccess } from "../support-access/support-access.service";
 import { SessionGuard } from "../../auth/session.guard";
 import { AuthService, MfaRequiredError } from "./auth.service";
 import { rememberDevicePreferences, rememberLocale, toLocale } from "../../common/locale";
@@ -174,6 +175,9 @@ export class AuthController {
   async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     const token = request.cookies?.[SESSION_COOKIE_NAME];
     if (token) {
+      // Signing out of a support session ends it, and the school's record of it says when.
+      const ending = await verifySessionToken(token).catch(() => null);
+      if (ending?.impersonation) await supportAccess.endSession(ending.impersonation, ending.userId).catch(() => undefined);
       await prisma.platformSession.updateMany({
         where: { tokenHash: createHash("sha256").update(token).digest("hex"), revokedAt: null },
         data: { revokedAt: new Date() }

@@ -3088,7 +3088,14 @@ export class SuperAdminService {
         elevationId: parsed.elevationId
       }
     }, { maxAgeSeconds });
-    await this.audit(session, "IMPERSONATE", "User", user.id, { email: user.email, role: user.role, schoolId: user.schoolId, reason: parsed.reason, startedAt: startedAt.toISOString(), maxAgeSeconds, elevated: Boolean(parsed.elevationId), ...(parsed.elevationId ? { elevationId: parsed.elevationId } : {}) }, user.schoolId);
+    // What the school reads in its own audit log: when the session began, when it must end, and — if it could change records — who at the school said it could.
+    const approval = parsed.elevationId ? await prisma.approvalRequest.findUnique({ where: { id: parsed.elevationId }, include: { decidedBy: { select: { firstName: true, lastName: true, role: true } } } }) : null;
+    await this.audit(session, "IMPERSONATE", "User", user.id, {
+      email: user.email, role: user.role, schoolId: user.schoolId, reason: parsed.reason, startedAt: startedAt.toISOString(), maxAgeSeconds,
+      endsAt: new Date(startedAt.getTime() + maxAgeSeconds * 1000).toISOString(), elevated: Boolean(parsed.elevationId),
+      ...(parsed.elevationId ? { elevationId: parsed.elevationId } : {}),
+      ...(approval?.decidedBy ? { approvedBy: `${approval.decidedBy.firstName} ${approval.decidedBy.lastName}`, approvedByRole: String(approval.decidedBy.role).replace(/_/g, " ").toLowerCase(), approvedAt: approval.decidedAt?.toISOString() ?? null } : {}),
+    }, user.schoolId);
     await supportAccess.tellSchool(user.schoolId, session.name ?? "A Future Realm agent", `${user.firstName} ${user.lastName}`, Boolean(parsed.elevationId), parsed.reason);
     return this.response({ token, expiresInSeconds: maxAgeSeconds, user: { id: user.id, email: user.email, role: user.role, schoolName: user.school.name } }, "Impersonation token generated");
   }

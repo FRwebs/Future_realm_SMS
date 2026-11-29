@@ -110,6 +110,20 @@ export class SupportAccessService {
     return rows.map((g) => ({ id: g.id, guardian: `${g.firstName} ${g.lastName}`, email: g.user?.email ?? "—", school: g.school.name, since: g.safeguardingRestrictedAt!.toISOString(), note: g.safeguardingNote }));
   }
 
+  /**
+   * A support session ended — by the agent signing out. The record that it began is completed with when it stopped and for how long, so the
+   * school's log shows a whole session, not only its start. A session that is simply left to expire is read as ending at its expiry.
+   */
+  async endSession(impersonation: { impersonatorUserId: string; startedAt: string; expiresAt?: string }, targetUserId: string) {
+    const row = await prisma.auditLog.findFirst({ where: { action: "IMPERSONATE", actorId: impersonation.impersonatorUserId, entityId: targetUserId, metadata: { path: ["startedAt"], equals: impersonation.startedAt } }, orderBy: { createdAt: "desc" } });
+    if (!row) return;
+    const metadata = (row.metadata ?? {}) as Record<string, unknown>;
+    if (metadata.endedAt) return;
+    const started = new Date(impersonation.startedAt).getTime();
+    const ended = Math.min(Date.now(), impersonation.expiresAt ? new Date(impersonation.expiresAt).getTime() : Date.now());
+    await prisma.auditLog.update({ where: { id: row.id }, data: { metadata: { ...metadata, endedAt: new Date(ended).toISOString(), durationSeconds: Math.max(0, Math.round((ended - started) / 1000)) } as Prisma.InputJsonValue } });
+  }
+
   /** The school-side notice that a support session has begun, and whether it can change anything. */
   async tellSchool(schoolId: string, who: string, target: string, elevated: boolean, reason: string) {
     const owners = await prisma.user.findMany({ where: { schoolId, isActive: true, deletedAt: null, role: { in: ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] } }, select: { id: true } });

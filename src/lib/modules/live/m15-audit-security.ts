@@ -14,6 +14,7 @@ import {
   type TableRow,
 } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
+import { stampAt } from "@/lib/school-clock";
 
 /**
  * M15 Audit & Security · Audit log, read from `GET /v1/audit/recent`.
@@ -75,12 +76,7 @@ function whenLabel(iso: string | null): string {
   if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString("en-NG", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return stampAt(date);
 }
 
 /** A value as a person would read it in a "was → now" line: dates as dates, yes/no, nothing as a dash. */
@@ -99,9 +95,46 @@ function shown(value: unknown): string {
   return String(value);
 }
 
+const lengthOf = (seconds: number) => {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return "under a minute";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours} hour${hours === 1 ? "" : "s"}${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+};
+
+/**
+ * A Future Realm "view as" session, in the words a school needs: whose account was opened, by whom and why, from when to when and for how
+ * long, whether it could change anything, and who at the school said it could. A session that is not marked ended is read as ending when its
+ * time ran out — it cannot last longer.
+ */
+function impersonationFacts(entry: AuditEntry, meta: Record<string, unknown>): PanelFact[] {
+  const text = (key: string) => (typeof meta[key] === "string" && meta[key] ? (meta[key] as string) : null);
+  const started = text("startedAt") ?? entry.createdAt;
+  const limit = typeof meta.maxAgeSeconds === "number" ? meta.maxAgeSeconds : 1800;
+  const endsAt = text("endsAt") ?? (started ? new Date(new Date(started).getTime() + limit * 1000).toISOString() : null);
+  const endedAt = text("endedAt");
+  const over = endsAt ? new Date(endsAt).getTime() <= Date.now() : false;
+  const seconds = typeof meta.durationSeconds === "number" ? meta.durationSeconds : null;
+  const approver = text("approvedBy");
+  return [
+    ["Action", "Future Realm opened an account (view as)"],
+    ["Whose account", text("email") ?? entry.entityId ?? "—", text("role") ? readable(String(meta.role)) : undefined] as PanelFact,
+    ["Opened by", entry.actor ?? "Future Realm", [entry.actorRole ? readable(entry.actorRole) : "", entry.actorEmail ?? ""].filter(Boolean).join(" · ") || undefined] as PanelFact,
+    ["Why", text("reason") ?? "No reason recorded"],
+    ["Started", whenLabel(started)],
+    [endedAt ? "Ended" : over ? "Ended (time ran out)" : "Ends by", whenLabel(endedAt ?? endsAt)],
+    ["Lasted", endedAt && seconds !== null ? lengthOf(seconds) : over ? `up to ${lengthOf(limit)}` : `up to ${lengthOf(limit)} — still open`],
+    ["What it could do", meta.elevated ? "Change records, as that person" : "Look only — nothing could be changed"],
+    ["Approved by the school", approver ? `${approver}${text("approvedByRole") ? ` · ${text("approvedByRole")}` : ""}` : meta.elevated ? "Recorded approval" : "Not asked — a look-only session does not need it", approver && text("approvedAt") ? whenLabel(text("approvedAt")) : undefined] as PanelFact,
+    ["From", entry.ipAddress ?? "not recorded"],
+  ];
+}
+
 /** Who, what, when, where, why — and, for a change, each field as it was and as it is now. */
 function entryFacts(entry: AuditEntry): PanelFact[] {
   const meta = entry.metadata && typeof entry.metadata === "object" && !Array.isArray(entry.metadata) ? (entry.metadata as Record<string, unknown>) : {};
+  if (entry.action.toUpperCase() === "IMPERSONATE" && !meta.blocked) return impersonationFacts(entry, meta);
   const was = entry.oldValue && typeof entry.oldValue === "object" ? (entry.oldValue as Record<string, unknown>) : {};
   const now = entry.newValue && typeof entry.newValue === "object" ? (entry.newValue as Record<string, unknown>) : {};
   // A label already written for a person ("Exam · Weight") is kept as written; a field name (`startDate`) is made readable. A record that was deleted has only a "was".
