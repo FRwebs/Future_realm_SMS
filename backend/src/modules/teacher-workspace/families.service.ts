@@ -8,6 +8,7 @@ import { acceptedWords, admitCollector, type CollectorRequest } from "../../comm
 import { CasesService } from "../attendance-management/cases.service";
 import { armName, fullName } from "../fee-management/fees.shared";
 import { deliveryOf, guardianPortal, notifyGuardian } from "../guardian-management/guardians.shared";
+import { submissionTypes } from "../guardian-management/submission-intake";
 import { daysSince } from "../student-records/records.shared";
 import { TeacherWorkspaceService } from "./workspace.service";
 
@@ -96,8 +97,12 @@ export class TeacherFamiliesService {
   async submissions(session: SessionPayload) {
     const { me, ids } = await this.classes(session);
     if (!ids.length) return { arms: [], items: [], kpis: { waiting: 0, decided: 0, median: null, withoutEvidence: 0, collections: 0 }, oldest: 0 };
+    // A form master sees what is hers: what the school routes to the form master (an absence, a change of who collects) and anything handed to her by name.
+    // A fee query, a result query or a payment notice is the office's, so its words and amounts are not shown to her and it does not wait on her.
+    const types = await submissionTypes(session.schoolId);
+    const hers = types.filter((type) => type.reviewer === "Form master").map((type) => type.name);
     const rows = await prisma.guardianSubmission.findMany({
-      where: { schoolId: session.schoolId, student: { currentClassId: { in: ids } } },
+      where: { schoolId: session.schoolId, student: { currentClassId: { in: ids } }, OR: [{ type: { in: hers } }, { ownerUserId: session.userId }] },
       include: { guardian: { select: { firstName: true, lastName: true, relationship: true } }, student: { select: { id: true, firstName: true, lastName: true, currentClass: { select: { name: true, arm: true } } } } },
       orderBy: { createdAt: "desc" }, take: 60
     });
@@ -148,6 +153,8 @@ export class TeacherFamiliesService {
     const row = await prisma.guardianSubmission.findFirst({ where: { id, schoolId: session.schoolId }, include: { student: { select: { id: true, currentClassId: true } } } });
     if (!row) throw new NotFoundException("That submission does not exist.");
     if (!row.student?.currentClassId || !ids.includes(row.student.currentClassId)) throw new ForbiddenException("That child is not in a class you are form master of, so the submission is not yours to decide.");
+    const routed = (await submissionTypes(session.schoolId)).find((type) => type.name === row.type)?.reviewer === "Form master";
+    if (!routed && row.ownerUserId !== session.userId) throw new ForbiddenException("That submission is with the school office, so it is not yours to decide.");
     if (row.type === "Absence explanation") {
       // Where the family named the days, those are the days offered — a teacher who accepts without ticking anything means what was asked.
       const given = Array.isArray(body.dates) ? body.dates : body.dates ? [body.dates] : [];
