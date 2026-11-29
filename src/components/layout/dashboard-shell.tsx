@@ -119,6 +119,9 @@ export function DashboardShell({
 
   if (!canOpenRoute) return null;
 
+  // The platform's messages to a school are written for whoever runs it. A parent or a student gets only what reaches them (downtime) — on a laptop and on a phone alike.
+  const noticesForStaff = session.role !== "STUDENT" && session.role !== "PARENT";
+
   return (
     <PortalProvider value={portalType}>
     <PermissionProvider permissions={permissions}>
@@ -223,7 +226,7 @@ export function DashboardShell({
           {portalType === "school" && platformSync ? (
             // On a teacher's phone the notices scroll away with the page they sit on, instead of staying pinned under the bar; the laptop keeps them where they were.
             <div className={(teacherRail || parentChrome || studentChrome || adminPhone) && phoneTabs?.items.length ? "max-md:hidden" : undefined}>
-              <PlatformNotices sync={platformSync} operational={session.role !== "STUDENT" && session.role !== "PARENT"} />
+              <PlatformNotices sync={platformSync} operational={noticesForStaff} />
             </div>
           ) : null}
           <OutboxSync />
@@ -252,7 +255,7 @@ export function DashboardShell({
                 its own page-shell-enter entrance below. */}
             <div className="page-shell-enter mx-auto w-full max-w-[1480px]">
               {portalType === "school" && platformSync && (teacherRail || parentChrome || studentChrome || adminPhone) && phoneTabs?.items.length ? (
-                <div className="md:hidden"><PlatformNotices sync={platformSync} operational inline /></div>
+                <div className="md:hidden"><PlatformNotices sync={platformSync} operational={noticesForStaff} inline /></div>
               ) : null}
               {parentChrome && phoneTabs?.items.length ? <PhoneParentChips chrome={parentChrome} /> : null}
               <NavigationNoticeListener />
