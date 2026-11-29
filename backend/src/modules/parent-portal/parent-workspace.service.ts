@@ -11,7 +11,7 @@ import { QUIET_HOURS, preferencesSchema, type Preferences } from "../../../../sr
 import { ANSWERS, FORMS, answerCode, reaches, type Answer, type FormData } from "../guardian-management/forms.shared";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { collectorsFor } from "../../common/collectors";
-import { safeguardingLeads } from "../../common/safeguarding-leads";
+import { safeguardingHolders } from "../../common/safeguarding-leads";
 import { FAMILY_LEVEL, answerKey, loadConsentTypes } from "../student-records/consent.shared";
 import { openSubmission, submissionTypes } from "../guardian-management/submission-intake";
 import { deviceName, hide, icsFor } from "../student-portal/student-workspace.service";
@@ -1140,8 +1140,10 @@ export class ParentWorkspaceService {
     const target = new Map(types.map((type) => [type.name, type.target]));
     const today = todayLead;
     // A concern about a child's safety is not a request: it goes to the safeguarding lead alone, so it is listed here only as a line saying it was received.
-    const concernRows = await prisma.safeguardingConcern.findMany({ where: { raisedById: session.userId, schoolId: { in: schoolIds } }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, studentId: true, urgent: true, status: true, createdAt: true } });
+    const concernRows = await prisma.safeguardingConcern.findMany({ where: { raisedById: session.userId, schoolId: { in: schoolIds } }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, studentId: true, schoolId: true, urgent: true, status: true, createdAt: true } });
     const concernKids = new Map(children.map((student) => [student.id, student.firstName]));
+    // Who actually holds a concern at each school, so a family is never told about a role their school does not have.
+    const holderAt = new Map(await Promise.all([...new Set(children.map((student) => student.schoolId))].map(async (id) => [id, (await safeguardingHolders(id)).who] as const)));
     const items = rows.map((row) => {
       const open = row.state !== "RESOLVED" && row.state !== "DECLINED";
       const withdrawn = row.state === "DECLINED" && /^withdrawn by/i.test(row.outcome ?? "");
@@ -1165,13 +1167,13 @@ export class ParentWorkspaceService {
     return {
       today, items, typical,
       /** The concerns this parent has raised about a child's safety — received or closed, and nothing of what the school did, which is not theirs to see. */
-      concerns: concernRows.map((row) => ({ id: row.id, child: concernKids.get(row.studentId) ?? null, urgent: row.urgent, closed: row.status === "CLOSED", opened: isoDay(row.createdAt) })),
+      concerns: concernRows.map((row) => ({ id: row.id, holder: holderAt.get(row.schoolId) ?? null, child: concernKids.get(row.studentId) ?? null, urgent: row.urgent, closed: row.status === "CLOSED", opened: isoDay(row.createdAt) })),
       /** The school's own number, so a worried parent can ring at once. Where the family is at several schools it is each child's own school's. */
       schoolPhone: siteAt(guardian.schoolId)?.mainPhone ?? null,
       /** Which schools a request about no child in particular can be sent to: named only when the family is at more than one. */
       schools: many ? schoolIds.map((id) => ({ id, name: siteAt(id)?.shortName?.trim() || siteAt(id)?.name || "" })) : [],
       types: types.map((type) => ({ name: type.name, days: type.target, reviewer: type.reviewer, accepted: type.accepted })),
-      children: children.map((student) => ({ id: student.id, first: student.firstName, name: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "), school: many ? siteAt(student.schoolId)?.shortName?.trim() || siteAt(student.schoolId)?.name || "" : "" })),
+      children: children.map((student) => ({ id: student.id, holder: holderAt.get(student.schoolId) ?? null, first: student.firstName, name: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "), school: many ? siteAt(student.schoolId)?.shortName?.trim() || siteAt(student.schoolId)?.name || "" : "" })),
     };
   }
 
@@ -1191,10 +1193,16 @@ export class ParentWorkspaceService {
     const { children, siteAt, guardian } = await this.context(session);
     const child = children.find((student) => student.id === input.child);
     if (!child) throw new NotFoundException("That child is not one of yours.");
+    const holders = await safeguardingHolders(child.schoolId);
+    const leads = holders.ids.filter((id) => id !== session.userId);
+    // A concern that would reach nobody is not sent as if it had: the family is told so, and given the school's phone.
+    if (!leads.length) {
+      const phone = siteAt(child.schoolId)?.mainPhone?.trim();
+      throw new BadRequestException(`There is nobody at the school on record to receive this yet, so it has not been sent. Please call the school${phone ? ` on ${phone}` : ""} so someone hears it today.`);
+    }
     const created = await prisma.safeguardingConcern.create({
       data: { schoolId: child.schoolId, studentId: child.id, raisedById: session.userId, summary: input.detail, urgent: input.urgent },
     });
-    const leads = (await safeguardingLeads(child.schoolId)).filter((id) => id !== session.userId);
     // The people told are told who and how urgent, never what was written: they read that where only they can.
     for (const userId of leads) {
       await prisma.notificationLog.create({
@@ -1213,7 +1221,7 @@ export class ParentWorkspaceService {
       id: created.id,
       told: leads.length,
       fields: [
-        ["Who has it", "The safeguarding lead and the Principal"],
+        ["Who has it", holders.who.charAt(0).toUpperCase() + holders.who.slice(1)],
         ["Who does not", "Not the form master, and not the school office"],
         ["The school's phone", phone ?? "Not on file — ask at the school gate"],
       ],

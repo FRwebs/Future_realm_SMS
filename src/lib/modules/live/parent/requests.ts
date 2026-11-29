@@ -14,9 +14,9 @@ type Item = {
 type Requests = {
   today: string; items: Item[]; typical: number | null;
   types: Array<{ name: string; days: number; reviewer: string; accepted: boolean }>;
-  children: Array<{ id: string; first: string; name: string }>;
+  children: Array<{ id: string; first: string; name: string; holder?: string | null }>;
   /** The concerns this parent raised about a child's safety: received or closed, and never what the school did about them. */
-  concerns?: Array<{ id: string; child: string | null; urgent: boolean; closed: boolean; opened: string }>;
+  concerns?: Array<{ id: string; child: string | null; urgent: boolean; closed: boolean; opened: string; holder?: string | null }>;
   /** The school's own number, so a worried parent can ring at once. */
   schoolPhone?: string | null;
   /** Named only when the family is at more than one school. */
@@ -24,6 +24,14 @@ type Requests = {
 };
 
 const TABS = ["Open", "Closed", "All"];
+
+/** Who holds a concern at the child's school — named from the school's own staff, so a family is never told about a role the school does not have. */
+const GENERIC_HOLDER = "the people at the school who hold safeguarding concerns";
+const holderOf = (kids: Array<{ holder?: string | null }>) => {
+  const named = [...new Set(kids.map((entry) => entry.holder).filter((value): value is string => Boolean(value)))];
+  return named.length === 1 ? named[0]! : GENERIC_HOLDER;
+};
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const toneOf = (item: Item): PanelTone => (item.state === "Resolved" ? "positive" : item.state === "Declined" || item.state === "Withdrawn" ? "neutral" : item.late ? "negative" : "progress");
 const age = (from: string, to: string) => {
   const days = Math.max(0, Math.round((new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / 86_400_000));
@@ -69,11 +77,11 @@ export async function requestsPage(child: string, query: Record<string, string |
       ]),
       ...(data.concerns?.length
         ? [row("1fr", [{
-            type: "list" as const, title: "Concerns you raised", sub: "Held privately by the safeguarding lead and the Principal. Nobody else can read them.",
+            type: "list" as const, title: "Concerns you raised", sub: `Held privately by ${holderOf(data.children)}. Nobody else can read them.`,
             items: data.concerns.map((concern): ListItem => ({
               label: `A concern about ${concern.child ?? "your child"}`,
               sub: `Sent ${dShort(concern.opened)}${concern.urgent ? " · marked urgent" : ""}`,
-              pill: concern.closed ? "Closed" : "With the safeguarding lead", tone: concern.closed ? "neutral" : "progress",
+              pill: concern.closed ? "Closed" : `With ${concern.holder ?? GENERIC_HOLDER}`, tone: concern.closed ? "neutral" : "progress",
             })),
           }])]
         : []),
@@ -127,7 +135,7 @@ function startItems(data: Requests, chosen?: string): ListItem[] {
   // First, and always on offer: a worried parent should not have to read past seven other types to find it.
   const items: ListItem[] = [{
     label: "A concern about my child’s safety or wellbeing",
-    sub: `Goes privately to the safeguarding lead and the Principal — not to the form master.${data.schoolPhone ? ` In danger now? Call the school on ${data.schoolPhone}.` : ""}`,
+    sub: `Goes privately to ${holderOf(data.children)} — not to the form master.${data.schoolPhone ? ` In danger now? Call the school on ${data.schoolPhone}.` : ""}`,
     viewLabel: "Start", drawer: concernDrawer(data, chosen),
   }];
   items.push(...KINDS.map((kind): ListItem => {
@@ -154,14 +162,14 @@ function concernDrawer(data: Requests, chosen?: string): DrawerSpec {
   const phone = data.schoolPhone;
   return {
     kicker: "Requests", title: "A concern about my child’s safety or wellbeing", mode: "form",
-    sub: `Only the safeguarding lead and the Principal can read this — not the form master, not the school office.${phone ? ` If a child is in danger now, call the school on ${phone}.` : ""}`,
+    sub: `Only ${holderOf(kids)} can read this — not the form master, not the school office.${phone ? ` If a child is in danger now, call the school on ${phone}.` : ""}`,
     fields: [
       { kind: "select", label: "Who is it about?", required: true, value: kids.find((entry) => entry.id === chosen)?.name ?? kids[0]?.name ?? "", options: kids.map((entry) => entry.name) },
       { kind: "area", label: "What is worrying you?", required: true, value: "", placeholder: "Your own words — what you have seen or been told, and when. You do not need to be sure." },
       { kind: "choice", label: "Is anyone in danger right now?", value: "No", options: ["No", "Yes"], hint: phone ? `If yes, call the school on ${phone} as well — do not wait for a reply.` : "If yes, call the school as well — do not wait for a reply." },
     ],
-    confirmTitle: "Send this to the safeguarding lead?", commitLabel: "Send it privately", commitDone: "Sent privately",
-    commitDoneBody: "The safeguarding lead and the Principal have been told. Nobody else can read it.",
+    confirmTitle: `Send this to ${holderOf(kids)}?`, commitLabel: "Send it privately", commitDone: "Sent privately",
+    commitDoneBody: `${sentence(holderOf(kids))} ${/\band\b/.test(holderOf(kids)) || holderOf(kids) === GENERIC_HOLDER ? "have" : "has"} been told. Nobody else can read it.`,
     submit: {
       endpoint: `${PW}/concerns`, method: "POST",
       map: { "Who is it about?": "child", "What is worrying you?": "detail", "Is anyone in danger right now?": "urgent" },
