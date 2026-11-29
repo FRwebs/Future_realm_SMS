@@ -43,7 +43,7 @@ export function structuresTab(data: Structures, terms: string[]): TabContent {
       text(String(row.items)),
       row.students ? text(String(row.students)) : text("—"),
       text(naira(row.termly), { mono: true, strong: true }),
-      row.students ? text(naira(row.expected), { mono: true }) : text("Nothing billed", { tone: "attention" }),
+      row.students ? text(row.state === "Draft" ? `${naira(row.expected)} once published` : naira(row.expected), { mono: true }) : text("Nothing billed", { tone: "attention" }),
       pill(row.state, STATE_TONE[row.state]),
       { kind: "action", label: "Open", href: structureHref(row.id) },
     ],

@@ -102,6 +102,23 @@ export class StructuresService {
     return new Map(rows.map((row) => [row.feeStructureId as string, row._count.studentId]));
   }
 
+  /**
+   * Who a structure would bill: the active students in the classes it is mapped to. A structure that has not been published has billed
+   * nobody yet, but it still has a number of students it will bill — shown before publishing, so the expected total is checked against the roll.
+   */
+  private async eligibleCount(schoolId: string, structure: StructureRow): Promise<number> {
+    if (structure.kind === "Concession") return 0;
+    const levelIds = structure.levels.map((level) => level.classLevelId);
+    if (!structure.allClasses && !levelIds.length && !structure.classId) return 0;
+    return prisma.student.count({
+      where: {
+        schoolId, status: "ACTIVE",
+        ...(structure.allClasses ? {} : structure.classId ? { currentClassId: structure.classId } : { currentClass: { classLevelId: { in: levelIds } } }),
+        ...(structure.kind === "Boarding supplement" ? { hostelAllocation: { some: { endDate: null } } } : {})
+      }
+    });
+  }
+
   private mapStructure(structure: StructureRow, students: number) {
     const termly = this.termly(structure);
     return {
@@ -133,7 +150,8 @@ export class StructuresService {
       this.siblingFamilies(schoolId),
       prisma.invoice.aggregate({ where: { schoolId, status: { not: "VOID" } }, _sum: { discount: true } })
     ]);
-    const rows = structures.map((structure) => this.mapStructure(structure, stateOf(structure) === "Draft" ? 0 : billed.get(structure.id) ?? 0));
+    const counts = await Promise.all(structures.map(async (structure) => (stateOf(structure) === "Draft" ? this.eligibleCount(schoolId, structure) : billed.get(structure.id) ?? 0)));
+    const rows = structures.map((structure, at) => this.mapStructure(structure, counts[at] ?? 0));
     const live = rows.filter((row) => row.state === "Published");
     const expected = live.reduce((sum, row) => sum + row.expected, 0);
     const mappedLevels = new Set(
@@ -180,7 +198,8 @@ export class StructuresService {
     const schoolId = session.schoolId;
     const structure = await this.structureOrThrow(schoolId, id);
     const billed = await this.billedStudents(schoolId);
-    const students = stateOf(structure) === "Draft" ? 0 : billed.get(structure.id) ?? 0;
+    const draft = stateOf(structure) === "Draft";
+    const students = draft ? await this.eligibleCount(schoolId, structure) : billed.get(structure.id) ?? 0;
     const invoices = await prisma.invoice.findMany({
       where: { schoolId, feeStructureId: id, status: { not: "VOID" } },
       include: { items: true, payments: { where: { status: "SUCCESS", isReversed: false }, select: { amount: true } }, student: { select: { currentClass: { select: { classLevelId: true, classLevel: { select: { name: true } } } } } } }
@@ -205,13 +224,15 @@ export class StructuresService {
       : structure.classRoom?.classLevel
         ? [{ classLevelId: structure.classRoom.classLevel.id, classLevel: structure.classRoom.classLevel }]
         : [];
-    const perLevel = mappedLevels.map((level) => {
+    const perLevel = await Promise.all(mappedLevels.map(async (level) => {
+      // Before publishing nobody is billed, so the count is the children now in that class who would be.
+      if (draft) return { id: level.classLevelId, name: level.classLevel.name, students: await prisma.student.count({ where: { schoolId, status: "ACTIVE", currentClass: { classLevelId: level.classLevelId }, ...(structure.kind === "Boarding supplement" ? { hostelAllocation: { some: { endDate: null } } } : {}) } }), billed: 0, pct: null as number | null };
       // With one class mapped, every invoice on the structure belongs to it — even where a student has since moved.
       const rows = mappedLevels.length === 1 ? invoices : invoices.filter((invoice) => invoice.student.currentClass?.classLevelId === level.classLevelId);
       const billedTotal = rows.reduce((sum, invoice) => sum + num(invoice.total), 0);
       const paid = rows.reduce((sum, invoice) => sum + invoice.payments.reduce((inner, payment) => inner + num(payment.amount), 0), 0);
       return { id: level.classLevelId, name: level.classLevel.name, students: rows.length, billed: billedTotal, pct: billedTotal ? Math.round((paid / billedTotal) * 100) : null };
-    });
+    }));
     const rules = await this.rules(schoolId).list<z.infer<typeof ruleSchema>>();
     const levels = await prisma.classLevel.findMany({ where: { schoolId, isActive: true }, orderBy: { order: "asc" }, select: { id: true, name: true } });
     const term = structure.termId ? await prisma.term.findUnique({ where: { id: structure.termId }, include: { academicSession: true } }) : null;
