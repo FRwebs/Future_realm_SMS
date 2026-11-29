@@ -1,4 +1,4 @@
-import { admitCollector, type CollectorRequest } from "../../common/collectors";
+import { acceptedWords, admitCollector, type CollectorRequest } from "../../common/collectors";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { refuseTeaching } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
@@ -128,16 +128,19 @@ export class SubmissionsService {
     if (row.state === "RESOLVED" || row.state === "DECLINED") throw new BadRequestException("That submission is already closed.");
     const state = input.decision.startsWith("Declin") ? "DECLINED" : input.decision.startsWith("In progress") ? "IN_PROGRESS" : "RESOLVED";
     // Resolving a request to add someone who may collect is what adds them: closing it without that would tell the family yes and leave the gate unchanged.
+    let outcome = input.outcome;
     if (state === "RESOLVED" && row.type === "Collection change") {
       const who = (row.payload ?? {}) as CollectorRequest;
       if (!row.studentId || !who.name || !who.phone) throw new BadRequestException("This request does not say who will collect, so there is nobody to add. Decline it, or ask the family to send it again with a name and a number.");
-      await admitCollector({ schoolId, studentId: row.studentId, guardianId: row.guardianId, request: who, addedById: session.userId });
+      const admitted = await admitCollector({ schoolId, studentId: row.studentId, guardianId: row.guardianId, request: who, addedById: session.userId });
+      // The family is told whether the person may collect yet: a named adult with no photograph on file is on the list but not authorised.
+      outcome = `${input.outcome} · ${acceptedWords(who, admitted.added && admitted.photographOnFile)}`;
     }
     // Whoever closes it is who had it, so the family reads a name and never "not yet with anyone" beside a closed request.
     const closer = row.ownerUserId ? null : await prisma.user.findUnique({ where: { id: session.userId }, select: { firstName: true, lastName: true, role: true } });
-    await prisma.guardianSubmission.update({ where: { id }, data: { state, outcome: input.outcome, resolvedAt: state === "IN_PROGRESS" ? null : new Date(), ownerUserId: row.ownerUserId ?? session.userId, ...(closer ? { ownerName: fullName(closer), ownerRole: String(closer.role).toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ") } : {}) } });
-    if (input.tell && state !== "IN_PROGRESS") await notifyGuardian(schoolId, row.guardianId, `About your ${row.type.toLowerCase()}`, `The school has ${state === "DECLINED" ? "declined" : "resolved"} your ${row.type.toLowerCase()}: ${input.outcome}`, ["In-app", "SMS"]);
-    await this.audit(session, AuditAction.UPDATE, id, { summary: `Submission ${state.toLowerCase()} · ${row.type}`, outcome: input.outcome });
+    await prisma.guardianSubmission.update({ where: { id }, data: { state, outcome, resolvedAt: state === "IN_PROGRESS" ? null : new Date(), ownerUserId: row.ownerUserId ?? session.userId, ...(closer ? { ownerName: fullName(closer), ownerRole: String(closer.role).toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ") } : {}) } });
+    if (input.tell && state !== "IN_PROGRESS") await notifyGuardian(schoolId, row.guardianId, `About your ${row.type.toLowerCase()}`, `The school has ${state === "DECLINED" ? "declined" : "resolved"} your ${row.type.toLowerCase()}: ${outcome}`, ["In-app", "SMS"]);
+    await this.audit(session, AuditAction.UPDATE, id, { summary: `Submission ${state.toLowerCase()} · ${row.type}`, outcome });
     return { id, state };
   }
 

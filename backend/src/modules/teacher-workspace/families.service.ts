@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { admitCollector, type CollectorRequest } from "../../common/collectors";
+import { acceptedWords, admitCollector, type CollectorRequest } from "../../common/collectors";
 import { CasesService } from "../attendance-management/cases.service";
 import { armName, fullName } from "../fee-management/fees.shared";
 import { deliveryOf, guardianPortal, notifyGuardian } from "../guardian-management/guardians.shared";
@@ -167,11 +167,12 @@ export class TeacherFamiliesService {
     const accepted = /accept/i.test(input.decision);
     if (!accepted && (input.note ?? "").length < 4) throw new BadRequestException("Say why it is declined — the family is told.");
     const who = (row.payload ?? {}) as CollectorRequest;
+    let admitted: Awaited<ReturnType<typeof admitCollector>> | null = null;
     if (accepted) {
       if (!who.name || !who.phone || !row.studentId) throw new BadRequestException("This request does not say who will collect, so there is nobody to add. Ask the family to send it again with a name and a number.");
-      await admitCollector({ schoolId: session.schoolId, studentId: row.studentId, guardianId: row.guardianId, request: who, addedById: session.userId });
+      admitted = await admitCollector({ schoolId: session.schoolId, studentId: row.studentId, guardianId: row.guardianId, request: who, addedById: session.userId });
     }
-    const outcome = accepted ? `Accepted · ${who.name} may collect${who.permanent ? " from now on" : who.date ? ` on ${who.date} only` : " until tomorrow"}${input.note ? ` · ${input.note}` : ""}` : `Declined · ${input.note}`;
+    const outcome = accepted ? `Accepted · ${acceptedWords(who, Boolean(admitted?.added && admitted.photographOnFile))}${input.note ? ` · ${input.note}` : ""}` : `Declined · ${input.note}`;
     await prisma.guardianSubmission.update({ where: { id: row.id }, data: { state: accepted ? "RESOLVED" : "DECLINED", outcome, resolvedAt: new Date(), ownerUserId: row.ownerUserId ?? session.userId } });
     if (input.tell) await notifyGuardian(session.schoolId, row.guardianId, "About who collects your child", `The school has ${accepted ? "accepted" : "declined"} your request. ${outcome}`, ["In-app", "SMS"]);
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "GuardianSubmission", entityId: row.id, metadata: { summary: `Collection change ${accepted ? "accepted" : "declined"}` } } });

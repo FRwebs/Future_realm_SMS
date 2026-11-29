@@ -178,6 +178,12 @@ export class ParentWorkspaceController {
     return { ok: true, data: await this.workspace.requestChange(session, body) };
   }
 
+  /** Takes a named person off a child's collection list, at once. */
+  @Post("profile/collectors/:id/remove")
+  async removeCollector(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: unknown) {
+    return { ok: true, data: await this.workspace.removeCollector(session, id, body) };
+  }
+
   /** A document the family adds to a child's record; it shows as being checked until the school has seen it. */
   @Post("profile/documents")
   async addDocument(@CurrentSession() session: SessionPayload, @Body() body: unknown) {

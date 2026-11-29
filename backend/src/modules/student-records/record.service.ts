@@ -11,6 +11,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { PAYMENT_MODE } from "../fee-management/fees.shared";
 import { attendanceRate, countedDays, daysHere, emptyAttendanceTally, tallyCounts, type AttendanceTally } from "../../../../src/lib/domain/attendance-rate";
 import { loadPolicy } from "../attendance-management/attendance.shared";
+import { NEEDS_PHOTO } from "../../common/collectors";
 import { childFigures } from "../score-results/child-results";
 import { loadConsentTypes } from "./consent.shared";
 import { SupportPlansService } from "./support-plans.service";
@@ -138,7 +139,8 @@ export class RecordService {
           guardians: { include: { guardian: { include: { user: { select: { lastLoginAt: true } } } } } },
           medicalRecord: true,
           documents: { orderBy: { createdAt: "desc" } },
-          collectors: { orderBy: { createdAt: "desc" } },
+          // Only people who may still collect: a one-day person drops off after the day, and one a parent removed has ended.
+          collectors: { where: { OR: [{ until: null }, { until: { gte: new Date() } }] }, orderBy: { createdAt: "desc" } },
           hostelAllocation: { where: { OR: [{ endDate: null }, { endDate: { gt: new Date() } }] }, include: { room: { include: { building: { select: { name: true } } } } }, take: 1 },
           changeRequests: { orderBy: { createdAt: "desc" }, take: 20 }
         }
@@ -412,8 +414,8 @@ export class RecordService {
           return { code: type.code, name: type.name, required: type.required, status: record?.status ?? "NOT_GIVEN", means: record?.means ?? null, on: isoDate(record?.recordedAt) };
         }),
         collectors: [
-          ...student.guardians.filter((link) => link.canCollect).map((link) => ({ id: `g-${link.guardianId}`, name: fullName(link.guardian), relation: String(link.relation ?? link.guardian.relationship).toLowerCase(), note: link.isPrimary ? "Primary contact · photograph on file" : "Photograph on file", own: false })),
-          ...student.collectors.map((collector) => ({ id: collector.id, name: collector.name, relation: collector.relation.toLowerCase(), note: collector.photoFile ? `Photograph on file${collector.until ? ` · until ${formatDay(collector.until, { day: "numeric", month: "short", year: "numeric" })}` : ""}` : "No photograph — cannot collect", own: true }))
+          ...student.guardians.filter((link) => link.canCollect).map((link) => ({ id: `g-${link.guardianId}`, name: fullName(link.guardian), relation: String(link.relation ?? link.guardian.relationship).toLowerCase(), note: link.isPrimary ? "Primary contact · guardian on record" : "Guardian on record", own: false, authorised: true })),
+          ...student.collectors.map((collector) => ({ id: collector.id, name: collector.name, relation: collector.relation.toLowerCase(), note: collector.photoFile ? `Photograph on file${collector.until ? ` · until ${formatDay(collector.until, { day: "numeric", month: "short", year: "numeric" })}` : ""}` : NEEDS_PHOTO, authorised: Boolean(collector.photoFile), own: true }))
         ],
         sent,
         siblings,

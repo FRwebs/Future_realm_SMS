@@ -1138,6 +1138,7 @@ export const API_ROUTES = [
   "POST /api/v1/parent-portal/ws/fees/report",
   "POST /api/v1/parent-portal/ws/forms/{id}/answer",
   "POST /api/v1/parent-portal/ws/meetings/{id}/respond",
+  "POST /api/v1/parent-portal/ws/profile/collectors/{id}/remove",
   "POST /api/v1/parent-portal/ws/profile/documents",
   "POST /api/v1/parent-portal/ws/profile/requests",
   "POST /api/v1/parent-portal/ws/requests/{id}/withdraw",

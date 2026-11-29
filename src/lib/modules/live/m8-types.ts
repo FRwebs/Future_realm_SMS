@@ -125,7 +125,7 @@ export type Dossier = {
     guardians: Array<{ id: string; name: string; initials: string; relation: string; phone: string; email: string | null; occupation: string | null; primary: boolean; portal: Portal; delivery: string; visibility: string[]; canCollect: boolean }>;
     primaryId: string | null;
     consent: Array<{ code: string; name: string; required: boolean; status: string; means: string | null; on: string | null }>;
-    collectors: Array<{ id: string; name: string; relation: string; note: string; own: boolean }>;
+    collectors: Array<{ id: string; name: string; relation: string; note: string; own: boolean; authorised: boolean }>;
     sent: Array<{ label: string; sub: string; pill: string }>;
     siblings: number;
     guardianIds: string[];

@@ -11,7 +11,7 @@ type Kid = {
   dob: string; gender: string; arm: string; level: string; tutor: string | null; house: string | null;
   boarding: { boarder: boolean; where: string }; enrolled: string; status: string;
   health: { bloodGroup: string | null; genotype: string | null; allergies: string | null; conditions: string | null; notes: string | null } | null;
-  collectors: Array<{ id: string; name: string; relation: string; phone: string | null; hasPhoto: boolean; until: string | null; kind: "guardian" | "named" }>;
+  collectors: Array<{ id: string; name: string; relation: string; phone: string | null; hasPhoto: boolean; until: string | null; kind: "guardian" | "named"; authorised: boolean }>;
   guardians: Array<{ id: string; name: string; relation: string; primary: boolean; me: boolean; phone: string | null; email: string | null }>;
   documents: Array<{ id: string; label: string; fileName: string; source: string; on: string; checked: boolean; note: string | null; hasFile: boolean; size: number }>;
   pending: Pending[];
@@ -73,6 +73,17 @@ function personDrawer(kid: Kid): DrawerSpec {
       body: { child: kid.id, what: "Add a collection person" },
       nest: { "Their full name": ["person", "name"], ["Who are they to " + kid.first + "?"]: ["person", "relation"], "Their phone number": ["person", "phone"], "Their photograph": ["person", "photo"] },
     },
+  };
+}
+
+/** Taking a named person off the list takes effect at once — the gate stops releasing the child to them from this moment. */
+function removePersonDrawer(kid: Kid, person: Kid["collectors"][number]): DrawerSpec {
+  return {
+    mode: "commit", tone: "attention", kicker: "Collection", title: `Take ${person.name} off ${kid.first}’s collection list?`,
+    sub: `From now on the gate will not release ${kid.first} to ${person.name}. You can add them again later, and the school checks them again.`,
+    confirmTitle: "Remove them now?", commitLabel: "Remove them", commitDone: "Removed",
+    commitDoneBody: `${person.name} can no longer collect ${kid.first}. The school has a record of who removed them and when.`,
+    submit: { endpoint: `/api/v1/parent-portal/ws/profile/collectors/${person.id}/remove`, method: "POST", body: { child: kid.id } },
   };
 }
 
@@ -196,7 +207,9 @@ function childProfile(kid: Kid, school: Profile["school"], query: Record<string,
           sub: person.kind === "guardian"
             ? `${person.relation}${person.phone ? ` · ${person.phone}` : ""} · on ${kid.first}’s record`
             : `${person.relation} · ${person.phone}${person.hasPhoto ? " · photograph on file" : " · no photograph yet"}`,
-          pill: person.until ? `Until ${dLong(person.until)}` : "Authorised", tone: "positive",
+          pill: !person.authorised ? "Needs a photograph" : person.until ? `Until ${dLong(person.until)}` : "Authorised", tone: person.authorised ? "positive" : "attention",
+          // A person the family named can be taken off at once; a guardian is the school's record, changed through the school.
+          ...(person.kind === "named" ? { viewLabel: "Remove", drawer: removePersonDrawer(kid, person) } : {}),
         })),
         empty: `Nobody is on ${kid.first}’s collection list yet. Add the people who may collect them.`,
       }])],

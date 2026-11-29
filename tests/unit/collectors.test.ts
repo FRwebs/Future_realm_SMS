@@ -1,4 +1,4 @@
-import { collectorUntil } from "../../backend/src/common/collectors";
+import { acceptedWords, collectorUntil } from "../../backend/src/common/collectors";
 
 const now = new Date("2026-11-26T10:00:00Z");
 
@@ -14,5 +14,18 @@ describe("how long an accepted collector may collect", () => {
 
   it("ends tomorrow when no day was named", () => {
     expect(collectorUntil({}, now)?.toISOString()).toBe("2026-11-27T10:00:00.000Z");
+  });
+});
+
+describe("what a family is told when a person is accepted", () => {
+  it("says they may collect when a photograph is on file", () => {
+    expect(acceptedWords({ name: "Musa Danladi", permanent: true }, true)).toBe("Musa Danladi may collect from now on.");
+    expect(acceptedWords({ name: "Musa Danladi", date: "2026-12-01" }, true)).toBe("Musa Danladi may collect on 2026-12-01 only.");
+  });
+
+  it("never says they may collect when there is no photograph — the school's own rule", () => {
+    const words = acceptedWords({ name: "Musa Danladi", permanent: true }, false);
+    expect(words).toMatch(/only once a photograph is on file/);
+    expect(words).not.toMatch(/may collect from now on/);
   });
 });

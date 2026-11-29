@@ -1695,7 +1695,7 @@ export class ParentWorkspaceService {
           collectors: (collectors.get(student.id) ?? []).map((item) => ({
             id: item.id, name: item.name, relation: item.relation,
             phone: item.kind === "guardian" && !(item.guardianId && guardianIds.includes(item.guardianId)) ? null : item.phone,
-            hasPhoto: item.hasPhoto, until: item.until, kind: item.kind,
+            hasPhoto: item.hasPhoto, until: item.until, kind: item.kind, authorised: item.authorised,
           })),
           guardians: links
             .filter((link) => link.studentId === student.id && !link.guardian.safeguardingRestrictedAt)
@@ -1763,6 +1763,20 @@ export class ParentWorkspaceService {
    * no file store, and the record says so by showing the entry as "Being checked"
    * until the registrar has seen the paper. Nothing here pretends the file arrived.
    */
+  /**
+   * A parent takes a named person off their child's collection list. It takes effect at once — the list ends the person's time now — and
+   * is written to the audit log with who did it. A guardian is the school's record, not a named person, and is not removed here.
+   */
+  async removeCollector(session: SessionPayload, id: string, body: unknown) {
+    const input = z.object({ child: z.string().min(1) }).parse(body);
+    const student = await this.child(session, input.child);
+    const person = await prisma.authorisedCollector.findFirst({ where: { id, studentId: student.id, OR: [{ until: null }, { until: { gte: new Date() } }] } });
+    if (!person) throw new NotFoundException("That person is not on the collection list.");
+    await prisma.authorisedCollector.update({ where: { id: person.id }, data: { until: new Date(Date.now() - 1000) } });
+    await prisma.auditLog.create({ data: { schoolId: student.schoolId, actorId: session.userId, action: "UPDATE", entityType: "AuthorisedCollector", entityId: person.id, metadata: { summary: `A parent removed ${person.name} from ${student.firstName}'s collection list` } } });
+    return { id: person.id, removed: true };
+  }
+
   async addDocument(session: SessionPayload, body: unknown) {
     const input = documentSchema.parse(body);
     const student = await this.child(session, input.child);

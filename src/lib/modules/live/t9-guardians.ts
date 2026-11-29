@@ -145,7 +145,7 @@ function decideDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
   return {
     mode: "form", kicker: "Guardian submission", title: `${item.child} · ${item.type.toLowerCase()}`, sub: "Your decision is logged under your name, and the guardian reads your note.",
     commitLabel: "Record the decision", commitDone: "Decision recorded", commitDoneBody: `${item.guardian} has been told.`,
-    reviewNote: collection ? "Accepting adds the named adult as a collector for the day the family gave, and no longer. Declining needs a reason, and the guardian reads it." : "Accepting turns the days you choose from absent to excused. Declining needs a reason, and the guardian reads it.",
+    reviewNote: collection ? "Accepting puts the named adult on the list for the time the family asked for — a day, or for good — and they may collect once a photograph is on file. Declining needs a reason, and the guardian reads it." : "Accepting turns the days you choose from absent to excused. Declining needs a reason, and the guardian reads it.",
     facts: [
       ["Child", item.child, item.arm], ["Submitted by", item.guardian, item.relation], ["What they say", item.detail, ""],
       ["Evidence", item.evidence || (collection ? "A named adult" : "None offered"), collection && item.collector ? `${item.collector.name} · ${item.collector.relation} · ${item.collector.phone}` : ""],

@@ -162,7 +162,7 @@ export class StudentWorkspaceService {
       gender: student.gender,
       house: student.houseName ?? null,
       boarding: bed ? "Boarding" : "Day student",
-      collectors: collectors.slice(0, 6).map((row) => ({ name: row.name, relation: row.relation })),
+      collectors: collectors.filter((row) => row.authorised).slice(0, 6).map((row) => ({ name: row.name, relation: row.relation })),
       dateOfBirth: student.dateOfBirth.toISOString().slice(0, 10),
       enrolled: student.admissionDate.toISOString().slice(0, 10),
       email: student.user?.email ?? null,

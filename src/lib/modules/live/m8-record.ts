@@ -464,7 +464,7 @@ function family({ d, registry, pool, wrap }: Body): RecordPage {
         ],
       },
       ...(d.account ? [{ cols: "1fr", panels: [studentSignIn(d)] }] : []),
-      { cols: "1fr", panels: [{ type: "list", title: "Authorised collectors", sub: "Who may collect this child from school.", items: [...f.collectors.map((collector) => ({ label: `${collector.name} · ${collector.relation}`, sub: collector.note, pill: collector.note.startsWith("No photograph") ? "No photograph" : "Authorised", tone: (collector.note.startsWith("No photograph") ? "negative" : "positive") as PanelTone })), { label: "Add a collector", sub: "A name with no photograph on file cannot collect.", pill: "Add", tone: "neutral" as PanelTone, viewLabel: "Add", drawer: collectorDrawer(d) }] }] },
+      { cols: "1fr", panels: [{ type: "list", title: "Authorised collectors", sub: "Who may collect this child from school.", items: [...f.collectors.map((collector) => ({ label: `${collector.name} · ${collector.relation}`, sub: collector.note, pill: collector.authorised ? "Authorised" : "No photograph", tone: (collector.authorised ? "positive" : "negative") as PanelTone })), { label: "Add a collector", sub: "A name with no photograph on file cannot collect.", pill: "Add", tone: "neutral" as PanelTone, viewLabel: "Add", drawer: collectorDrawer(d) }] }] },
     ],
   });
 }
