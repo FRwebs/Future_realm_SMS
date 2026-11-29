@@ -9,11 +9,12 @@ import { ResultsService } from "./results.service";
 import { ReviewService } from "./review.service";
 import { ScoreResultsController } from "./score-results.controller";
 import { SheetsService } from "./sheets.service";
+import { StoredFiguresRefresh } from "./stored-figures.refresh";
 
 @Module({
   imports: [RolesManagementModule, AttendanceManagementModule, ReportCardsModule],
   controllers: [ScoreResultsController],
-  providers: [SheetsService, ReviewService, ResultsService, ScoreCorrectionsService, PermissionsGuard],
+  providers: [SheetsService, ReviewService, ResultsService, ScoreCorrectionsService, PermissionsGuard, StoredFiguresRefresh],
   exports: [ResultsService, ScoreCorrectionsService, ReviewService, SheetsService]
 })
 export class ScoreResultsModule {}

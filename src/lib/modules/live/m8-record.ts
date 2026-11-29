@@ -102,7 +102,7 @@ function overview({ d, wrap }: Body): RecordPage {
   const cards: KpiCard[] = [
     { label: "Class and arm", value: d.arm?.name ?? "No arm", tone: d.arm ? "neutral" : "negative", link: d.arm ? `Open ${d.arm.name}` : undefined, href: d.arm ? `/class-timetable/classes/${d.arm.id}` : undefined },
     { label: "Attendance", value: d.attendance.pct === null ? "—" : `${d.attendance.pct}%`, tone: attTone(d.attendance.pct), link: "Open attendance", href: sectionHref(d, "attendance") },
-    { label: "Term average", value: sheet ? String(sheet.avg) : "—", tone: sheet ? gradeTone(sheet.avg) : "neutral", link: "Open academic", href: sectionHref(d, "academic") },
+    { label: "Term average", value: sheet?.avg == null ? "—" : String(sheet.avg), tone: sheet?.avg == null ? "neutral" : gradeTone(sheet.avg), link: "Open academic", href: sectionHref(d, "academic") },
     { label: "Report card", value: d.cards.find((card) => card.termId === d.term?.id)?.state ?? "Not generated", tone: stateTone(d.cards.find((card) => card.termId === d.term?.id)?.state ?? "Not generated"), link: "Open report cards", href: sectionHref(d, "report-cards") },
     { label: "Fee balance", value: d.fees.owing ? naira(d.fees.owing) : d.fees.billed ? "Settled" : "Not billed", tone: d.fees.owing ? "attention" : d.fees.billed ? "positive" : "neutral", link: "Open fees", href: sectionHref(d, "fees") },
     { label: "Guardian portal", value: `${portals} of ${d.family.guardians.length}`, tone: !d.family.guardians.length ? "negative" : portals === d.family.guardians.length ? "positive" : "attention", link: "Open family", href: sectionHref(d, "family") },
@@ -170,7 +170,7 @@ function overview({ d, wrap }: Body): RecordPage {
             tag: `${d.academic.scored} of ${d.academic.subjects.length} scored`,
             tagTone: d.academic.scored === d.academic.subjects.length && d.academic.subjects.length ? "positive" : "attention",
             sub: "The headline for each subject. The Academic tab carries every component.",
-            meta: sheet ? `Average ${sheet.avg} · position ${sheet.position ?? "—"} · ${plural(sheet.passed, "subject")} at credit or above` : "No result sheet yet",
+            meta: sheet ? `Average ${sheet.avg ?? "—"} · position ${sheet.position ?? "—"} · ${plural(sheet.passed, "subject")} at credit or above` : "No result sheet yet",
             search: "Find a subject",
             filters: [
               { label: "Standing", value: "All", options: ["All", "Above the class", "Around the class", "Below the class"], column: 6 },
@@ -213,10 +213,11 @@ function academic({ d, termResult, wrap }: Body): RecordPage {
         text(subject.category),
         ...t.components.map((component) => {
           const hit = subject.components.find((entry) => entry.name === component);
-          return text(hit ? String(hit.score) : "—", { mono: true });
+          // An assessment the child missed reads ABS: it is left out of the total, never counted as nought.
+          return text(hit ? (hit.absent ? "ABS" : hit.score === null ? "—" : String(hit.score)) : "—", { mono: true, tone: hit?.absent ? "attention" : undefined });
         }),
-        text(String(subject.total), { mono: true, strong: true }),
-        pill(subject.grade, gradeOf(subject.grade, subject.total)),
+        text(subject.total === null ? "—" : String(subject.total), { mono: true, strong: true }),
+        pill(subject.grade, subject.total === null ? "neutral" : gradeOf(subject.grade, subject.total)),
         text(subject.classAvg === null ? "—" : String(subject.classAvg), { mono: true }),
         text(subject.standing, { tone: standingTone(subject.standing) }),
       ],
@@ -225,7 +226,7 @@ function academic({ d, termResult, wrap }: Body): RecordPage {
     const at = history.findIndex((entry) => entry.termId === t.term.id);
     return wrap({
       title: `${d.name} · ${t.term.name}`,
-      desc: `${t.term.session} · ${t.arm} · average ${t.avg} · position ${t.position ?? "—"}.`,
+      desc: `${t.term.session} · ${t.arm} · average ${t.avg ?? "—"} · position ${t.position ?? "—"}.`,
       primary: { label: "Print this result", icon: "M7 8.5V3.5h10v5M7 18.5v3h10v-3M4.5 8.5h15v10h-15z", drawer: cardDrawer(d.id, t.term.id, d.name) },
       launchers: [
         ...(at > 0 ? [{ label: `Previous · ${history[at - 1].term}`, href: `${sectionHref(d, "academic")}?term=${history[at - 1].termId}` }] : []),
@@ -233,7 +234,7 @@ function academic({ d, termResult, wrap }: Body): RecordPage {
       ],
       crumb: { label: "Back to all terms", href: sectionHref(d, "academic") },
       rows: [
-        { cols: "1fr", panels: [{ type: "kpi", title: `${t.term.name} ${t.term.session}`, per: 5, cards: [{ label: "Term average", value: String(t.avg), unit: "/ 100", tone: gradeTone(t.avg) }, { label: "Position", value: t.position === null ? "—" : String(t.position), }, { label: "Grade", value: t.grade, }, { label: "Subjects scored", value: String(t.subjects.length), tone: "positive" }, { label: "Card", value: t.state, tone: stateTone(t.state) }] }] },
+        { cols: "1fr", panels: [{ type: "kpi", title: `${t.term.name} ${t.term.session}`, per: 5, cards: [{ label: "Term average", value: t.avg === null ? "—" : String(t.avg), unit: t.avg === null ? undefined : "/ 100", tone: t.avg === null ? "neutral" : gradeTone(t.avg) }, { label: "Position", value: t.position === null ? "—" : String(t.position), }, { label: "Grade", value: t.grade ?? "—", }, { label: "Subjects scored", value: String(t.subjects.filter((subject) => subject.total !== null).length), unit: `of ${t.subjects.length}`, tone: t.subjects.every((subject) => subject.total !== null) ? "positive" : "attention" }, { label: "Card", value: t.state, tone: stateTone(t.state) }] }] },
         {
           cols: "1fr",
           panels: [
@@ -241,7 +242,7 @@ function academic({ d, termResult, wrap }: Body): RecordPage {
               type: "table",
               title: `Every subject in ${t.term.name}`,
               sub: "Each component as the teacher entered it, out of its own maximum.",
-              meta: `${plural(t.subjects.length, "subject")} · average ${t.avg}`,
+              meta: `${plural(t.subjects.length, "subject")} · average ${t.avg ?? "—"}`,
               acts: [{ label: "Print this result", primary: true, drawer: cardDrawer(d.id, t.term.id, d.name) }],
               head: ["Subject", "Category", ...t.components, "Total", "Grade", "Class avg", "Standing"],
               noun: "subject",
@@ -287,7 +288,7 @@ function academic({ d, termResult, wrap }: Body): RecordPage {
             sub: `${d.term?.label ?? "No current term"}.`,
             per: 5,
             cards: [
-              { label: "Term average", value: sheet ? String(sheet.avg) : "—", unit: sheet ? "/ 100" : undefined, tone: sheet ? gradeTone(sheet.avg) : "neutral" },
+              { label: "Term average", value: sheet?.avg == null ? "—" : String(sheet.avg), unit: sheet?.avg == null ? undefined : "/ 100", tone: sheet?.avg == null ? "neutral" : gradeTone(sheet.avg) },
               { label: "Position", value: sheet?.position ? String(sheet.position) : "—", },
               { label: "Subjects scored", value: String(d.academic.scored), unit: `of ${subjects.length}`, tone: d.academic.scored === subjects.length && subjects.length ? "positive" : "attention" },
               { label: "Strongest", value: d.academic.strongest?.total === null || !d.academic.strongest ? "—" : String(d.academic.strongest.total), tone: "positive" },

@@ -62,7 +62,7 @@ export type DossierSubject = {
   classAvg: number | null;
   standing: string;
   state: string;
-  components: Array<{ name: string; score: number; max: number }>;
+  components: Array<{ name: string; score: number | null; max: number; absent?: boolean }>;
 };
 
 export type Dossier = {
@@ -103,7 +103,7 @@ export type Dossier = {
     entries: Array<{ date: string; mark: string; reason: string | null; accepted: string; source: string }>;
   };
   academic: {
-    sheet: { avg: number; total: number; grade: string; position: number | null; outOf: number; status: string; passed: number } | null;
+    sheet: { avg: number | null; total: number | null; grade: string | null; position: number | null; outOf: number; status: string; passed: number } | null;
     subjects: DossierSubject[];
     scored: number;
     strongest: { name: string; total: number | null } | null;
@@ -158,7 +158,7 @@ export type TermResult = {
   attendance: { days: number; present: number; pct: number | null };
   term: { id: string; name: string; session: string };
   arm: string;
-  avg: number;
+  avg: number | null;
   total: number;
   grade: string;
   position: number | null;
@@ -169,7 +169,7 @@ export type TermResult = {
   teacherComment: string | null;
   principalComment: string | null;
   components: string[];
-  subjects: Array<{ id: string; name: string; category: string; components: Array<{ name: string; code: string; order: number; score: number; max: number }>; total: number; grade: string; classAvg: number | null; standing: string }>;
+  subjects: Array<{ id: string; name: string; category: string; components: Array<{ name: string; code: string; order: number; score: number | null; max: number; absent: boolean }>; total: number | null; grade: string; classAvg: number | null; standing: string; state?: string }>;
 };
 
 export type ChangeItem = {

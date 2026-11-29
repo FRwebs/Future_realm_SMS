@@ -232,7 +232,9 @@ export function studentResults(arm: ArmData, approvedOnly = true): StudentResult
     const average = mean(totals);
     return { id: student.id, name: student.name, adm: student.adm, average: average === null ? null : round2(average), scored: totals.length, expected, grade: gradeOf(arm.bands, average)?.label ?? null, pos: null, blockedBy, ready: expected > 0 && blockedBy.length === 0, total: round2(totals.reduce((sum, value) => sum + value, 0)) };
   });
-  const ranks = rank(out.filter((entry) => entry.average !== null).map((entry) => ({ id: entry.id, value: entry.average as number })));
+  // A position is only given to a child whose results are complete: a child still waiting on a sheet is out of the ranking, never placed on part of their marks.
+  // A screen that says plainly it is showing work in progress (approvedOnly false) ranks everyone who has an average.
+  const ranks = rank(out.filter((entry) => entry.average !== null && (!approvedOnly || entry.ready)).map((entry) => ({ id: entry.id, value: entry.average as number })));
   for (const entry of out) entry.pos = ranks.get(entry.id) ?? null;
   return out;
 }
@@ -240,6 +242,13 @@ export function studentResults(arm: ArmData, approvedOnly = true): StudentResult
 /** The arm's average: the mean of its children's approved averages. Every screen that shows an arm average reads this one. */
 export function armAverage(arm: ArmData): number | null {
   const averages = studentResults(arm).filter((result) => result.average !== null).map((result) => result.average as number);
+  const value = mean(averages);
+  return value === null ? null : round1(value);
+}
+
+/** The school's average: the mean of every child's approved average, across all the arms given. The same rule as an arm's, so the two never disagree. */
+export function schoolAverage(arms: ArmData[]): number | null {
+  const averages = arms.flatMap((arm) => studentResults(arm).filter((result) => result.average !== null).map((result) => result.average as number));
   const value = mean(averages);
   return value === null ? null : round1(value);
 }

@@ -300,9 +300,9 @@ export function teacherRemarkPage(p: RemarkPage): TabContent & { crumb: { label:
             quotes: [{ label: "Form master's remark", text: p.teacher.text, by: p.teacher.by ?? "You", role: p.teacher.role, when: p.teacher.when, pill: p.teacher.state, tone: remarkTone(p.teacher.state), emptyText: `You have not written ${p.student.first}'s remark yet.` }],
           },
       {
-        type: "facts", title: "What has already been written", sub: "The subject results that will print beneath yours.", per: 1,
+        type: "facts", title: "What has already been written", sub: "Only approved subject results print beneath yours.", per: 1,
         facts: [
-          ...p.subjects.slice(0, 5).map((subject): PanelFact => [subject.name, subject.total === null ? "Not in yet" : `${subject.total}${subject.grade ? ` · ${subject.grade}` : ""}`, subject.standing === "—" ? "" : subject.standing]),
+          ...p.subjects.slice(0, 5).map((subject): PanelFact => [subject.name, subject.total === null ? (subject.state === "Approved" ? "No score for this child" : `Not approved yet · ${String(subject.state).toLowerCase()}`) : `${subject.total}${subject.grade ? ` · ${subject.grade}` : ""}`, subject.standing === "—" ? "" : subject.standing]),
           ["Publication", "By the Principal", "You write the remark; the Principal publishes"],
         ],
       },

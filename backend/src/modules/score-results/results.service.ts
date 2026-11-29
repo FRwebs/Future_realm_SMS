@@ -5,7 +5,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { attendanceRate, countedDays, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
 import { currentTerm, iso, loadPolicy, longDay } from "../attendance-management/attendance.shared";
-import { type ArmData, loadAll, loadArm, loadStaffNames, studentResults } from "./arm";
+import { type ArmData, armAverage, loadAll, loadArm, loadStaffNames, schoolAverage, studentResults } from "./arm";
 import { CREDIT_MARK, gradeOf, mean, ordinal, rank, ratingOf, round1, round2 } from "./scores.shared";
 
 /**
@@ -25,11 +25,11 @@ export class ResultsService {
   private armSummary(arm: ArmData) {
     const results = studentResults(arm, true);
     const computed = results.filter((result) => result.ready && result.average !== null);
-    const average = mean(computed.map((result) => result.average as number));
+    const average = armAverage(arm);
     const top = computed.slice().sort((a, b) => (b.average as number) - (a.average as number))[0] ?? null;
     return {
       id: arm.room.id, name: arm.room.name, level: arm.room.levelName, masterId: arm.room.classTeacherId, roll: arm.students.length, computed: computed.length,
-      average: average === null ? null : round1(average),
+      average,
       pass: computed.length ? Math.round((computed.filter((result) => (result.average as number) >= arm.passMark).length / computed.length) * 100) : null,
       credit: computed.length ? Math.round((computed.filter((result) => (result.average as number) >= CREDIT_MARK).length / computed.length) * 100) : null,
       top: top ? { grade: top.grade, name: top.name } : null,
@@ -47,7 +47,6 @@ export class ResultsService {
     const rows = arms.map((arm) => ({ ...this.armSummary(arm), master: arm.room.classTeacherId ? names.get(arm.room.classTeacherId) ?? null : null }));
     const total = rows.reduce((sum, row) => sum + row.roll, 0);
     const computed = rows.reduce((sum, row) => sum + row.computed, 0);
-    const weighted = rows.reduce((sum, row) => sum + (row.average ?? 0) * row.computed, 0);
     const pass = rows.reduce((sum, row) => sum + (row.pass ?? 0) * row.computed, 0);
     const credit = rows.reduce((sum, row) => sum + (row.credit ?? 0) * row.computed, 0);
     const ranked = rows.filter((row) => row.average !== null);
@@ -74,7 +73,7 @@ export class ResultsService {
     const withoutSubjects = await prisma.classRoom.count({ where: { schoolId: session.schoolId, deletedAt: null, isActive: true, students: { some: { status: "ACTIVE" } }, classSubjects: { none: { isActive: true } } } });
     return {
       term, scheme: arms[0]?.scheme ?? "", passMark,
-      kpis: { computed, total, average: computed ? round1(weighted / computed) : null, pass: computed ? Math.round(pass / computed) : null, credit: computed ? Math.round(credit / computed) : null, best: ranked.slice().sort((a, b) => (b.average as number) - (a.average as number))[0] ?? null, weakest: ranked.slice().sort((a, b) => (a.average as number) - (b.average as number))[0] ?? null, incomplete: rows.filter((row) => row.incomplete).length },
+      kpis: { computed, total, average: schoolAverage(arms), pass: computed ? Math.round(pass / computed) : null, credit: computed ? Math.round(credit / computed) : null, best: ranked.slice().sort((a, b) => (b.average as number) - (a.average as number))[0] ?? null, weakest: ranked.slice().sort((a, b) => (a.average as number) - (b.average as number))[0] ?? null, incomplete: rows.filter((row) => row.incomplete).length },
       arms: rows, subjects, withoutSubjects, blockedArms: rows.filter((row) => row.blocked > 0).map((row) => row.name)
     };
   }
@@ -136,7 +135,7 @@ export class ResultsService {
     return {
       term, scheme: arm.scheme, passMark: arm.passMark, arm: { id: arm.room.id, name: arm.room.name, level: arm.room.levelName }, student,
       summary: {
-        average: mine?.average ?? null, approvedAverage: theirs?.average ?? null, grade: mine?.grade ?? null, pos: mine?.pos ?? null, outOf: results.filter((entry) => entry.average !== null).length,
+        average: mine?.average ?? null, approvedAverage: theirs?.average ?? null, grade: mine?.grade ?? null, pos: mine?.pos ?? null, outOf: results.filter((entry) => entry.pos !== null).length,
         levelPos: theirs?.average != null ? levelRanks.get(studentId) ?? null : null, levelOutOf: levelResults.length, level: arm.room.levelName,
         scored: mine?.scored ?? 0, expected: mine?.expected ?? 0, passed, credits, armAverage: round1(mean(results.filter((entry) => entry.average !== null).map((entry) => entry.average as number)) ?? 0), ready: mine?.ready ?? false, blockedBy: mine?.blockedBy ?? []
       },
@@ -170,7 +169,7 @@ export class ResultsService {
         return { name: subject.name, total: row?.total ?? null, counted: subject.counts, why: !subject.counts ? "Does not count to the average — the school's own decision" : row?.total === null || row?.total === undefined ? (row && row.absent ? "Absent for every component — excluded, never scored zero" : "Nothing entered — excluded, never scored zero") : "Counted" };
       });
       const counted = lines.filter((line) => line.counted && line.total !== null);
-      return { kind: "result" as const, student, arm: arm.room.name, term: term.name, lines, sum: round2(counted.reduce((total, line) => total + (line.total as number), 0)), count: counted.length, average: mine?.average ?? null, grade: mine?.grade ?? null, pos: mine?.pos ?? null, outOf: results.filter((entry) => entry.average !== null).length, scheme: arm.scheme, bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark })) };
+      return { kind: "result" as const, student, arm: arm.room.name, term: term.name, lines, sum: round2(counted.reduce((total, line) => total + (line.total as number), 0)), count: counted.length, average: mine?.average ?? null, grade: mine?.grade ?? null, pos: mine?.pos ?? null, outOf: results.filter((entry) => entry.pos !== null).length, scheme: arm.scheme, bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark })) };
     }
     const subject = arm.subjects.find((entry) => entry.subjectId === subjectId);
     const row = subject?.rows.find((entry) => entry.id === studentId);

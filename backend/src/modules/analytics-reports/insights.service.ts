@@ -3,7 +3,7 @@ import { Injectable } from "@nestjs/common";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { armName, currentTerm } from "../attendance-management/attendance.shared";
-import { loadAll, type ArmData } from "../score-results/arm";
+import { loadAll, schoolAverage, type ArmData } from "../score-results/arm";
 import { CREDIT_MARK, loadBands, round1 } from "../score-results/scores.shared";
 
 /**
@@ -64,9 +64,8 @@ export class InsightsService {
     const bandsInfo = await loadBands(schoolId);
     const termId = term?.id ?? null;
 
-    const [sheets, previousSheets, attendance, previousAttendance, fees, previousFees, guardians, activated, loggedRecently, admitted, left] = await Promise.all([
+    const [sheets, attendance, previousAttendance, fees, previousFees, guardians, activated, loggedRecently, admitted, left] = await Promise.all([
       termId ? prisma.resultSheet.findMany({ where: { schoolId, termId, averageScore: { gt: 0 } }, select: { studentId: true, averageScore: true, grade: true } }) : [],
-      previous ? prisma.resultSheet.aggregate({ where: { schoolId, termId: previous.id, averageScore: { gt: 0 } }, _avg: { averageScore: true } }) : null,
       attendanceRate(schoolId, termId),
       attendanceRate(schoolId, previous?.id ?? null),
       collection(schoolId, termId, true),
@@ -78,8 +77,11 @@ export class InsightsService {
       term ? prisma.studentChangeRequest.count({ where: { schoolId, field: "Status", after: "Withdrawn", status: "APPROVED", decidedAt: { gte: term.startDate } } }) : 0,
     ]);
 
-    const average = sheets.length ? round1(sheets.reduce((sum, row) => sum + row.averageScore, 0) / sheets.length) : null;
-    const previousAverage = previousSheets?._avg.averageScore ? round1(previousSheets._avg.averageScore) : null;
+    // The school's average is the one the Results page shows: read from the approved scores by the same rule, not from figures stored earlier.
+    const termArms = term ? await loadAll(schoolId, term) : [];
+    const previousArms = previous ? await loadAll(schoolId, previous) : [];
+    const average = schoolAverage(termArms);
+    const previousAverage = schoolAverage(previousArms);
 
     /* academic · grade distribution, in this school's own bands */
     const counts = new Map<string, number>();
@@ -103,8 +105,8 @@ export class InsightsService {
     });
 
     /* subjects across the school, against the last term */
-    const arms = term ? await loadAll(schoolId, term) : [];
-    const before = previous ? bySubject(await loadAll(schoolId, previous)) : new Map();
+    const arms = termArms;
+    const before = previous ? bySubject(previousArms) : new Map();
     const subjects = Array.from(bySubject(arms).entries()).map(([name, entry]) => {
       const mean = entry.totals.length ? round1(entry.totals.reduce((sum, value) => sum + value, 0) / entry.totals.length) : null;
       const prior = before.get(name);

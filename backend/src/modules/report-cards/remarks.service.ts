@@ -129,7 +129,9 @@ export class RemarksService {
     const first = learner.name.split(" ")[0];
     const subjects = arm.subjects.filter((subject) => subject.counts).map((subject) => {
       const row = subject.rows.find((entry) => entry.id === studentId);
-      return { name: subject.name, total: row?.total ?? null, grade: row?.grade ?? null, pos: row?.pos ?? null, classAvg: subject.mean, standing: row?.standing ?? "—", state: subject.state };
+      // Only an approved sheet has a result to print: a submitted one shows where it stands and no figure that may still change.
+      const approved = subject.state === "Approved";
+      return { name: subject.name, total: approved ? row?.total ?? null : null, grade: approved ? row?.grade ?? null : null, pos: approved ? row?.pos ?? null : null, classAvg: approved ? subject.mean : null, standing: approved ? row?.standing ?? "—" : "Waiting on the sheet", state: subject.state };
     });
     const scored = subjects.filter((subject) => subject.total !== null);
     const best = scored.slice().sort((a, b) => (b.total as number) - (a.total as number))[0] ?? null;
@@ -141,7 +143,7 @@ export class RemarksService {
     return {
       school: await this.schoolName(schoolId), term: { id: term.id, name: term.name, session: term.session }, arm: { id: arm.room.id, name: arm.room.name, master: arm.room.classTeacherId ? staff.get(arm.room.classTeacherId) ?? null : null },
       student: { id: learner.id, name: learner.name, adm: learner.adm, first }, position: index + 1, of: arm.students.length, peers, next: arm.students[index + 1] ?? null, previous: arm.students[index - 1] ?? null,
-      summary: { average: mine?.average ?? null, band: bandOf(mine?.average ?? null), pos: mine?.pos ?? null, outOf: results.filter((entry) => entry.average !== null).length, grade: mine?.grade ?? null, armAverage: armMean === null ? null : round1(armMean), best, weakest, passed: scored.filter((subject) => (subject.total as number) >= arm.passMark).length, subjects: subjects.length, blocked: !me?.scores, blockedBy: me?.blockedBy ?? [], state: me?.state ?? "Blocked" },
+      summary: { average: mine?.average ?? null, band: bandOf(mine?.average ?? null), pos: mine?.pos ?? null, outOf: results.filter((entry) => entry.pos !== null).length, grade: mine?.grade ?? null, armAverage: armMean === null ? null : round1(armMean), best, weakest, passed: scored.filter((subject) => (subject.total as number) >= arm.passMark).length, subjects: subjects.length, blocked: !me?.scores, blockedBy: me?.blockedBy ?? [], state: me?.state ?? "Blocked" },
       attendance: { pct: counted > 0 ? Math.round(((counted - absent) / counted) * 1000) / 10 : null, absent, days },
       subjects,
       teacher: { state: fm.state, text: fm.text, by: fmRow ? authors.get(fmRow.authorId) ?? null : arm.room.classTeacherId ? staff.get(arm.room.classTeacherId) ?? null : null, role: `Form master · ${arm.room.name}`, when: fmRow?.submittedAt ? shortDay(fmRow.submittedAt) : fm.state === "Draft" ? "Draft · not submitted" : fm.state === "Submitted" ? "On the result sheet" : "", onBehalf: Boolean(fmRow?.onBehalf), ownerId: arm.room.classTeacherId,

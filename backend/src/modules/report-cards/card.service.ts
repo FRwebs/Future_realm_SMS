@@ -144,7 +144,7 @@ export class CardService {
       classId: arm.room.id, className: arm.room.levelName, arm: arm.room.name, formMaster: room?.classTeacher ? fullName(room.classTeacher) : null,
       term: term.name, termId: term.id, session: term.session, attendance: { days, present, absent, pct: counted > 0 ? Math.round((present / counted) * 1000) / 10 : null },
       subjects: subjects.map((entry) => ({ subjectId: entry.subjectId, subject: entry.subject, teacher: entry.teacher, comment: entry.comment, components: entry.components, total: entry.total, grade: entry.grade, remark: entry.remark, pos: entry.pos, outOf: entry.outOf, classAvg: entry.classAvg, caTotal: entry.caTotal, examTotal: entry.examTotal })),
-      total: sum, average, grade: mine?.grade ?? null, gradeRemark: average === null ? null : gradeOf(arm.bands, average)?.remark ?? null, position: mine?.pos ?? null, outOf: results.filter((entry) => entry.average !== null).length,
+      total: sum, average, grade: mine?.grade ?? null, gradeRemark: average === null ? null : gradeOf(arm.bands, average)?.remark ?? null, position: mine?.pos ?? null, outOf: results.filter((entry) => entry.pos !== null).length,
       passed: counting.filter((entry) => (entry.total as number) >= arm.passMark).length, credits: counting.filter((entry) => (entry.total as number) >= CREDIT_MARK).length, expected: subjects.filter((entry) => entry.counts).length,
       classTeacherRemark: remarkOf("FORM_MASTER").text, principalRemark: remarkOf("PRINCIPAL").text, classTeacherBy: nameOf(fmRow?.authorId), principalBy: nameOf(prRow?.authorId),
       traits: Array.from(grouped.entries()).map(([title, items]) => ({ title, items: items.sort((a, b) => a.order - b.order).map(({ label, value }) => ({ label, value })) })),

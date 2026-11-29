@@ -9,6 +9,7 @@ import { randomInt } from "node:crypto";
 import { hashPassword } from "../../../../src/lib/auth/password";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { PAYMENT_MODE } from "../fee-management/fees.shared";
+import { childFigures } from "../score-results/child-results";
 import { loadConsentTypes } from "./consent.shared";
 import { SupportPlansService } from "./support-plans.service";
 import {
@@ -204,27 +205,16 @@ export class RecordService {
       entries
     };
 
-    /* this term, subject by subject, ranked against the class */
+    /* this term, subject by subject, ranked against the class — worked out by the one engine, from approved sheets only */
     const sheet = term ? sheets.find((row) => row.termId === term.id) ?? null : null;
-    const peerTotals = classId && term ? await prisma.scoreEntry.groupBy({ by: ["studentId", "subjectId"], where: { schoolId, resultSheet: { classId, termId: term.id } }, _sum: { score: true } }) : [];
-    const bySubject = new Map<string, Array<{ studentId: string; total: number }>>();
-    for (const row of peerTotals) bySubject.set(row.subjectId, [...(bySubject.get(row.subjectId) ?? []), { studentId: row.studentId, total: row._sum.score ?? 0 }]);
+    const figures = classId && term ? await childFigures(schoolId, { id: term.id, name: term.name }, classId, id) : null;
+    const figureOf = new Map((figures?.subjects ?? []).map((entry) => [entry.subjectId, entry]));
     const teachers = await prisma.user.findMany({ where: { id: { in: subjectLinks.map((link) => link.teacherId).filter((value): value is string => Boolean(value)) } }, select: { id: true, firstName: true, lastName: true } });
     const teacherName = new Map(teachers.map((user) => [user.id, fullName(user)]));
-    const mine = new Map<string, { total: number; components: Array<{ name: string; score: number; max: number }> }>();
-    for (const entry of sheet?.scoreEntries ?? []) {
-      const row = mine.get(entry.subjectId) ?? { total: 0, components: [] };
-      row.total += entry.score;
-      row.components.push({ name: entry.assessmentComponent.name, score: entry.score, max: entry.maxScore });
-      mine.set(entry.subjectId, row);
-    }
     const subjects = subjectLinks
       .map((link) => {
-        const scored = mine.get(link.subjectId);
-        const field = bySubject.get(link.subjectId) ?? [];
-        const classAvg = field.length ? field.reduce((sum, row) => sum + row.total, 0) / field.length : null;
-        const total = scored ? Math.round(scored.total * 10) / 10 : null;
-        const position = total === null ? null : 1 + field.filter((row) => row.total > (scored?.total ?? 0)).length;
+        const found = figureOf.get(link.subjectId);
+        const total = found?.total ?? null;
         return {
           id: link.subjectId,
           name: link.subject.name,
@@ -233,12 +223,12 @@ export class RecordService {
           dept: link.subject.department?.name ?? "—",
           total,
           grade: gradeOf(bands, total),
-          pos: position,
-          outOf: field.length,
-          classAvg: classAvg === null ? null : Math.round(classAvg * 10) / 10,
-          standing: total === null ? "Waiting on the sheet" : classAvg === null ? "Around the class" : STANDING(total, classAvg),
-          state: total === null ? "Not started" : sheet?.status === "PUBLISHED" ? "Published" : sheet?.status === "APPROVED" ? "Approved" : sheet?.status === "SUBMITTED" || sheet?.status === "UNDER_REVIEW" ? "Submitted" : sheet?.status === "REJECTED" || sheet?.status === "RETURNED" ? "Blocked" : "Draft",
-          components: scored?.components ?? []
+          pos: found?.pos ?? null,
+          outOf: found?.outOf ?? 0,
+          classAvg: found?.classAvg === null || found?.classAvg === undefined ? null : Math.round(found.classAvg * 10) / 10,
+          standing: total === null ? "Waiting on the sheet" : found?.classAvg === null || found?.classAvg === undefined ? "Around the class" : STANDING(total, found.classAvg),
+          state: !found || found.state === "Not started" || found.state === "Unassigned" ? "Not started" : found.approved ? (sheet?.status === "PUBLISHED" ? "Published" : "Approved") : found.state === "Returned" ? "Returned" : found.state === "Submitted" ? "Submitted" : "In progress",
+          components: (found?.components ?? []).filter((component) => component.score !== null || component.absent).map((component) => ({ name: component.name, score: component.score, max: component.max, absent: component.absent }))
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -257,9 +247,10 @@ export class RecordService {
           termId: row.termId,
           term: row.term.name,
           session: row.term.academicSession?.name ?? "",
-          avg: Math.round(row.averageScore * 10) / 10,
-          pos: row.position,
-          grade: row.grade ?? gradeOf(bands, row.averageScore),
+          // The current term is read from the engine; a term already closed is read as it was issued.
+          avg: term?.id === row.termId && figures ? (figures.average === null ? 0 : Math.round(figures.average * 10) / 10) : Math.round(row.averageScore * 10) / 10,
+          pos: term?.id === row.termId && figures ? figures.position : row.position,
+          grade: term?.id === row.termId && figures ? (figures.grade ?? "—") : row.grade ?? gradeOf(bands, row.averageScore),
           state: card?.status === "PUBLISHED" || row.status === "PUBLISHED" ? "Published" : row.status === "REJECTED" || row.status === "RETURNED" ? "Blocked" : card ? "Generated" : "Not generated",
           published: isoDate(card?.publishedAt ?? row.publishedAt),
           current: term?.id === row.termId
@@ -379,8 +370,10 @@ export class RecordService {
       term: term ? { id: term.id, name: term.name, session: term.academicSession?.name ?? "", label: `${term.name} ${term.academicSession?.name ?? ""}`.trim() } : null,
       attendance,
       academic: {
-        sheet: sheet
-          ? { avg: Math.round(sheet.averageScore * 10) / 10, total: Math.round(sheet.totalScore * 10) / 10, grade: sheet.grade ?? gradeOf(bands, sheet.averageScore), position: sheet.position, outOf: classmates, status: sheet.status, passed: scoredSubjects.filter((row) => (row.total ?? 0) >= passMark + 10).length }
+        sheet: sheet || figures
+          ? figures
+            ? { avg: figures.average === null ? null : Math.round(figures.average * 10) / 10, total: figures.average === null ? null : Math.round(figures.subjects.reduce((sum, row) => sum + (row.total ?? 0), 0) * 10) / 10, grade: figures.grade, position: figures.position, outOf: figures.outOf, status: sheet?.status ?? "DRAFT", passed: scoredSubjects.filter((row) => (row.total ?? 0) >= passMark + 10).length }
+            : { avg: Math.round((sheet?.averageScore ?? 0) * 10) / 10, total: Math.round((sheet?.totalScore ?? 0) * 10) / 10, grade: sheet?.grade ?? gradeOf(bands, sheet?.averageScore ?? 0), position: sheet?.position ?? null, outOf: classmates, status: sheet?.status ?? "DRAFT", passed: scoredSubjects.filter((row) => (row.total ?? 0) >= passMark + 10).length }
           : null,
         subjects,
         scored: scoredSubjects.length,
@@ -459,26 +452,23 @@ export class RecordService {
     };
   }
 
-  /** One term's whole result — every subject, every component. */
+  /**
+   * One term's whole result — every subject, every component.
+   *
+   * Read from the same engine as the score sheet and the report card: an absent assessment is left out of the total rather than counted as
+   * zero, and a subject whose sheet has not been approved shows its state and no figure. The term average and position are the engine's, so
+   * this page, the record's overview and the card can never give a child three different results.
+   */
   async termResult(session: SessionPayload, id: string, termId: string) {
     const schoolId = session.schoolId;
     await this.studentOrThrow(schoolId, id);
     const bands = await gradeBands(schoolId);
     const sheet = await prisma.resultSheet.findFirst({
       where: { schoolId, studentId: id, termId },
-      include: { term: { include: { academicSession: true } }, classRoom: true, scoreEntries: { include: { subject: { include: { subjectCategory: { select: { name: true } } } }, assessmentComponent: { select: { name: true, code: true, order: true, maxScore: true } } } } }
+      include: { term: { include: { academicSession: true } }, classRoom: true }
     });
     if (!sheet) throw new NotFoundException("There is no result for that term.");
-    const peers = await prisma.scoreEntry.groupBy({ by: ["studentId", "subjectId"], where: { schoolId, resultSheet: { classId: sheet.classId, termId } }, _sum: { score: true } });
-    const field = new Map<string, number[]>();
-    for (const row of peers) field.set(row.subjectId, [...(field.get(row.subjectId) ?? []), row._sum.score ?? 0]);
-    const subjects = new Map<string, { id: string; name: string; category: string; components: Array<{ name: string; code: string; order: number; score: number; max: number }>; total: number }>();
-    for (const entry of sheet.scoreEntries) {
-      const row = subjects.get(entry.subjectId) ?? { id: entry.subjectId, name: entry.subject.name, category: entry.subject.subjectCategory?.name ?? (entry.subject.isCore ? "Core" : "Elective"), components: [], total: 0 };
-      row.components.push({ name: entry.assessmentComponent.name, code: entry.assessmentComponent.code, order: entry.assessmentComponent.order, score: entry.score, max: entry.maxScore });
-      row.total += entry.score;
-      subjects.set(entry.subjectId, row);
-    }
+    const figures = await childFigures(schoolId, { id: termId, name: sheet.term.name }, sheet.classId, id);
     const peerCount = await prisma.resultSheet.count({ where: { schoolId, classId: sheet.classId, termId } });
     const card = await prisma.reportCard.findFirst({ where: { schoolId, studentId: id, termId } });
     const [school, learner, attendance] = await Promise.all([
@@ -488,30 +478,39 @@ export class RecordService {
     ]);
     const marked = attendance.reduce((sum, row) => sum + row._count._all, 0);
     const absent = attendance.find((row) => row.status === "ABSENT")?._count._all ?? 0;
+    // A subject with nothing entered for this child and no approved figure has no line on the result.
+    const shown = (figures?.subjects ?? []).filter((subject) => subject.approved || subject.components.some((component) => component.score !== null || component.absent));
+    const columns = Array.from(new Map(shown.flatMap((subject) => subject.components).sort((a, b) => a.order - b.order).map((component) => [component.name, component.name])).values());
+    const average = figures ? figures.average : Math.round(sheet.averageScore * 10) / 10;
     return {
       school: { name: school?.name ?? "", address: [school?.address, school?.city].filter(Boolean).join(", "), phone: school?.mainPhone ?? "", email: school?.ownerEmail ?? "" },
       student: { name: [learner.firstName, learner.middleName, learner.lastName].filter(Boolean).join(" "), adm: learner.admissionNumber, gender: genderLabel(learner.gender) },
       attendance: { days: marked, present: marked - absent, pct: marked ? Math.round(((marked - absent) / marked) * 1000) / 10 : null },
       term: { id: termId, name: sheet.term.name, session: sheet.term.academicSession?.name ?? "" },
       arm: armName(sheet.classRoom),
-      avg: Math.round(sheet.averageScore * 10) / 10,
-      total: Math.round(sheet.totalScore * 10) / 10,
-      grade: sheet.grade ?? gradeOf(bands, sheet.averageScore),
-      position: sheet.position,
-      outOf: peerCount,
+      avg: average === null ? null : Math.round(average * 10) / 10,
+      total: figures ? Math.round(shown.reduce((sum, subject) => sum + (subject.total ?? 0), 0) * 10) / 10 : Math.round(sheet.totalScore * 10) / 10,
+      grade: figures ? figures.grade : sheet.grade ?? gradeOf(bands, sheet.averageScore),
+      position: figures ? figures.position : sheet.position,
+      outOf: figures ? figures.outOf : peerCount,
       status: sheet.status,
       state: card?.status === "PUBLISHED" || sheet.status === "PUBLISHED" ? "Published" : sheet.status === "REJECTED" || sheet.status === "RETURNED" ? "Blocked" : "Not published",
       published: isoDate(card?.publishedAt ?? sheet.publishedAt),
       teacherComment: sheet.teacherComment,
       principalComment: sheet.principalComment,
-      components: Array.from(new Set(sheet.scoreEntries.map((entry) => entry.assessmentComponent.name))),
-      subjects: Array.from(subjects.values())
-        .map((row) => {
-          const scores = field.get(row.id) ?? [];
-          const average = scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : null;
-          const total = Math.round(row.total * 10) / 10;
-          return { id: row.id, name: row.name, category: row.category, components: row.components.sort((a, b) => a.order - b.order), total, grade: gradeOf(bands, total), classAvg: average === null ? null : Math.round(average * 10) / 10, standing: average === null ? "Around the class" : STANDING(total, average) };
-        })
+      components: columns,
+      subjects: shown
+        .map((subject) => ({
+          id: subject.subjectId,
+          name: subject.name,
+          category: subject.category,
+          components: subject.components,
+          total: subject.total,
+          grade: subject.grade ?? "—",
+          classAvg: subject.classAvg === null ? null : Math.round(subject.classAvg * 10) / 10,
+          standing: subject.total === null || subject.classAvg === null ? "Waiting on the sheet" : STANDING(subject.total, subject.classAvg),
+          state: subject.approved ? "Approved" : subject.state
+        }))
         .sort((a, b) => a.name.localeCompare(b.name))
     };
   }
