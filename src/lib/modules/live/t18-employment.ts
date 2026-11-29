@@ -154,7 +154,7 @@ function leaveTab(v: Leave): TabContent {
 function assignmentsTab(v: Assignments, gaps: Gaps | null): TabContent {
   const live = v.covering.filter((entry) => entry.live);
   const absence: DrawerSpec = {
-    mode: "commit", kicker: "Cover", title: "Report that you are absent today", sub: "The head of department and the academic lead are told at once, and what you hold is listed for cover until someone is named.",
+    mode: "commit", kicker: "Cover", title: "Report that you are absent today", sub: "The head of department and the academic lead are told at once — the school's owner, if neither is in place — and what you hold is listed for cover until someone is named.",
     facts: [["Today", v.today.label, ""], ["Periods affected", String(v.today.periods), "On today’s published timetable"], ["Registers now unowned", String(v.today.registers.length), v.today.registers.join(" · ") || "None"], ["Your access", "Unchanged", "Cover gives access to someone else; it does not remove yours"]],
     commitLabel: "Report the absence", commitDone: "Absence reported", commitDoneBody: "What you hold today is listed for cover.",
     submit: { endpoint: `${API}/employment/absence`, method: "POST", reasonKey: "reason", reasonLabel: "Reason — the office needs one line", reasonRequired: true },

@@ -6,6 +6,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { LEAVE_TYPE_DEFAULTS, type LeaveTypePolicy } from "../../../../src/lib/modules/staff-policy";
 import type { FlowStageData } from "../../../../src/lib/modules/staff-flows";
+import { today } from "../attendance-management/attendance.shared";
 import { FlowsService } from "./flows.service";
 import { fullName, store, templateName } from "./staff-access.shared";
 import { formatDay } from "../../common/date-format";
@@ -152,6 +153,10 @@ export class LeaveService {
       prisma.academicSession.findFirst({ where: { schoolId, isCurrent: true } })
     ]);
     const now = new Date();
+    // A teacher who reported herself absent this morning is away today whether or not a leave request exists for it.
+    const reportedRows = await prisma.staffAbsence.findMany({ where: { schoolId, day: today() }, select: { userId: true }, take: 200 });
+    const reportedIds = new Set(reportedRows.map((row) => row.userId));
+    const reported = (await prisma.user.findMany({ where: { id: { in: [...reportedIds] } }, select: { firstName: true, lastName: true } })).map((user) => ({ user }));
     const policy = new Map(types.map((item) => [item.name, item]));
     const inSession = requests.filter((request) => !sessionRow || (request.startDate >= sessionRow.startDate && request.startDate <= sessionRow.endDate));
 
@@ -206,7 +211,7 @@ export class LeaveService {
       .filter((profile) => !/PARENT|STUDENT/.test(profile.user.role))
       .map((profile) => {
         const map = used.get(profile.id) ?? new Map<string, number>();
-        const away = rows.some((row) => row.staffId === profile.id && row.status !== "Declined" && row.status !== "Waiting" && row.status !== "In sequence" && new Date(row.startDate) <= now && new Date(row.endDate) >= now);
+        const away = reportedIds.has(profile.userId) || rows.some((row) => row.staffId === profile.id && row.status !== "Declined" && row.status !== "Waiting" && row.status !== "In sequence" && new Date(row.startDate) <= now && new Date(row.endDate) >= now);
         return {
           id: profile.id,
           name: fullName(profile.user),
@@ -235,8 +240,8 @@ export class LeaveService {
       rows,
       balances,
       kpis: {
-        awayToday: awayToday.length,
-        awayNames: awayToday.map((row) => row.name),
+        awayToday: new Set([...awayToday.map((row) => row.name), ...reported.map((row) => fullName(row.user))]).size,
+        awayNames: [...new Set([...awayToday.map((row) => row.name), ...reported.map((row) => fullName(row.user))])],
         waiting: waiting.length,
         oldestDays: oldest ? Math.floor((now.getTime() - oldest.getTime()) / 86_400_000) : 0,
         noCover: noCover.length,

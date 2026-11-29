@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { addDays, dayOf, iso, today } from "../attendance-management/attendance.shared";
+import { addDays, dayOf, iso, notifyStaff, today } from "../attendance-management/attendance.shared";
 import { armName, fullName } from "../fee-management/fees.shared";
 import { forgetTeachingScope } from "../../common/teaching-scope";
 import { TeacherWorkspaceService } from "./workspace.service";
@@ -105,9 +105,13 @@ export class TeacherEmploymentService {
       where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, OR: [{ role: "PRINCIPAL" }, { role: "VICE_PRINCIPAL_ACADEMICS" }, ...(me.department ? [{ role: "HEAD_OF_DEPARTMENT" as const, staffProfile: { departmentId: me.department.id } }] : [])] },
       select: { id: true }
     });
-    for (const leader of leaders) await prisma.notificationLog.create({ data: { schoolId: session.schoolId, userId: leader.id, channel: "IN_APP", title: "A teacher is absent today", body: `${me.person.name} · ${input.reason} · what they hold is waiting for cover`, status: "QUEUED", sentAt: new Date() } });
+    // A school may not have a Principal, an academic lead or a head of department filled: the report then goes to whoever owns the school, so it is never told to nobody.
+    const told = leaders.length
+      ? leaders
+      : await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: ["PROPRIETOR", "SCHOOL_OWNER"] } }, select: { id: true } });
+    if (told.length) await notifyStaff(session.schoolId, session.userId, told.map((leader) => leader.id), { title: "A teacher is absent today", body: `${me.person.name} · ${input.reason} · what they hold is waiting for cover`, channels: ["In-app"], urgency: "Firm", link: "/staff-access/leave" });
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.CREATE, entityType: "StaffAbsence", entityId: iso(day), metadata: { summary: `Absence reported · ${me.person.name}`, reason: input.reason } } });
-    return { day: iso(day), told: leaders.length };
+    return { day: iso(day), told: told.length };
   }
 
   /* ───────────────────────── assigning cover ───────────────────────── */
