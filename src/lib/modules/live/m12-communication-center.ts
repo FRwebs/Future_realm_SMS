@@ -224,19 +224,9 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
             type: "note",
             tone: chosen.reach > 500 ? "attention" : "progress",
             icon: ICON.coins,
-            title: `This send will reach ${chosen.reach} ${chosen.reach === 1 ? "person" : "people"} and cost ${chosen.credits} SMS credits · ${naira(chosen.naira)}`,
-            body: `${chosen.matched} match, ${chosen.unreachable} cannot be reached${chosen.noConsent ? ` and ${chosen.noConsent} have not agreed to notifications` : ""} and are excluded before this count, so ${chosen.reach} will actually receive it. The number you approve is the number that gets delivered — never an optimistic one.`,
-            acts: [
-              ...(chosen.unreachable
-                ? [
-                    {
-                      label: `See the ${chosen.unreachable} who cannot be reached`,
-                      href: "/parents-guardians/guardians",
-                    },
-                  ]
-                : []),
-              { label: "Switch to in-app · free", href: "/communication-center/compose?to=" + encodeURIComponent(chosen.key) },
-            ],
+            title: `${chosen.reach} ${chosen.reach === 1 ? "person" : "people"} will receive this`,
+            body: `${chosen.matched} match, ${chosen.unreachable} cannot be reached${chosen.noConsent ? ` and ${chosen.noConsent} have not agreed to notifications` : ""} and are excluded before this count, so ${chosen.reach} will actually receive it.${chosen.noConsent ? ` Switched to "Ignore consent" in the message below, for an emergency, it would reach ${chosen.reach + chosen.noConsent}.` : ""} What it costs depends on the channel you choose below — shown there, and again in "Check before it goes". The number you approve is the number that gets delivered — never an optimistic one.`,
+            acts: chosen.unreachable ? [{ label: `See the ${chosen.unreachable} who cannot be reached`, href: "/parents-guardians/guardians" }] : [],
           },
         ],
       },
@@ -297,17 +287,10 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
                       { label: "Portal state", kind: "select", value: "Any", options: ["Any", "Activated", "Never activated"] },
                       { label: "Delivery health", kind: "select", value: "Reachable", options: ["Reachable", "Failing", "No number on file"] },
                       {
-                        label: "Only families who consented to notifications",
-                        kind: "toggle",
-                        on: true,
-                        onLabel: "Consent required",
-                        offLabel: "Ignore consent · emergencies only",
-                      },
-                      {
                         label: "Have not agreed to notifications",
                         kind: "static",
                         value: `${chosen.noConsent ?? 0} left out before the count`,
-                        hint: "Only an emergency goes to a family that has not agreed. Switch the rule off above for one.",
+                        hint: "Only an emergency goes to a family that has not agreed. Switch the rule off in the message below for one.",
                       },
                       {
                         label: "Cannot be reached",
@@ -340,6 +323,31 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
                 value: staffTo ? "In-app · free" : "SMS · ₦3.80 each",
                 options: ["In-app · free", "SMS · ₦3.80 each", "Email", "Rich messaging"],
               },
+              // What the channel costs, worked out for the channel chosen above: nothing for in-app, the SMS price for SMS.
+              {
+                label: "What it costs",
+                kind: "static",
+                value: staffTo ? "Free — nothing is charged" : `${chosen.credits} SMS credits · ${naira(chosen.naira)}`,
+                by: {
+                  field: "Channel",
+                  cases: {
+                    "In-app · free": { value: "Free — nothing is charged" },
+                    "SMS · ₦3.80 each": { value: `${chosen.credits} SMS credits · ${naira(chosen.naira)}`, hint: `For the ${chosen.reach} who will receive it.` },
+                    Email: { value: "No SMS credits used", hint: "Only families with an email on file are reached." },
+                    "Rich messaging": { value: "No SMS credits used", hint: "The exact cost is shown in the check before it goes." },
+                  },
+                },
+              },
+              ...(staffTo || oneTo || alone
+                ? []
+                : [{
+                    label: "Only families who consented to notifications",
+                    kind: "toggle" as const,
+                    on: true,
+                    onLabel: "Consent required",
+                    offLabel: "Ignore consent · emergencies only",
+                    hint: "Switch off only for an emergency. The check before it goes shows how many that adds.",
+                  }]),
               {
                 label: "Sender",
                 kind: "static",

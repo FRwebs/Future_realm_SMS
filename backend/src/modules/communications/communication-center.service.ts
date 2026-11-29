@@ -34,7 +34,8 @@ const composeSchema = z.object({
   name: z.string().trim().min(3, "Give the send a name somebody will recognise later."),
   audience: z.enum(["One person", "Selected people", "Guardians", "Staff", "Everyone"]).optional(),
   // Only families who have agreed to notifications are written to, unless the school switches that off — which is for an emergency.
-  requireConsent: z.coerce.boolean().default(true),
+  // "false" is false: a form that sends the switch as text must not turn consent back on (z.coerce.boolean() reads any non-empty text as true).
+  requireConsent: z.preprocess((value) => (typeof value === "string" ? !["false", "0", "off", "no", ""].includes(value.trim().toLowerCase()) : value), z.boolean()).default(true),
   // A send to named members of staff alone (the "Message them" on a form master's card), instead of every member of staff.
   staffIds: z.array(z.string().min(1)).max(50).optional(),
   channel: z.nativeEnum(NotificationChannel).default(NotificationChannel.SMS),
