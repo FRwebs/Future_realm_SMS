@@ -455,7 +455,8 @@ export class ParentWorkspaceService {
         /** How much of it belongs to a term that has already ended. */
         fromEarlier,
         oldestDue,
-        status: outstanding <= 0 ? (billed ? "Paid in full" : "Nothing billed") : overdue ? "Overdue" : "Part paid",
+        // Worked out from what has actually been received, as the school's own record is: nothing received is Unpaid, never Part paid.
+        status: outstanding <= 0 ? (billed ? "Paid in full" : "Nothing billed") : overdue ? "Overdue" : billed - balance > 0 ? "Part paid" : "Unpaid",
         tone: outstanding <= 0 ? "positive" : overdue ? "negative" : "attention",
       };
     });

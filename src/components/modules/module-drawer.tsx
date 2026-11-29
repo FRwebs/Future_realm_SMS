@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { DocumentModal } from "@/components/modules/document-modal";
+import { amountProblem } from "@/lib/modules/panels";
 import type { DrawerSpec, FormField, FormSubmit, PanelFact } from "@/lib/modules/panels";
 import { Field, assetSummary, fieldVisible, initialValue } from "@/components/modules/field";
 import { sendJson, sendJsonForData } from "@/lib/modules/submit";
@@ -709,10 +710,12 @@ function DrawerPanel({
    * tooltip is unreachable. The button stays live, and the first press that cannot go through names
    * what is missing and marks those fields instead.
    */
-  const blocked = unanswered.length > 0;
+  // A figure outside its limits (an amount to pay that is more than is owed) stops the step the same way, and says why.
+  const outOfLimits = visibleFields.map((field) => ({ field, why: amountProblem(field, values[field.label]) })).filter((entry): entry is { field: typeof entry.field; why: string } => entry.why !== null);
+  const blocked = unanswered.length > 0 || outOfLimits.length > 0;
   const stop = () => {
     setTried(true);
-    setError(`Fill in ${unanswered.map((field) => field.label).join(", ")} before going on.`);
+    setError(unanswered.length ? `Fill in ${unanswered.map((field) => field.label).join(", ")} before going on.` : outOfLimits[0]!.why);
   };
 
   // An edit always asks why: the reason is kept with both values, so the next
@@ -1128,6 +1131,7 @@ function DrawerPanel({
                       values={values}
                       setValue={(next) => setValues((current) => withSeeds(allFields, current, field, next))}
                       missing={tried && unanswered.includes(field)}
+                      problem={amountProblem(field, values[field.label])}
                     />
                   </div>
                 ))}

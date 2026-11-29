@@ -58,7 +58,14 @@ describe("a parent paying an invoice from another of their schools", () => {
     const flow = vi.spyOn(service, "initializePaymentFlow").mockResolvedValue({ checkoutUrl: "x" } as never);
     await service.initializeParentPayment(parent, { invoiceId: "inv-b", amount: 1000 });
     expect(state.seen).toEqual(["school-b:Fees"]);
-    expect(flow).toHaveBeenCalledWith("school-b", "u-funke", { invoiceId: "inv-b", amount: 1000 }, parent);
+    expect(flow).toHaveBeenCalledWith("school-b", "u-funke", { invoiceId: "inv-b", amount: 1000, allowOverpayment: false }, parent);
+  });
+
+  it("never lets a family's request switch overpayment on", async () => {
+    const service = new FinanceService();
+    const flow = vi.spyOn(service, "initializePaymentFlow").mockResolvedValue({ checkoutUrl: "x" } as never);
+    await service.initializeParentPayment(parent, { invoiceId: "inv-b", amount: 999_999, allowOverpayment: true });
+    expect(flow).toHaveBeenCalledWith("school-b", "u-funke", { invoiceId: "inv-b", amount: 999_999, allowOverpayment: false }, parent);
   });
 
   it("charges the invoice in the billing school's currency and records it against that school", async () => {
@@ -66,6 +73,13 @@ describe("a parent paying an invoice from another of their schools", () => {
     await service.initializeParentPayment(parent, { invoiceId: "inv-b", amount: 11_550 });
     expect(state.charged).toEqual([{ currency: "GHS", amount: 11_550 }]);
     expect(state.payments[0]).toMatchObject({ schoolId: "school-b", invoiceId: "inv-b", status: "PENDING", amount: 11_550 });
+  });
+
+  it("refuses to take more than is owed from a family, in words, and starts no payment", async () => {
+    const service = new FinanceService();
+    await expect(service.initializeParentPayment(parent, { invoiceId: "inv-b", amount: 999_999, allowOverpayment: true })).rejects.toThrow(/more than .* owed on this bill/);
+    expect(state.charged).toEqual([]);
+    expect(state.payments).toEqual([]);
   });
 
   it("does not let the signed-in school's books stand in for the billing school's", async () => {

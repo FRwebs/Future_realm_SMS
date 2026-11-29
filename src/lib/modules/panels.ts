@@ -522,6 +522,19 @@ export type LineColumn = {
  * types into, so it is the one place the product shows a control rather than a
  * value — a settings page rendered as a list of facts reads as a report.
  */
+/** Why an amount typed into a field is not acceptable, in words — or null when it is, or when the field has no limits. */
+export function amountProblem(field: { kind: string; amount?: { min?: number; max?: number; over?: string; under?: string } }, value: unknown): string | null {
+  const limits = field.kind === "text" ? field.amount : undefined;
+  if (!limits) return null;
+  const text = String(value ?? "").replace(/[₦$£€\s,]/g, "");
+  if (!text) return null;
+  const figure = Number(text);
+  if (!Number.isFinite(figure)) return "Type the amount as a number, like 5000.";
+  if (limits.max !== undefined && figure > limits.max) return limits.over ?? `That is more than ${limits.max}.`;
+  if (limits.min !== undefined && figure < limits.min) return limits.under ?? `That is less than ${limits.min}.`;
+  return null;
+}
+
 export type FormField = {
   label: string;
   hint?: string;
@@ -534,7 +547,11 @@ export type FormField = {
   /** Shown only while another field holds (or includes) a value, e.g. a duty question for a non-teaching role. */
   when?: { field: string; equals?: string | string[]; includes?: string; excludes?: string };
 } & (
-  | { kind: "text"; value?: string; placeholder?: string; readOnly?: boolean; type?: "text" | "password" | "date" }
+  | {
+      kind: "text"; value?: string; placeholder?: string; readOnly?: boolean; type?: "text" | "password" | "date";
+      /** A figure that must stay within limits — an amount to pay cannot be more than is owed. `over` / `under` say so in words. */
+      amount?: { min?: number; max?: number; over?: string; under?: string };
+    }
   | { kind: "area"; value?: string; placeholder?: string }
   | { kind: "select"; value?: string; options: string[] }
   | { kind: "toggle"; on?: boolean; onLabel?: string; offLabel?: string }

@@ -1245,7 +1245,8 @@ export class FinanceService {
     const { invoiceId } = paymentSchema.pick({ invoiceId: true }).parse(payload);
     const schoolId = await this.parentInvoiceSchool(session, invoiceId);
     await assertGuardianMaySee(schoolId, "Fees");
-    return this.initializePaymentFlow(schoolId, session.userId, payload, session);
+    // Whatever the page sends, a family cannot pay more than is owed: overpayment is the school's to record, never a flag a parent's request can set.
+    return this.initializePaymentFlow(schoolId, session.userId, { ...(payload as Record<string, unknown>), allowOverpayment: false }, session);
   }
 
   async initializePaymentFlow(schoolId: string, recordedById: string, payload: unknown, session?: SessionPayload) {
@@ -1255,7 +1256,9 @@ export class FinanceService {
 
     const invoice = await this.ensureInvoiceForPayment(schoolId, parsed.invoiceId, session);
     if (parsed.amount > Number(invoice.balance) && !parsed.allowOverpayment) {
-      throw new BadRequestException("Payment amount exceeds the outstanding balance. Re-submit with overpayment confirmation if intentional.");
+      throw new BadRequestException(session?.role === "PARENT"
+        ? `That is more than the ${formatMoneyForAudit(Number(invoice.balance))} owed on this bill. Pay that much, or less.`
+        : "Payment amount exceeds the outstanding balance. Re-submit with overpayment confirmation if intentional.");
     }
     const gateway = getPaymentGateway(provider);
     // Each school bills in its own currency; the gateway is told which, so a cedi invoice is not charged in naira.

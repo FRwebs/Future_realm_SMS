@@ -132,6 +132,7 @@ export function Field({
   setValue,
   values,
   missing,
+  problem,
 }: {
   field: FormField;
   value: unknown;
@@ -140,6 +141,8 @@ export function Field({
   values?: Record<string, unknown>;
   /** Set once someone has tried to go on without answering this one. */
   missing?: boolean;
+  /** Why what has been typed cannot be used, shown under the box as it is typed. */
+  problem?: string | null;
 }) {
   const slug = field.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
   const label = (
@@ -508,9 +511,11 @@ export function Field({
         placeholder={tightFor(phoneWidth, "ph", field.placeholder)}
         readOnly={field.readOnly}
         aria-label={field.label}
+        aria-invalid={problem ? true : undefined}
         className={CONTROL}
-        style={{ borderColor: CARD_BORDER, background: field.readOnly ? "#F7FAF8" : "#fff" }}
+        style={{ borderColor: problem ? "#B23B3B" : CARD_BORDER, background: field.readOnly ? "#F7FAF8" : "#fff" }}
       />
+      {problem ? <p role="alert" className="mt-[5px] text-pretty text-[10.5px] font-semibold leading-[1.4] text-[#B23B3B]">{problem}</p> : null}
       {hint}
     </div>
   );

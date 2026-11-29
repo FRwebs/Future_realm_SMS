@@ -83,7 +83,7 @@ function payOnline(entry: FeeChild): DrawerSpec | null {
     kicker: "Fees", title: `Pay ${money(entry.payAmount)} for ${entry.first}`, mode: "form",
     sub: "You are taken to the payment page to finish. The balance and the receipt update the moment the school’s payment provider confirms it.",
     fields: [
-      { kind: "text", label: amountLabel, required: true, value: String(entry.payAmount), hint: "The whole balance, or part of it." },
+      { kind: "text", label: amountLabel, required: true, value: String(entry.payAmount), hint: "The whole balance, or part of it — never more than is owed.", amount: { min: 1, max: entry.payAmount, over: `That is more than the ${money(entry.payAmount)} owed on this bill. Pay that much, or less.`, under: "Pay at least 1." } },
       { kind: "select", label: "How will you pay?", required: true, value: "Card", options: ["Card", "Bank transfer", "USSD"] },
     ],
     confirmTitle: "Go to the payment page?", commitLabel: "Continue to payment", commitDone: "Ready to pay", commitDoneBody: "Open the payment page to finish. Nothing is paid until you do.",
@@ -451,7 +451,7 @@ function childFees(entry: FeeChild, data: Fees, query: Record<string, string | u
         { label: "Billed this term", value: money(billed), tone: "neutral" as PanelTone, icon: "receipt" },
         { label: "Paid", value: money(paidTo), tone: "positive" as PanelTone, icon: "check", href: `/portals/parent/fees?child=${entry.id}&tab=Payments+and+receipts` },
         { label: "Balance", value: money(balance), tone: (balance > 0 ? (overdue ? "negative" : "attention") : "positive") as PanelTone, icon: "wallet" },
-        { label: "Status", value: balance <= 0 ? "Paid in full" : overdue ? "Overdue" : "Part paid", tone: (balance <= 0 ? "positive" : overdue ? "negative" : "attention") as PanelTone, icon: "listCheck" },
+        { label: "Status", value: balance <= 0 ? "Paid in full" : overdue ? "Overdue" : paidTo > 0 ? "Part paid" : "Unpaid", tone: (balance <= 0 ? "positive" : overdue ? "negative" : "attention") as PanelTone, icon: "listCheck" },
       ],
     }]));
     if (reports.length) {
