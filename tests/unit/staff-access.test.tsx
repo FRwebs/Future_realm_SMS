@@ -2,9 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { PanelRows } from "@/components/modules/panel-renderer";
 import { changeRoleDrawer, inviteDrawer, permMapDrawer, recertifyDrawer, tabRows, templateTicks } from "@/lib/modules/live/m7-forms";
-import { permissionsTab, againstTemplate } from "@/lib/modules/live/m7-permissions";
+import { againstTemplate, roleGroupOf, rolesTab } from "@/lib/modules/live/m7-permissions";
 import { plainWords } from "@/lib/modules/live/m7-pages";
-import { activityTab, addStaffFor, directoryTab, nextStaffNumber } from "@/lib/modules/live/m7-staff-access";
+import { activityTab, addStaffFor, nextStaffNumber, peopleTab } from "@/lib/modules/live/m7-staff-access";
 import type { AccessOverview, Activity, Directory, DirectoryRow, ModuleGrant, Person, PersonAccess } from "@/lib/modules/live/m7-types";
 import type { TabContent } from "@/lib/modules/panels";
 
@@ -72,25 +72,48 @@ const context = {
   ceiling: 24,
 };
 
-describe("M07 Directory", () => {
-  it("says how many were invited and never activated, by name", () => {
-    const tab = directoryTab(
+describe("M07 People", () => {
+  it("says who has an invite waiting, and how long, with a way to resend it", () => {
+    const tab = peopleTab(
       directory([row(), row({ id: "sp-2", userId: "u-2", name: "Ada Obi", account: "Never activated", lastLoginAt: null, accountDays: 12 })]),
+      null,
     );
     const html = markup(tab);
-    expect(html).toContain("1 person invited and never activated");
     expect(html).toContain("Ada Obi");
-    expect(html).toContain("Resend invitations");
+    expect(html).toContain("Invite not accepted · 12 days");
+    expect(html).toContain("Resend");
+    expect(html).toContain("Invites pending");
+  });
+
+  it("counts what needs attention: an unaccepted invite, a dormant account, extra access", () => {
+    const rows = [
+      row(),
+      row({ id: "sp-2", userId: "u-2", name: "Ada Obi", account: "Never activated", lastLoginAt: null }),
+      row({ id: "sp-3", userId: "u-3", name: "Peter Obi", account: "Dormant", accountDays: 96 }),
+      row({ id: "sp-4", userId: "u-4", name: "Chinelo Obi" }),
+    ];
+    const html = markup(peopleTab(directory(rows), overview([person({ userId: "u-4", name: "Chinelo Obi", above: 2 })])));
+    expect(html).toMatch(/Needs attention[\s\S]*?>3</);
+    expect(html).toContain("+ 2 extra actions");
+    expect(html).toContain("Dormant · 96 days");
   });
 
   it("reads the last sign-in from the account, not from a typed field", () => {
-    const html = markup(directoryTab(directory([row({ accountDays: 0 }), row({ id: "sp-3", userId: "u-3", name: "Never In", account: "Never activated", lastLoginAt: null })])));
+    const html = markup(peopleTab(directory([row({ accountDays: 0 }), row({ id: "sp-3", userId: "u-3", name: "Never In", account: "Never activated", lastLoginAt: null })]), null));
     expect(html).toContain("Today");
     expect(html).toContain("Never");
   });
 
+  it("filters by status the way the mockup names them", () => {
+    const tab = peopleTab(directory([row()]), null);
+    const table = tab.rows.flatMap((item) => item.panels).find((panel) => panel.type === "table");
+    const status = table && table.type === "table" ? table.filters?.find((filter) => filter.label === "Status") : null;
+    expect(status?.options).toEqual(["All statuses", "Active", "Needs attention", "Invite pending", "Dormant", "Suspended"]);
+  });
+
   it("opens the wizard as a page of its own, and offboarding as a way out", () => {
-    const tab = directoryTab(directory([row()]));
+    const tab = peopleTab(directory([row()]), null);
+    expect(tab.title).toBe("People");
     expect(tab.primary).toMatchObject({ label: "Add staff", href: "/staff-access/directory/new" });
     expect(tab.launchers?.[0]).toMatchObject({ label: "Offboard someone", href: "/staff-access/directory/offboard" });
   });
@@ -107,10 +130,12 @@ describe("M07 Directory", () => {
     expect(nextStaffNumber([])).toBe("EMP-001");
   });
 
-  it("sends a bulk resend the ticked people, not a fixed list", () => {
-    const tab = directoryTab(directory([row()]));
+  it("sends every bulk action the ticked people, not a fixed list", () => {
+    const tab = peopleTab(directory([row()]), overview([person()]));
     const table = tab.rows.flatMap((item) => item.panels).find((panel) => panel.type === "table" && panel.title === "Staff");
-    expect(table && table.type === "table" ? table.bulkActs?.[0].selection : null).toEqual({ key: "userIds", noun: "person" });
+    const acts = table && table.type === "table" ? table.bulkActs ?? [] : [];
+    expect(acts.map((act) => act.label)).toEqual(["Change role", "Resend invite", "Reactivate", "Suspend", "Export"]);
+    for (const act of acts.filter((item) => !item.export)) expect(act.selection).toEqual({ key: "userIds", noun: "person" });
     expect(inviteDrawer([], { selection: true }).submit?.body).toBeUndefined();
   });
 });
@@ -173,17 +198,31 @@ function overview(people: Person[]): AccessOverview {
   };
 }
 
-describe("M07 Permissions", () => {
-  it("counts people above their template and puts each on the decision list", () => {
-    const tab = permissionsTab(overview([person({ above: 3, aboveWhere: ["Fee Management"] }), person({ userId: "u-2", name: "Plain Staff" })]));
+describe("M07 Roles", () => {
+  it("lists every role with its people, the areas it opens and what it approves, sorted into the school's own families", () => {
+    const tab = rolesTab(overview([person()]));
     const html = markup(tab);
-    expect(html).toContain("Above their role template");
-    expect(html).toContain("3 actions granted individually");
-    expect(html).not.toContain("Nothing needs a decision");
+    expect(tab.title).toBe("Roles");
+    expect(html).toContain("Subject Teacher");
+    expect(html).toContain("Teaching");
+    expect(html).toContain("Finance &amp; office");
+    expect(html).toContain("Fee adjustments only");
   });
 
-  it("says nothing needs deciding when everyone is at their template and has signed in", () => {
-    expect(markup(permissionsTab(overview([person()])))).toContain("Nothing needs a decision");
+  it("counts areas against the modules the school actually has, not a fixed sixteen", () => {
+    const withModules = { ...overview([person()]), modules: Array.from({ length: 17 }, (_, i) => ({ code: `m${i}`, slug: `s${i}`, name: `M${i}`, tabs: [] })) };
+    expect(markup(rolesTab(withModules))).toContain("6 of 17");
+  });
+
+  it("puts a custom role in its own family", () => {
+    expect(roleGroupOf({ name: "Exams Secretary", custom: true })).toBe("Custom");
+    expect(roleGroupOf({ name: "Bursar" })).toBe("Finance & office");
+  });
+
+  it("names the head by what it holds and offers a new role first", () => {
+    const tab = rolesTab(overview([person()]));
+    expect(tab.desc).toBe("2 roles · 0 protected record groups");
+    expect(tab.primary?.label).toBe("New role");
   });
 
   it("reads where a person stands against their template", () => {
@@ -192,9 +231,9 @@ describe("M07 Permissions", () => {
     expect(againstTemplate({ above: 0, below: 0 })).toBe("At template");
   });
 
-  it("offers the termly recertification as the primary action", () => {
-    const tab = permissionsTab(overview([person()]));
-    expect(tab.primary?.drawer?.submit?.endpoint).toBe("/api/v1/staff-access/access/recertify");
+  it("keeps the termly recertification one step away, as a launcher", () => {
+    const tab = rolesTab(overview([person()]));
+    expect(tab.launchers?.[0]?.drawer?.submit?.endpoint).toBe("/api/v1/staff-access/access/recertify");
     expect(recertifyDrawer(overview([person()])).mode).toBe("decide");
   });
 });

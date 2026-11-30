@@ -1,38 +1,8 @@
-import {
-  applyTemplateDrawer,
-  customRoleDrawer,
-  inviteDrawer,
-  recertifyDrawer,
-  sensitiveGroupDrawer,
-} from "@/lib/modules/live/m7-forms";
-import type { AccessOverview, AccountState, GroupRow, Person } from "@/lib/modules/live/m7-types";
-import {
-  name as nameCell,
-  pill,
-  text,
-  type KpiCard,
-  type ListItem,
-  type PanelTone,
-  type TabContent,
-  type TableCellKind,
-  type TableRow,
-} from "@/lib/modules/panels";
-import { formatDay } from "@/lib/date-format";
-
-const ACCOUNT_TONE: Record<AccountState, PanelTone> = {
-  Active: "positive",
-  Dormant: "attention",
-  "Never activated": "negative",
-  Suspended: "neutral",
-};
+import { customRoleDrawer, recertifyDrawer, sensitiveGroupDrawer } from "@/lib/modules/live/m7-forms";
+import type { AccessOverview, GroupRow, Person } from "@/lib/modules/live/m7-types";
+import { text, type ListItem, type TabContent, type TableRow } from "@/lib/modules/panels";
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-
-const dayLong = (iso: string | null | undefined) => {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? "—" : formatDay(date, { day: "numeric", month: "long", year: "numeric" });
-};
 
 export const personHref = (userId: string) => `/staff-access/permissions/people/${userId}`;
 export const roleHref = (name: string) => `/staff-access/permissions/role/${encodeURIComponent(name)}`;
@@ -44,154 +14,79 @@ export function againstTemplate(person: Pick<Person, "above" | "below">): "Above
   return "At template";
 }
 
-export function permissionsTab(overview: AccessOverview): TabContent {
-  const { people, groups, delegations } = overview;
-  const never = people.filter((person) => person.account === "Never activated");
-  const dormant = people.filter((person) => person.account === "Dormant");
-  const above = people.filter((person) => person.above > 0);
-  const holders = new Set(groups.flatMap((group) => group.holderIds));
+/** The families the Roles list sorts by — the mockup's own grouping, so a school reads its roles the way its staff think of them. */
+export const ROLE_GROUPS: Array<[string, string[]]> = [
+  ["Leadership", ["Proprietor", "Principal", "Deputy Head (Academics)", "Deputy Head (Admin)"]],
+  ["Teaching", ["Head of Department", "Exam Officer", "Form Master", "Subject Teacher", "Teaching Assistant", "Cover / Substitute"]],
+  ["Finance & office", ["Bursar", "Accountant", "Registrar", "Admissions Officer", "HR Officer", "Secretary"]],
+  ["Welfare & support", ["School Nurse", "Counsellor", "Boarding Master", "Librarian", "ICT Officer"]],
+];
+
+export function roleGroupOf(template: { name: string; custom?: boolean }): string {
+  if (template.custom) return "Custom";
+  return ROLE_GROUPS.find(([, names]) => names.includes(template.name))?.[0] ?? "Custom";
+}
+
+export function rolesTab(overview: AccessOverview): TabContent {
+  const { templates, groups } = overview;
+  const areas = overview.modules.length;
   const recertify = recertifyDrawer(overview);
-  const due = overview.recertification.dueOn;
-  const asLink = (rows: Person[]) =>
-    inviteDrawer(
-      rows.map((person) => ({ userId: person.userId, name: person.name, role: person.role, accountDays: person.accountDays })),
-      { title: "Resend the activation links" },
-    );
+  const order = [...ROLE_GROUPS.map(([name]) => name), "Custom"];
+  const sorted = templates
+    .map((template) => ({ template, group: roleGroupOf(template) }))
+    .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+  const scopes = Array.from(new Set(templates.map((template) => template.scope)));
+  const approves = Array.from(new Set(templates.map((template) => template.approve)));
+  const present = order.filter((group) => sorted.some((entry) => entry.group === group));
 
-  const cards: KpiCard[] = [
-    { label: "People with access", value: String(people.length), },
-    {
-      label: "Above their role template",
-      value: String(above.length),
-      tone: above.length ? "attention" : "positive",
-      ...(above.length ? { link: "Review them", drawer: recertify } : {}),
-    },
-    {
-      label: "Never activated",
-      value: String(never.length),
-      tone: never.length ? "negative" : "positive",
-      ...(never.length ? { link: "Resend invitations", drawer: asLink(never) } : {}),
-    },
-    { label: "Sensitive group holders", value: String(holders.size), },
-    {
-      label: "Recertification",
-      value: due ? dayLong(due) : "Not scheduled",
-      tone: due && new Date(due).getTime() < Date.now() ? "attention" : "neutral",
-    },
-  ];
+  const roleRows: TableRow[] = sorted.map(({ template, group }) => ({
+    id: template.name,
+    cells: [
+      { kind: "name", name: template.name, sub: group, avatar: false },
+      text(String(template.people)),
+      text(`${template.reach} of ${areas}`),
+      text(template.scope),
+      text(template.approve === "Nothing" ? "—" : template.approve),
+      { kind: "action", label: "Open", href: roleHref(template.name) },
+    ],
+    href: roleHref(template.name),
+    keywords: `rgroup:${group}|tscope:${template.scope}|tapprove:${template.approve}|`,
+  }));
 
-  const templateNames = Array.from(new Set(people.map((person) => person.role)));
-  const scopes = Array.from(new Set(people.map((person) => person.scope)));
-  const accounts = Array.from(new Set(people.map((person) => person.account)));
-  const groupNames = groups.map((group) => group.name);
-  const tok = (kind: string, value: string) => `${kind}:${value}|`;
-  const matchFor = (kind: string, values: string[]) => Object.fromEntries(values.map((value) => [value, tok(kind, value)]));
-
-  const personRows: TableRow[] = people.map((person) => {
-    const cells: TableCellKind[] = [
-      nameCell(person.isYou ? `${person.name} (you)` : person.name, person.department),
-      text(person.role),
-      text(`${person.reach} of 16`),
-      text(person.scope),
-      text(person.fees),
-      text(person.approve === "Nothing" ? "—" : person.approve),
-      text(person.sensitive.length ? person.sensitive.join(", ") : "None", { tone: person.sensitive.length ? "sensitive" : undefined }),
-      person.account === "Never activated"
-        ? { kind: "pill", label: person.account, tone: ACCOUNT_TONE[person.account], drawer: asLink([person]) }
-        : pill(person.account, ACCOUNT_TONE[person.account]),
-      { kind: "action", label: "Open the map", href: personHref(person.userId) },
-    ];
-    return {
-      id: person.userId,
-      cells,
-      href: personHref(person.userId),
-      keywords: `${tok("role", person.role)}${tok("scope", person.scope)}${tok("vs", againstTemplate(person))}${tok("acct", person.account)}${tok("sens", person.sensitive.length ? "Holds a group" : "Holds none")}${person.sensitive.map((group) => tok("sens", group)).join("")}`,
-    };
-  });
-
-  // What needs a decision this term, with the reason in plain words.
-  type Decision = { person: Person; why: string; detail: string; tone: PanelTone; act: TableCellKind };
-  const decisions: Decision[] = [
-    ...above.map<Decision>((person) => ({
-      person,
-      why: "Above their role template",
-      detail: `${person.above} ${person.above === 1 ? "action" : "actions"} granted individually${person.aboveWhere.length ? ` · ${person.aboveWhere.slice(0, 2).join(", ")}` : ""}`,
-      tone: "attention",
-      act: { kind: "action", label: "Decide", href: personHref(person.userId) },
-    })),
-    ...never.map<Decision>((person) => ({
-      person,
-      why: "Never activated",
-      detail: `Account is ${person.accountDays} days old, with no sign-in`,
-      tone: "negative",
-      act: { kind: "action", label: "Resend", drawer: asLink([person]) },
-    })),
-    ...dormant.map<Decision>((person) => ({
-      person,
-      why: "Dormant",
-      detail: `No sign-in for ${person.accountDays} days`,
-      tone: "attention",
-      act: { kind: "action", label: "Decide", href: personHref(person.userId) },
-    })),
-    ...delegations
-      .filter((item) => item.status === "Expired")
-      .map<Decision>((item) => ({
-        person: people.find((person) => person.userId === item.userId) ?? ({ userId: item.userId, name: item.person, role: "", department: "" } as Person),
-        why: "Delegation has expired",
-        detail: `${item.holds} · ended ${dayLong(item.expiresOn)}`,
-        tone: "neutral",
-        act: { kind: "action", label: "Open", href: personHref(item.userId) },
-      })),
-  ];
-  const decisionRows: TableRow[] = decisions.map((item) => ({
-    id: `${item.person.userId}:${item.why}`,
-    cells: [nameCell(item.person.name, item.person.role), pill(item.why, item.tone), text(item.detail), item.act],
-    href: personHref(item.person.userId),
+  const groupItems: ListItem[] = groups.map((group) => ({
+    label: group.name,
+    sub: `${group.holders.length ? group.holders.join(", ") : "Nobody holds it yet"} · every opening is logged`,
+    pill: plural(group.holders.length, "holder"),
+    tone: group.holders.length > 4 ? "attention" : "sensitive",
+    viewLabel: "Manage",
+    drawer: sensitiveGroupDrawer(overview, group),
   }));
 
   return {
-    title: "Permissions",
-    desc: "Who can reach what, how far their data reaches, and what they may approve.",
-    primary: { label: "Review everyone’s access", drawer: recertify },
-    // The tab is the map of people. The templates behind them and the groups beside them are
-    // pages of their own now; the head offers the first and the map's own strip the second.
-    launchers: [
-      { label: "Role templates", href: "/staff-access/permissions/templates" },
-      { label: "Sensitive groups", href: "/staff-access/permissions/groups" },
-      { label: "Create a custom role", drawer: customRoleDrawer(overview) },
-    ],
+    title: "Roles",
+    desc: `${plural(templates.length, "role")} · ${plural(groups.length, "protected record group")}`,
+    primary: { label: "New role", drawer: customRoleDrawer(overview) },
+    launchers: [{ label: "Review everyone’s access", drawer: recertify }],
     rows: [
-      { cols: "1fr", panels: [{ type: "kpi", title: "Access in force", sub: "Read from the permission engine, not from a description of it", per: 5, cards }] },
       {
         cols: "1fr",
         panels: [
           {
             type: "table",
-            title: "Who can reach what",
-            sub: "Every person, the template they are on and what they hold on top of it.",
-            meta: `${plural(people.length, "person", "people")} · ${above.length} above template`,
-            noun: "person",
-            nounPlural: "people",
-            search: "Find a person by name, role or department",
+            title: "Roles",
+            meta: plural(templates.length, "role"),
+            noun: "role",
+            nounPlural: "roles",
+            search: "Find a role",
             filters: [
-              { label: "Role", value: "All roles", options: ["All roles", ...templateNames], match: matchFor("role", templateNames) },
-              { label: "Data scope", value: "All scopes", options: ["All scopes", ...scopes], match: matchFor("scope", scopes) },
-              { label: "Against template", value: "Any", options: ["Any", "Above template", "At template", "Below template"], match: matchFor("vs", ["Above template", "At template", "Below template"]) },
-              { label: "Account", value: "All accounts", options: ["All accounts", ...accounts], match: matchFor("acct", accounts) },
-              { label: "Sensitive", value: "Any", options: ["Any", "Holds a group", "Holds none", ...groupNames], match: matchFor("sens", ["Holds a group", "Holds none", ...groupNames]) },
+              { label: "Group", value: "All groups", options: ["All groups", ...present], match: Object.fromEntries(present.map((group) => [group, `rgroup:${group}|`])) },
+              { label: "Sees", value: "All", options: ["All", ...scopes], match: Object.fromEntries(scopes.map((value) => [value, `tscope:${value}|`])) },
+              { label: "Approves", value: "All", options: ["All", ...approves], match: Object.fromEntries(approves.map((value) => [value, `tapprove:${value}|`])) },
             ],
-            acts: [{ label: "Export the access map", export: true }],
-            selectable: true,
-            bulkActs: [
-              { label: "Confirm access for this term", drawer: recertifyDrawer(overview, { title: "Confirm access for this term" }), selection: { key: "userIds", noun: "person" } },
-              { label: "Change their role", drawer: applyTemplateDrawer(overview, { names: "the people you ticked" }), selection: { key: "userIds", noun: "person" } },
-              { label: "Apply a role template", drawer: applyTemplateDrawer(overview), selection: { key: "userIds", noun: "person" } },
-              { label: "Export selected", primary: true, export: true },
-            ],
-            head: ["Person", "Role template", "Modules", "Data scope", "Fee amounts", "Can approve", "Sensitive", "Account", ""],
-            rows: personRows,
-            per: 10,
-            empty: "Nobody matches this filter.",
+            head: ["Role", "People", "Areas open", "Sees", "Approves", ""],
+            rows: roleRows,
+            per: 20,
+            empty: "No role matches.",
           },
         ],
       },
@@ -199,19 +94,12 @@ export function permissionsTab(overview: AccessOverview): TabContent {
         cols: "1fr",
         panels: [
           {
-            type: "table",
-            title: "Access that needs a decision this term",
-            sub: "Someone above their template, never activated, dormant, or holding a delegation that has ended.",
-            tag: String(decisions.length),
-            tagTone: decisions.length ? "attention" : "positive",
-            noun: "decision",
-            nounPlural: "decisions",
-            acts: decisions.length ? [{ label: "Confirm all as they are", drawer: recertifyDrawer(overview, { title: "Confirm all as they are" }) }] : [],
-            head: ["Person", "Why", "Detail", ""],
-            rows: decisionRows,
-            emptyTitle: "Nothing needs a decision",
-            emptyBody: "Everyone is at their template, activated, and holding nothing that has ended.",
-            empty: "Nothing needs a decision.",
+            type: "list",
+            title: "Protected records",
+            acts: [{ label: "New protected group", drawer: sensitiveGroupDrawer(overview) }],
+            tag: String(groups.length),
+            items: groupItems,
+            empty: "No protected group exists yet.",
           },
         ],
       },

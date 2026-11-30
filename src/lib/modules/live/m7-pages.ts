@@ -17,13 +17,16 @@ import {
   simulateDrawer,
   suspendDrawer,
   customRoleDrawer,
+  recertifyDrawer,
 } from "@/lib/modules/live/m7-forms";
 import { personHref, againstTemplate } from "@/lib/modules/live/m7-permissions";
 import { loadPayPerson, loadPayroll, paymentsSection } from "@/lib/modules/live/m7-payroll";
 import { ACCOUNT_TONE, dayLabel, dayLong, lastSeen, plural } from "@/lib/modules/live/m7-format";
-import { loadDirectory, loadDirectoryContext, loadOverview } from "@/lib/modules/live/m7-staff-access";
+import { loadActivity, loadDirectory, loadDirectoryContext, loadOverview } from "@/lib/modules/live/m7-staff-access";
 import type {
+  AccessOverview,
   ActionName,
+  ActivityRow,
   ModuleGrant,
   OffboardingPlan,
   PersonAccess,
@@ -38,6 +41,8 @@ import {
   type DrawerSpec,
   type KpiCard,
   type ListItem,
+  type Panel,
+  type PanelAction,
   type PanelFact,
   type PanelTone,
   type TabContent,
@@ -83,7 +88,7 @@ export function plainWords(a: Record<ActionName, boolean>): string {
 /* ───────────────────────── the staff record ───────────────────────── */
 
 const SECTIONS: Array<{ slug: RecordSection; label: string; path: string }> = [
-  { slug: "personal", label: "Personal & Employment", path: "" },
+  { slug: "personal", label: "Overview", path: "" },
   { slug: "assignments", label: "Assignments", path: "/assignments" },
   { slug: "payments", label: "Payments", path: "/payments" },
   { slug: "access", label: "Access & Activity", path: "/access" },
@@ -92,6 +97,91 @@ const SECTIONS: Array<{ slug: RecordSection; label: string; path: string }> = [
 export const recordTabs = (id: string) => SECTIONS.map((section) => ({ href: `/staff-access/directory/${id}${section.path}`, label: section.label }));
 
 export type StaffRecordPage = { content: TabContent; tabs: Array<{ href: string; label: string }>; name: string };
+
+/**
+ * What the People list's side panel says about one person, as the top of their record: what needs deciding about them, the role they
+ * are on and what it opens, what they have done this term. Read from the same places the tabs read, so it cannot disagree with them.
+ */
+export function overviewRows(
+  record: StaffRecord,
+  o: {
+    person: PersonAccess | null;
+    overview: AccessOverview | null;
+    activity: ActivityRow | null;
+    invite: DrawerSpec;
+    suspend: DrawerSpec;
+    isYou: boolean;
+  },
+) {
+  const { person, overview, activity } = o;
+  const first = record.name.split(" ")[0];
+  const rows: Array<{ cols: string; panels: Panel[] }> = [];
+  const areas = person?.modules.length ?? 0;
+
+  type Note = { tone: PanelTone; title: string; body: string; acts: PanelAction[] };
+  let note: Note | null = null;
+  if (record.account === "Never activated") {
+    note = { tone: "negative", title: "Invitation not accepted", body: `Sent ${plural(record.accountDays, "day")} ago. ${first} has not signed in yet, so anything routed to their role waits unread.`, acts: [{ label: "Resend invite", drawer: o.invite }] };
+  } else if (record.account === "Dormant") {
+    note = { tone: "attention", title: `No sign-in for ${plural(record.accountDays, "day")}`, body: `${first} still holds ${plural(record.assignments.filter((item) => item.source !== "duty").length, "teaching or form assignment")}. Suspend the account, or leave it as it is.`, acts: [{ label: "Suspend account", drawer: o.suspend }] };
+  } else if (person && person.above > 0 && overview) {
+    note = {
+      tone: "attention",
+      title: "Extra access to review",
+      body: `${first} holds ${plural(person.above, "action")} beyond the ${person.role} role${person.aboveKeys.length ? ` — ${person.aboveKeys.slice(0, 2).map((key) => key.replace(/\./g, " · ")).join("; ")}` : ""}.`,
+      acts: [
+        { label: "Keep for this term", drawer: recertifyDrawer(overview, { userIds: [person.userId], title: `Keep ${person.name}’s access for this term` }) },
+        { label: "Remove it", drawer: applyTemplateDrawer(overview, { userIds: [person.userId], names: person.name, role: person.role }) },
+      ],
+    };
+  }
+  if (note) rows.push({ cols: "1fr", panels: [{ type: "note", tone: note.tone, title: note.title, body: note.body, acts: note.acts }] });
+
+  if (person && overview) {
+    const open = person.modules.filter((module) => module.level > 0);
+    const hidden = areas - open.length;
+    rows.push({
+      cols: "1fr 1fr",
+      panels: [
+        {
+          type: "facts",
+          title: "Role",
+          per: 1,
+          facts: [
+            ["Role", person.role, `Opens ${open.length} of ${areas} areas`],
+            ["Sees", person.scope],
+            ["Fees", person.fees],
+            ["Approves", person.approve],
+            ...(person.sensitive.length ? ([["Protected records", person.sensitive.join(", ")]] as PanelFact[]) : []),
+          ],
+          acts: o.isYou ? [] : [{ label: "Change role", drawer: changeRoleDrawer(person, overview) }, { label: "Access map", href: personHref(person.userId) }],
+        },
+        {
+          type: "list",
+          title: `Opens ${open.length} of ${areas} areas`,
+          tag: hidden ? `${plural(hidden, "area")} hidden from their menu` : undefined,
+          items: open.map((module) => ({
+            label: module.name,
+            sub: `${module.tabs.filter((tab) => tab.a.View).length} of ${module.tabs.length} tabs`,
+            href: `${personHref(person.userId)}/${module.slug}`,
+            viewLabel: "Tabs",
+          })),
+          empty: "Nothing opens for them yet.",
+        },
+      ],
+    });
+  }
+
+  const term: PanelFact[] = [];
+  if (activity?.registers) term.push(["Registers", `${activity.registers.marked} of ${activity.registers.of} marked`, undefined, activity.registers.marked < activity.registers.of ? "attention" : ""]);
+  if (activity?.sheets) term.push(["Score sheets", `${activity.sheets.submitted} in${activity.sheets.returned ? ` · ${activity.sheets.returned} returned` : ""}`, undefined, activity.sheets.returned ? "attention" : ""]);
+  if (activity?.remarks) term.push(["Remarks", `${activity.remarks.written} of ${activity.remarks.of}`, undefined, activity.remarks.written < activity.remarks.of ? "attention" : ""]);
+  if (activity?.approvals) term.push(["Approvals", `${activity.approvals.decided} decided · ${activity.approvals.open} open`]);
+  if (activity?.messages) term.push(["Messages", `${plural(activity.messages, "message")} sent`]);
+  if (record.periods) term.push(["Teaching", `${plural(record.periods, "period")} a week`]);
+  if (term.length) rows.push({ cols: "1fr", panels: [{ type: "facts", title: "This term", per: 1, facts: term }] });
+  return rows;
+}
 
 export async function staffRecordPage(id: string, section: RecordSection): Promise<StaffRecordPage | null> {
   const record = await loadRecord(id).catch(() => null);
@@ -107,6 +197,15 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
     directory.rows.filter((row) => row.userId !== record.userId).map((row) => ({ id: row.userId, label: `${row.name} · ${row.role}` })),
   );
   const invite = inviteDrawer([{ userId: record.userId, name: record.name, role: record.role, accountDays: record.accountDays, phone: record.phone, email: record.email }]);
+  // The overview a person's record opens on: read from the access and activity endpoints, and left out where the reader may not see them.
+  const [person, accessOverview, activityRow] =
+    section === "personal"
+      ? await Promise.all([
+          loadPerson(record.userId).catch(() => null),
+          loadOverview().catch(() => null),
+          loadActivity().then((activity) => activity.rows.find((item) => item.userId === record.userId) ?? null).catch(() => null),
+        ])
+      : [null, null, null];
 
   const launchers = [
     ...(record.account === "Never activated" ? [{ label: "Resend the link", drawer: invite }] : []),
@@ -153,6 +252,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
       content: {
         ...head,
         rows: [
+          ...overviewRows(record, { person, overview: accessOverview, activity: activityRow, invite, suspend, isYou: directory.rows.some((row) => row.userId === record.userId && row.isYou) }),
           {
             cols: "1fr 1fr",
             panels: [

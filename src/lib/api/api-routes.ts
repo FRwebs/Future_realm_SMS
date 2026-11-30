@@ -1234,6 +1234,7 @@ export const API_ROUTES = [
   "POST /api/v1/staff-access/staff/{staffId}/reveal",
   "POST /api/v1/staff-access/staff/{staffId}/suspend",
   "POST /api/v1/staff-access/staff/invite",
+  "POST /api/v1/staff-access/staff/suspend-many",
   "POST /api/v1/staff/{staffId}/roles",
   "POST /api/v1/staff/appraisals/{appraisalId}/acknowledge",
   "POST /api/v1/staff/appraisals/{appraisalId}/share",

@@ -598,6 +598,33 @@ export class StaffAccessService {
     return { id: profile.id };
   }
 
+  /**
+   * Suspend (or restore) several people at once from the People list. Each goes through the same checks as one: nobody can suspend
+   * themselves or somebody at or above their own authority, so those are left out and counted rather than failing the rest.
+   */
+  async suspendMany(session: SessionPayload, body: unknown) {
+    const input = z
+      .object({
+        userIds: z.array(z.string()).min(1, "Tick at least one person."),
+        reason: z.string().min(1, "Say why."),
+        routed: z.string().optional(),
+        lift: z.coerce.boolean().optional()
+      })
+      .parse(body);
+    const profiles = await prisma.staffProfile.findMany({ where: { schoolId: session.schoolId, userId: { in: input.userIds }, user: { deletedAt: null } }, select: { id: true } });
+    let done = 0;
+    let left = input.userIds.length - profiles.length;
+    for (const profile of profiles) {
+      try {
+        await this.suspend(session, profile.id, { reason: input.reason, routed: input.routed, lift: input.lift });
+        done += 1;
+      } catch {
+        left += 1;
+      }
+    }
+    return { done, left };
+  }
+
   async suspend(session: SessionPayload, staffId: string, body: unknown) {
     const input = z
       .object({

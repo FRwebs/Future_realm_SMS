@@ -638,6 +638,37 @@ export function suspendDrawer(person: { staffId: string; name: string; suspended
   };
 }
 
+/** Suspend or restore every person ticked in the People list, with one reason for all. */
+export function suspendManyDrawer(o: { lift?: boolean }): DrawerSpec {
+  if (o.lift) {
+    return {
+      mode: "form",
+      kicker: "People",
+      title: "Reactivate the ticked accounts",
+      sub: "They can sign in again with the role and access they had.",
+      commitLabel: "Reactivate",
+      commitDone: "Accounts reactivated",
+      commitDoneBody: "They can sign in again. Anything reassigned while they were away stays with its new owner.",
+      fields: [area("Why they are coming back", { span: 2, required: true, placeholder: "Back from leave…" })],
+      submit: { endpoint: `${API}/staff/suspend-many`, method: "POST", body: { lift: true }, map: { "Why they are coming back": "reason" } },
+    };
+  }
+  return {
+    mode: "form",
+    kicker: "People",
+    title: "Suspend the ticked accounts",
+    sub: "They cannot sign in until reactivated. Nothing they hold is deleted. You cannot suspend yourself or anyone at or above your own authority; those are left out.",
+    commitLabel: "Suspend",
+    commitDone: "Accounts suspended",
+    commitDoneBody: "They cannot sign in. The records and the history are intact, and each can be restored.",
+    fields: [
+      choice("Reason", ["Dormant — no sign-in for 90 days", "Left the school", "On extended leave", "Under investigation", "Security concern"], { span: 2 }),
+      select("Work routed to them", ["Move it to their line manager", "Leave it queued"], { span: 2, hint: "Leaving it queued is what silently stops a school — nothing reaches anybody." }),
+    ],
+    submit: { endpoint: `${API}/staff/suspend-many`, method: "POST", map: { Reason: "reason", "Work routed to them": "routed" } },
+  };
+}
+
 export function inviteDrawer(rows: Array<Pick<DirectoryRow, "userId" | "name" | "role" | "accountDays"> & { phone?: string | null; email?: string }>, o: { selection?: boolean; title?: string } = {}): DrawerSpec {
   const only = rows.length === 1 ? rows[0] : null;
   return {

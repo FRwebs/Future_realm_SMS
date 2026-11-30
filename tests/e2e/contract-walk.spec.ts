@@ -14,7 +14,7 @@ const MODS: Record<string, string[]> = {
   "command-center": ["today", "oversight"], "school-configuration": ["profile", "calendar", "curriculum", "allocations", "policies"],
   "class-timetable": ["classes", "subjects", "teaching", "timetable", "lesson-notes", "homework", "coverage"], attendance: ["register", "mark", "compliance", "log"],
   "score-entry-results": ["review", "enter", "results"], "report-cards": ["remarks", "completion", "archive"],
-  "staff-access": ["directory", "permissions", "payroll", "leave", "appraisal", "learning", "activity"], "student-records": ["registry", "admissions", "changes"],
+  "staff-access": ["directory", "permissions", "payroll", "leave", "appraisal", "learning"], "student-records": ["registry", "admissions", "changes"],
   "parents-guardians": ["guardians", "submissions", "consent"], "fee-management": ["collections", "structures", "review", "history"],
   "subscription-billing": ["plan", "credits", "account"], "communication-center": ["compose", "sent", "automation"],
   "approvals-workflow": ["queue", "workflow", "performance"], "analytics-reports": ["insights", "reports", "compliance"],

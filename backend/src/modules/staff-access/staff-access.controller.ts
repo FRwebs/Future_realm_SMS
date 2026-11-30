@@ -87,6 +87,13 @@ export class StaffAccessController {
     return this.staff.ok(this.staff.removeAssignment(session, staffId, assignmentId), "Assignment removed.");
   }
 
+  @Post("staff/suspend-many")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("staff-access.directory.edit")
+  suspendMany(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
+    return this.staff.ok(this.staff.suspendMany(session, body), "Accounts updated.");
+  }
+
   @Post("staff/:staffId/suspend")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.directory.edit")
@@ -115,7 +122,7 @@ export class StaffAccessController {
   }
 
   @Get("activity")
-  @RequirePermission("staff-access.activity.view")
+  @RequirePermission("staff-access.directory.view")
   activity(@CurrentSession() session: SessionPayload) {
     return this.staff.ok(this.staff.activity(session));
   }

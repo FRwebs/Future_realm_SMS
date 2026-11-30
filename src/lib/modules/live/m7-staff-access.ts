@@ -4,8 +4,10 @@ import {
   addExistingAccountDrawer,
   addStaffDrawer,
   API,
+  applyTemplateDrawer,
   delegationDrawer,
   inviteDrawer,
+  suspendManyDrawer,
   type Option,
 } from "@/lib/modules/live/m7-forms";
 import { appraisalTab, loadAppraisal, loadModeration } from "@/lib/modules/live/m7-appraisal";
@@ -13,12 +15,10 @@ import { learningTab } from "@/lib/modules/live/m7-learning";
 import { gapsPanel, type Gaps } from "@/lib/modules/live/t18-employment";
 import { leaveTab, loadLeave } from "@/lib/modules/live/m7-leave";
 import { loadPayroll, payrollTab } from "@/lib/modules/live/m7-payroll";
-import { permissionsTab } from "@/lib/modules/live/m7-permissions";
+import { rolesTab } from "@/lib/modules/live/m7-permissions";
 import type {
   AccessOverview,
-  AccountState,
   Activity,
-  DelegationRow,
   Directory,
   DirectoryRow,
   RoleOption,
@@ -30,7 +30,6 @@ import {
   text,
   type DrawerSpec,
   type KpiCard,
-  type ListItem,
   type PanelTone,
   type TabContent,
   type TableRow,
@@ -121,179 +120,121 @@ export function addStaffFor(directory: Directory, context: DirectoryContext): Dr
   });
 }
 
-function delegationDrawerFor(item: DelegationRow): DrawerSpec {
-  const active = item.status === "Active";
-  return {
-    mode: "view",
-    kicker: "Delegation",
-    title: `${item.person} · ${item.holds}`,
-    sub: active ? "Held for a while, by a named person, with an end date." : "This delegation has ended; the record is kept.",
-    tone: active ? "progress" : "neutral",
-    facts: [
-      ["Holds", item.holds],
-      ["Person", item.person],
-      ["Granted by", item.grantedBy, dayLong(item.grantedOn)],
-      ["Ends", item.expiresOn ? dayLong(item.expiresOn) : "No end date", active ? "Ends on its own that day" : "Ended"],
-      ["Why", item.reason || "No reason recorded"],
-    ],
-    remove: {
-      endpoint: `${API}/access/delegations/${item.id}`,
-      noun: "delegation",
-      warn: "They stop holding it today. What they decided while they held it stays on the record.",
-    },
-    readOnlyNote: "End it here; to change it, record a new one.",
-  };
+/** What, if anything, about a person needs somebody to look at it — the one word the People list puts beside their status. */
+export type Attention = { kind: "invite" | "dormant" | "extra"; label: string; tone: PanelTone };
+
+export function attentionOf(row: Pick<DirectoryRow, "account">, extra = 0): Attention | null {
+  if (row.account === "Never activated") return { kind: "invite", label: "Invite not accepted", tone: "negative" };
+  if (row.account === "Dormant") return { kind: "dormant", label: "Dormant", tone: "attention" };
+  if (extra > 0) return { kind: "extra", label: "Extra access to review", tone: "attention" };
+  return null;
 }
 
-const ACCOUNT_STATES: Array<[AccountState | "Offboarded", string]> = [
-  ["Active", "Signed in within the last 90 days"],
-  ["Dormant", "Has signed in, but not for 90 days or more"],
-  ["Never activated", "The account exists and the activation link has never been used"],
-  ["Suspended", "Cannot sign in; the record and history are intact and it can be restored"],
-  ["Offboarded", "Left the school; the account is closed and what they held moved on"],
-];
+/** The status a person's row says, in the words of the People list: invite waiting, dormant, suspended or active. */
+export function statusOf(row: Pick<DirectoryRow, "account" | "accountDays">): { label: string; tone: PanelTone } {
+  if (row.account === "Suspended") return { label: "Suspended", tone: "neutral" };
+  if (row.account === "Never activated") return { label: `Invite not accepted · ${plural(row.accountDays, "day")}`, tone: "negative" };
+  if (row.account === "Dormant") return { label: `Dormant · ${plural(row.accountDays, "day")}`, tone: "attention" };
+  return { label: "Active", tone: "positive" };
+}
 
-export function directoryTab(directory: Directory): TabContent {
+export const STATUS_FILTERS = ["Active", "Needs attention", "Invite pending", "Dormant", "Suspended"] as const;
+
+export function peopleTab(directory: Directory, overview: AccessOverview | null): TabContent {
   const { counts, rows } = directory;
   const never = rows.filter((row) => row.account === "Never activated");
+  const extraBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.above]));
+  const attention = new Map(rows.map((row) => [row.userId, attentionOf(row, extraBy.get(row.userId) ?? 0)]));
+  const needs = rows.filter((row) => attention.get(row.userId));
   const resendAll = inviteDrawer(never, { title: "Resend the activation links" });
+  const teaching = rows.filter((row) => row.periods > 0).length;
 
   const cards: KpiCard[] = [
-    { label: "Total staff", value: String(counts.total), },
-    { label: "Activated", value: String(counts.active), tone: counts.active ? "positive" : "neutral", },
+    { label: `Staff · ${teaching} teaching`, value: String(counts.total) },
+    { label: "Active", value: String(counts.active), unit: `of ${counts.total}`, tone: counts.active ? "positive" : "neutral" },
     {
-      label: "Never activated",
+      label: "Invites pending",
       value: String(counts.never),
       tone: counts.never ? "negative" : "positive",
       ...(counts.never ? { link: "Resend invitations", drawer: resendAll } : {}),
     },
-    { label: "Dormant", value: String(counts.dormant), tone: counts.dormant ? "attention" : "positive", },
-    {
-      label: "Active delegations",
-      value: String(counts.delegationsActive),
-    },
+    { label: "Needs attention", value: String(needs.length), tone: needs.length ? "attention" : "positive" },
   ];
 
   const roleNames = Array.from(new Set(rows.map((row) => row.role)));
   const departments = Array.from(new Set(rows.map((row) => row.department)));
-  const employments = Array.from(new Set(rows.map((row) => row.employment)));
-  const states = Array.from(new Set(rows.map((row) => row.account)));
   const token = (kind: string, value: string) => `${kind}:${value}|`;
+  const matchFor = (kind: string, values: readonly string[]) => Object.fromEntries(values.map((value) => [value, token(kind, value)]));
 
   const tableRows: TableRow[] = rows.map((row) => {
     const href = `/staff-access/directory/${row.id}`;
+    const note = attention.get(row.userId);
+    const status = statusOf(row);
+    const extra = extraBy.get(row.userId) ?? 0;
+    const state =
+      row.account === "Never activated" ? ["Invite pending"] : row.account === "Active" || row.account === "Dormant" || row.account === "Suspended" ? [row.account] : [];
+    const stat = [...state, ...(note ? ["Needs attention"] : [])].map((value) => token("stat", value)).join("");
     return {
       id: row.userId,
       cells: [
-        nameCell(row.isYou ? `${row.name} (you)` : row.name, row.phone ?? row.email),
-        text(row.staffNo ?? "—", { mono: true }),
-        { kind: "name", name: row.role, sub: row.department, avatar: false },
-        { kind: "name", name: row.employment, sub: row.joinedLabel, avatar: false },
-        row.account === "Never activated"
-          ? { kind: "pill", label: row.account, tone: ACCOUNT_TONE[row.account], drawer: inviteDrawer([row]) }
-          : pill(row.account, ACCOUNT_TONE[row.account]),
+        nameCell(row.isYou ? `${row.name} (you)` : row.name, `${row.department} · ${row.staffNo ?? "no staff ID"}`),
+        { kind: "name", name: row.role, sub: extra > 0 ? `+ ${plural(extra, "extra action")}` : undefined, avatar: false },
+        row.account === "Never activated" ? { kind: "pill", label: status.label, tone: status.tone, drawer: inviteDrawer([row]) } : pill(status.label, status.tone),
         text(lastSeen(row), { tone: row.account === "Dormant" || row.account === "Never activated" ? "attention" : undefined }),
-        text(String(row.openTasks), { tone: row.openTasks ? "attention" : undefined }),
-        text(row.periods ? String(row.periods) : "—"),
-        { kind: "action", label: "Open", href },
+        note
+          ? note.kind === "invite"
+            ? { kind: "action", label: "Resend", drawer: inviteDrawer([row]) }
+            : { kind: "action", label: "Review", href }
+          : text(""),
       ],
       href,
-      keywords: `${token("role", row.role)}${token("dept", row.department)}${token("emp", row.employment)}${token("acct", row.account)}${row.email} ${row.staffNo ?? ""}`,
+      keywords: `${token("role", row.role)}${token("dept", row.department)}${stat}${row.email} ${row.staffNo ?? ""}`,
     };
   });
 
-  const matchFor = (kind: string, values: string[]) => Object.fromEntries(values.map((value) => [value, token(kind, value)]));
-
-  const delegationItems: ListItem[] = directory.delegations.map((item) => ({
-    label: `${item.person} · ${item.holds}`,
-    sub: `${item.grantedBy} · ${item.expiresOn ? `ends ${dayLabel(item.expiresOn)}` : "no end date"}${item.reason ? ` · ${item.reason}` : ""}`,
-    pill: item.status,
-    tone: item.status === "Active" ? "progress" : "neutral",
-    viewLabel: item.status === "Active" ? "Manage" : "View",
-    drawer: delegationDrawerFor(item),
-  }));
-
   return {
-    title: "Directory",
-    desc: "Everyone who works here, what state their account is in, and what they are holding.",
+    title: "People",
+    desc: "",
     primary: { label: "Add staff", href: "/staff-access/directory/new" },
-    launchers: [{ label: "Offboard someone", href: "/staff-access/directory/offboard" }, { label: "Add an existing account", drawer: addExistingAccountDrawer() }],
+    launchers: [
+      { label: "Offboard someone", href: "/staff-access/directory/offboard" },
+      { label: "Add an existing account", drawer: addExistingAccountDrawer() },
+      { label: "Record a delegation", drawer: delegationDrawer({ people: rows.map((row) => ({ userId: row.userId, name: row.name })) }) },
+    ],
     rows: [
-      { cols: "1fr", panels: [{ type: "kpi", title: "Staff and activation", sub: "Account states are read from sign-ins, never typed", per: 5, cards }] },
-      ...(never.length
-        ? [
-            {
-              cols: "1fr",
-              panels: [
-                {
-                  type: "note" as const,
-                  tone: "negative" as PanelTone,
-                  title: `${plural(never.length, "person", "people")} invited and never activated`,
-                  body: `${never
-                    .slice(0, 3)
-                    .map((row) => row.name)
-                    .join(", ")}${never.length > 3 ? ` and ${never.length - 3} more` : ""} ${never.length === 1 ? "has" : "have"} an account and no sign-in. Anything routed to their role waits unread until they use their link.`,
-                  acts: [
-                    { label: "Resend invitations", drawer: resendAll },
-                    { label: "Correct a contact", href: `/staff-access/directory/${rows.find((row) => row.account === "Never activated")?.id ?? ""}` },
-                  ],
-                },
-              ],
-            },
-          ]
-        : []),
+      { cols: "1fr", panels: [{ type: "kpi", per: 4, cards }] },
       {
         cols: "1fr",
         panels: [
           {
             type: "table",
             title: "Staff",
-            sub: "Open a person to see what they hold, what they are paid and what they can reach.",
-            meta: `${plural(rows.length, "person", "people")} · ${plural(counts.departments, "department")}`,
+            meta: `${plural(rows.length, "person", "people")}`,
             noun: "person",
             nounPlural: "people",
-            search: "Find a person by name, staff number or email",
+            search: "Find by name, staff ID, role or department",
             filters: [
               { label: "Role", value: "All roles", options: ["All roles", ...roleNames], match: matchFor("role", roleNames) },
               { label: "Department", value: "All departments", options: ["All departments", ...departments], match: matchFor("dept", departments) },
-              { label: "Employment", value: "All types", options: ["All types", ...employments], match: matchFor("emp", employments) },
-              { label: "Account", value: "All accounts", options: ["All accounts", ...states], match: matchFor("acct", states) },
+              { label: "Status", value: "All statuses", options: ["All statuses", ...STATUS_FILTERS], match: matchFor("stat", STATUS_FILTERS) },
             ],
             acts: [{ label: "Export directory", export: true }],
             selectable: true,
             bulkActs: [
-              { label: "Resend invitation", drawer: inviteDrawer([], { selection: true }), selection: { key: "userIds", noun: "person" } },
-              { label: "Export for review", primary: true, export: true },
+              {
+                label: "Change role",
+                ...(overview ? { drawer: applyTemplateDrawer(overview, { names: "the people you ticked" }) } : {}),
+                selection: { key: "userIds", noun: "person" },
+              },
+              { label: "Resend invite", drawer: inviteDrawer([], { selection: true }), selection: { key: "userIds", noun: "person" } },
+              { label: "Reactivate", drawer: suspendManyDrawer({ lift: true }), selection: { key: "userIds", noun: "person" } },
+              { label: "Suspend", drawer: suspendManyDrawer({}), selection: { key: "userIds", noun: "person" } },
+              { label: "Export", primary: true, export: true },
             ],
-            head: ["Name", "Staff ID", "Role", "Employment", "Account", "Last sign-in", "Open tasks", "Periods / week", ""],
+            head: ["Name", "Role", "Status", "Last sign-in", ""],
             rows: tableRows,
-            per: 10,
-            empty: "Nobody matches this filter.",
-          },
-        ],
-      },
-      {
-        cols: "1.4fr 1fr",
-        panels: [
-          {
-            type: "list",
-            title: "Active delegations",
-            sub: "Named people holding a named responsibility for a while.",
-            tag: String(counts.delegationsActive),
-            acts: [{ label: "Record a delegation", drawer: delegationDrawer({ people: rows.map((row) => ({ userId: row.userId, name: row.name })) }) }],
-            items: delegationItems,
-            readOnly: false,
-            foot: delegationItems.length ? "Each ends on its date. One with no end date survives every recertification, so none is allowed here." : "Nobody is holding anything on behalf of somebody else.",
-          },
-          {
-            type: "facts",
-            title: "Account states in use", tuck: "What each account state means", tuckIcon: "M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13", tuckKicker: "How this works",
-            sub: "Every account is in exactly one of these.",
-            per: 1,
-            facts: ACCOUNT_STATES.map(([state, meaning]) => {
-              const value = state === "Offboarded" ? counts.offboarded : state === "Active" ? counts.active : state === "Dormant" ? counts.dormant : state === "Never activated" ? counts.never : counts.suspended;
-              return [`${state} · ${value}`, meaning] as [string, string];
-            }),
+            per: 12,
+            empty: "No one matches.",
           },
         ],
       },
@@ -400,10 +341,11 @@ export function activityTab(activity: Activity): TabContent {
 
 export async function staffAccessLiveTab(tabSlug: string): Promise<TabContent | undefined> {
   if (tabSlug === "directory") {
-    return directoryTab(await loadDirectory());
+    const [directory, overview] = await Promise.all([loadDirectory(), loadOverview().catch(() => null)]);
+    return peopleTab(directory, overview);
   }
   if (tabSlug === "permissions") {
-    return permissionsTab(await loadOverview());
+    return rolesTab(await loadOverview());
   }
   if (tabSlug === "activity") {
     return activityTab(await loadActivity());
