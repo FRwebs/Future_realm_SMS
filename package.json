@@ -41,7 +41,8 @@
     "api:contracts": "node scripts/generate-domain-contracts.mjs"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts",
+    "seed:uat": "node scripts/seed-uat.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
