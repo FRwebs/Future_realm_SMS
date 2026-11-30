@@ -68,7 +68,7 @@ export type DossierSubject = {
 export type Dossier = {
   id: string;
   /** The child's own sign-in to the student portal. */
-  account?: { hasLogin: boolean; active: boolean; email: string | null; lastSignIn: string | null; passwordChangedAt: string | null; mustChangePassword: boolean; twoStep: boolean };
+  account?: { hasLogin: boolean; active: boolean; email: string | null; lastSignIn: string | null; passwordChangedAt: string | null; mustChangePassword: boolean; blockedBy?: string | null; limited?: boolean; twoStep: boolean };
   name: string;
   fullName: string;
   initials: string;
@@ -143,7 +143,7 @@ export type Dossier = {
     familyId: string;
   };
   records: {
-    documents: Array<{ id: string; label: string; source: string; on: string | null; state: string; file: string }>;
+    documents: Array<{ id: string; label: string; source: string; on: string | null; state: string; reason?: string | null; file: string }>;
     missing: string[];
     required: number;
     changes: Array<{ id: string; field: string; before: string | null; after: string; status: string; at: string }>;

@@ -145,6 +145,13 @@ export class StudentRecordsController {
     return ok(this.record.addCollector(session, id, body), "Collector added.");
   }
 
+  @Post("students/:id/documents/:documentId/decide")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("student-records.registry.create")
+  decideDocument(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Param("documentId") documentId: string, @Body() body: Record<string, unknown>) {
+    return ok(this.record.decideDocument(session, id, documentId, body), "Decision recorded.");
+  }
+
   @Post("students/:id/documents")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("student-records.registry.create")

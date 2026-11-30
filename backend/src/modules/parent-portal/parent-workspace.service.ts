@@ -1721,7 +1721,7 @@ export class ParentWorkspaceService {
             }),
           documents: documents
             .filter((item) => item.studentId === student.id)
-            .map((item) => ({ id: item.id, label: item.label, fileName: item.fileName, source: item.source ?? "", on: isoDay(item.documentOn ?? item.createdAt), checked: Boolean(item.verifiedAt), note: item.note, hasFile: item.fileUrl.startsWith("data:"), size: item.sizeBytes })),
+            .map((item) => ({ id: item.id, label: item.label, fileName: item.fileName, source: item.source ?? "", on: isoDay(item.documentOn ?? item.createdAt), checked: Boolean(item.verifiedAt), declined: item.declinedAt ? (item.declinedReason ?? "The school could not accept it.") : null, note: item.note, hasFile: item.fileUrl.startsWith("data:"), size: item.sizeBytes })),
           pending: open
             .filter((item) => item.studentId === student.id)
             .map((item) => ({ id: item.id, type: item.type, detail: item.detail, state: stateWord(item.state), owner: item.ownerName, role: item.ownerRole, opened: isoDay(item.createdAt) })),

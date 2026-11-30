@@ -1729,6 +1729,9 @@ model StudentDocument {
   verifiedAt   DateTime?
   verifiedById String?
   note         String?
+  /// A family's upload the registrar declined, and why. Only an accepted (verified) document counts as on file.
+  declinedAt     DateTime?
+  declinedReason String?
 }
 
 model BehaviorLog {

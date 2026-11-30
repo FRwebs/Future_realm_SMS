@@ -1261,6 +1261,7 @@ export const API_ROUTES = [
   "POST /api/v1/student-records/students/{id}/account",
   "POST /api/v1/student-records/students/{id}/collectors",
   "POST /api/v1/student-records/students/{id}/documents",
+  "POST /api/v1/student-records/students/{id}/documents/{documentId}/decide",
   "POST /api/v1/student-records/students/{id}/guardians",
   "POST /api/v1/student-records/students/{id}/notes",
   "POST /api/v1/student-records/students/{id}/reveal",

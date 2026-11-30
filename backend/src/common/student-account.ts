@@ -18,12 +18,28 @@ export function isUnderage(dateOfBirth: Date, now = new Date()): boolean {
  * child; one guardian saying no ends it, whoever else said yes. A student who is 18 or over answers for themselves.
  */
 export async function studentAccountAllowed(student: { id: string; dateOfBirth: Date }, now = new Date()): Promise<boolean> {
-  if (!isUnderage(student.dateOfBirth, now)) return true;
+  return (await studentAccountBlock(student, now)) === null;
+}
+
+/**
+ * Why a student cannot sign in, in words for the school's staff — or null when nothing stops them. The same rule as above, so what the
+ * office reads about a child's sign-in is what the sign-in itself does.
+ */
+export async function studentAccountBlock(student: { id: string; dateOfBirth: Date }, now = new Date()): Promise<string | null> {
+  if (!isUnderage(student.dateOfBirth, now)) return null;
   const links = await prisma.studentGuardian.findMany({ where: { studentId: student.id }, select: { guardianId: true } });
-  if (!links.length) return false;
+  if (!links.length) return "No guardian is on record to agree to the student account.";
   const rows = await prisma.familyConsent.findMany({
     where: { studentId: student.id, typeCode: STUDENT_ACCOUNT_CONSENT, guardianId: { in: links.map((link) => link.guardianId) } },
-    select: { status: true },
+    select: { status: true, guardianId: true, recordedAt: true },
+    orderBy: { recordedAt: "desc" },
   });
-  return rows.some((row) => row.status === "GIVEN") && !rows.some((row) => row.status === "WITHDRAWN");
+  const withdrawn = rows.find((row) => row.status === "WITHDRAWN");
+  if (withdrawn) {
+    const guardian = await prisma.guardian.findUnique({ where: { id: withdrawn.guardianId }, select: { firstName: true, lastName: true } });
+    const on = withdrawn.recordedAt.toISOString().slice(0, 10);
+    return `The student account was withdrawn${guardian ? ` by ${guardian.firstName} ${guardian.lastName}` : ""} on ${on}.`;
+  }
+  if (!rows.some((row) => row.status === "GIVEN")) return "No parent or guardian has agreed to the student account yet.";
+  return null;
 }

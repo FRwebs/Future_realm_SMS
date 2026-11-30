@@ -13,7 +13,7 @@ type Kid = {
   health: { bloodGroup: string | null; genotype: string | null; allergies: string | null; conditions: string | null; notes: string | null } | null;
   collectors: Array<{ id: string; name: string; relation: string; phone: string | null; hasPhoto: boolean; until: string | null; kind: "guardian" | "named"; authorised: boolean }>;
   guardians: Array<{ id: string; name: string; relation: string; primary: boolean; me: boolean; phone: string | null; email: string | null }>;
-  documents: Array<{ id: string; label: string; fileName: string; source: string; on: string; checked: boolean; note: string | null; hasFile: boolean; size: number }>;
+  documents: Array<{ id: string; label: string; fileName: string; source: string; on: string; checked: boolean; declined?: string | null; note: string | null; hasFile: boolean; size: number }>;
   pending: Pending[];
 };
 type Profile = { school: { name: string; short: string; place: string; curriculum: string }; children: Kid[] };
@@ -122,7 +122,7 @@ function familyProfile(data: Profile): ParentContent {
   const changing: ListItem[] = kids.flatMap((kid) => [
     ...kid.pending.map((item) => requestItem(item, kid, true)),
     ...kid.documents.filter((doc) => !doc.checked).map((doc): ListItem => ({
-      label: `${kid.first} · ${doc.label}`, sub: `${doc.source === "Uploaded by the family" ? "Uploaded by you" : doc.source || "Added"} · ${dLong(doc.on)}`, pill: "Being checked", tone: "submitted",
+      label: `${kid.first} · ${doc.label}`, sub: `${doc.source === "Uploaded by the family" ? "Uploaded by you" : doc.source || "Added"} · ${dLong(doc.on)}${doc.declined ? ` · Declined: ${doc.declined}` : ""}`, pill: doc.declined ? "Declined" : "Being checked", tone: doc.declined ? "attention" : "submitted",
       href: `/portals/parent/profile?child=${kid.id}&tab=Documents`,
     })),
   ]);
@@ -241,8 +241,8 @@ function childProfile(kid: Kid, school: Profile["school"], query: Record<string,
         type: "list", title: `On ${kid.first}’s record`, sub: "Anything you add shows as Being checked until the registrar has seen it.",
         items: kid.documents.map((doc): ListItem => ({
           label: doc.label,
-          sub: [doc.source === "Uploaded by the family" ? "Uploaded by you" : doc.source || "Held by the school", dLong(doc.on), doc.hasFile ? `${doc.fileName} · ${Math.max(1, Math.round(doc.size / 1024))} KB` : doc.source === "Uploaded by the family" ? "No file attached" : "", doc.note].filter(Boolean).join(" · "),
-          pill: doc.checked ? "Accepted" : "Being checked", tone: doc.checked ? "positive" : "submitted",
+          sub: [doc.source === "Uploaded by the family" ? "Uploaded by you" : doc.source || "Held by the school", dLong(doc.on), doc.hasFile ? `${doc.fileName} · ${Math.max(1, Math.round(doc.size / 1024))} KB` : doc.source === "Uploaded by the family" ? "No file attached" : "", doc.declined ? `Declined: ${doc.declined}` : "", doc.note].filter(Boolean).join(" · "),
+          pill: doc.checked ? "Accepted" : doc.declined ? "Declined" : "Being checked", tone: doc.checked ? "positive" : doc.declined ? "attention" : "submitted",
           ...(doc.hasFile ? { viewLabel: "Open", href: `/api/v1/parent-portal/ws/profile/documents/${doc.id}/file` } : {}),
         })),
         empty: `No document is on ${kid.first}’s record yet.`,

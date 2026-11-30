@@ -34,7 +34,7 @@ export const loadTermResult = (id: string, termId: string) => apiGet(`${SR}/stud
 export const loadGuardianPool = () => apiGet("/api/v1/parents-guardians/guardians/options", observe<{ guardians: Array<{ id: string; name: string; phone: string; children: number }> }>(localContracts["src/lib/modules/live/m8-record.ts#7537ad4f"])).then((options) => options.guardians);
 
 const naira = (value: number | null | undefined) => (value === null || value === undefined ? "—" : `₦${Math.round(value).toLocaleString("en-NG")}`);
-const stateTone = (state: string): PanelTone => (/Published|Approved|Verified|Complete|Paid|Active|Closed|Resolved|Delivered/.test(state) ? "positive" : /Blocked|Missing|Overdue|Not activated|Failing/.test(state) ? "negative" : /Draft|Submitted|Generated|Part|Awaiting|Monitoring|Not generated|Not started|Invited/.test(state) ? "attention" : "neutral");
+const stateTone = (state: string): PanelTone => (/Published|Approved|Verified|Complete|Paid|Active|Closed|Resolved|Delivered/.test(state) ? "positive" : /Blocked|Missing|Overdue|Not activated|Failing|Declined/.test(state) ? "negative" : /Draft|Submitted|Generated|Part|Awaiting|Monitoring|Not generated|Not started|Invited|With the school/.test(state) ? "attention" : "neutral");
 const standingTone = (standing: string): PanelTone | undefined => (standing.startsWith("Well above") || standing.startsWith("Above") ? "positive" : standing.startsWith("Below") ? "negative" : undefined);
 const gradeOf = (grade: string, total: number | null): PanelTone => (total === null ? "negative" : /^[AB]/i.test(grade) ? "positive" : /^C/i.test(grade) ? "submitted" : /^D/i.test(grade) ? "attention" : "negative");
 
@@ -428,10 +428,18 @@ function studentSignIn(d: Dossier): Panel {
   if (!a.hasLogin) {
     return { type: "note", tone: "neutral", title: `${first} has no student-portal sign-in`, body: "A sign-in is made when a child is enrolled with a school email. Without one, they cannot use the student portal." };
   }
+  const fix = "A parent turns it on under Forms and consents in the parent portal, or the school records their agreement on this tab, under Consent.";
+  // A teacher is told the state and what to say to a family — not the address, the history or the controls.
+  if (a.limited) {
+    return a.blockedBy
+      ? { type: "note", tone: "attention", title: `${first}’s student sign-in is blocked`, body: `${a.blockedBy} ${fix}` }
+      : { type: "note", tone: "neutral", title: `${first} has a student-portal sign-in`, body: a.active ? "It is working." : "It has been turned off by the school." };
+  }
   return {
-    type: "facts", title: `${first}’s own sign-in`, sub: "To the student portal — separate from the family’s.", tag: !a.active ? "Turned off" : a.lastSignIn ? "In use" : "Not used yet", tagTone: !a.active ? "negative" : a.lastSignIn ? "positive" : "attention", per: 3,
+    type: "facts", title: `${first}’s own sign-in`, sub: "To the student portal — separate from the family’s.", tag: a.blockedBy ? "Blocked" : !a.active ? "Turned off" : a.lastSignIn ? "In use" : "Not used yet", tagTone: a.blockedBy || !a.active ? "negative" : a.lastSignIn ? "positive" : "attention", per: 3,
     facts: [
-      ["Sign-in", a.email ?? "—", a.active ? "On" : "Off — they cannot sign in"],
+      ["Sign-in", a.email ?? "—", a.blockedBy ? `Blocked — ${a.blockedBy}` : a.active ? "On" : "Off — they cannot sign in"],
+      ...(a.blockedBy ? [["How to fix it", fix, ""] as PanelFact] : []),
       ["Last signed in", when(a.lastSignIn) ?? "Never", a.lastSignIn ? "" : "Has not signed in yet"],
       ["Password", when(a.passwordChangedAt) ? `Changed ${when(a.passwordChangedAt)}` : "Set at enrolment", a.mustChangePassword ? "A temporary one — they must choose their own" : ""],
       ["Two-step sign-in", a.twoStep ? "On" : "Off", ""],
@@ -460,7 +468,7 @@ function family({ d, registry, pool, wrap }: Body): RecordPage {
         cols: "1.05fr 1fr",
         panels: [
           { type: "facts", title: "Consent", tag: given === f.consent.length && f.consent.length ? "Complete" : given ? "Gaps" : "None recorded", tagTone: given === f.consent.length && f.consent.length ? "positive" : "attention", sub: "Each records who gave it, when, and by what means.", per: 2, acts: [{ label: "Request the missing consent", href: "/parents-guardians/consent" }], facts: f.consent.map((entry) => [entry.name, entry.status === "GIVEN" ? `Given${entry.on ? ` ${dayLong(entry.on)}` : ""}${entry.means ? `, ${entry.means === "PORTAL" ? "in the portal" : entry.means === "PAPER" ? "on paper" : "in person"}` : ""}` : entry.status === "WITHDRAWN" ? "Withdrawn" : "Not recorded"] as PanelFact) },
-          { type: "list", title: "What reached this family", sub: "Every send and every call against this child, newest first.", items: f.sent.length ? f.sent.map((entry) => ({ label: entry.label, sub: entry.sub, pill: entry.pill, tone: (entry.pill === "Not reached" ? "attention" : "positive") as PanelTone })) : [{ label: "Nothing has been sent yet", sub: "Messages, reminders and invitations appear here.", pill: "None", tone: "neutral" as PanelTone }] },
+          { type: "list", title: "What reached this family", sub: "Every send and every call against this child, newest first.", items: f.sent.length ? f.sent.map((entry) => ({ label: entry.label, sub: entry.sub, pill: entry.pill, tone: (/Not reached|Waiting|Declined/.test(entry.pill) ? "attention" : "positive") as PanelTone })) : [{ label: "Nothing has been sent yet", sub: "Messages, reminders and invitations appear here.", pill: "None", tone: "neutral" as PanelTone }] },
         ],
       },
       ...(d.account ? [{ cols: "1fr", panels: [studentSignIn(d)] }] : []),
@@ -492,11 +500,26 @@ function fees({ d, wrap }: Body): RecordPage {
 
 /* ───────────────────────── records ───────────────────────── */
 
+/** A family's upload: it counts as on file only once the registrar accepts it, or is declined with a reason the family reads. */
+function decideDocumentDrawer(d: Dossier, document: { id: string; label: string; file: string }): DrawerSpec {
+  return {
+    kicker: d.name, title: `${document.label} · uploaded by the family`, sub: `${document.file || "A file"} waits for you. It does not count as on file until you accept it.`, mode: "form",
+    commitLabel: "Record the decision", commitDone: "Decision recorded", commitDoneBody: "The family sees the outcome on their child's profile.",
+    fields: [
+      { kind: "choice", label: "Decision", options: ["Accept", "Decline"], value: "Accept", span: 2 },
+      { kind: "area", label: "Reason (the family reads it)", placeholder: "Required if you decline.", span: 2 },
+    ],
+    submit: { endpoint: `/api/v1/student-records/students/${d.id}/documents/${document.id}/decide`, method: "POST", map: { Decision: "decision", "Reason (the family reads it)": "reason" } },
+  };
+}
+
 function records({ d, registry, wrap }: Body): RecordPage {
   const r = d.records;
-  const have = r.documents.filter((document) => document.state !== "Missing").length;
+  // What is on file is what the school holds or has accepted — a family upload waiting for the registrar, or one declined, is not.
+  const have = r.documents.filter((document) => document.state === "Verified" || document.state === "Recorded").length;
+  const waiting = r.documents.filter((document) => document.state === "With the school").length;
   const docs: TableRow[] = r.documents.map((document) => ({
-    cells: [text(document.label, { strong: true }), text(document.source), text(document.on ? dayLabel(document.on) : "—"), pill(document.state, stateTone(document.state)), document.state === "Missing" ? { kind: "action" as const, label: "Record it", drawer: documentDrawer(d, document.label) } : text(document.file || "Recorded")],
+    cells: [text(document.label, { strong: true }), text(document.source), text(document.on ? dayLabel(document.on) : "—"), pill(document.state, stateTone(document.state)), document.state === "Missing" ? { kind: "action" as const, label: "Record it", drawer: documentDrawer(d, document.label) } : document.state === "With the school" ? { kind: "action" as const, label: "Accept or decline", drawer: decideDocumentDrawer(d, document) } : text(document.state === "Declined" ? `Declined${document.reason ? ` — ${document.reason}` : ""}` : document.file || "Recorded")],
   }));
   const stateWord = (value: string) => value;
   return wrap({
@@ -505,7 +528,7 @@ function records({ d, registry, wrap }: Body): RecordPage {
       {
         cols: "1.05fr 1fr",
         panels: [
-          { type: "table", title: "Documents", sub: "Uploaded by the school or submitted by the family.", meta: `${have} on file · ${r.missing.length} missing`, acts: [{ label: "Upload a document", primary: true, drawer: documentDrawer(d) }], head: ["Document", "Source", "Recorded", "State", ""], noun: "document", nounPlural: "documents", noRowOpen: true, rows: docs, },
+          { type: "table", title: "Documents", sub: "Uploaded by the school or submitted by the family.", meta: `${have} on file · ${r.missing.length} missing${waiting ? ` · ${waiting} waiting for you` : ""}`, acts: [{ label: "Upload a document", primary: true, drawer: documentDrawer(d) }], head: ["Document", "Source", "Recorded", "State", ""], noun: "document", nounPlural: "documents", noRowOpen: true, rows: docs, },
           { type: "facts", title: "Identity and enrolment", sub: "The record itself. Any change here is routed for approval.", per: 2, acts: [{ label: "Request a change", drawer: requestChangeDrawer(["Given name", "Surname", "Date of birth", "Gender", "Status", "Arm", "Home address", "Nationality", "Previous school", "Languages at home", "House"], registry?.rows ?? [], { id: d.id, name: d.name }) }], facts: [["Full name", d.fullName], ["Admission number", d.adm], ["Date of birth", `${dayLong(d.dob)} · age ${d.age}`], ["Gender", d.gender], ["Nationality", d.nationality], ["Languages at home", d.language], ["Home address", d.address ?? "Not recorded"], ["House", d.house ?? "Not recorded"], ["Admitted", dayLong(d.admitted)], ["Previous school", d.previousSchool ?? "Not recorded"], ["Enrolment type", d.boarding.is ? "Boarding" : "Day"], ["Status", stateWord(d.state)]] },
         ],
       },

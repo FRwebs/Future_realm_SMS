@@ -12,6 +12,7 @@ import { PAYMENT_MODE } from "../fee-management/fees.shared";
 import { attendanceRate, countedDays, daysHere, emptyAttendanceTally, tallyCounts, type AttendanceTally } from "../../../../src/lib/domain/attendance-rate";
 import { loadPolicy } from "../attendance-management/attendance.shared";
 import { NEEDS_PHOTO } from "../../common/collectors";
+import { studentAccountBlock } from "../../common/student-account";
 import { childFigures } from "../score-results/child-results";
 import { round2 } from "../score-results/scores.shared";
 import { loadConsentTypes } from "./consent.shared";
@@ -120,12 +121,13 @@ export class RecordService {
       ...full,
       // A teacher reads what they must do for the child — never why.
       support: await this.plans.forStudent(session, id, "teacher"),
-      account: { hasLogin: false, active: false, email: null, lastSignIn: null, passwordChangedAt: null, mustChangePassword: false, twoStep: false },
+      // A teacher is told whether the child has a sign-in and whether it works — never the address, the history or the controls.
+      account: { hasLogin: full.account.hasLogin, active: full.account.active, email: null, lastSignIn: null, passwordChangedAt: null, mustChangePassword: false, twoStep: false, blockedBy: full.account.blockedBy, limited: true },
       address: null, previousSchool: null,
       wellbeing: { log: [], counselling: 0, visits: 0, health: full.wellbeing.health && (full.wellbeing.health.conditions || full.wellbeing.health.allergies) ? { conditions: null, allergies: null, bloodGroup: null, genotype: null, notes: null, alert: true } : null },
       fees: { billed: 0, paid: 0, owing: 0, state: full.fees.state, days: 0, structures: [], items: [], invoices: [], receipts: [], familyId: "" },
       records: { ...full.records, audit: [], documents: [], missing: [], changes: [] },
-      family: { ...full.family, consent: [], sent: full.family.sent }
+      family: { ...full.family, consent: [], sent: full.family.sent.filter((entry) => !entry.office) }
     };
   }
 
@@ -298,7 +300,16 @@ export class RecordService {
     const primaryLink = student.guardians.find((link) => link.isPrimary) ?? student.guardians[0];
     // The child's own answer; only a guardian's notification channels are held for the guardian rather than the child.
     const consentOf = (guardianId: string, code: string, scope: "child" | "family") => consents.find((row) => row.guardianId === guardianId && row.typeCode === code && row.studentId === (scope === "family" ? "" : id));
+    // What the school has actually said to this child's family — alerts, outcomes, class notices, teachers' messages — and what the family has asked of it.
+    const familyUsers = student.guardians.map((link) => link.guardian.userId).filter((value): value is string => Boolean(value));
+    const [notices, requests] = await Promise.all([
+      familyUsers.length ? prisma.notificationLog.findMany({ where: { schoolId, userId: { in: familyUsers }, channel: "IN_APP", sentAt: { not: null } }, orderBy: { sentAt: "desc" }, take: 25, select: { title: true, body: true, sentAt: true, channel: true } }) : Promise.resolve([]),
+      prisma.guardianSubmission.findMany({ where: { schoolId, studentId: id }, orderBy: { createdAt: "desc" }, take: 25, select: { type: true, state: true, outcome: true, detail: true, createdAt: true } }),
+    ]);
+    const open = (state: string) => state !== "RESOLVED" && state !== "DECLINED";
     const sent = [
+      ...notices.map((entry) => ({ office: true, at: entry.sentAt as Date, label: entry.title, sub: `${entry.body.slice(0, 140)} · In-app · ${formatDay(entry.sentAt as Date, { day: "numeric", month: "long" })}`, pill: "Delivered" })),
+      ...requests.map((entry) => ({ office: true, at: entry.createdAt, label: `Request from the family · ${entry.type}`, sub: `${entry.outcome ?? entry.detail.slice(0, 120)} · ${formatDay(entry.createdAt, { day: "numeric", month: "long" })}`, pill: open(entry.state) ? "Waiting" : entry.state === "DECLINED" ? "Declined" : "Answered" })),
       ...guardianContacts
         // A call is about one child: it is on that child's record, and not on a sibling's.
         .filter((entry) => entry.kind !== "CALL" || !(entry.detail as { studentId?: string } | null)?.studentId || (entry.detail as { studentId?: string }).studentId === student.id)
@@ -312,8 +323,10 @@ export class RecordService {
       ...feeContacts.map((entry) => ({ at: entry.createdAt, label: entry.summary, sub: `${entry.channel ?? "In-app"} · ${formatDay(entry.createdAt, { day: "numeric", month: "long" })}`, pill: "Delivered" }))
     ]
       .sort((a, b) => b.at.getTime() - a.at.getTime())
-      .slice(0, 8)
-      .map(({ label, sub, pill }) => ({ label, sub, pill }));
+      .slice(0, 20)
+      // `office` marks what only the school's office reads: a teacher is shown a call or a contact, never the messages' words or a family's requests.
+      .map((entry) => ({ label: entry.label, sub: entry.sub, pill: entry.pill, office: "office" in entry ? Boolean(entry.office) : false }));
+    const familyAsks = requests.filter((entry) => open(entry.state) && /correction|contact update/i.test(entry.type)).length;
 
     /* fees */
     const termInvoices = invoices.filter((invoice) => relevantInvoice(invoice, term?.id));
@@ -324,10 +337,12 @@ export class RecordService {
     const oldest = termInvoices.filter((invoice) => num(invoice.balance) > 0).sort((a, b) => a.issuedOn.getTime() - b.issuedOn.getTime())[0];
 
     /* records */
-    const have = new Set(student.documents.map((document) => document.label));
+    // A family's upload that nobody has accepted yet is not "on file": it waits for the registrar, who accepts it or declines it with a reason.
+    const stateOfDoc = (document: (typeof student.documents)[number]) => (document.verifiedAt ? "Verified" : document.declinedAt ? "Declined" : document.source === "Uploaded by the family" ? "With the school" : "Recorded");
+    const have = new Set(student.documents.filter((document) => document.declinedAt === null).map((document) => document.label));
     if (student.photoUrl) have.add("Photograph");
     const documents = [
-      ...student.documents.map((document) => ({ id: document.id, label: document.label, source: document.source ?? "School upload", on: isoDate(document.createdAt), state: document.verifiedAt ? "Verified" : "Recorded", file: document.fileName })),
+      ...student.documents.map((document) => ({ id: document.id, label: document.label, source: document.source ?? "School upload", on: isoDate(document.createdAt), state: stateOfDoc(document), reason: document.declinedReason ?? null, file: document.fileName })),
       ...REQUIRED_DOCUMENTS.filter((label) => !have.has(label)).map((label) => ({ id: `missing-${label}`, label, source: "—", on: null, state: "Missing", file: "" }))
     ];
     const portal = portalOf(student.user);
@@ -345,7 +360,9 @@ export class RecordService {
         lastSignIn: isoDate(student.user?.lastLoginAt),
         passwordChangedAt: isoDate(student.user?.passwordChangedAt),
         mustChangePassword: student.user?.passwordResetRequired ?? false,
-        twoStep: student.user?.mfaEnabled ?? false
+        twoStep: student.user?.mfaEnabled ?? false,
+        // Whether the sign-in works, and if not why — the same rule the sign-in itself obeys.
+        blockedBy: student.userId ? await studentAccountBlock(student) : null
       },
       name: fullName(student),
       fullName: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "),
@@ -448,7 +465,8 @@ export class RecordService {
         missing: documents.filter((document) => document.state === "Missing").map((document) => document.label),
         required: REQUIRED_DOCUMENTS.length,
         changes: student.changeRequests.map((request) => ({ id: request.id, field: request.field, before: request.before, after: request.after, status: request.status, at: request.createdAt.toISOString() })),
-        pending: student.changeRequests.filter((request) => request.status === "PENDING").length,
+        // A record correction a parent has asked for is a change request too, whichever way it was raised.
+        pending: student.changeRequests.filter((request) => request.status === "PENDING").length + familyAsks,
         audit: audits.map((entry) => ({ label: String((entry.metadata as { summary?: string } | null)?.summary ?? `${entry.action.toLowerCase()} · ${entry.entityType}`), by: entry.actor ? fullName(entry.actor) : "System", at: entry.createdAt.toISOString() }))
       }
     };
@@ -556,6 +574,22 @@ export class RecordService {
     }
     await this.audit(session, AuditAction.CREATE, "Student", id, { summary: `Authorised collector added · ${input.name}` });
     return { children: studentIds.length };
+  }
+
+  /** The registrar's decision on a document a family uploaded: accept it onto the record, or decline it with the reason the family reads. */
+  async decideDocument(session: SessionPayload, id: string, documentId: string, body: unknown) {
+    const input = z.object({ decision: z.string().min(1), reason: z.string().trim().optional() }).parse(body);
+    await this.studentOrThrow(session.schoolId, id);
+    const doc = await prisma.studentDocument.findFirst({ where: { id: documentId, studentId: id } });
+    if (!doc) throw new NotFoundException("That document is not on this child's record.");
+    const accept = /accept/i.test(input.decision);
+    if (!accept && (input.reason ?? "").length < 4) throw new BadRequestException("Say why it is declined — the family reads it.");
+    await prisma.studentDocument.update({
+      where: { id: documentId },
+      data: accept ? { verifiedAt: new Date(), verifiedById: session.userId, declinedAt: null, declinedReason: null } : { declinedAt: new Date(), declinedReason: input.reason, verifiedAt: null, verifiedById: null },
+    });
+    await this.audit(session, AuditAction.UPDATE, "Student", id, { summary: `Document ${accept ? "accepted" : "declined"} · ${doc.label}`, ...(accept ? {} : { reason: input.reason }) });
+    return { id: documentId, state: accept ? "Verified" : "Declined" };
   }
 
   async addDocument(session: SessionPayload, id: string, body: unknown) {
