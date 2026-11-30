@@ -12,6 +12,11 @@ export interface SendEmailInput {
 
 let cachedTransporter: Transporter | null | undefined;
 
+/** Is a mail server connected? Without one nothing is delivered, and codes fall back to a fixed stand-in. */
+export function smtpIsConfigured(): boolean {
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_PORT);
+}
+
 function buildTransporter(): Transporter | null {
   const host = process.env.SMTP_HOST;
   const port = process.env.SMTP_PORT;

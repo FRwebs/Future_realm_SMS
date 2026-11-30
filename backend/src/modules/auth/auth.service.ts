@@ -10,6 +10,7 @@ import { assertPasswordNotReused, rememberPassword } from "../../../../src/lib/a
 import { looksLikeUserCode, normaliseUserCode } from "../../../../src/lib/auth/user-code";
 import { normalPhone, validMobile } from "../../../../src/lib/messaging/merge";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
+import { newVerificationCode } from "../../../../src/lib/auth/verification-code";
 import { isPlatformRole } from "../../../../src/lib/auth/role-architecture";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { teamAccess } from "../team-access/team-access.service";
@@ -266,7 +267,7 @@ export class AuthService {
     const windowStart = new Date(Date.now() - MFA_WINDOW_MINUTES * 60 * 1000);
     const recent = await prisma.emailVerificationCode.count({ where: { userId, purpose: "LOGIN_MFA", createdAt: { gt: windowStart } } });
     if (recent >= MFA_MAX_CODES) throw new Error("Too many codes requested. Wait a few minutes and sign in again.");
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const code = newVerificationCode(6);
     await prisma.emailVerificationCode.updateMany({ where: { userId, purpose: "LOGIN_MFA", consumedAt: null }, data: { consumedAt: new Date() } });
     await prisma.emailVerificationCode.create({ data: { userId, email, purpose: "LOGIN_MFA", codeHash: hashPassword(code), expiresAt: new Date(Date.now() + MFA_CODE_TTL_MINUTES * 60 * 1000) } });
     await sendEmail({ to: email, subject: "Your sign-in code", text: `Your sign-in code is ${code}. It is valid for ${MFA_CODE_TTL_MINUTES} minutes and allows ${MFA_MAX_ATTEMPTS} attempts. If you did not just try to sign in, change your password.` });

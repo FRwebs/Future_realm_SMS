@@ -536,7 +536,7 @@ export function OnboardingWizard() {
   }, [admin, position, router]);
 
   async function handleVerify() {
-    if (otp.length !== 6) return;
+    if (otp.length < 4) return;
     codeNotice.clear();
     setVerifyPending(true);
     try {
@@ -1456,7 +1456,8 @@ export function OnboardingWizard() {
     );
   }
 
-  const otpComplete = otp.length === 6;
+  // Four digits is enough to try: with no mail server connected the code is the fixed four-digit stand-in. A real code is six and the server turns away a short one.
+  const otpComplete = otp.length >= 4;
 
   return (
     <div className="flex min-h-screen flex-col text-[#0d2315]" style={{ background: "#f4f8f6" }}>

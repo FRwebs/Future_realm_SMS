@@ -8,6 +8,7 @@ import { issueUserCode } from "../../../../src/lib/auth/user-code";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
+import { newVerificationCode } from "../../../../src/lib/auth/verification-code";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import type { Role, SessionUser } from "../../../../src/lib/domain/types";
 import { ConfigStore } from "../staff-access/staff-access.shared";
@@ -297,7 +298,7 @@ function featureDefaults() {
 }
 
 function generateOtpCode() {
-  return Array.from({ length: OTP_LENGTH }, () => Math.floor(Math.random() * 10)).join("");
+  return newVerificationCode(OTP_LENGTH);
 }
 
 interface SlugEvaluation {
