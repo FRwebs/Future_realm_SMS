@@ -284,7 +284,10 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
   const own = g.mine || v.rows.some((entry) => entry.classId === g.arm.id && entry.subjectId === g.subject.id);
   const state = g.state;
   const locked = !own || state === "Submitted" || state === "Approved";
-  const blanks = g.rows.filter((entry) => !entry.complete).length;
+  const unfinished = g.rows.filter((entry) => !entry.complete);
+  const blanks = unfinished.length;
+  // Who is missing, and how far each got — so a count is never the only thing a teacher is told.
+  const whoIsMissing = unfinished.slice(0, 8).map((entry) => `${entry.name} (${entry.blank >= g.columns.length ? "nothing entered" : `${g.columns.length - entry.blank} of ${g.columns.length} entered`})`).join("; ") + (unfinished.length > 8 ? ` and ${unfinished.length - 8} more` : "");
   const ranked = g.rows.filter((entry) => isRanked(entry));
   const credit = ranked.filter((entry) => (entry.total as number) >= 50).length;
   const maxTotal = g.columns.reduce((sum, column) => sum + column.max, 0);
@@ -297,10 +300,10 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
   const submitLabel = state === "Returned" ? "Resubmit for approval" : "Submit for approval";
   const submit: DrawerSpec = {
     mode: "commit", kicker: "Enter scores", title: `Submit ${g.subject.name} · ${g.arm.name} for approval`,
-    sub: blanks ? `${plural(blanks, "child has", "children have")} no complete mark. They will have no total for this subject.` : "Every child has a mark.",
+    sub: blanks ? `${plural(blanks, "child has", "children have")} an unfinished row: ${whoIsMissing}. They will have no total for this subject.` : "Every child has a mark.",
     facts: [
       ["Sheet", `${g.subject.name} · ${g.arm.name}`, `${g.term.name} ${g.term.session}`],
-      ["Entered", `${g.rows.length - blanks} of ${g.rows.length}`, blanks ? `${blanks} still blank` : "Complete"],
+      ["Complete rows", `${g.rows.length - blanks} of ${g.rows.length}`, blanks ? `${blanks} unfinished` : "Every child is complete"],
       ["Class average", meanRanked === null ? "—" : String(meanRanked), `${ranked.length - failed} of ${ranked.length} at the pass mark or above`],
       ["Absent", plural(absMarks, "mark"), "Worked out over what was sat, never zero"],
       ["Goes to", "The review queue", "An Exam Officer, who decides it — because you entered it, you cannot approve it"],
@@ -331,7 +334,7 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
     row("1fr", [{
       type: "kpi", per: 6, title: locked ? "This sheet" : "What you are about to submit",
       cards: [
-        { label: "Entered", value: `${g.rows.length - blanks} of ${g.rows.length}`, tone: blanks ? "attention" : "positive" },
+        { label: "Complete rows", value: `${g.rows.length - blanks} of ${g.rows.length}`, tone: blanks ? "attention" : "positive" },
         { label: "Class average", value: meanRanked === null ? "—" : String(meanRanked), unit: ranked.length ? `/ ${maxTotal}` : undefined, },
         { label: "Highest", value: high ? String(high.total) : "—", tone: "positive" },
         { label: "Lowest", value: low ? String(low.total) : "—", tone: low && (low.total as number) < g.passMark ? "negative" : "attention" },
@@ -340,8 +343,8 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
       ],
     }]),
     !locked && blanks ? row("1fr", [{
-      type: "note", tone: "attention", icon: WARN, title: `${plural(blanks, "child has", "children have")} no complete mark`,
-      body: "A blank is not a zero and it is not an absence. Submitting with blanks leaves those children without a total, and their report cards stay blocked.", acts: [{ label: "Go back and fill them in", href: back }],
+      type: "note", tone: "attention", icon: WARN, title: `${plural(blanks, "child has", "children have")} an unfinished row`,
+      body: `${whoIsMissing}. A blank is not a zero and it is not an absence: submitting leaves these children without a total, and their report cards stay blocked. Fill the marks in, or type A in each blank to mark the child absent.`, acts: [{ label: "Go back and fill them in", href: back }],
     }]) : null,
     row("1fr", [{
       type: "table", dense: true, title: `Every child in ${g.arm.name}`, tag: "Ranked by total", tagTone: "neutral",
@@ -357,7 +360,7 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
         type: "facts", title: "Checks on this sheet", per: 1,
         facts: [
           ["Marks within their maxima", "Passed", g.columns.map((column) => `${column.short} ${column.max}`).join(" · ")],
-          ["Blanks", blanks ? `${blanks} — they will have no total` : "None", ""],
+          ["Blanks", blanks ? `${blanks} — they will have no total` : "None", blanks ? whoIsMissing : ""],
           ["Absences", plural(absMarks, "mark"), "Worked out over what was sat, never scored zero"],
           ["Goes to", "The review queue", "An Exam Officer decides it"],
           ["Entered by", g.enteredBy.length ? g.enteredBy.join(", ") : own ? "You" : "Another teacher", own ? "Because you entered it, you cannot approve it" : ""],

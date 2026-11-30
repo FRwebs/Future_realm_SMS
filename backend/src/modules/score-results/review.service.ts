@@ -185,6 +185,14 @@ export class ReviewService {
     const published = await prisma.resultSheet.count({ where: { schoolId: session.schoolId, student: { currentClassId: classId }, termId: term.id, status: "PUBLISHED", scoreEntries: { some: { subjectId } } } });
     const mine = this.enteredBy(session, subject);
     const distribution = arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark, count: subject.rows.filter((row) => row.grade === band.label).length }));
+    // Everything that has happened to this sheet, oldest first: each submission, return (with the comment), approval and reversal, and how many marks each save changed.
+    const events = sheet ? await prisma.auditLog.findMany({ where: { schoolId: session.schoolId, entityType: "ScoreSheet", entityId: sheet.id }, orderBy: { createdAt: "asc" }, take: 60, select: { createdAt: true, actorId: true, metadata: true } }) : [];
+    const eventPeople = await loadStaffNames(session.schoolId, [...new Set(events.map((event) => event.actorId ?? "").filter(Boolean))]);
+    const history = events.map((event) => {
+      const meta = (event.metadata ?? {}) as { summary?: string; reason?: string; note?: string; changed?: number; blanks?: number };
+      const summary = String(meta.summary ?? "").split(" · ")[0] ?? "";
+      return { at: event.createdAt.toISOString(), by: event.actorId ? eventPeople.get(event.actorId) ?? "Someone at the school" : "The system", what: summary || "Changed", reason: meta.reason ?? meta.note ?? null, changed: typeof meta.changed === "number" ? meta.changed : null };
+    });
     return {
       term, arm: { id: arm.room.id, name: arm.room.name }, subject: { id: subject.subjectId, name: subject.name, category: subject.category, passMark: subject.passMark },
       state: subject.state, columns: subject.columns, pinned: subject.pinned, frameworkAt: sheet ? iso(sheet.frameworkAt) : null,
@@ -194,7 +202,8 @@ export class ReviewService {
       decision: { submittedAt: sheet?.submittedAt?.toISOString() ?? null, submittedBy: sheet?.submittedById ? people.get(sheet.submittedById) ?? null : null, decidedAt: decidedAt?.toISOString() ?? null, decidedBy: sheet?.decidedById ? people.get(sheet.decidedById) ?? null : null, note: sheet?.decisionNote ?? null, returnedAt: sheet?.returnedAt?.toISOString() ?? null },
       enteredBy: (sheet?.enteredByIds ?? []).map((id) => people.get(id)).filter(Boolean), corrections: { all: corrections.length, open: corrections.filter((entry) => entry.status === "AWAITING" || entry.status === "IN_REVIEW").length },
       mine, canDecide: subject.state === "Submitted" && !mine, reversible, reverseUntil: decidedAt ? new Date(decidedAt.getTime() + REVERSIBLE_HOURS * 3_600_000).toISOString() : null, published: published > 0,
-      cardsWaiting: arm.students.length
+      cardsWaiting: arm.students.length,
+      history
     };
   }
 

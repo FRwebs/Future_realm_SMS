@@ -431,7 +431,7 @@ export class SheetsService {
     const stamp = new Date();
     await prisma.$transaction([
       prisma.scoreEntry.updateMany({ where: { schoolId: session.schoolId, subjectId, student: { currentClassId: classId }, resultSheet: { termId: term.id } }, data: { isDraft: false, submittedAt: stamp } }),
-      prisma.scoreSheet.update({ where: { id: subject.sheet.id }, data: { status: "SUBMITTED", submittedById: session.userId, submittedAt: stamp, returnedAt: null, decisionNote: null, enteredByIds: Array.from(new Set([...subject.sheet.enteredByIds, session.userId])) } })
+      prisma.scoreSheet.update({ where: { id: subject.sheet.id }, data: { status: "SUBMITTED", submittedById: session.userId, submittedAt: stamp, returnedAt: null, decisionNote: null, decidedAt: null, decidedById: null, enteredByIds: Array.from(new Set([...subject.sheet.enteredByIds, session.userId])) } })
     ]);
     const approvers = await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: ["EXAM_OFFICER", "EXAMINATION_OFFICER"] as never[] } }, select: { id: true } });
     const told = approvers.length

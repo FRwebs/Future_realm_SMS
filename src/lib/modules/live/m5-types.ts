@@ -126,6 +126,8 @@ export type SheetPage = {
   reverseUntil: string | null;
   published: boolean;
   cardsWaiting: number;
+  /** What has happened to the sheet, oldest first. */
+  history?: Array<{ at: string; by: string; what: string; reason: string | null; changed: number | null }>;
 };
 
 export type ResultArm = {

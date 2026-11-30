@@ -150,6 +150,8 @@ export function gridPage(g: Grid): { content: TabContent & Crumb } {
 export function previewPage(g: Grid): { content: TabContent & Crumb } {
   const s = g.stats;
   const blanks = s.blanks;
+  const unfinished = g.rows.filter((row) => !row.complete);
+  const whoIsMissing = unfinished.slice(0, 8).map((row) => `${row.name} (${row.blank >= g.columns.length ? "nothing entered" : `${g.columns.length - row.blank} of ${g.columns.length} entered`})`).join("; ") + (unfinished.length > 8 ? ` and ${unfinished.length - 8} more` : "");
   const ranked = g.rows.slice().sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
   const maxTotal = g.columns.reduce((sum, column) => sum + column.max, 0);
   const submit = submitDrawer(g);
@@ -159,7 +161,7 @@ export function previewPage(g: Grid): { content: TabContent & Crumb } {
     panels: [{
       type: "kpi", title: "What you are about to submit", sub: "Recomputed from the grid, not typed here.", per: 6,
       cards: [
-        { label: "Entered", value: `${s.scored} of ${s.roll}`, tone: blanks ? "attention" : "positive" },
+        { label: "Complete rows", value: `${s.scored} of ${s.roll}`, tone: blanks ? "attention" : "positive" },
         { label: "Subject average", value: num(s.mean), unit: `/ ${maxTotal}`, tone: s.mean !== null && s.armMean !== null && s.mean >= s.armMean ? "positive" : "attention" },
         { label: "Highest", value: s.high ? String(s.high.total) : "—", tone: "positive" },
         { label: "Lowest", value: s.low ? String(s.low.total) : "—", tone: s.low && s.low.total < g.passMark ? "negative" : "attention" },
@@ -168,7 +170,7 @@ export function previewPage(g: Grid): { content: TabContent & Crumb } {
       ],
     }],
   });
-  if (blanks) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(blanks, "child")} ${blanks === 1 ? "has" : "have"} an unfinished row on this sheet`, body: "A blank is not a zero and it is not an absence. Submitting with blanks leaves those children without a total for this subject, and their report cards stay blocked.", acts: [{ label: "Go back and fill them in", href: gridHref(g.arm.id, g.subject.id) }] }] });
+  if (blanks) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(blanks, "child")} ${blanks === 1 ? "has" : "have"} an unfinished row on this sheet`, body: `${whoIsMissing}. A blank is not a zero and it is not an absence: submitting leaves these children without a total for this subject, and their report cards stay blocked. Fill the marks in, or type A in each blank to mark the child absent.`, acts: [{ label: "Go back and fill them in", href: gridHref(g.arm.id, g.subject.id) }] }] });
   rows.push({
     cols: "1fr",
     panels: [{

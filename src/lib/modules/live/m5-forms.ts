@@ -27,10 +27,13 @@ const spread = (page: SheetPage) => page.distribution.filter((band) => band.coun
 
 function decisionFacts(page: SheetPage): PanelFact[] {
   const s = page.stats;
+  // Named before the decision, not after it is refused: the children whose rows are not finished, and how far each got.
+  const unfinished = page.rows.filter((row) => row.blank > 0);
+  const who = unfinished.slice(0, 8).map((row) => `${row.name} (${row.blank >= page.columns.length ? "nothing entered" : `${page.columns.length - row.blank} of ${page.columns.length} entered`})`).join("; ") + (unfinished.length > 8 ? ` and ${unfinished.length - 8} more` : "");
   return [
     ["Sheet", `${page.subject.name} · ${page.arm.name}`, `${page.term.name} ${page.term.session}${page.frameworkAt ? ` · framework pinned ${when(page.frameworkAt)}` : ""}`],
     ["Teacher", page.teacher?.name ?? "No teacher mapped", page.decision.submittedBy ? `Submitted by ${page.decision.submittedBy}` : "Entered and submitted this sheet"],
-    ["Children on the sheet", String(s.roll), `${s.scored} scored · ${s.roll - s.scored} not scored`],
+    ["Children on the sheet", String(s.roll), unfinished.length ? `${s.scored} scored · ${unfinished.length} not finished: ${who}` : `${s.scored} scored · ${s.roll - s.scored} not scored`],
     ["Components", page.columns.map((column) => `${column.name} ${column.max}`).join(" · "), "Each mark checked against its maximum"],
     ["Subject average", s.mean === null ? "—" : `${s.mean} / 100`, s.armMean === null ? "" : `Arm average ${s.armMean}`],
     ["Highest", s.high ? `${s.high.total} · ${s.high.name}` : "—"],
@@ -39,7 +42,7 @@ function decisionFacts(page: SheetPage): PanelFact[] {
     ["Below the pass mark", String(s.failed), `Under ${page.subject.passMark}`],
     ["Grade spread", spread(page), "Against this school's own bands"],
     ["Open flags", String(page.openFlags), page.openFlags ? "Each needs an outcome recorded before approval" : "Nothing flagged"],
-    ["Validation", "Passed — no mark exceeds its maximum", "Absences worked out over what was sat, never scored zero"],
+    ["Validation", unfinished.length ? `Not ready — ${unfinished.length} ${unfinished.length === 1 ? "child has" : "children have"} marks missing` : "Passed — no mark exceeds its maximum", unfinished.length ? "Each must be scored or marked absent: send the sheet back for rework" : "Absences worked out over what was sat, never scored zero"],
   ];
 }
 

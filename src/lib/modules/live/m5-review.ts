@@ -5,6 +5,7 @@ import { armReviewHref, approveArmsDrawer, approveReadyDrawer, decisionDrawer, f
 import { type Crumb, gradeTone, num, stateTone, when } from "@/lib/modules/live/m5-enter";
 import type { ArmReview, ReviewOverview, SheetPage } from "@/lib/modules/live/m5-types";
 import { plural } from "@/lib/modules/live/m7-format";
+import { stampAt } from "@/lib/school-clock";
 import { name as nameCell, pill, text, type DrawerSpec, type PanelRow, type PanelTone, type TabContent, type TableRow, type TrackerRow } from "@/lib/modules/panels";
 
 /** Review — which arms are done, and who is holding the rest up. Decisions are taken on the sheet itself. */
@@ -240,12 +241,23 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
           ["Phone", owner?.phone ?? "—"],
           ["Sheet state", s.state, s.state === "Returned" ? `Sent back ${when(s.decision.returnedAt)} and not resubmitted` : s.state === "Submitted" ? "Awaiting a decision" : ""],
           ["Submitted on", s.decision.submittedAt ? when(s.decision.submittedAt) : "—", s.decision.submittedBy ?? ""],
-          ["Decided by", s.decision.decidedBy ?? "Not yet decided", s.decision.decidedAt ? when(s.decision.decidedAt) : ""],
+          ["Decided by", s.decision.decidedBy ?? (s.state === "Submitted" ? "Awaiting a decision" : "Not yet decided"), s.decision.decidedAt ? when(s.decision.decidedAt) : ""],
           ["Corrections on this sheet", s.corrections.all ? `${s.corrections.all} requested${s.corrections.open ? ` · ${s.corrections.open} open` : ""}` : "None"],
         ],
       },
     ],
   });
+  // Each submission, return (with the comment), approval and reversal — so a sheet that has been round the loop shows how, not only where it stands now.
+  if (s.history?.length) {
+    rows.push({
+      cols: "1fr",
+      panels: [{
+        type: "table", dense: true, title: "History of this sheet", sub: "Oldest first. A return carries the reviewer's comment; a save says how many marks it changed.", noun: "event", nounPlural: "events", noRowOpen: true, per: 12,
+        head: ["When", "What happened", "By", "Comment"],
+        rows: s.history.map((event): TableRow => ({ cells: [text(stampAt(event.at), { mono: true }), text(event.changed !== null ? `${event.what} · ${plural(event.changed, "mark")} changed` : event.what, { strong: true }), text(event.by), text(event.reason ?? "—")] })),
+      }],
+    });
+  }
   return {
     content: {
       crumb: { label: `Back to ${s.arm.name}`, href: armReviewHref(s.arm.id) },
