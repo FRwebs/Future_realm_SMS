@@ -42,7 +42,7 @@ export function enrolDrawer(data: EnrolOptions): DrawerSpec {
         hint: "Who this child is.",
         fields: [
           text("Full name", { required: true, span: 2, placeholder: "Ada Chinelo Okonkwo" }),
-          text("Date of birth", { type: "date", required: true }),
+          text("Date of birth", { type: "date", required: true, age: { min: 1, max: 25 } }),
           choice("Gender", ["Female", "Male"], { required: true }),
           text("Admission number", { value: data.admissionNumber, hint: "Generated — change it if your school numbers differently." }),
           select("Nationality", ["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "Other"]),

@@ -21,6 +21,7 @@ import {
   type Portal,
   type StudentState
 } from "./records.shared";
+import { birthDateProblem } from "../../../../src/lib/domain/birth-date";
 
 /**
  * The registry: the authoritative list of every child, folded with what the rest of the school
@@ -207,7 +208,9 @@ export class RegistryService {
     const lastName = rest.pop() as string;
     const middleName = rest.join(" ") || null;
     const dateOfBirth = new Date(input.dob);
-    if (Number.isNaN(dateOfBirth.getTime())) throw new BadRequestException("That is not a date of birth.");
+    if (Number.isNaN(dateOfBirth.getTime())) throw new BadRequestException("Date of birth: that is not a date.");
+    const problem = birthDateProblem(input.dob.slice(0, 10), { min: 1, max: 25 });
+    if (problem) throw new BadRequestException(`Date of birth: ${problem}`);
 
     const level = await prisma.classLevel.findFirst({ where: { schoolId, name: input.level } });
     if (!level) throw new BadRequestException("That level does not exist at this school.");
@@ -243,6 +246,7 @@ export class RegistryService {
 
     const existingGuardianId = Array.isArray(input.guardianId) ? input.guardianId[0] : input.guardianId;
     const linking = input.guardianMode.startsWith("Link") && existingGuardianId;
+    if (input.guardianMode.startsWith("Link") && !existingGuardianId) throw new BadRequestException("Guardian: choose the guardian to link, or switch to adding a new one.");
     if (!linking) {
       if (!input.guardianName?.trim()) throw new BadRequestException("Give the guardian's name, or link one who is already in the school.");
       if (!input.phone?.trim()) throw new BadRequestException("A guardian needs a phone number — it becomes their login.");

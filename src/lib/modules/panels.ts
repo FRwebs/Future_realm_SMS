@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { birthDateProblem } from "@/lib/domain/birth-date";
+
 /**
  * The panel vocabulary the School Admin mockup builds every tab from.
  *
@@ -523,7 +525,8 @@ export type LineColumn = {
  * value — a settings page rendered as a list of facts reads as a report.
  */
 /** Why an amount typed into a field is not acceptable, in words — or null when it is, or when the field has no limits. */
-export function amountProblem(field: { kind: string; amount?: { min?: number; max?: number; over?: string; under?: string } }, value: unknown): string | null {
+export function amountProblem(field: { kind: string; amount?: { min?: number; max?: number; over?: string; under?: string }; age?: { min: number; max: number } }, value: unknown): string | null {
+  if (field.kind === "text" && field.age) return birthDateProblem(String(value ?? ""), field.age);
   const limits = field.kind === "text" ? field.amount : undefined;
   if (!limits) return null;
   const text = String(value ?? "").replace(/[₦$£€\s,]/g, "");
@@ -551,6 +554,8 @@ export type FormField = {
       kind: "text"; value?: string; placeholder?: string; readOnly?: boolean; type?: "text" | "password" | "date";
       /** A figure that must stay within limits — an amount to pay cannot be more than is owed. `over` / `under` say so in words. */
       amount?: { min?: number; max?: number; over?: string; under?: string };
+      /** For a date of birth: the ages (in years) the form accepts. A day in the future is never accepted. */
+      age?: { min: number; max: number };
     }
   | { kind: "area"; value?: string; placeholder?: string }
   | { kind: "select"; value?: string; options: string[] }
