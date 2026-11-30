@@ -2099,6 +2099,8 @@ export interface StudentPortalNotificationView {
   body: string;
   channel: string;
   status: string;
+  /** Where the notice opens — the screen it is about. */
+  href?: string | null;
   sentAt?: string;
 }
 

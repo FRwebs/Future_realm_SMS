@@ -368,10 +368,10 @@ export function NotificationBell({
   if (!endpoint && portalType === "super_admin") return null;
 
   const count = notifications.filter((item) => item.status !== "READ").length;
-  const staffFeed = endpoint === "/api/v1/notifications/mine";
 
+  // Whoever the feed is for, opening a notice or the bell puts what they have seen away: the count shows what is really unread.
   function markRead() {
-    if (!staffFeed || !count) return;
+    if (!endpoint || !count) return;
     markAllRead.mutate();
   }
 
@@ -434,6 +434,7 @@ export function NotificationBell({
             <p className="text-xs text-(--color-text-secondary)">
               {t("unreadSummary", { count })}
             </p>
+            {count ? <button type="button" onClick={() => markRead()} className="mt-1 text-[11px] font-semibold text-[#12796A] hover:underline">Mark all read</button> : null}
           </div>
 
           <div className="max-h-72 overflow-y-auto p-2">
@@ -456,9 +457,9 @@ export function NotificationBell({
                     {body}
                   </Link>
                 ) : (
-                  <div key={notification.id} className="rounded-2xl px-3 py-2.5 text-left transition hover:bg-(--color-bg-subtle)">
+                  <button key={notification.id} type="button" onClick={() => markRead()} className="block w-full rounded-2xl px-3 py-2.5 text-left transition hover:bg-(--color-bg-subtle)">
                     {body}
-                  </div>
+                  </button>
                 );
               })
             ) : (

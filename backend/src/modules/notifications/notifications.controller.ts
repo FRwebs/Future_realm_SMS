@@ -47,7 +47,7 @@ export class NotificationsController {
         const chosen = (me?.preferences as Preferences | null) ?? null;
         return all.filter((row) => decideNotice(chosen, { channel: "IN_APP", title: row.title, urgency: typeof (row.metadata as { urgency?: unknown } | null)?.urgency === "string" ? (row.metadata as { urgency: string }).urgency : null }) !== "suppress");
       }).then((rows) =>
-        rows.map((row) => ({ id: row.id, title: row.title, body: row.body, status: row.status, sentAt: row.sentAt?.toISOString() ?? null, href: DESTINATIONS.find(([pattern]) => pattern.test(row.title))?.[1] ?? null }))
+        rows.map((row) => ({ id: row.id, title: row.title, body: row.body, status: row.status, sentAt: row.sentAt?.toISOString() ?? null, href: (typeof (row.metadata as { link?: unknown } | null)?.link === "string" ? (row.metadata as { link: string }).link : null) ?? DESTINATIONS.find(([pattern]) => pattern.test(row.title))?.[1] ?? null }))
       )
     );
   }

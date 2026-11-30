@@ -947,6 +947,19 @@ export class ParentWorkspaceService {
         replies: replies.filter((reply) => reply.deliveryId === row.id).map((reply) => ({ id: reply.id, text: reply.detail, at: reply.createdAt.toISOString(), state: stateWord(reply.state), outcome: reply.outcome })),
       };
     });
+    // The school's own alerts to this family — an absence alert, the outcome of an explanation — are messages too, not only a bell entry.
+    const alerts = await prisma.notificationLog.findMany({ where: { userId: session.userId, channel: "IN_APP", OR: [{ title: { contains: "Attendance alert" } }, { title: { contains: "absence explanation" } }] }, orderBy: { sentAt: "desc" }, take: 30 });
+    for (const alert of alerts) {
+      const named = children.filter((student) => alert.body.includes(student.firstName));
+      items.push({
+        id: `notice-${alert.id}`, title: alert.title, preview: alert.body.slice(0, 140), body: [alert.body], category: categoryOfMessage(alert.body),
+        at: (alert.sentAt ?? new Date()).toISOString(), channel: "IN_APP", read: alert.status === "READ", acknowledgeAsked: false, acknowledgedAt: null,
+        children: (named.length ? named : children).map((student) => ({ id: student.id, first: student.firstName })),
+        school: many ? siteAt(children[0]?.schoolId ?? "")?.shortName?.trim() || siteAt(children[0]?.schoolId ?? "")?.name || "" : "",
+        replies: [],
+      });
+    }
+    items.sort((a, b) => b.at.localeCompare(a.at));
     const mine = scope === "all" ? items : items.filter((item) => item.children.some((child) => child.id === scope));
     return { school: many ? "your schools" : school?.name ?? "Your school", you: `${guardian.firstName} ${guardian.lastName}`, unread: mine.filter((item) => !item.read).length, items: mine };
   }

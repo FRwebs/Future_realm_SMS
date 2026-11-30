@@ -6,7 +6,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { LEAVE_TYPE_DEFAULTS, type LeaveTypePolicy } from "../../../../src/lib/modules/staff-policy";
 import type { FlowStageData } from "../../../../src/lib/modules/staff-flows";
-import { today } from "../attendance-management/attendance.shared";
+import { notifyStaff, today } from "../attendance-management/attendance.shared";
 import { FlowsService } from "./flows.service";
 import { fullName, store, templateName } from "./staff-access.shared";
 import { formatDay } from "../../common/date-format";
@@ -288,6 +288,11 @@ export class LeaveService {
       } else {
         await prisma.leaveRequest.update({ where: { id }, data: { stage: flow[position + 1].name, decisionNote: input.note ?? null, decidedById: session.userId } });
       }
+    }
+    // The person who asked hears the outcome — approved, declined or returned — with the reason, and it opens their assignments.
+    if (input.decision !== "approve" || (!/Confirms cover only/.test(current.does) && (flow.indexOf(current) === flow.length - 1 || /Notified only|Comments only/.test(flow[flow.indexOf(current) + 1]?.does ?? "")))) {
+      const word = input.decision === "approve" ? "approved" : input.decision === "decline" ? "declined" : "returned to you";
+      await notifyStaff(session.schoolId, session.userId, [request.staff.userId], { title: `Your leave was ${word}`, body: `${request.type} · ${request.startDate.toISOString().slice(0, 10)} to ${request.endDate.toISOString().slice(0, 10)}${input.note ? ` — ${input.note}` : ""}`, channels: ["In-app"], link: "/my-employment/leave" });
     }
     await this.audit(session, input.decision === "approve" ? AuditAction.APPROVE : AuditAction.UPDATE, "LeaveRequest", id, { summary: `Leave ${input.decision} · ${fullName(request.staff.user)} · ${request.type}`, note: input.note ?? null, stage: current.name });
     return { id, decision: input.decision };

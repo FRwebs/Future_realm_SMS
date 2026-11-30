@@ -232,7 +232,7 @@ export class ReviewService {
       await prisma.scoreSheet.update({ where: { id: sheet.id }, data: { status: "APPROVED", decidedById: session.userId, decidedAt: stamp, decisionNote: input.reason ?? null } });
       const synced = await syncResultSheets(session.schoolId, term, classId, session.userId);
       await this.audit(session, AuditAction.APPROVE, sheet.id, { summary: `Score sheet approved · ${subject.name} · ${arm.room.name}`, scored: subject.scored });
-      if (input.tell && subject.teacherId) await notifyStaff(session.schoolId, session.userId, [subject.teacherId], { title: "Score review · sheet approved", body: `${subject.name} · ${arm.room.name} is approved. Its ${subject.scored} scores are final.`, channels: ["In-app inbox"] });
+      if (input.tell && subject.teacherId) await notifyStaff(session.schoolId, session.userId, [subject.teacherId], { title: "Score review · sheet approved", body: `${subject.name} · ${arm.room.name} is approved. Its ${subject.scored} scores are final.`, channels: ["In-app inbox"], link: `/score-entry-results/enter/${classId}/${subjectId}` });
       return { state: "Approved", classReady: synced.ready, fields: [["Sheet", `${subject.name} · ${arm.room.name}`], ["Scores now final", String(subject.scored)], ["Every sheet in the arm approved", synced.ready ? "Yes — its report cards can be generated" : "Not yet"], ["Reversible until", (() => { const until = new Date(stamp.getTime() + REVERSIBLE_HOURS * 3_600_000); return `${dayAt(until)} ${timeAt(until)}`; })()]] };
     }
     if (kind === "rework") {
@@ -264,6 +264,8 @@ export class ReviewService {
     const reopened = await reopenResultSheets(session.schoolId, classId, term.id, session.userId);
     await syncResultSheets(session.schoolId, term, classId, session.userId);
     await this.audit(session, AuditAction.UPDATE, subject.sheet.id, { summary: `Score sheet approval reversed · ${subject.name} · ${arm.room.name}`, reason: input.reason });
+    // The teacher is told her approved sheet is open to review again, and why.
+    if (subject.teacherId) await notifyStaff(session.schoolId, session.userId, [subject.teacherId], { title: "Score review · approval taken back", body: `${subject.name} · ${arm.room.name} is back under review: ${input.reason}`, channels: ["In-app inbox"], link: `/score-entry-results/enter/${classId}/${subjectId}` });
     return { state: "Submitted", reopened };
   }
 

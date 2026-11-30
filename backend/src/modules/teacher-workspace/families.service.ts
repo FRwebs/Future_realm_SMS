@@ -28,7 +28,7 @@ export class TeacherFamiliesService {
 
   async guardians(session: SessionPayload) {
     const { me, ids } = await this.classes(session);
-    if (!ids.length) return { arms: [], rows: [], kpis: { households: 0, reachable: 0, noPhone: 0, otherLanguage: 0 } };
+    if (!ids.length) return { arms: [], rows: [], unreachable: [], kpis: { households: 0, reachable: 0, noPhone: 0, otherLanguage: 0 } };
     const links = await prisma.studentGuardian.findMany({
       where: { student: { schoolId: session.schoolId, currentClassId: { in: ids }, status: "ACTIVE" }, guardian: { mergedIntoId: null, safeguardingRestrictedAt: null } },
       include: { student: { select: { id: true, firstName: true, lastName: true, currentClass: { select: { name: true, arm: true } } } }, guardian: { include: { user: { select: { lastLoginAt: true } } } } },
@@ -50,8 +50,11 @@ export class TeacherFamiliesService {
       language: entry.guardian.language, channel: entry.guardian.canReceiveSms ? (entry.guardian.canReceiveEmail ? "SMS or email" : "SMS") : entry.guardian.canReceiveEmail ? "Email" : "In-app", phoneOnly: entry.guardian.phoneOnly,
       calls: callsOf(id)
     }));
+    // A child with nobody to call — no guardian on record, or none with a number that can take an SMS — is named, so a missing child is followed up.
+    const kids = await prisma.student.findMany({ where: { schoolId: session.schoolId, currentClassId: { in: ids }, status: "ACTIVE" }, select: { id: true, firstName: true, lastName: true, guardians: { select: { guardian: { select: { phone: true, email: true } } } } } });
+    const unreachable = kids.filter((kid) => !kid.guardians.some((link) => deliveryOf(link.guardian) === "Reachable")).map((kid) => ({ id: kid.id, name: fullName(kid) }));
     return {
-      arms: me.formArms, rows,
+      arms: me.formArms, rows, unreachable,
       kpis: { households: rows.length, reachable: rows.filter((row) => row.portal === "Active").length, noPhone: rows.filter((row) => !row.phone?.trim()).length, otherLanguage: rows.filter((row) => row.language !== "English").length }
     };
   }

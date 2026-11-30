@@ -24,6 +24,7 @@ import {
 import { attendanceRate as attendanceRateOf, tallyMarks } from "../../../../src/lib/domain/attendance-rate";
 import { loadPolicy } from "../attendance-management/attendance.shared";
 import { formatNigeriaClassName } from "../../../../src/lib/school-options";
+import { noticeDestination } from "../../common/notice-destinations";
 
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -638,7 +639,9 @@ export class StudentPortalService {
         // pipeline's, about other families' children, and a student has no
         // business reading them. What a student is meant to see school-wide
         // comes through announcements, which are audience-checked.
-        userId: session.userId
+        userId: session.userId,
+        // One item per event, not one per carrier.
+        channel: "IN_APP"
       },
       orderBy: { sentAt: "desc" },
       take: 40
@@ -650,6 +653,7 @@ export class StudentPortalService {
       body: item.body,
       channel: item.channel,
       status: item.status,
+      href: noticeDestination("student", item.title, item.metadata),
       sentAt: item.sentAt?.toISOString()
     }));
   }

@@ -86,6 +86,11 @@ export class FamilyInboxService {
   }
 
   async read(session: SessionPayload, id: string) {
+    // The school's own alerts are listed with the messages; reading one puts it away in the bell too.
+    if (id.startsWith("notice-")) {
+      await prisma.notificationLog.updateMany({ where: { id: id.slice(7), userId: session.userId, status: { not: "READ" } }, data: { status: "READ" } });
+      return { id };
+    }
     const { row } = await this.mine(session, id);
     if (!row.readAt) await prisma.messageDelivery.update({ where: { id }, data: { readAt: new Date() } });
     return { id };

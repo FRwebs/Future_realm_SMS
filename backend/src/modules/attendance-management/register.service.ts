@@ -590,14 +590,18 @@ export class RegisterService {
 
     /* the families of absent children are told, as the school's own alert rule says */
     let told = 0;
+    /** Absent children whose family could not be told — nobody on record, or no channel that reaches them — so the teacher knows who to chase. */
+    const notReached: string[] = [];
     if (!taken) {
       const absent = input.entries.filter((entry) => entry.status === "ABSENT");
       for (const entry of absent) {
         const student = onRoll.get(entry.studentId);
         const primary = student?.guardians.find((link) => link.isPrimary) ?? student?.guardians[0];
-        if (!student || !primary) continue;
-        const result = await notifyGuardian(schoolId, primary.guardianId, "Attendance alert", `${fullName(student)} was marked absent in ${arm.display} on ${longDay(date)}. The school will confirm by ${policy.guardianNotifyAt}.`, [policy.alertChannel, "In-app"]);
+        if (!student) continue;
+        if (!primary) { notReached.push(fullName(student)); continue; }
+        const result = await notifyGuardian(schoolId, primary.guardianId, "Attendance alert", `${fullName(student)} was marked absent in ${arm.display} on ${longDay(date)}. ${clock > policy.guardianNotifyAt ? "The school will confirm today." : `The school will confirm by ${policy.guardianNotifyAt}.`}`, [policy.alertChannel, "In-app"]);
         if (result.sent.length) told += 1;
+        else notReached.push(fullName(student));
       }
     }
     await this.cases.syncCases(schoolId, term, policy);
@@ -609,7 +613,7 @@ export class RegisterService {
     });
     return {
       classId, date: iso(date), arm: arm.display, marked: input.entries.length, corrected: changes.length, backdated: prior && !taken, late, markedAt: clock, guardiansTold: told,
-      fields: [["Taken at", clock], ["Children", String(input.entries.length)], ...(taken ? [["Marks changed", String(changes.length)]] : [["Families told of an absence", String(told)]]), ...(late ? [["Cutoff", `Taken after ${policy.markCutoff} — recorded as late`]] : [])]
+      fields: [["Taken at", clock], ["Children", String(input.entries.length)], ...(taken ? [["Marks changed", String(changes.length)]] : [["Families told of an absence", String(told)], ...(notReached.length ? [["Families not reached — follow up", notReached.join(", ")]] : [])]), ...(late ? [["Cutoff", `Taken after ${policy.markCutoff} — recorded as late`]] : [])]
     };
   }
 

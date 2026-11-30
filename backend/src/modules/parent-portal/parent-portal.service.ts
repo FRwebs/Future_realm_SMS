@@ -21,6 +21,7 @@ import { attendanceRate as attendanceRateOf, tallyMarks } from "../../../../src/
 import { loadPolicy } from "../attendance-management/attendance.shared";
 import { formatNigeriaClassName } from "../../../../src/lib/school-options";
 import { assertGuardianMaySee, hiddenGuardianPages, loadGuardianPolicy, type GuardianVisible } from "./guardian-policy";
+import { noticeDestination } from "../../common/notice-destinations";
 
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -729,7 +730,9 @@ export class ParentPortalService {
         // pipeline's, about other families' children, and a parent has no
         // business reading them. What a parent is meant to see school-wide
         // comes through announcements, which are audience-checked.
-        userId: session.userId
+        userId: session.userId,
+        // One item per event: the bell lists what is in the portal, not each carrier's copy of it (the same notice also goes out by SMS or email).
+        channel: "IN_APP"
       },
       orderBy: { sentAt: "desc" },
       take: 50
@@ -741,6 +744,7 @@ export class ParentPortalService {
       body: item.body,
       channel: item.channel,
       status: item.status,
+      href: noticeDestination("parent", item.title, item.metadata),
       sentAt: item.sentAt?.toISOString()
     }));
   }
