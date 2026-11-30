@@ -25,6 +25,7 @@ import {
   text,
   type GridCell,
   type KpiCard,
+  type Panel,
   type PanelFact,
   type PanelTone,
   type TabContent,
@@ -43,7 +44,6 @@ export const loadAppraisalOne = (id: string) => apiGet(`${API}/appraisal/people/
 
 const STAGE_TONE: Record<string, PanelTone> = { Complete: "positive", "With you": "attention", "Self-assessment": "progress", "Not started": "neutral" };
 const REGISTER = "/staff-access/appraisal/export";
-const SETS = "/staff-access/appraisal/sets";
 const BOOK = "M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13";
 const cap = (value: string) => `${value.charAt(0).toUpperCase()}${value.slice(1)}`;
 const five = (value: number | null) => (value === null ? "—" : `${value.toFixed(1)} of 5`);
@@ -57,10 +57,11 @@ export function appraisalTab(data: AppraisalOverview, moderation: Moderation): T
   const mine = people.filter((person) => person.stage === "With you" && person.isReviewer && person.appraisalId);
   const first = mine[0];
   const publish = publishCycleDrawer(data);
+  const setup = setupPanels(data);
 
   const cards: KpiCard[] = [
     { label: "Cycle", value: cycle.name.split(" ").slice(0, 2).join(" "), tone: cycle.published ? "neutral" : "attention", ...(cycle.published ? {} : { link: "Publish it", drawer: publish }) },
-    { label: "Published to", value: String(kpis.published), unit: "staff", link: "See the sets", href: SETS },
+    { label: "Published to", value: String(kpis.published), unit: "staff" },
     { label: "Completed by staff", value: String(kpis.completed), unit: `of ${kpis.published}`, tone: "progress", },
     { label: "Waiting on your review", value: String(kpis.withMe), tone: kpis.withMe ? "attention" : "positive", ...(kpis.withMe && first ? { link: "Review them", href: reviewHref(first.appraisalId as string) } : {}) },
     { label: "Average rating", value: kpis.average === null ? "—" : kpis.average.toFixed(1), unit: kpis.average === null ? undefined : "of 5", },
@@ -94,12 +95,17 @@ export function appraisalTab(data: AppraisalOverview, moderation: Moderation): T
     // The head holds the review queue's own decision. Defining what is measured, publishing it
     // and changing the sequence are the cycle's setup, and live on the page that holds them.
     launchers: [
-      { label: "KPI sets and the cycle", href: SETS },
+      { label: "Define a KPI", drawer: defineKpiDrawer() },
+      { label: "Publish the cycle to staff", drawer: publish },
+      { label: "Change how the cycle runs", drawer: flowStageDrawer("appraisal", data.flow, 0) },
       { label: "Moderate the ratings", drawer: moderationDrawer(moderation) },
       { label: "Export the cycle", href: REGISTER, download: true },
     ],
     rows: [
-      { cols: "1fr", panels: [{ type: "kpi", title: "Where the cycle stands", sub: cycle.name, per: 5, cards }] },
+      { cols: "1fr", panels: [{ type: "kpi", per: 5, cards }] },
+      // How a rating is arrived at, then what each role is measured on, then where each person is, then how the cycle runs.
+      { cols: "1fr", panels: [setup.ratingFacts] },
+      { cols: "1fr", panels: [setup.setsTable] },
       {
         cols: "1fr",
         panels: [
@@ -134,20 +140,14 @@ export function appraisalTab(data: AppraisalOverview, moderation: Moderation): T
           },
         ],
       },
+      { cols: "1fr", panels: [setup.cycleFlow] },
     ],
   };
 }
 
-/* ─────────────── what is measured, and in what order — a page of its own ───────────────
- *
- * A KPI set is written once a cycle and read when something is being set up; the sequence is the
- * school's own and changed about as often. Below the queue they were two thirds of the tab, so
- * the review queue — the work — opened under the fold. They are reached by name instead.
- */
-
-export function appraisalSetsPage(data: AppraisalOverview): TabContent {
+/** The three panels the cycle's setup is made of: how a rating is arrived at, the KPI set of each role, and how the cycle runs. */
+function setupPanels(data: AppraisalOverview): { ratingFacts: Panel; setsTable: Panel; cycleFlow: Panel } {
   const { cycle, kpis, roles, flow } = data;
-  const publish = publishCycleDrawer(data);
   const roleRows: TableRow[] = roles.map((role) => ({
     id: role.role,
     cells: [
@@ -165,20 +165,7 @@ export function appraisalSetsPage(data: AppraisalOverview): TabContent {
   }));
 
   return {
-    title: "KPI sets and the cycle",
-    desc: "What each role is measured on, and the order the cycle runs in.",
-    tag: cycle.published ? "Published" : "Not published",
-    tagTone: cycle.published ? "progress" : "attention",
-    primary: { label: cycle.published ? "Publish to anyone new" : "Publish the cycle to staff", icon: "M5 12h13M13 6.5l5.5 5.5L13 17.5", drawer: publish },
-    launchers: [
-      { label: "Define a KPI", drawer: defineKpiDrawer() },
-      { label: "Change how the cycle runs", drawer: flowStageDrawer("appraisal", flow, 0) },
-    ],
-    rows: [
-      {
-        cols: "1fr",
-        panels: [
-          {
+    ratingFacts: {
             type: "facts",
             title: "How a rating is arrived at",
             tuck: "How a rating is arrived at",
@@ -197,12 +184,7 @@ export function appraisalSetsPage(data: AppraisalOverview): TabContent {
               ["Outcome", "Rating, comments, and any step increase", "A step increase is mapped in Payroll as a named variation"],
             ] as PanelFact[],
           },
-        ],
-      },
-      {
-        cols: "1fr",
-        panels: [
-          {
+    setsTable: {
             type: "table",
             title: "KPI sets, by role",
             tag: `${roles.length} roles`,
@@ -219,9 +201,36 @@ export function appraisalSetsPage(data: AppraisalOverview): TabContent {
             rows: roleRows,
             per: 11,
           },
-        ],
-      },
-      { cols: "1fr", panels: [flowPanel("appraisal", flow, { title: "How this cycle runs", sub: `Where the ${cycle.name} cycle stands. Edit, reorder or remove any stage.`, tag: cycle.published ? "Published" : "Not published", tagTone: cycle.published ? "progress" : "attention", nowIndex: !cycle.published ? 0 : kpis.withMe ? 2 : kpis.writing ? 1 : 3 })] },
+    cycleFlow: flowPanel("appraisal", flow, { title: "How this cycle runs", sub: `Where the ${cycle.name} cycle stands. Edit, reorder or remove any stage.`, tag: cycle.published ? "Published" : "Not published", tagTone: cycle.published ? "progress" : "attention", nowIndex: !cycle.published ? 0 : kpis.withMe ? 2 : kpis.writing ? 1 : 3 }),
+  };
+}
+
+/* ─────────────── what is measured, and in what order — a page of its own ───────────────
+ *
+ * A KPI set is written once a cycle and read when something is being set up; the sequence is the
+ * school's own and changed about as often. Below the queue they were two thirds of the tab, so
+ * the review queue — the work — opened under the fold. They are reached by name instead.
+ */
+
+export function appraisalSetsPage(data: AppraisalOverview): TabContent {
+  const { cycle } = data;
+  const publish = publishCycleDrawer(data);
+  const { ratingFacts, setsTable, cycleFlow } = setupPanels(data);
+
+  return {
+    title: "KPI sets and the cycle",
+    desc: "What each role is measured on, and the order the cycle runs in.",
+    tag: cycle.published ? "Published" : "Not published",
+    tagTone: cycle.published ? "progress" : "attention",
+    primary: { label: cycle.published ? "Publish to anyone new" : "Publish the cycle to staff", icon: "M5 12h13M13 6.5l5.5 5.5L13 17.5", drawer: publish },
+    launchers: [
+      { label: "Define a KPI", drawer: defineKpiDrawer() },
+      { label: "Change how the cycle runs", drawer: flowStageDrawer("appraisal", data.flow, 0) },
+    ],
+    rows: [
+      { cols: "1fr", panels: [ratingFacts] },
+      { cols: "1fr", panels: [setsTable] },
+      { cols: "1fr", panels: [cycleFlow] },
     ],
   };
 }

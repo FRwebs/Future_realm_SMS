@@ -153,10 +153,10 @@ export function payrollTab(data: PayrollOverview): TabContent {
                   type: "note" as const,
                   tone: "attention" as PanelTone,
                   title: `${plural(unmapped.length, "member of staff is", "members of staff are")} on the directory but not on a band`,
-                  body: "They are employed and they appear everywhere else in the product, so the run below is short by that much. A person with no band cannot be paid and cannot be costed — there is no number to pay.",
+                  body: "They can’t be paid until they’re on a band.",
                   acts: [
                     ...(openBand ? [{ label: "Map them to a band", drawer: map }] : [{ label: "Create the first band", drawer: bandDrawer() }]),
-                    { label: "Open the directory", href: "/staff-access/directory" },
+                    { label: "Open People", href: "/staff-access/directory" },
                   ],
                 },
               ],

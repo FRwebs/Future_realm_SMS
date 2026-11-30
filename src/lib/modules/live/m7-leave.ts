@@ -17,6 +17,7 @@ import {
   pill,
   text,
   type KpiCard,
+  type Panel,
   type PanelFact,
   type PanelTone,
   type TabContent,
@@ -36,13 +37,104 @@ export const loadLeave = () => apiGet(`${API}/leave`, observe<LeaveOverview>(loc
 
 const LEAVE_TONE: Record<string, PanelTone> = { Taken: "positive", Approved: "positive", Waiting: "attention", Declined: "negative", "In sequence": "progress" };
 const REGISTER = "/staff-access/leave/export";
-const POLICY = "/staff-access/leave/policy";
-const BALANCES = "/staff-access/leave/balances";
 const BOOK = "M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13";
 
 const tokens = (kind: string, value: string) => `${kind}:${value}|`;
 
 /* ───────────────────────────── the queue ───────────────────────────── */
+
+/** The leave types as a table: a type is a policy, not a label, so each row opens the terms it was defined with. */
+function leaveTypesPanel(types: LeaveOverview["types"]): Panel {
+
+  const typeRows: TableRow[] = types.map((type) => {
+    const drawer = leaveTypeDrawer(type);
+    return {
+      id: type.code,
+      // Ten columns did not fit the panel, so the two pairs that always read together share a
+      // cell: what the type grants with how it accrues, and the type with whether cover is a
+      // condition of it. Nothing is dropped.
+      cells: [
+        { kind: "name", name: type.name, sub: type.coverRequired ? "Cover required" : "Cover advisory", avatar: false },
+        {
+          kind: "name",
+          name: type.entitlement === null ? "No ceiling" : `${type.entitlement} ${type.unit === "Weeks" ? "weeks" : type.unit === "Months" ? "months" : type.unit === "Calendar days" ? "calendar days" : "working days"}`,
+          sub: type.per ? `${type.per} · ${type.accrual}` : type.accrual,
+          avatar: false,
+        },
+        text(type.carry),
+        text(type.evidence),
+        pill(type.pay, /Unpaid/.test(type.pay) ? "attention" : /Half/.test(type.pay) ? "progress" : "positive"),
+        text(type.visible ? "Visible" : "Hidden", { tone: type.visible ? undefined : "attention" }),
+        text(String(type.requests)),
+        { kind: "action", label: "Edit", drawer },
+      ],
+      drawer,
+      keywords: `${tokens("pay", type.pay)}${tokens("evidence", type.evidence)}${tokens("carry", type.carry)}`,
+    };
+  });
+  const pays = Array.from(new Set(types.map((type) => type.pay)));
+  const evidence = Array.from(new Set(types.map((type) => type.evidence)));
+  const carries = Array.from(new Set(types.map((type) => type.carry)));
+
+  return {
+    type: "table",
+    title: "Leave types",
+    tag: plural(types.length, "type"),
+    sub: "A type is a policy, not a label. Open one to change its terms.",
+    noun: "leave type",
+    nounPlural: "leave types",
+    search: "Find a type",
+    filters: [
+      { label: "Pay", value: "All", options: ["All", ...pays], match: Object.fromEntries(pays.map((name) => [name, tokens("pay", name)])) },
+      { label: "Evidence", value: "All", options: ["All", ...evidence], match: Object.fromEntries(evidence.map((name) => [name, tokens("evidence", name)])) },
+      { label: "Carry-over", value: "All", options: ["All", ...carries], match: Object.fromEntries(carries.map((name) => [name, tokens("carry", name)])) },
+    ],
+    head: ["Type", "Entitlement", "Carry-over", "Evidence", "Pay", "Staff see it", "Requests", ""],
+    rows: typeRows,
+    summaryRows: [[text("All types", { strong: true }), text(""), text(""), text(""), text(""), text(""), text(String(types.reduce((sum, type) => sum + type.requests, 0)), { strong: true }), text("")]],
+    emptyTitle: "No leave type exists yet",
+    emptyBody: "Define the first: its entitlement, how it accrues, what evidence it needs and what it does to pay.",
+    empty: "No type matches.",
+  };
+}
+
+/** What each person has left: days approved this session against what each type allows. */
+function leaveBalancesPanel(data: LeaveOverview): Panel {
+  const { balances } = data;
+  const balanceRows: TableRow[] = balances.map((row) => ({
+    id: row.id,
+    cells: [
+      nameCell(row.name, `${row.role} · ${row.department}`),
+      text(row.annual.of === null ? `${row.annual.used}` : `${row.annual.used} of ${row.annual.of}`, { tone: row.annual.of !== null && row.annual.used > row.annual.of ? "negative" : undefined }),
+      text(row.sick.of === null ? `${row.sick.used}` : `${row.sick.used} of ${row.sick.of}`),
+      text(String(row.other)),
+      text(String(row.total), { strong: true }),
+      row.annual.of === null ? text("—") : (() => { const left = row.annual.of - row.annual.used; return text(`${left} ${left === 1 ? "day" : "days"}`, { strong: true, tone: left <= 0 ? "negative" : left <= 5 ? "attention" : "positive" }); })(),
+      row.away ? pill("Away now", "progress") : text("In"),
+    ],
+    keywords: `${row.away ? "away:Away now|" : "away:In|"}${tokens("dept", row.department)}`,
+  }));
+  const departments = Array.from(new Set(balances.map((row) => row.department))).filter(Boolean);
+
+  return {
+    type: "table",
+    title: "Balances",
+    tag: plural(balances.length, "person", "people"),
+    sub: `${data.session ?? "This session"} · approved leave only.`,
+    noun: "person",
+    nounPlural: "people",
+    search: "Find a person",
+    filters: [
+      { label: "Today", value: "All", options: ["All", "Away now", "In"], match: { "Away now": "away:Away now|", In: "away:In|" } },
+      ...(departments.length > 1 ? [{ label: "Department", value: "All", options: ["All", ...departments], match: Object.fromEntries(departments.map((name) => [name, tokens("dept", name)])) }] : []),
+    ],
+    head: ["Staff member", "Annual leave", "Sick leave", "Other types", "All leave", "Left", "Today"],
+    rows: balanceRows,
+    emptyTitle: "Nobody is on the leave register yet",
+    emptyBody: "A balance appears here once a person’s first request is approved, or leave is recorded for them.",
+    empty: "Nobody matches.",
+  };
+}
 
 export function leaveTab(data: LeaveOverview): TabContent {
   const { rows, types, kpis, balances } = data;
@@ -59,7 +151,7 @@ export function leaveTab(data: LeaveOverview): TabContent {
     { label: "Waiting on you", value: String(kpis.waiting), tone: kpis.waiting ? "attention" : "positive", ...(kpis.waiting && decideFirst ? { link: "Decide them", drawer: decideFirst } : {}) },
     { label: "Cover not arranged", value: String(kpis.noCover), tone: kpis.noCover ? "negative" : "positive", },
     { label: "Working days off this session", value: String(kpis.lost), },
-    { label: "Annual entitlement used", value: kpis.annualUsedPct === null ? "—" : `${kpis.annualUsedPct}%`, tone: "progress", link: "See balances", href: BALANCES },
+    { label: "Annual entitlement used", value: kpis.annualUsedPct === null ? "—" : `${kpis.annualUsedPct}%`, tone: "progress" },
   ];
 
   const typeNames = types.map((type) => type.name);
@@ -90,12 +182,13 @@ export function leaveTab(data: LeaveOverview): TabContent {
     // The head holds the queue's own two decisions. The rest reach the policy and the balances
     // by name, and land on the register's own strip when the head is full.
     launchers: [
-      { label: "Leave policy", href: POLICY },
-      { label: "Balances", href: BALANCES },
+      { label: "Define a leave type", drawer: leaveTypeDrawer() },
+      { label: "Add an approval step", drawer: flowStageDrawer("leave", data.stages, null) },
+      { label: "Record leave taken off-system", drawer: record },
       { label: "Export the register", href: REGISTER, download: true },
     ],
     rows: [
-      { cols: "1fr", panels: [{ type: "kpi", title: "Who is away, and who has asked", sub: data.session ?? "Every session on record", per: 5, cards }] },
+      { cols: "1fr", panels: [{ type: "kpi", per: 5, cards }] },
       ...(noCover.length
         ? [
             {
@@ -149,6 +242,10 @@ export function leaveTab(data: LeaveOverview): TabContent {
           },
         ],
       },
+      // The terms a request is measured against, what each person has left, and who decides — the whole of leave on one page, queue first.
+      { cols: "1fr", panels: [leaveTypesPanel(types)] },
+      { cols: "1fr", panels: [leaveBalancesPanel(data)] },
+      { cols: "1fr", panels: [flowPanel("leave", data.stages, { title: "Approval sequence", tag: plural(data.stages.length, "stage") })] },
     ],
   };
 }
@@ -163,36 +260,6 @@ export function leaveTab(data: LeaveOverview): TabContent {
 export function leavePolicyPage(data: LeaveOverview): TabContent {
   const { types, stages } = data;
 
-  const typeRows: TableRow[] = types.map((type) => {
-    const drawer = leaveTypeDrawer(type);
-    return {
-      id: type.code,
-      // Ten columns did not fit the panel, so the two pairs that always read together share a
-      // cell: what the type grants with how it accrues, and the type with whether cover is a
-      // condition of it. Nothing is dropped.
-      cells: [
-        { kind: "name", name: type.name, sub: type.coverRequired ? "Cover required" : "Cover advisory", avatar: false },
-        {
-          kind: "name",
-          name: type.entitlement === null ? "No ceiling" : `${type.entitlement} ${type.unit === "Weeks" ? "weeks" : type.unit === "Months" ? "months" : type.unit === "Calendar days" ? "calendar days" : "working days"}`,
-          sub: type.per ? `${type.per} · ${type.accrual}` : type.accrual,
-          avatar: false,
-        },
-        text(type.carry),
-        text(type.evidence),
-        pill(type.pay, /Unpaid/.test(type.pay) ? "attention" : /Half/.test(type.pay) ? "progress" : "positive"),
-        text(type.visible ? "Visible" : "Hidden", { tone: type.visible ? undefined : "attention" }),
-        text(String(type.requests)),
-        { kind: "action", label: "Edit", drawer },
-      ],
-      drawer,
-      keywords: `${tokens("pay", type.pay)}${tokens("evidence", type.evidence)}${tokens("carry", type.carry)}`,
-    };
-  });
-  const pays = Array.from(new Set(types.map((type) => type.pay)));
-  const evidence = Array.from(new Set(types.map((type) => type.evidence)));
-  const carries = Array.from(new Set(types.map((type) => type.carry)));
-
   return {
     title: "Leave policy",
     desc: "What the school offers, on what terms, and who decides a request.",
@@ -202,26 +269,7 @@ export function leavePolicyPage(data: LeaveOverview): TabContent {
       {
         cols: "1fr",
         panels: [
-          {
-            type: "table",
-            title: "Leave types",
-            tag: plural(types.length, "type"),
-            sub: "A type is a policy, not a label. Open one to change its terms.",
-            noun: "leave type",
-            nounPlural: "leave types",
-            search: "Find a type",
-            filters: [
-              { label: "Pay", value: "All", options: ["All", ...pays], match: Object.fromEntries(pays.map((name) => [name, tokens("pay", name)])) },
-              { label: "Evidence", value: "All", options: ["All", ...evidence], match: Object.fromEntries(evidence.map((name) => [name, tokens("evidence", name)])) },
-              { label: "Carry-over", value: "All", options: ["All", ...carries], match: Object.fromEntries(carries.map((name) => [name, tokens("carry", name)])) },
-            ],
-            head: ["Type", "Entitlement", "Carry-over", "Evidence", "Pay", "Staff see it", "Requests", ""],
-            rows: typeRows,
-            summaryRows: [[text("All types", { strong: true }), text(""), text(""), text(""), text(""), text(""), text(String(types.reduce((sum, type) => sum + type.requests, 0)), { strong: true }), text("")]],
-            emptyTitle: "No leave type exists yet",
-            emptyBody: "Define the first: its entitlement, how it accrues, what evidence it needs and what it does to pay.",
-            empty: "No type matches.",
-          },
+          leaveTypesPanel(types),
         ],
       },
       { cols: "1fr", panels: [flowPanel("leave", stages, { title: "How a request is approved", sub: "Edit, reorder or remove any stage. A request in flight keeps the sequence it started on.", tag: plural(stages.length, "stage") })] },
@@ -268,21 +316,6 @@ export function leavePolicyPage(data: LeaveOverview): TabContent {
 /* ─────────────────── what each person has left — a page of its own ─────────────────── */
 
 export function leaveBalancesPage(data: LeaveOverview): TabContent {
-  const { balances } = data;
-  const balanceRows: TableRow[] = balances.map((row) => ({
-    id: row.id,
-    cells: [
-      nameCell(row.name, `${row.role} · ${row.department}`),
-      text(row.annual.of === null ? `${row.annual.used}` : `${row.annual.used} of ${row.annual.of}`, { tone: row.annual.of !== null && row.annual.used > row.annual.of ? "negative" : undefined }),
-      text(row.sick.of === null ? `${row.sick.used}` : `${row.sick.used} of ${row.sick.of}`),
-      text(String(row.other)),
-      text(String(row.total), { strong: true }),
-      row.away ? pill("Away now", "progress") : text("In"),
-    ],
-    keywords: `${row.away ? "away:Away now|" : "away:In|"}${tokens("dept", row.department)}`,
-  }));
-  const departments = Array.from(new Set(balances.map((row) => row.department))).filter(Boolean);
-
   return {
     title: "Leave balances",
     desc: "Days approved this session against what each type allows.",
@@ -290,24 +323,7 @@ export function leaveBalancesPage(data: LeaveOverview): TabContent {
       {
         cols: "1fr",
         panels: [
-          {
-            type: "table",
-            title: "Balances",
-            tag: plural(balances.length, "person", "people"),
-            sub: `${data.session ?? "This session"} · approved leave only.`,
-            noun: "person",
-            nounPlural: "people",
-            search: "Find a person",
-            filters: [
-              { label: "Today", value: "All", options: ["All", "Away now", "In"], match: { "Away now": "away:Away now|", In: "away:In|" } },
-              ...(departments.length > 1 ? [{ label: "Department", value: "All", options: ["All", ...departments], match: Object.fromEntries(departments.map((name) => [name, tokens("dept", name)])) }] : []),
-            ],
-            head: ["Staff member", "Annual leave", "Sick leave", "Other types", "All leave", "Today"],
-            rows: balanceRows,
-            emptyTitle: "Nobody is on the leave register yet",
-            emptyBody: "A balance appears here once a person’s first request is approved, or leave is recorded for them.",
-            empty: "Nobody matches.",
-          },
+          leaveBalancesPanel(data),
         ],
       },
     ],

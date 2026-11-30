@@ -136,17 +136,17 @@ describe("M07 Leave", () => {
     expect(flowStageDrawer("leave", stages, null).submit?.endpoint).toBe("/api/v1/staff-access/flows/leave/stages");
   });
 
-  // The tab is the queue. The terms a request is measured against and what each person has left
-  // are reference, so they are pages reached by name — and nothing is lost on the way.
-  it("keeps the queue on the tab and the policy on a page of its own", () => {
+  // The whole of leave on one tab, queue first: the requests, the terms each is measured against, what each person has left,
+  // and who decides. The policy and balances pages stay, for anyone who links to them.
+  it("puts the requests first, then the leave types, the balances and the approval sequence", () => {
     const data = leave([leaveRow()]);
     const titles = (content: ReturnType<typeof leaveTab>) =>
       content.rows.flatMap((row) => row.panels).map((panel) => ("title" in panel ? panel.title : undefined));
-    expect(titles(leaveTab(data))).toEqual(["Who is away, and who has asked", "1 request would leave classes uncovered", "Leave requests"]);
+    expect(titles(leaveTab(data))).toEqual([undefined, "1 request would leave classes uncovered", "Leave requests", "Leave types", "Balances", "Approval sequence"]);
     expect(titles(leavePolicyPage(data))).toContain("Leave types");
     expect(titles(leavePolicyPage(data))).toContain("How a request is approved");
     expect(titles(leaveBalancesPage(data))).toEqual(["Balances"]);
-    expect(leaveTab(data).launchers?.map((act) => act.href)).toContain("/staff-access/leave/policy");
+    expect(leaveTab(data).launchers?.map((act) => act.label)).toEqual(["Define a leave type", "Add an approval step", "Record leave taken off-system", "Export the register"]);
   });
 
   it("states a leave type's whole policy in eight columns, cover included", () => {
@@ -192,15 +192,15 @@ describe("M07 Appraisal", () => {
     expect(page?.primary.label).toBe("Weights must total 100 to publish");
   });
 
-  // The tab is the review queue. What each role is measured on and the order the cycle runs in
-  // are the cycle's setup, and sat between the queue and the reader.
-  it("keeps the review queue on the tab and the cycle's setup on a page of its own", () => {
+  // The cycle in one place, in the order it is read: how a rating is arrived at, what each role is measured on, where each person is,
+  // and how the cycle runs.
+  it("puts how a rating is arrived at, the KPI sets, where each person is and how the cycle runs on the tab", () => {
     const data = appraisal();
     const titles = (rows: ReturnType<typeof appraisalSetsPage>["rows"]) =>
       rows.flatMap((row) => row.panels).map((panel) => ("title" in panel ? panel.title : undefined));
-    expect(titles(appraisalTab(data, moderation).rows)).toEqual(["Where the cycle stands", "Where each person is"]);
+    expect(titles(appraisalTab(data, moderation).rows)).toEqual([undefined, "How a rating is arrived at", "KPI sets, by role", "Where each person is", "How this cycle runs"]);
     expect(titles(appraisalSetsPage(data).rows)).toEqual(["How a rating is arrived at", "KPI sets, by role", "How this cycle runs"]);
-    expect(appraisalTab(data, moderation).launchers?.map((act) => act.href)).toContain("/staff-access/appraisal/sets");
+    expect(appraisalTab(data, moderation).launchers?.map((act) => act.label)).toContain("Define a KPI");
     expect(markup(appraisalSetsPage(data))).toContain("KPI sets, by role");
   });
 
