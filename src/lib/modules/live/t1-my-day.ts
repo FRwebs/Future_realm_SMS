@@ -83,7 +83,8 @@ export async function teacherMyDayTab(tabSlug: string, me: TeacherWorkspaceView,
 function todayTab(d: DayView, me: TeacherWorkspaceView, permissions: string[]): TabContent {
   const held = new Set(permissions);
   const early = me.persona === "early-years";
-  const open = d.registers.filter((entry) => entry.state !== "Marked");
+  // Nothing is due on a day with no school, whatever the register list says.
+  const open = d.schoolDay ? d.registers.filter((entry) => entry.state !== "Marked") : [];
   const dueSheets = d.sheets.filter((sheet) => sheet.state !== "Submitted" && sheet.state !== "Approved");
   const first = d.queue[0];
 

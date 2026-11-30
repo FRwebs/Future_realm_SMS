@@ -19,7 +19,7 @@ import { randomBytes } from "node:crypto";
 import { plansFeatures } from "../plans-features/plans-features.service";
 import { loadGuardianPolicy, type GuardianVisible } from "./guardian-policy";
 import { attendanceRate, countedDays, tallyMarks } from "../../../../src/lib/domain/attendance-rate";
-import { loadPolicy } from "../attendance-management/attendance.shared";
+import { isSchoolDay, loadPolicy } from "../attendance-management/attendance.shared";
 import { readCard } from "../report-cards/published-card";
 import { isScoreReleased, schoolsShowingScoresEarly } from "../../common/score-release";
 import { linkSchool, schoolOffers } from "./school-links";
@@ -709,6 +709,9 @@ export class ParentWorkspaceService {
       const theirs = marks.filter((mark) => mark.studentId === student.id);
       // "Today" is the day it is at this child's own school.
       const todayMark = theirs.find((mark) => isoDay(mark.date) === at(student.id).today) ?? null;
+      // A weekend, a holiday or a break has no register: a family sees "No school today", not "Not marked".
+      const currentTerm = terms.find((term) => term.schoolId === student.schoolId && term.isCurrent) ?? null;
+      const schoolDay = currentTerm ? isSchoolDay(currentTerm, dayOf(at(student.id).today)) : true;
       // A child's terms are their own school's: two schools do not share a calendar, so one child's list never shows the other's terms.
       const byTerm = termsWithMarks.filter((term) => term.schoolId === student.schoolId).map((term) => {
         const days = theirs.filter((mark) => mark.termId === term.id);
@@ -743,6 +746,7 @@ export class ParentWorkspaceService {
         arm: armName(student.currentClass?.name, student.currentClass?.arm),
         school: many ? siteAt(student.schoolId)?.shortName?.trim() || siteAt(student.schoolId)?.name || "" : "",
         today: todayMark ? { status: todayMark.status, reason: todayMark.reason, at: todayMark.markedAt ? todayMark.markedAt.toISOString() : null } : null,
+        schoolDay,
         terms: byTerm,
       };
     });

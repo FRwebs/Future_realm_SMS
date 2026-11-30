@@ -152,7 +152,9 @@ function complianceTab(v: Compliance): TabContent {
   };
 }
 
-function markTab(v: RegistersView, me: TeacherWorkspaceView, held: Set<string>): TabContent {
+function markTab(view: RegistersView, me: TeacherWorkspaceView, held: Set<string>): TabContent {
+  // On a day with no school nothing is due, so nothing is listed as due: no register to mark for the teacher, and nothing for families to see as "Not marked".
+  const v: RegistersView = view.schoolDay ? view : { ...view, registers: [] };
   const live = v.registers.filter((entry) => entry.state !== "Not due" || entry.kind === "daily");
   const open = live.filter((entry) => entry.state === "Not started" || entry.state === "In progress");
   const waiting = open.reduce((sum, entry) => sum + entry.roll, 0);

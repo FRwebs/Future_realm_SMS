@@ -139,8 +139,10 @@ function guardiansTab(v: GuardiansView, me: TeacherWorkspaceView, held: Set<stri
 const tone = (state: string): PanelTone => (state === "New" ? "attention" : state === "Resolved" ? "positive" : "neutral");
 
 function decideDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
-  const options = item.absences.map((absence) => ({ value: absence.date, label: absence.label }));
-  const asked = options.filter((option) => item.claimed.includes(option.value));
+  // The days the family named that are not yet an absence on a register — a notice given in advance — are offered too, so they can be accepted.
+  const ahead = item.claimedDates.filter((day) => !item.absences.some((absence) => absence.date === day)).map((day) => ({ value: day, label: `${formatDay(new Date(`${day}T00:00:00Z`), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} · notice in advance` }));
+  const options = [...item.absences.map((absence) => ({ value: absence.date, label: absence.label })), ...ahead];
+  const asked = options.filter((option) => item.claimedDates.includes(option.value));
   const collection = item.kind === "collection";
   return {
     mode: "form", kicker: "Guardian submission", title: `${item.child} · ${item.type.toLowerCase()}`, sub: "Your decision is logged under your name, and the guardian reads your note.",
@@ -148,12 +150,13 @@ function decideDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
     reviewNote: collection ? "Accepting puts the named adult on the list for the time the family asked for — a day, or for good — and they may collect once a photograph is on file. Declining needs a reason, and the guardian reads it." : "Accepting turns the days you choose from absent to excused. Declining needs a reason, and the guardian reads it.",
     facts: [
       ["Child", item.child, item.arm], ["Submitted by", item.guardian, item.relation], ["What they say", item.detail, ""],
+      ...(!collection && item.claimedDates.length ? [["Days they gave", item.claimedDates.map((day) => formatDay(new Date(`${day}T00:00:00Z`), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })).join(", "), ""] as PanelFact] : []),
       ["Evidence", item.evidence || (collection ? "A named adult" : "None offered"), collection && item.collector ? `${item.collector.name} · ${item.collector.relation} · ${item.collector.phone}` : ""],
       ["If you accept", item.ifAccept, ""], ["If you decline", item.ifDecline, "The guardian is told, with your note"],
     ],
     fields: [
       choice("Decision", ["Accept", "Decline"], { span: 2, value: "Accept" }),
-      ...(!collection && options.length ? [checks("Days it covers", options.map((option) => option.label), (asked.length ? asked : options.slice(0, 1)).map((option) => option.label), { span: 2, hint: asked.length ? "The days the family named are ticked. Only days marked absent can be excused." : "Only days marked absent can be excused", when: { field: "Decision", equals: "Accept" } })] : []),
+      ...(!collection && options.length ? [checks("Days it covers", options.map((option) => option.label), (asked.length ? asked : options.slice(0, 1)).map((option) => option.label), { span: 2, hint: asked.length ? "The days the family named are ticked. A day already marked absent is excused; a day still to come is accepted as notice and the child shows as excused when that register is taken." : "Only days marked absent can be excused", when: { field: "Decision", equals: "Accept" } })] : []),
       area("Your note — the guardian will read it", { span: 2, placeholder: "Required if you decline." }),
       toggle("Tell the guardian", true, "In-app and SMS, with your note", "Do not tell them", { span: 2 }),
     ],

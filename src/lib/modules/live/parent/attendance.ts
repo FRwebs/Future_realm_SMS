@@ -15,6 +15,8 @@ type Child = {
   /** Named only when the family is at more than one school. */
   school?: string;
   today: { status: string; reason: string | null; at: string | null } | null;
+  /** False on a weekend, a holiday or a break: there is no register, so nothing is "not marked". */
+  schoolDay?: boolean;
   terms: Term[];
 };
 type Day = {
@@ -120,8 +122,8 @@ function familyAttendance(data: Attendance, school: string): ParentContent {
           const mark = entry.today;
           return {
             avatar: initialsOf(entry.name), label: entry.name, href: `/portals/parent/attendance?child=${entry.id}`,
-            sub: mark ? `Marked${mark.at ? ` ${timeAt(mark.at)}` : ""}${mark.reason ? ` · ${mark.reason}` : ""}` : "Not marked yet today",
-            pill: mark ? WORD[mark.status] ?? mark.status : "Not marked", tone: mark ? TONE[mark.status] ?? "neutral" : "neutral",
+            sub: mark ? `Marked${mark.at ? ` ${timeAt(mark.at)}` : ""}${mark.reason ? ` · ${mark.reason}` : ""}` : entry.schoolDay === false ? "There is no school today" : "Not marked yet today",
+            pill: mark ? WORD[mark.status] ?? mark.status : entry.schoolDay === false ? "No school today" : "Not marked", tone: mark ? TONE[mark.status] ?? "neutral" : "neutral",
           };
         }),
       }),
@@ -151,7 +153,7 @@ function familyAttendance(data: Attendance, school: string): ParentContent {
             const mark = entry.today;
             return {
               label: `${entry.first} · today`,
-              value: mark ? WORD[mark.status] ?? mark.status : "Not marked",
+              value: mark ? WORD[mark.status] ?? mark.status : entry.schoolDay === false ? "No school today" : "Not marked",
               tone: mark ? TONE[mark.status] ?? "neutral" : ("neutral" as PanelTone),
               href: `/portals/parent/attendance?child=${entry.id}`,
               icon: "register",

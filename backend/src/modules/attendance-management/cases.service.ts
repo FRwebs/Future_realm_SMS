@@ -150,6 +150,8 @@ export class CasesService {
     const accepted = /accept/i.test(input.decision);
     if (!accepted && (input.note ?? "").length < 4) throw new BadRequestException("Say why it is declined — the family is told.");
     let excused = 0;
+    /** Days named in advance (no register yet): the notice is accepted now and applies when the register is taken. */
+    let noticed = 0;
     if (accepted) {
       if (!submission.studentId) throw new BadRequestException("This explanation names no child, so there is nothing to excuse.");
       if (!input.dates.length) throw new BadRequestException("Choose the days this explanation covers.");
@@ -159,6 +161,7 @@ export class CasesService {
       for (const text of input.dates) {
         const date = dayOf(text);
         const row = await prisma.studentAttendance.findFirst({ where: { schoolId, studentId: submission.studentId, date, subjectId: null } });
+        if (!row && date.getTime() >= today().getTime()) { noticed += 1; continue; }
         if (!row || row.status !== "ABSENT") continue;
         await prisma.$transaction([
           prisma.studentAttendance.update({ where: { id: row.id }, data: { status: "EXCUSED", reason: submission.detail.slice(0, 200), reasonCode: "Guardian explanation accepted", evidence: false } }),
@@ -168,9 +171,10 @@ export class CasesService {
         ]);
         excused += 1;
       }
-      if (!excused) throw new BadRequestException("None of those days is an unexcused absence, so there was nothing to change.");
+      if (!excused && !noticed) throw new BadRequestException("None of those days is an unexcused absence, so there was nothing to change.");
     }
-    const outcome = accepted ? `Accepted · ${excused} ${excused === 1 ? "day" : "days"} now excused${input.note ? ` · ${input.note}` : ""}` : `Declined · ${input.note}`;
+    const parts = [excused ? `${excused} ${excused === 1 ? "day" : "days"} now excused` : "", noticed ? `notice recorded for ${noticed} ${noticed === 1 ? "day" : "days"} to come — the child will show as excused when that day's register is taken` : ""].filter(Boolean).join(" · ");
+    const outcome = accepted ? `Accepted · ${parts}${input.note ? ` · ${input.note}` : ""}` : `Declined · ${input.note}`;
     await prisma.guardianSubmission.update({ where: { id }, data: { state: accepted ? "RESOLVED" : "DECLINED", outcome, resolvedAt: new Date(), ownerUserId: submission.ownerUserId ?? session.userId } });
     if (input.tell) await notifyGuardian(schoolId, submission.guardianId, "About your absence explanation", `The school has ${accepted ? "accepted" : "declined"} your explanation. ${outcome}`, ["In-app", "SMS"]);
     await this.audit(session, AuditAction.UPDATE, "GuardianSubmission", id, { summary: `Absence explanation ${accepted ? "accepted" : "declined"}`, excused });

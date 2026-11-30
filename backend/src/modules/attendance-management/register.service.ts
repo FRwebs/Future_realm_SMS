@@ -520,6 +520,23 @@ export class RegisterService {
       backdateReason = input.backdateReason as string;
     }
 
+    // A family's notice of an absence, accepted by the school before the day, is honoured when the register is taken: the child who does not
+    // come is excused (with the reason), not left as an unexplained absence the teacher has to chase.
+    if (!taken) {
+      const absent = input.entries.filter((entry) => entry.status === "ABSENT").map((entry) => entry.studentId);
+      if (absent.length) {
+        const notices = await prisma.guardianSubmission.findMany({ where: { schoolId, type: "Absence explanation", state: "RESOLVED", studentId: { in: absent }, dates: { has: iso(date) } }, select: { studentId: true } });
+        const noticed = new Set(notices.map((row) => row.studentId));
+        for (const entry of input.entries) {
+          if (entry.status === "ABSENT" && noticed.has(entry.studentId)) {
+            entry.status = "EXCUSED";
+            entry.reason = entry.reason || "Notice given by the family and accepted by the school";
+            entry.reasonCode = entry.reasonCode || "Guardian notice accepted";
+          }
+        }
+      }
+    }
+
     const stamp = opts.capturedAt ?? new Date();
     const byStudent = new Map(existingRows.map((row) => [row.studentId, row]));
     const changes: Array<{ studentId: string; from: string; to: string }> = [];

@@ -126,7 +126,11 @@ export class TeacherFamiliesService {
         collector: collection ? { name: who.name ?? "", relation: who.relation ?? "", phone: who.phone ?? "", date: who.date ?? null } : null,
         absences, claimed: claimed.map((entry) => entry.date),
         // What accepting and declining would do, in words the form master can check before they decide.
-        ifAccept: absence ? `${claimed.length || row.dates.length || "The"} ${(claimed.length || row.dates.length) === 1 ? "absence becomes" : "absences become"} excused` : collection ? `${who.name ?? "The named adult"} is added as a collector${who.date ? ` for ${who.date} only` : ""}` : "",
+        ifAccept: absence ? (() => {
+          const ahead = row.dates.filter((day) => !absences.some((entry) => entry.date === day));
+          const now = claimed.length;
+          return [now ? `${now} ${now === 1 ? "absence becomes" : "absences become"} excused` : "", ahead.length ? `notice is recorded for ${ahead.length === 1 ? "the day" : "the days"} to come (${ahead.join(", ")}) and the child shows as excused when the register is taken` : "", !now && !ahead.length ? "The absence becomes excused" : ""].filter(Boolean).join("; ");
+        })() : collection ? `${who.name ?? "The named adult"} is added as a collector${who.date ? ` for ${who.date} only` : ""}` : "",
         ifDecline: absence ? "The absences stand" : collection ? "Only the usual adults may collect" : ""
       });
     }
@@ -159,8 +163,8 @@ export class TeacherFamiliesService {
       // Where the family named the days, those are the days offered — a teacher who accepts without ticking anything means what was asked.
       const given = Array.isArray(body.dates) ? body.dates : body.dates ? [body.dates] : [];
       if (!given.length && /accept/i.test(String(body.decision ?? "")) && row.dates.length) {
-        const open = await this.cases.openAbsences(session, row.student.id);
-        body = { ...body, dates: open.filter((entry) => row.dates.includes(entry.date)).map((entry) => entry.date) };
+        // Every day the family named: the ones already marked absent are excused, the ones still to come are accepted as notice.
+        body = { ...body, dates: row.dates };
       }
       return this.cases.decideExplanation(session, id, body);
     }
