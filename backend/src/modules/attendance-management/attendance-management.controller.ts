@@ -101,14 +101,14 @@ export class AttendanceManagementController {
 
   @Post("corrections")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
-  @RequirePermission("attendance.register.edit")
+  @RequirePermission("attendance.register.edit|attendance.mark.create")
   requestCorrection(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
     return ok(this.corrections.request(session, body), "Correction recorded.");
   }
 
   @Post("corrections/bulk")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
-  @RequirePermission("attendance.register.edit")
+  @RequirePermission("attendance.register.edit|attendance.mark.create")
   bulkCorrection(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
     return ok(this.corrections.bulk(session, body), "Corrections recorded.");
   }
@@ -122,7 +122,7 @@ export class AttendanceManagementController {
 
   @Post("reasons")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
-  @RequirePermission("attendance.register.edit")
+  @RequirePermission("attendance.register.edit|attendance.mark.create")
   recordReason(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
     return ok(this.corrections.recordReason(session, body), "Reason recorded.");
   }

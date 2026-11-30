@@ -29,8 +29,10 @@ export class PermissionsGuard implements CanActivate {
     }
 
     const permissions = await this.rolesManagementService.resolveUserPermissions(session.userId, schoolId, session);
-    if (!permissions.includes(permission)) {
-      throw new ForbiddenException(`Missing permission: ${permission}`);
+    // "a|b" asks for either: an action open to the people who administer a thing and to those who do it in their own class.
+    const wanted = permission.split("|");
+    if (!wanted.some((key) => permissions.includes(key))) {
+      throw new ForbiddenException(`Missing permission: ${wanted[0]}`);
     }
 
     return true;
