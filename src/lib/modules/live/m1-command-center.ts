@@ -3,6 +3,8 @@ import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { linkIsOpen, switchedOffSlugs } from "@/lib/api/platform-sync";
 import { getServerSession } from "@/lib/auth/session";
+import { loadOverview as loadClassOverview } from "@/lib/modules/live/m3-class-timetable";
+import type { Overview } from "@/lib/modules/live/m3-types";
 import type { KpiCard, Panel, PanelFact, TabContent } from "@/lib/modules/panels";
 import { name, pill, row, text } from "@/lib/modules/panels";
 
@@ -280,12 +282,13 @@ type ReportCardRow = { id: string; studentName: string; className: string; statu
  * the class teacher is. A dedicated endpoint would recompute what this one
  * already returns.
  */
-function oversightTab(
+export function oversightTab(
   sheets: BroadsheetRow[],
   cards: ReportCardRow[],
   queue: ApiApproval[],
   term: ApiToday["term"],
   off: Set<string>,
+  structure: Overview | null,
 ): TabContent {
   const ready = cards.filter((card) => card.status.toUpperCase() === "PUBLISHED").length;
   const blockedSheets = sheets.filter((sheet) => sheet.metrics.incompleteStudents > 0);
@@ -317,12 +320,32 @@ function oversightTab(
       clears: "Completing every subject for those students",
     });
   }
-  if (teacherless.length) {
+  // The class structure is the source for what is missing at the school, because a class nobody has compiled has no broadsheet to count from.
+  const liveArms = structure ? structure.arms.filter((arm) => arm.isActive) : null;
+  const noMaster = liveArms ? liveArms.filter((arm) => !arm.formMaster).length : teacherless.length;
+  const noTeacher = liveArms ? liveArms.reduce((sum, arm) => sum + arm.uncoveredSubjects, 0) : 0;
+  if (liveArms && liveArms.length && !sheets.length) {
     blockers.push({
-      label: "Class with no class teacher",
-      count: teacherless.length,
+      label: "Classes not yet compiled",
+      count: liveArms.length,
+      owner: "class teachers",
+      clears: "Compiling each class's broadsheet once its scores are in",
+    });
+  }
+  if (noMaster) {
+    blockers.push({
+      label: "Arm with no form master",
+      count: noMaster,
       owner: "Staff & Access",
-      clears: "Assigning a class teacher to that arm",
+      clears: "Naming a form master for that arm",
+    });
+  }
+  if (noTeacher) {
+    blockers.push({
+      label: "Subject-arm with no teacher",
+      count: noTeacher,
+      owner: "Class & Timetable",
+      clears: "Assigning a teacher, so scores can be entered at all",
     });
   }
   if (queue.length) {
@@ -360,8 +383,8 @@ function oversightTab(
             },
             {
               label: "People holding it up",
-              value: String(owners.size + (teacherless.length ? 1 : 0)),
-              tone: owners.size ? "attention" : "positive",
+              value: String(owners.size + (noMaster ? 1 : 0) + (noTeacher ? 1 : 0)),
+              tone: owners.size || noMaster || noTeacher ? "attention" : "positive",
             },
             {
               label: "Days of slack",
@@ -384,12 +407,19 @@ function oversightTab(
                 tone: "attention" as const,
               })),
             }
-          : {
-              type: "note",
-              tone: "positive",
-              title: "Nothing is blocking publication",
-              body: "Every compiled class has a full sheet for every student, every arm has a class teacher, and no decision is waiting on you.",
-            },
+          : sheets.length
+            ? {
+                type: "note",
+                tone: "positive",
+                title: "Nothing is blocking publication",
+                body: "Every compiled class has a full sheet for every student, every arm has a form master, and no decision is waiting on you.",
+              }
+            : {
+                type: "note",
+                tone: "attention",
+                title: "Nothing to publish yet",
+                body: "No class has been compiled, so there is nothing to be blocked or ready. This is not an all-clear.",
+              },
       ]),
       row("1fr", [
         sheets.length
@@ -477,13 +507,14 @@ export async function commandCenterLiveTab(
   }
 
   if (tabSlug === "oversight") {
-    const [sheets, cards, queue, data] = await Promise.all([
+    const [sheets, cards, queue, data, structure] = await Promise.all([
       apiGet("/api/v1/academics/broadsheets", observe<BroadsheetRow[]>(localContracts["src/lib/modules/live/m1-command-center.ts#b1221398"])).catch(() => [] as BroadsheetRow[]),
       apiGet("/api/v1/academics/report-cards", observe<ReportCardRow[]>(localContracts["src/lib/modules/live/m1-command-center.ts#5313e024"])).catch(() => [] as ReportCardRow[]),
       waitingOnMe(),
       apiGet("/api/v1/command-center/today", observe<ApiToday>(localContracts["src/lib/modules/live/m1-command-center.ts#7bd6f981"])),
+      loadClassOverview().catch(() => null),
     ]);
-    return oversightTab(sheets ?? [], cards ?? [], queue ?? [], data?.term ?? null, off);
+    return oversightTab(sheets ?? [], cards ?? [], queue ?? [], data?.term ?? null, off, structure);
   }
 
   return undefined;
