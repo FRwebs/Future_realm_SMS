@@ -12,6 +12,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { toLocale } from "../../common/locale";
 import { preferencesSchema, type Preferences } from "../../../../src/lib/preferences";
+import { ensureUserCode } from "../../../../src/lib/auth/user-code";
 
 const optionalText = z.string().trim().optional().or(z.literal(""));
 const optionalEmail = z.string().trim().email().optional().or(z.literal(""));
@@ -265,6 +266,8 @@ export class ProfileService {
       role: user.role,
       email: user.email,
       username: user.username,
+      /** The short ID that signs in exactly like the email. */
+      userCode: user.userCode,
       phone: user.phone,
       secondaryPhone: user.secondaryPhone,
       alternateEmail: user.alternateEmail,
@@ -405,7 +408,8 @@ export class ProfileService {
     };
   }
 
-  getMyProfile(session: SessionPayload) {
+  async getMyProfile(session: SessionPayload) {
+    await ensureUserCode(session.userId);
     return this.getProfile(session, session.userId);
   }
 

@@ -17,6 +17,8 @@ export type MyProfile = {
   mfaEnabled?: boolean | null;
   /** Is a second step required of this person at sign-in, and does a code actually reach them by email. */
   twoStep?: { required: boolean; byEmail: boolean } | null;
+  /** The short ID that signs in exactly like the email. */
+  userCode?: string | null;
   /** The language chosen for the product (en, yo, ha, ig), if one has been. */
   locale?: string | null;
   /** How the product opens and behaves for this person. */
@@ -204,8 +206,14 @@ function profileTab(session: SessionUser, schoolName: string, profile: MyProfile
             {
               kind: "static",
               label: "User ID",
+              value: profile.userCode ?? "Not issued yet",
+              hint: "Type it in place of your email at sign-in, with your password. It never changes.",
+            },
+            {
+              kind: "static",
+              label: "Account reference",
               value: session.userId,
-              hint: "Permanent — it is how the audit log names you.",
+              hint: "Permanent — it is how the audit log names you. It is not a sign-in.",
             },
             {
               kind: "text",

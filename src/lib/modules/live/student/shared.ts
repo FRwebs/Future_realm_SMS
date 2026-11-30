@@ -5,7 +5,7 @@ import { SW } from "@/lib/api/student-workspace";
 import type { DrawerSpec, FormField, PanelTone, TabContent } from "@/lib/modules/panels";
 
 export type Me = {
-  id: string; name: string; first: string; admissionNumber: string; arm: string; classId: string | null; level: string; category: string | null; stream: string | null; room: string | null;
+  id: string; name: string; first: string; admissionNumber: string; userCode?: string | null; arm: string; classId: string | null; level: string; category: string | null; stream: string | null; room: string | null;
   gender: string; house: string | null; boarding: string; collectors: Array<{ name: string; relation: string }>;
   dateOfBirth: string; enrolled: string; email: string | null; formMaster: { id: string; name: string } | null;
   guardian: { name: string; relationship: string | null; phone: string | null } | null; school: string;

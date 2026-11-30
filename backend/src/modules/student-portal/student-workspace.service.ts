@@ -16,6 +16,7 @@ import { isScoreReleased, schoolsShowingScoresEarly } from "../../common/score-r
 import { countedDays, daysHere, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
 import { loadPolicy } from "../attendance-management/attendance.shared";
 import { componentsOfSection } from "../score-results/scores.shared";
+import { ensureUserCode } from "../../../../src/lib/auth/user-code";
 
 /**
  * The student's own workspace: what they are taught, set, marked on and told, read from the school's records as the student is entitled to
@@ -167,6 +168,8 @@ export class StudentWorkspaceService {
       dateOfBirth: student.dateOfBirth.toISOString().slice(0, 10),
       enrolled: student.admissionDate.toISOString().slice(0, 10),
       email: student.user?.email ?? null,
+      // The ID that signs in with the same password as the school email.
+      userCode: student.userId ? await ensureUserCode(student.userId) : null,
       formMaster: formMaster ? { id: formMaster.id, name: fullName(formMaster) } : null,
       guardian: guardian ? { name: `${guardian.firstName} ${guardian.lastName}`, relationship: guardian.relationship ?? null, phone: guardian.phone ?? null } : null,
       school: school?.name ?? "",

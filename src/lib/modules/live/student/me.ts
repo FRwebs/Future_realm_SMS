@@ -138,7 +138,7 @@ export async function accountPage(): Promise<StudentContent> {
       row("1fr", [{
         type: "facts", title: "Signing in", per: 3,
         facts: [
-          ["User ID", me.admissionNumber], ["School email", me.email ?? "—"],
+          ["User ID", me.userCode ?? "Not issued yet", "Type it in place of your email at sign-in"], ["School email", me.email ?? "—"],
           ["Last sign-in", lastIn ? when(lastIn.at) : "—", lastIn ? lastIn.device : ""],
           ["Password", sec.passwordChangedAt ? `Changed ${dLong(sec.passwordChangedAt.slice(0, 10))}` : "Set by your school", "Change it from the button above"],
           ["Two-step sign-in", sec.mfaEnabled ? "On" : "Off", sec.mfaEnrolledAt ? `Since ${dLong(sec.mfaEnrolledAt.slice(0, 10))}` : "Not set up", sec.mfaEnabled ? "positive" : ""],
