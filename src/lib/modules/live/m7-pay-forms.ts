@@ -505,6 +505,8 @@ export function leaveTypeDrawer(type?: LeaveTypeRow): DrawerSpec {
     reviewNote: "A leave type is a promise to staff and a cost to the school: how much, how it builds up, what it needs in evidence, and what it does to pay.",
     fields: [
       text("Type name", { required: true, span: 2, value: type?.name ?? "", placeholder: "Study leave" }),
+      select("Who may take it", withCurrent([...LEAVE_OPTIONS.who], type?.who ?? "All staff"), { required: true, value: type?.who ?? "All staff" }),
+      select("From", withCurrent([...LEAVE_OPTIONS.from], type?.from ?? "From day one"), { required: true, value: type?.from ?? "From day one" }),
       text("Entitlement", { value: type?.entitlement === null || type?.entitlement === undefined ? "" : String(type.entitlement), unit: type?.per ? type.per : "per session", placeholder: "10", optional: true, hint: "Leave it blank for a type with no ceiling, like unpaid leave" }),
       select("Counted in", withCurrent([...LEAVE_OPTIONS.units], type?.unit ?? "Working days"), { required: true, value: type?.unit ?? "Working days" }),
       select("How it builds up", withCurrent([...LEAVE_OPTIONS.accrual], type?.accrual ?? "Accrues monthly"), { required: true, value: type?.accrual ?? "Accrues monthly", hint: "Monthly accrual is what stops a January starter taking a full session’s leave in February" }),
@@ -528,6 +530,8 @@ export function leaveTypeDrawer(type?: LeaveTypeRow): DrawerSpec {
       method: type ? "PUT" : "POST",
       map: {
         "Type name": "name",
+        "Who may take it": "who",
+        From: "from",
         Entitlement: "entitlement",
         "Counted in": "unit",
         "How it builds up": "accrual",

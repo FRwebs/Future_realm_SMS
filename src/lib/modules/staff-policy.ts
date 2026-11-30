@@ -24,6 +24,9 @@ export type LeaveTypePolicy = {
   halfDays: boolean;
   statutory: boolean;
   visible: boolean;
+  /** Who may take it, and from when in their service. Left out of a type saved before these were asked: all staff, from day one. */
+  who?: string;
+  from?: string;
 };
 
 const leaveType = (name: string, entitlement: number | null, unit: LeaveTypePolicy["unit"], per: string, accrual: string, carry: string, pay: LeaveTypePolicy["pay"], evidence: string, extra: Partial<LeaveTypePolicy> = {}): LeaveTypePolicy => ({
@@ -49,10 +52,10 @@ const leaveType = (name: string, entitlement: number | null, unit: LeaveTypePoli
 export const LEAVE_TYPE_DEFAULTS: LeaveTypePolicy[] = [
   leaveType("Annual leave", 24, "Working days", "a session", "Accrues monthly", "Up to 5 days, expiring 31 December", "Paid in full", "Not required", { halfDays: true }),
   leaveType("Sick leave", 12, "Working days", "a session", "Full entitlement on day one", "None", "Paid in full", "Medical note after 2 days", { restricted: ["Never restricted"], notice: "None", coverRequired: false, halfDays: true }),
-  leaveType("Maternity leave", 16, "Weeks", "", "Full entitlement on day one", "Not applicable", "Paid in full", "Medical certificate", { restricted: ["Never restricted"], notice: "A full term" }),
-  leaveType("Paternity leave", 10, "Working days", "", "Full entitlement on day one", "Not applicable", "Paid in full", "Birth certificate", { restricted: ["Never restricted"], notice: "None" }),
+  leaveType("Maternity leave", 16, "Weeks", "", "Full entitlement on day one", "Not applicable", "Paid in full", "Medical certificate", { restricted: ["Never restricted"], notice: "A full term", who: "Female staff", from: "After 6 months in service" }),
+  leaveType("Paternity leave", 10, "Working days", "", "Full entitlement on day one", "Not applicable", "Paid in full", "Birth certificate", { restricted: ["Never restricted"], notice: "None", who: "Male staff", from: "After 6 months in service" }),
   leaveType("Compassionate leave", 5, "Working days", "an event", "Per event", "Not applicable", "Paid in full", "Not required", { restricted: ["Never restricted"], notice: "None", coverRequired: false }),
-  leaveType("Study leave", 10, "Working days", "a session", "Case by case", "Not applicable", "Half pay", "Course letter"),
+  leaveType("Study leave", 10, "Working days", "a session", "Case by case", "Not applicable", "Half pay", "Course letter", { who: "Confirmed staff", from: "After probation" }),
   leaveType("Religious observance", 10, "Working days", "once in service", "Once in service", "Not applicable", "Unpaid · prorated by working day", "Confirmed booking"),
   leaveType("Unpaid leave", null, "No ceiling", "", "Not applicable", "Not applicable", "Unpaid · prorated by working day", "Written request"),
 ];
@@ -66,6 +69,8 @@ export const LEAVE_OPTIONS = {
   decides: ["The school default · cover, Principal, Proprietor", "Principal only", "Proprietor only", "Head of department only", "A sequence I set separately"],
   notice: ["None", "3 days", "7 days", "14 days", "A full term"],
   restricted: ["Exam weeks", "The first week of term", "The last week of term", "Report card week", "Never restricted"],
+  who: ["All staff", "Teaching staff", "Non-teaching staff", "Female staff", "Male staff", "Confirmed staff"],
+  from: ["From day one", "After probation", "After 6 months in service", "After 1 year in service"],
 } as const;
 
 /* ───────────────────────── payroll ───────────────────────── */

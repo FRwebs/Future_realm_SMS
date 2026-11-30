@@ -445,6 +445,46 @@ export class AppraisalService {
     return { id };
   }
 
+  /**
+   * Every appraisal that was shared with its person, in every cycle, newest first — the record of how people were rated over time. Each
+   * carries the change from that person's own previous cycle, so a rise or fall is read from the ratings and never typed.
+   */
+  async history(session: SessionPayload) {
+    const rows = await prisma.staffAppraisal.findMany({
+      where: { schoolId: session.schoolId, status: { in: ["SHARED", "ACKNOWLEDGED"] } },
+      include: {
+        reviewer: { select: { firstName: true, lastName: true } },
+        staff: { include: { user: { select: { firstName: true, lastName: true, role: true } }, department: { select: { name: true } } } }
+      },
+      orderBy: [{ sharedAt: "desc" }, { createdAt: "desc" }]
+    });
+    const byStaff = new Map<string, typeof rows>();
+    for (const row of rows) byStaff.set(row.staffId, [...(byStaff.get(row.staffId) ?? []), row]);
+    const records = rows.map((row) => {
+      const own = byStaff.get(row.staffId) ?? [];
+      const earlier = own[own.indexOf(row) + 1];
+      const change = row.overallScore !== null && earlier?.overallScore !== null && earlier?.overallScore !== undefined ? Math.round((row.overallScore - earlier.overallScore) * 10) / 10 : null;
+      return {
+        id: row.id,
+        staffId: row.staffId,
+        cycle: row.cycle,
+        name: fullName(row.staff.user),
+        role: templateName(row.staff.user.role),
+        department: row.staff.department?.name ?? "No department",
+        rating: row.overallScore,
+        change,
+        reviewer: fullName(row.reviewer),
+        sharedAt: row.sharedAt?.toISOString() ?? null,
+        acknowledged: Boolean(row.acknowledgedAt)
+      };
+    });
+    const cycles = Array.from(new Set(records.map((record) => record.cycle))).map((cycle) => {
+      const own = records.filter((record) => record.cycle === cycle && record.rating !== null);
+      return { cycle, count: records.filter((record) => record.cycle === cycle).length, average: own.length ? Math.round((own.reduce((sum, record) => sum + (record.rating as number), 0) / own.length) * 10) / 10 : null };
+    });
+    return { cycles, records };
+  }
+
   /** Managers side by side, so one generous reviewer cannot inflate a department. */
   async moderation(session: SessionPayload) {
     const cycle = await this.cycleName(session.schoolId);

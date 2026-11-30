@@ -17,7 +17,7 @@ import {
   returnReviewDrawer,
   reviewDrawer,
 } from "@/lib/modules/live/m7-pay-forms";
-import type { AppraisalOne, AppraisalOverview, Moderation } from "@/lib/modules/live/m7-types";
+import type { AppraisalHistory, AppraisalOne, AppraisalOverview, Moderation } from "@/lib/modules/live/m7-types";
 import { isAutomaticSource, type KpiSetName } from "@/lib/modules/staff-policy";
 import {
   name as nameCell,
@@ -40,6 +40,7 @@ import {
 
 export const loadAppraisal = () => apiGet(`${API}/appraisal`, observe<AppraisalOverview>(localContracts["src/lib/modules/live/m7-appraisal.ts#724e07ab"]));
 export const loadModeration = () => apiGet(`${API}/appraisal/moderation`, observe<Moderation>(localContracts["src/lib/modules/live/m7-appraisal.ts#28f3ebe2"]));
+export const loadAppraisalHistory = () => apiGet(`${API}/appraisal/history`, observe<AppraisalHistory>(localContracts["src/lib/modules/live/m7-appraisal.ts#0000history"]));
 export const loadAppraisalOne = (id: string) => apiGet(`${API}/appraisal/people/${id}`, observe<AppraisalOne>(localContracts["src/lib/modules/live/m7-appraisal.ts#8e8192f0"]));
 
 const STAGE_TONE: Record<string, PanelTone> = { Complete: "positive", "With you": "attention", "Self-assessment": "progress", "Not started": "neutral" };
@@ -49,10 +50,11 @@ const cap = (value: string) => `${value.charAt(0).toUpperCase()}${value.slice(1)
 const five = (value: number | null) => (value === null ? "—" : `${value.toFixed(1)} of 5`);
 const token = (kind: string, value: string) => `${kind}:${value}|`;
 
+export const historyHref = (staffId?: string) => `/staff-access/appraisal/history${staffId ? `/${staffId}` : ""}`;
 export const roleHref = (role: string) => `/staff-access/appraisal/roles/${encodeURIComponent(role)}`;
 export const reviewHref = (id: string) => `/staff-access/appraisal/people/${id}`;
 
-export function appraisalTab(data: AppraisalOverview, moderation: Moderation): TabContent {
+export function appraisalTab(data: AppraisalOverview, moderation: Moderation, history?: AppraisalHistory | null): TabContent {
   const { cycle, kpis, people } = data;
   const mine = people.filter((person) => person.stage === "With you" && person.isReviewer && person.appraisalId);
   const first = mine[0];
@@ -65,6 +67,7 @@ export function appraisalTab(data: AppraisalOverview, moderation: Moderation): T
     { label: "Completed by staff", value: String(kpis.completed), unit: `of ${kpis.published}`, tone: "progress", },
     { label: "Waiting on your review", value: String(kpis.withMe), tone: kpis.withMe ? "attention" : "positive", ...(kpis.withMe && first ? { link: "Review them", href: reviewHref(first.appraisalId as string) } : {}) },
     { label: "Average rating", value: kpis.average === null ? "—" : kpis.average.toFixed(1), unit: kpis.average === null ? undefined : "of 5", },
+    { label: "Past cycles", value: String(history?.cycles.length ?? 0), link: "Open history", href: historyHref() },
   ];
 
   const personRows: TableRow[] = people.map((person) => {
@@ -95,6 +98,7 @@ export function appraisalTab(data: AppraisalOverview, moderation: Moderation): T
     // The head holds the review queue's own decision. Defining what is measured, publishing it
     // and changing the sequence are the cycle's setup, and live on the page that holds them.
     launchers: [
+      { label: "Appraisal history", href: historyHref() },
       { label: "Define a KPI", drawer: defineKpiDrawer() },
       { label: "Publish the cycle to staff", drawer: publish },
       { label: "Change how the cycle runs", drawer: flowStageDrawer("appraisal", data.flow, 0) },
@@ -102,7 +106,7 @@ export function appraisalTab(data: AppraisalOverview, moderation: Moderation): T
       { label: "Export the cycle", href: REGISTER, download: true },
     ],
     rows: [
-      { cols: "1fr", panels: [{ type: "kpi", per: 5, cards }] },
+      { cols: "1fr", panels: [{ type: "kpi", per: 6, cards }] },
       // How a rating is arrived at, then what each role is measured on, then where each person is, then how the cycle runs.
       { cols: "1fr", panels: [setup.ratingFacts] },
       { cols: "1fr", panels: [setup.setsTable] },
@@ -202,6 +206,122 @@ function setupPanels(data: AppraisalOverview): { ratingFacts: Panel; setsTable: 
             per: 11,
           },
     cycleFlow: flowPanel("appraisal", flow, { title: "How this cycle runs", sub: `Where the ${cycle.name} cycle stands. Edit, reorder or remove any stage.`, tag: cycle.published ? "Published" : "Not published", tagTone: cycle.published ? "progress" : "attention", nowIndex: !cycle.published ? 0 : kpis.withMe ? 2 : kpis.writing ? 1 : 3 }),
+  };
+}
+
+/* ───────────────────────────── history ───────────────────────────── */
+
+const changeText = (change: number | null) => (change === null ? "—" : change > 0 ? `+${change.toFixed(1)}` : change < 0 ? `−${Math.abs(change).toFixed(1)}` : "No change");
+const changeTone = (change: number | null): PanelTone | undefined => (change === null || change === 0 ? undefined : change > 0 ? "positive" : "attention");
+
+/** Every closed cycle, every person: what they were rated, and how that differs from the cycle before. */
+export function appraisalHistoryPage(history: AppraisalHistory): TabContent & { crumb: { label: string; href: string } } {
+  const { cycles, records } = history;
+  const rated = records.filter((record) => record.rating !== null);
+  const average = rated.length ? rated.reduce((sum, record) => sum + (record.rating as number), 0) / rated.length : null;
+  const cards: KpiCard[] = [
+    { label: "Past cycles", value: String(cycles.length) },
+    { label: "Reviews on record", value: String(records.length) },
+    { label: "Average rating", value: average === null ? "—" : average.toFixed(1), unit: average === null ? undefined : "of 5" },
+  ];
+  const rows: TableRow[] = records.map((record) => ({
+    id: record.id,
+    cells: [
+      text(record.cycle, { strong: true }),
+      nameCell(record.name, `${record.role} · ${record.department}`),
+      text(five(record.rating), { mono: true, strong: true }),
+      text(changeText(record.change), { mono: true, tone: changeTone(record.change) }),
+      text(record.reviewer),
+      { kind: "action", label: "Open", href: reviewHref(record.id) },
+    ],
+    href: reviewHref(record.id),
+    keywords: `${token("cycle", record.cycle)}`,
+  }));
+  return {
+    title: "Appraisal history",
+    desc: "Every closed cycle, for every person.",
+    crumb: { label: "Back to Appraisal", href: "/staff-access/appraisal" },
+    rows: [
+      { cols: "1fr", panels: [{ type: "kpi", per: 3, cards }] },
+      {
+        cols: "1fr",
+        panels: [
+          {
+            type: "table",
+            title: "Past cycles",
+            noun: "cycle",
+            nounPlural: "cycles",
+            head: ["Cycle", "Reviews", "Average rating"],
+            rows: cycles.map((cycle) => ({ cells: [text(cycle.cycle, { strong: true }), text(String(cycle.count)), text(five(cycle.average), { mono: true })] })),
+            empty: "No cycle has been closed yet.",
+          },
+        ],
+      },
+      {
+        cols: "1fr",
+        panels: [
+          {
+            type: "table",
+            title: "Every review",
+            noun: "review",
+            nounPlural: "reviews",
+            search: "Find a person",
+            filters: [{ label: "Cycle", value: "All cycles", options: ["All cycles", ...cycles.map((cycle) => cycle.cycle)], match: Object.fromEntries(cycles.map((cycle) => [cycle.cycle, token("cycle", cycle.cycle)])) }],
+            head: ["Cycle", "Staff member", "Rating", "Since the cycle before", "Reviewer", ""],
+            rows,
+            per: 12,
+            emptyTitle: "No review has been shared yet",
+            emptyBody: "A review appears here once its reviewer has completed it and shared it with the person.",
+            empty: "No review matches.",
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** One person's rating, cycle after cycle. */
+export function appraisalPersonHistoryPage(history: AppraisalHistory, staffId: string): (TabContent & { crumb: { label: string; href: string } }) | null {
+  const own = history.records.filter((record) => record.staffId === staffId);
+  if (!own.length) return null;
+  const first = own[0];
+  const rated = own.filter((record) => record.rating !== null);
+  const latest = rated[0]?.rating ?? null;
+  const cards: KpiCard[] = [
+    { label: "Latest rating", value: latest === null ? "—" : latest.toFixed(1), unit: latest === null ? undefined : "of 5", tone: latest === null ? "neutral" : latest >= 4 ? "positive" : latest < 3 ? "attention" : undefined },
+    { label: "Cycles on record", value: String(own.length) },
+    { label: "Average", value: rated.length ? (rated.reduce((sum, record) => sum + (record.rating as number), 0) / rated.length).toFixed(1) : "—", unit: rated.length ? "of 5" : undefined },
+  ];
+  return {
+    title: first.name,
+    desc: `${first.role} · ${first.department}`,
+    crumb: { label: "Back to history", href: historyHref() },
+    rows: [
+      { cols: "1fr", panels: [{ type: "kpi", per: 3, cards }] },
+      {
+        cols: "1fr",
+        panels: [
+          {
+            type: "table",
+            title: "Cycle by cycle",
+            noun: "cycle",
+            nounPlural: "cycles",
+            head: ["Cycle", "Rating", "Since the cycle before", "Reviewer", ""],
+            rows: own.map((record) => ({
+              id: record.id,
+              cells: [
+                text(record.cycle, { strong: true }),
+                text(five(record.rating), { mono: true, strong: true }),
+                text(changeText(record.change), { mono: true, tone: changeTone(record.change) }),
+                text(record.reviewer),
+                { kind: "action" as const, label: "Open", href: reviewHref(record.id) },
+              ],
+              href: reviewHref(record.id),
+            })),
+          },
+        ],
+      },
+    ],
   };
 }
 

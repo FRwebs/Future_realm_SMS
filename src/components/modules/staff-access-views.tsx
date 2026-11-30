@@ -7,8 +7,8 @@ import { TabBar } from "@/components/modules/tab-bar";
 import { getServerSession } from "@/lib/auth/session";
 import { addStaffFor, loadDirectory, loadDirectoryContext, loadOverview } from "@/lib/modules/live/m7-staff-access";
 import { groupsPage, templatesPage } from "@/lib/modules/live/m7-permissions";
-import { appraisalOnePage, appraisalSetsPage, loadAppraisal, loadAppraisalOne, roleKpiPage } from "@/lib/modules/live/m7-appraisal";
-import { leaveBalancesPage, leavePolicyPage, loadLeave } from "@/lib/modules/live/m7-leave";
+import { appraisalHistoryPage, appraisalOnePage, appraisalPersonHistoryPage, appraisalSetsPage, loadAppraisal, loadAppraisalHistory, loadAppraisalOne, roleKpiPage } from "@/lib/modules/live/m7-appraisal";
+import { leaveBalancesPage, leavePersonPage, leavePolicyPage, loadLeave } from "@/lib/modules/live/m7-leave";
 import { bandPage, bandsPage, loadBand, loadPayroll, runPage } from "@/lib/modules/live/m7-payroll";
 import {
   modulePage,
@@ -129,6 +129,16 @@ export async function LeaveBalancesView() {
   return <Shell content={leaveBalancesPage(await loadLeave())} back={{ label: "Back to Leave", href: "/staff-access/leave" }} />;
 }
 
+/** One person's leave. */
+export async function LeavePersonView({ id }: { id: string }) {
+  const ok = await allowed();
+  if (ok === null) return null;
+  if (!ok) return <AccessDenied backHref="/command-center/today" />;
+  const page = leavePersonPage(await loadLeave(), id);
+  if (!page) notFound();
+  return <Shell content={page} back={page.crumb} />;
+}
+
 /** What each role is measured on, and the order the cycle runs in. */
 export async function AppraisalSetsView() {
   const ok = await allowed();
@@ -187,6 +197,17 @@ export async function RoleKpiView({ role }: { role: string }) {
   if (!ok) return <AccessDenied backHref="/command-center/today" />;
   const data = await loadAppraisal();
   const content = roleKpiPage(data, role);
+  if (!content) notFound();
+  return <Shell content={content} back={content.crumb} />;
+}
+
+/** Every closed cycle, or one person's rating across them. */
+export async function AppraisalHistoryView({ staffId }: { staffId?: string }) {
+  const ok = await allowed();
+  if (ok === null) return null;
+  if (!ok) return <AccessDenied backHref="/command-center/today" />;
+  const history = await loadAppraisalHistory();
+  const content = staffId ? appraisalPersonHistoryPage(history, staffId) : appraisalHistoryPage(history);
   if (!content) notFound();
   return <Shell content={content} back={content.crumb} />;
 }

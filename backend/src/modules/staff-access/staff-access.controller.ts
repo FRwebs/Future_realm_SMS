@@ -182,6 +182,13 @@ export class StaffAccessController {
     return this.access.ok(this.access.changeRole(session, userId, body), "Role changed.");
   }
 
+  @Delete("access/people/:userId/schedule")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("staff-access.permissions.edit")
+  cancelScheduledRole(@CurrentSession() session: SessionPayload, @Param("userId") userId: string) {
+    return this.access.ok(this.access.cancelScheduledRole(session, userId), "Scheduled change cancelled.");
+  }
+
   @Post("access/people/:userId/copy-module")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.permissions.edit")
@@ -207,6 +214,13 @@ export class StaffAccessController {
   @RequirePermission("staff-access.permissions.create")
   createRole(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
     return this.access.ok(this.access.createRole(session, body), "Role created.");
+  }
+
+  @Patch("access/roles/:roleId")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("staff-access.permissions.edit")
+  updateRole(@CurrentSession() session: SessionPayload, @Param("roleId") roleId: string, @Body() body: Record<string, unknown>) {
+    return this.access.ok(this.access.updateRole(session, roleId, body), "Role saved.");
   }
 
   @Delete("access/roles/:roleId")
@@ -453,6 +467,12 @@ export class StaffAccessController {
   @RequirePermission("staff-access.appraisal.view")
   appraisalOverview(@CurrentSession() session: SessionPayload) {
     return this.appraisal.ok(this.appraisal.overview(session));
+  }
+
+  @Get("appraisal/history")
+  @RequirePermission("staff-access.appraisal.view")
+  appraisalHistory(@CurrentSession() session: SessionPayload) {
+    return this.appraisal.ok(this.appraisal.history(session));
   }
 
   @Get("appraisal/moderation")

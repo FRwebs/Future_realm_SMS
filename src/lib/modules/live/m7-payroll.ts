@@ -1,6 +1,7 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { API } from "@/lib/modules/live/m7-forms";
+import { PAY_OPTIONS } from "@/lib/modules/staff-policy";
 import {
   approveRunDrawer,
   bandDrawer,
@@ -280,7 +281,7 @@ export function payrollTab(data: PayrollOverview): TabContent {
 /* ───────────────────────────── one band ───────────────────────────── */
 
 export function bandPage(detail: BandDetail) {
-  const { band, people, mask, month } = detail;
+  const { band, people, mask } = detail;
   const steps = band.steps;
   const monthly = mask ? 0 : people.reduce((sum, row) => sum + (row.slip?.gross ?? 0) + (row.slip?.allowTotal ?? 0) + (row.slip?.employerCost ?? 0), 0);
   const allowTotal = mask ? 0 : people.reduce((sum, row) => sum + (row.slip?.allowTotal ?? 0), 0);
@@ -289,11 +290,11 @@ export function bandPage(detail: BandDetail) {
   const cardTone = (ok: boolean): PanelTone => (ok ? "positive" : "attention");
   const model = modelIncreaseDrawer(detail, monthly);
   const cards: KpiCard[] = [
-    { label: "Cost of this band", value: nairaShort(mask ? null : monthly), },
+    { label: "A month", value: nairaShort(mask ? null : monthly), },
     { label: "A year", value: nairaShort(mask ? null : monthly * 12), },
     { label: "Range", value: naira(steps[0]?.gross), unit: `→ ${naira(steps[steps.length - 1]?.gross)}`, },
-    { label: "Allowances", value: nairaShort(mask ? null : allowTotal), tone: "progress", },
-    { label: "Next review", value: band.nextReview ? dayLabel(band.nextReview) : "None set", tone: cardTone(Boolean(band.nextReview)), link: "Edit the band", drawer: bandDrawer(band) },
+    { label: "Allowances", value: nairaShort(mask ? null : allowTotal), unit: "a month", tone: "progress", },
+    { label: "Next review", value: band.nextReview ? dayLabel(band.nextReview) : "None set", tone: cardTone(Boolean(band.nextReview)), link: "Edit band", drawer: bandDrawer(band) },
   ];
 
   const ladderRows = steps.map((step, index) => {
@@ -310,7 +311,7 @@ export function bandPage(detail: BandDetail) {
         { value: "0", static: true, num: true, naira: true, bold: true, calc: "c2 + c3" },
         { value: "0", static: true, num: true, naira: true, calc: "(c2 + c3) * 12" },
         { value: String(here), static: true, num: true },
-        { value: index === 0 ? "Bottom rung" : up >= 0 ? `+${up}%` : `${up}% — below it`, static: true, bad: index > 0 && step.gross < prev },
+        { value: index === 0 ? "—" : up >= 0 ? `+${up}%` : `${up}%`, static: true, num: true, bad: index > 0 && step.gross < prev },
       ] as GridCell[],
     };
   });
@@ -323,13 +324,13 @@ export function bandPage(detail: BandDetail) {
       id: String(index),
       cells: [
         { value: item.name, bold: true },
-        { value: item.who, static: true },
-        { value: item.basis, static: true },
+        { value: item.who, options: [...PAY_OPTIONS.who] },
+        { value: item.basis, options: [...PAY_OPTIONS.basis] },
         gridNum(item.rate, { bold: true }),
         { value: String(each), static: true, num: true, naira: true },
         { value: String(drawing), static: true, num: true },
         { value: String(mask ? 0 : people.reduce((sum, row) => sum + (row.slip?.allowances.find((line) => line.name === item.name)?.amount ?? 0), 0)), static: true, num: true, naira: true, bold: true },
-        { value: item.treat, static: true },
+        { value: item.treat, options: [...PAY_OPTIONS.treatment] },
       ] as GridCell[],
       remove: { endpoint: `${API}/payroll/bands/${band.id}/allowances/${index}`, method: "DELETE" as const, warn: `${item.name} leaves the band. Everybody who drew it stops from the next run.` },
     };
@@ -352,35 +353,31 @@ export function bandPage(detail: BandDetail) {
 
   return {
     title: `${band.code} · ${band.name}`,
-    desc: `Covers ${band.covers.toLowerCase()}. Change a rung and everybody on it moves on the next run.`,
+    desc: band.covers,
     crumb: { label: "Back to Payroll", href: "/staff-access/payroll" },
-    primary: { label: "Edit the band structure", drawer: bandDrawer(band) },
+    primary: { label: "Edit band", drawer: bandDrawer(band) },
     launchers: [
       { label: "Move somebody up a step", drawer: mapStaffDrawer([], [{ id: band.id, code: band.code, name: band.name, covers: band.covers, coversGroup: band.coversGroup, steps: steps.length, low: null, high: null, staff: people.length, allowances: [], nextReview: band.nextReview, isOpen: true }], { people, band: `${band.code} · ${band.name}`, title: `Move somebody on ${band.code}` }) },
       { label: "Model an increase", drawer: model },
       { label: band.isOpen ? "Close the band to new staff" : "Reopen the band", drawer: closeBandDrawer(band, people.length) },
     ],
     rows: [
-      { cols: "1fr" as const, panels: [{ type: "kpi" as const, title: "What this band costs", sub: month.label, per: 5, cards }] },
+      { cols: "1fr" as const, panels: [{ type: "kpi" as const, title: "Cost", per: 5, cards }] },
       {
         cols: "1fr",
         panels: [
           {
             type: "facts" as const,
-            title: "The pay structure on this band",
-            sub: "The frame the rungs sit in. Everything here is set once and followed by every run.",
+            title: "Structure",
             per: 3,
-            acts: [{ label: "Edit the band structure", primary: true, drawer: bandDrawer(band) }],
+            acts: [{ label: "Edit band", drawer: bandDrawer(band) }],
             facts: [
-              ["Who it covers", band.covers, "Suggested when somebody is added to the directory"],
-              ["Rungs", `${steps.length} steps`, `${steps[0]?.name ?? "—"} → ${steps[steps.length - 1]?.name ?? "—"}`],
-              ["Shape", steps.length > 1 ? `+${Math.round((Math.pow((steps[steps.length - 1].gross || 1) / (steps[0].gross || 1), 1 / (steps.length - 1)) - 1) * 100)}% a step` : "One rung", "An even ladder is predictable to budget for"],
-              ["Currency", detail.setup.currency, "From the payroll setup"],
-              ["Pay cycle", `${detail.setup.cycle} · paid on the ${detail.setup.payDate}`, `Cut-off ${detail.setup.cutoff.toLowerCase()}`],
-              ["Statutory profile", detail.setup.profile.split("·")[0].trim(), `Pension ${detail.setup.pensionRate}%, NHF ${detail.setup.nhfRate}%`],
-              ["Allowances in pay", band.allowances.filter((item) => !/not pay/.test(item.treat)).map((item) => item.name).join(", ") || "None"],
-              ["Employer pension", `${band.employerPension}% of gross`, "A cost of the band, never on the payslip"],
-              ["Open to new staff", band.isOpen ? "Yes" : "No", band.isOpen ? "It appears in the band picker" : "Existing staff stay on it"],
+              ["Covers", band.covers],
+              ["Steps", `${steps.length} · ${steps[0]?.name ?? "—"} to ${steps[steps.length - 1]?.name ?? "—"}`],
+              ["Rise", steps.length > 1 ? `+${Math.round((Math.pow((steps[steps.length - 1].gross || 1) / (steps[0].gross || 1), 1 / (steps.length - 1)) - 1) * 100)}% a step` : "Flat"],
+              ["Pay day", `${detail.setup.cycle} · ${detail.setup.payDate}`],
+              ["Deductions", `PAYE · pension ${detail.setup.pensionRate}% · NHF ${detail.setup.nhfRate}%`],
+              ["Employer pension", `${band.employerPension}% of gross`],
             ] as PanelFact[],
           },
         ],
@@ -390,8 +387,7 @@ export function bandPage(detail: BandDetail) {
         panels: [
           {
             type: "grid" as const,
-            title: "The ladder",
-            sub: "Every rung, and what a person on it is actually paid. Type over any figure, then save.",
+            title: "Ladder",
             presetLabel: "Shape the ladder",
             presets: [
               { label: "Even · 8% a step", column: 2, apply: "grow" as const, rate: 8 },
@@ -401,15 +397,15 @@ export function bandPage(detail: BandDetail) {
             ],
             cols: "0.4fr 1.05fr 0.85fr 0.8fr 0.9fr 0.9fr 0.5fr 0.8fr",
             right: [2, 3, 4, 5, 6, 7],
-            head: ["Rung", "What the school calls it", "Monthly gross", "Allowances", "Monthly package", "A year", "Staff", "On the rung below"],
+            head: ["Step", "Name", "Monthly gross", "Allowances", "Package", "A year", "Staff", "Rise"],
             rows: ladderRows,
             save: { endpoint: `${API}/payroll/bands/${band.id}/ladder`, method: "PATCH" as const, keys: ["_rung", "name", "gross", "_a", "_p", "_y", "_s", "_u"], label: "Save the ladder", done: "Ladder saved. Nobody moves step — they keep the step they are on, at its new value." },
             draft: {
-              label: "Add a rung at the top",
+              label: "Add step",
               cells: [{ value: String(steps.length + 1), static: true, num: true }, { value: "", placeholder: "What the school calls it" }, { value: "", num: true, placeholder: "Monthly gross" }, { value: "", static: true }, { value: "", static: true }, { value: "", static: true }, { value: "0", static: true, num: true }, { value: "New top rung", static: true }] as GridCell[],
               add: { endpoint: `${API}/payroll/bands/${band.id}/steps`, method: "POST" as const, keys: ["_rung", "name", "gross", "_a", "_p", "_y", "_s", "_u"] },
             },
-            foot: "Gross figures are in naira a month. A rung that pays less than the one below it is refused on save.",
+            
           },
         ],
       },
@@ -418,19 +414,18 @@ export function bandPage(detail: BandDetail) {
         panels: [
           {
             type: "grid" as const,
-            title: "Allowances on this band",
-            sub: "Who draws it, on what basis, and what it costs the band. Name and rate are typed over here; the rest is set on the band structure.",
+            title: "Allowances",
             cols: "1.1fr 1fr 0.85fr 0.6fr 0.85fr 0.45fr 0.9fr 1fr",
             right: [3, 4, 5, 6],
-            head: ["Allowance", "Who draws it", "Basis", "Rate", "Amount each", "Staff", "Monthly total", "Treatment"],
+            head: ["Allowance", "Who gets it", "Basis", "Rate", "Each", "Staff", "Monthly", "Tax"],
             rows: allowRows,
-            save: { endpoint: `${API}/payroll/bands/${band.id}/allowances`, method: "PATCH" as const, keys: ["name", "_w", "_b", "rate", "_e", "_s", "_t", "_tr"], label: "Save the allowances", done: "Allowances saved. Everybody it applies to draws them from the next run." },
+            save: { endpoint: `${API}/payroll/bands/${band.id}/allowances`, method: "PATCH" as const, keys: ["name", "who", "basis", "rate", "_e", "_s", "_t", "treat"], label: "Save the allowances", done: "Allowances saved. Everybody it applies to draws them from the next run." },
             draft: {
               label: "Add an allowance",
-              cells: [{ value: "", placeholder: "Allowance name" }, { value: "Everyone on the band", static: true }, { value: "Flat monthly", static: true }, { value: "", num: true, placeholder: "Rate" }, { value: "", static: true }, { value: String(people.length), static: true, num: true }, { value: "", static: true }, { value: "Taxable", static: true }] as GridCell[],
-              add: { endpoint: `${API}/payroll/bands/${band.id}/allowances`, method: "POST" as const, keys: ["name", "_w", "_b", "rate"] },
+              cells: [{ value: "", placeholder: "Allowance name" }, { value: "Everyone on the band", options: [...PAY_OPTIONS.who] }, { value: "Flat monthly", options: [...PAY_OPTIONS.basis] }, { value: "", num: true, placeholder: "Rate" }, { value: "", static: true }, { value: String(people.length), static: true, num: true }, { value: "", static: true }, { value: "Taxable", options: [...PAY_OPTIONS.treatment] }] as GridCell[],
+              add: { endpoint: `${API}/payroll/bands/${band.id}/allowances`, method: "POST" as const, keys: ["name", "who", "basis", "rate", "_e", "_s", "_t", "treat"] },
             },
-            foot: "A flat rate is naira a month; a percentage is measured against the rung the person is on.",
+            
           },
         ],
       },

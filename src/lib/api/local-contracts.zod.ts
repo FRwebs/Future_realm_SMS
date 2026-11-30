@@ -457,6 +457,7 @@ export const localContracts: Record<string, z.ZodType<unknown>> = {
   "src/lib/modules/live/m6-completion.ts#f6bbf96f": z.unknown(),
   "src/lib/modules/live/m6-remarks.ts#c6bfd201": z.unknown(),
   "src/lib/modules/live/m6-remarks.ts#ef32aa57": z.unknown(),
+  "src/lib/modules/live/m7-appraisal.ts#0000history": z.unknown(),
   "src/lib/modules/live/m7-appraisal.ts#28f3ebe2": z.unknown(),
   "src/lib/modules/live/m7-appraisal.ts#724e07ab": z.unknown(),
   "src/lib/modules/live/m7-appraisal.ts#8e8192f0": z.unknown(),

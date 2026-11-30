@@ -16,7 +16,11 @@ import {
   scopeDrawer,
   simulateDrawer,
   suspendDrawer,
+  addPeopleToRoleDrawer,
+  cancelScheduledRoleDrawer,
   customRoleDrawer,
+  deleteRoleDrawer,
+  editRoleDrawer,
   recertifyDrawer,
 } from "@/lib/modules/live/m7-forms";
 import { personHref, againstTemplate } from "@/lib/modules/live/m7-permissions";
@@ -136,6 +140,13 @@ export function overviewRows(
     };
   }
   if (note) rows.push({ cols: "1fr", panels: [{ type: "note", tone: note.tone, title: note.title, body: note.body, acts: note.acts }] });
+  const waiting = overview?.people.find((item) => item.userId === record.userId)?.scheduled;
+  if (waiting && person) {
+    rows.push({
+      cols: "1fr",
+      panels: [{ type: "note", tone: "progress", title: `Becomes ${waiting.to} on ${dayLong(waiting.due)}`, body: `${first}’s role changes by itself on that day. Until then nothing changes.`, acts: [{ label: "Cancel the change", drawer: cancelScheduledRoleDrawer({ userId: record.userId, name: record.name }, waiting) }] }],
+    });
+  }
 
   if (person && overview) {
     const open = person.modules.filter((module) => module.level > 0);
@@ -722,76 +733,78 @@ export async function rolePage(name: string): Promise<{ content: PageContent; gr
   if (!grid) return null;
   const overview = await loadOverview();
   const open = grid.modules.filter((module) => module.level > 0);
-  const tabsOn = open.reduce((sum, module) => sum + module.tabs.filter((tab) => tab.a.View).length, 0);
-  const cards: KpiCard[] = [
-    { label: "People on it", value: String(grid.people.length), },
-    { label: "Modules", value: String(open.length), unit: "of 16" },
-    { label: "Tabs", value: String(tabsOn) },
-    { label: "Data scope", value: grid.scope },
-    { label: "Can approve", value: grid.approve === "Nothing" ? "Nothing" : "Yes", },
-  ];
-  const rows: TableRow[] = grid.modules.map((module) => ({
-    id: module.slug,
-    cells: [
-      { kind: "name", name: module.name, sub: module.level ? `${module.tabs.filter((tab) => tab.a.View).length} of ${module.tabs.length} tabs` : "Absent", avatar: false },
-      text(module.level ? module.levelLabel : "Absent"),
-      ...ACTIONS.map((action) => cellFor(module.all, module.any, action)),
-      text(String(module.ticks)),
-      { kind: "action", label: "Edit", drawer: permTabsDrawer({ kind: "template", grid }, module) },
-    ],
-    drawer: permTabsDrawer({ kind: "template", grid }, module),
-  }));
+  const areas = grid.modules.length;
+  const everything = grid.name === "Proprietor";
   const holders: ListItem[] = grid.people.map((person) => ({
     label: person.name,
-    sub: `${person.department}${person.above ? ` · ${person.above} above` : ""}${person.below ? ` · ${person.below} below` : ""}`,
-    pill: person.above ? "Above" : person.below ? "Below" : "At template",
+    sub: `${person.department}${person.above ? ` · ${plural(person.above, "extra action")}` : ""}${person.below ? ` · ${person.below} below` : ""}`,
+    pill: person.above ? "Above" : person.below ? "Below" : undefined,
     tone: (person.above ? "attention" : "positive") as PanelTone,
     href: personHref(person.userId),
     viewLabel: "Open",
   }));
+  const onIt = new Set(grid.people.map((person) => person.userId));
+  const movable = overview.people.filter((person) => !onIt.has(person.userId) && !person.isYou && person.role !== "Proprietor");
+  const rows: TableRow[] = grid.modules.map((module) => {
+    const drawer = permTabsDrawer({ kind: "template", grid }, module);
+    return {
+      id: module.slug,
+      cells: [
+        text(module.name, { strong: Boolean(module.level) }),
+        text(module.level ? module.levelLabel : "Closed", { tone: module.level ? undefined : "neutral" }),
+        text(module.level ? `${module.tabs.filter((tab) => tab.a.View).length} of ${module.tabs.length} tabs` : "—"),
+        { kind: "action", label: "Tabs", drawer },
+      ],
+      drawer,
+      keywords: module.level ? "open" : "closed",
+    };
+  });
+  const rules: PanelFact[] = [
+    ["Sees", grid.scope],
+    ["Approves", grid.approve],
+    ...(grid.custom ? ([["Fee amounts", grid.fees ?? "Not set"]] as PanelFact[]) : []),
+  ];
+  const edit = grid.custom && grid.id ? editRoleDrawer({ id: grid.id, name: grid.name, purpose: grid.purpose, scope: grid.scope, approve: grid.approve, fees: grid.fees }) : null;
   return {
     grid,
     content: {
-      title: `The ${grid.name} template`,
-      desc: grid.purpose ?? "What a new account in this role starts from — and what everyone on it holds.",
+      title: grid.name,
+      desc: `${plural(grid.people.length, "person", "people")} · opens ${open.length} of ${areas} areas${everything ? " · always has every area" : ""}`,
       crumb: { label: "Back to Roles", href: "/staff-access/permissions" },
-      primary: { label: "Edit the whole template", drawer: permMapDrawer({ kind: "template", grid }) },
+      primary: everything ? undefined : { label: "Edit the areas and tabs", drawer: permMapDrawer({ kind: "template", grid }) },
       launchers: [
-        ...(grid.people.length ? [{ label: `Apply it to the ${grid.people.length}`, drawer: applyTemplateDrawer(overview, { userIds: grid.people.map((person) => person.userId), names: `the ${grid.people.length} on ${grid.name}`, role: grid.name }) }] : []),
-        { label: "Duplicate as a custom role", drawer: customRoleDrawer(overview, grid.name) },
+        ...(edit ? [{ label: "Rename or edit", drawer: edit }] : []),
+        { label: "Duplicate", drawer: customRoleDrawer(overview, grid.name) },
+        ...(grid.custom && grid.id ? [{ label: "Delete", drawer: deleteRoleDrawer({ id: grid.id, name: grid.name, people: grid.people.length }) }] : []),
+        ...(grid.people.length ? [{ label: `Reset the ${grid.people.length} to it`, drawer: applyTemplateDrawer(overview, { userIds: grid.people.map((person) => person.userId), names: `the ${grid.people.length} on ${grid.name}`, role: grid.name }) }] : []),
       ],
       rows: [
-        { cols: "1fr", panels: [{ type: "kpi", title: "This template", sub: grid.custom ? "A custom role" : "Built in", per: 5, cards }] },
+        {
+          cols: "1fr 1fr",
+          panels: [
+            { type: "facts", title: "Rules", per: 1, facts: rules, acts: edit ? [{ label: "Edit", drawer: edit }] : [] },
+            {
+              type: "list",
+              title: "People on it",
+              tag: String(holders.length),
+              items: holders,
+              empty: "Nobody is on it yet.",
+              acts: everything || !movable.length ? [] : [{ label: "Put people on it", drawer: addPeopleToRoleDrawer(grid.name, movable.map((person) => ({ userId: person.userId, name: person.name, role: person.role, department: person.department }))) }],
+            },
+          ],
+        },
         {
           cols: "1fr",
           panels: [
             {
               type: "table",
-              title: "Sixteen modules, and what the template grants in each",
-              sub: "Open a module to set its tabs.",
-              meta: `${open.length} of 16 open`,
-              noun: "module",
-              nounPlural: "modules",
-              head: ["Module", "Reach", ...ACTIONS, "Ticks", ""],
+              title: `Areas · ${open.length} of ${areas} open`,
+              noun: "area",
+              nounPlural: "areas",
+              filters: [{ label: "Reach", value: "All areas", options: ["All areas", "Open", "Closed"], match: { Open: "open", Closed: "closed" } }],
+              head: ["Area", "Reach", "Tabs", ""],
               rows,
-            },
-          ],
-        },
-        {
-          cols: "1fr 1fr",
-          panels: [
-            { type: "list", title: "Who is on this template", sub: "Open one to see their map.", tag: String(holders.length), items: holders, foot: holders.length ? undefined : "Nobody is on it yet." },
-            {
-              type: "facts",
-              title: "How a template behaves",
-              tuck: "How a role template behaves",
-              per: 1,
-              facts: [
-                ["Changing it", "Applies to everyone on it, from their next screen", "Anything granted to a person individually is untouched"],
-                ["New accounts", "Start from it, then you confirm every line"],
-                ["A tab with no View", "Absent from the module"],
-                ["Deleting actions", "Stay with leadership", "Closed for everyone else"],
-              ],
+              per: 25,
             },
           ],
         },

@@ -10,7 +10,7 @@ import {
   suspendManyDrawer,
   type Option,
 } from "@/lib/modules/live/m7-forms";
-import { appraisalTab, loadAppraisal, loadModeration } from "@/lib/modules/live/m7-appraisal";
+import { appraisalTab, loadAppraisal, loadAppraisalHistory, loadModeration } from "@/lib/modules/live/m7-appraisal";
 import { learningTab } from "@/lib/modules/live/m7-learning";
 import { gapsPanel, type Gaps } from "@/lib/modules/live/t18-employment";
 import { leaveTab, loadLeave } from "@/lib/modules/live/m7-leave";
@@ -144,6 +144,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null)
   const { counts, rows } = directory;
   const never = rows.filter((row) => row.account === "Never activated");
   const extraBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.above]));
+  const scheduledBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.scheduled ?? null]));
   const attention = new Map(rows.map((row) => [row.userId, attentionOf(row, extraBy.get(row.userId) ?? 0)]));
   const needs = rows.filter((row) => attention.get(row.userId));
   const resendAll = inviteDrawer(never, { title: "Resend the activation links" });
@@ -178,7 +179,12 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null)
       id: row.userId,
       cells: [
         nameCell(row.isYou ? `${row.name} (you)` : row.name, `${row.department} · ${row.staffNo ?? "no staff ID"}`),
-        { kind: "name", name: row.role, sub: extra > 0 ? `+ ${plural(extra, "extra action")}` : undefined, avatar: false },
+        {
+          kind: "name",
+          name: row.role,
+          sub: scheduledBy.get(row.userId) ? `→ ${scheduledBy.get(row.userId)!.to} ${dayLabel(scheduledBy.get(row.userId)!.due)}` : extra > 0 ? `+ ${plural(extra, "extra action")}` : undefined,
+          avatar: false,
+        },
         row.account === "Never activated" ? { kind: "pill", label: status.label, tone: status.tone, drawer: inviteDrawer([row]) } : pill(status.label, status.tone),
         text(lastSeen(row), { tone: row.account === "Dormant" || row.account === "Never activated" ? "attention" : undefined }),
         note
@@ -359,8 +365,8 @@ export async function staffAccessLiveTab(tabSlug: string): Promise<TabContent | 
     return gaps ? { ...content, rows: [...content.rows, gapsPanel(gaps)] } : content;
   }
   if (tabSlug === "appraisal") {
-    const [overview, moderation] = await Promise.all([loadAppraisal(), loadModeration()]);
-    return appraisalTab(overview, moderation);
+    const [overview, moderation, history] = await Promise.all([loadAppraisal(), loadModeration(), loadAppraisalHistory().catch(() => null)]);
+    return appraisalTab(overview, moderation, history);
   }
   if (tabSlug === "learning") {
     return learningTab();

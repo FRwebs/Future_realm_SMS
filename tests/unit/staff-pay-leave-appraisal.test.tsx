@@ -91,8 +91,21 @@ describe("M07 Payroll", () => {
       people: [], mask: false, setup: payroll().setup, month: payroll().month,
     };
     const page = bandPage(detail);
-    const grid = (page.rows as PanelRow[]).flatMap((row) => row.panels).find((panel) => panel.type === "grid" && panel.title === "The ladder");
+    const grid = (page.rows as PanelRow[]).flatMap((row) => row.panels).find((panel) => panel.type === "grid" && panel.title === "Ladder");
     expect(grid && grid.type === "grid" ? grid.rows[1].cells[2].bad : false).toBe(true);
+  });
+
+  it("lets an allowance's who, basis and tax treatment be chosen, not just its name and rate", () => {
+    const detail: BandDetail = {
+      band: { id: "b-1", code: "A2", name: "Academic · teaching", covers: "Form master", coversGroup: "Academic · teaching", steps: [{ name: "Step 1", gross: 100000 }], allowances: [{ name: "Transport", who: "Everyone on the band", basis: "Flat monthly", rate: 18000, treat: "Taxable" }], employerPension: 10, nextReview: null, isOpen: true },
+      people: [], mask: false, setup: payroll().setup, month: payroll().month,
+    };
+    const grid = (bandPage(detail).rows as PanelRow[]).flatMap((row) => row.panels).find((panel) => panel.type === "grid" && panel.title === "Allowances");
+    const cells = grid && grid.type === "grid" ? grid.rows[0].cells : [];
+    expect(cells[1].options).toContain("Form masters only");
+    expect(cells[2].options).toContain("% of gross");
+    expect(cells[7].options).toContain("Taxable");
+    expect(grid && grid.type === "grid" ? grid.save?.keys : []).toEqual(["name", "who", "basis", "rate", "_e", "_s", "_t", "treat"]);
   });
 });
 
@@ -149,7 +162,7 @@ describe("M07 Leave", () => {
     expect(leaveTab(data).launchers?.map((act) => act.label)).toEqual(["Define a leave type", "Add an approval step", "Record leave taken off-system", "Export the register"]);
   });
 
-  it("states a leave type's whole policy in eight columns, cover included", () => {
+  it("states a leave type's whole policy in nine columns, who may take it and cover included", () => {
     const withType = leave([leaveRow()]);
     withType.types = [{
       code: "ANNUAL", name: "Annual leave", entitlement: 24, unit: "Working days", per: "a session", accrual: "Accrues monthly",
@@ -158,8 +171,9 @@ describe("M07 Leave", () => {
     }];
     const page = leavePolicyPage(withType);
     const table = page.rows.flatMap((row) => row.panels).find((panel) => panel.type === "table");
-    expect(table?.type === "table" ? table.head.length : 0).toBe(8);
-    expect(table?.type === "table" ? table.rows[0]?.cells.length : 0).toBe(8);
+    expect(table?.type === "table" ? table.head.length : 0).toBe(9);
+    expect(table?.type === "table" ? table.rows[0]?.cells.length : 0).toBe(9);
+    expect(markup(page)).toContain("All staff");
     expect(markup(page)).toContain("Cover required");
     expect(markup(page)).toContain("Accrues monthly");
   });

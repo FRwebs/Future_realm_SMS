@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { AuditAction, PermissionOverrideType, Prisma, UserRole } from "@prisma/client";
 import { z } from "zod";
 
@@ -122,6 +122,8 @@ const profileSchema = z.object({
   reason: z.string().trim().optional()
 });
 
+type ScheduledRole = { userId: string; role: string; due: string; fromRole: string; body: Record<string, unknown>; by: { userId: string; role: string } };
+
 const changeRoleSchema = z.object({
   role: z.string().min(1, "Choose the new role."),
   scope: z.string().optional(),
@@ -173,8 +175,70 @@ const delegationSchema = z.object({
 });
 
 @Injectable()
-export class AccessService {
+export class AccessService implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger("RoleSchedule");
+  private timer: NodeJS.Timeout | null = null;
+
   constructor(private readonly roles: RolesManagementService) {}
+
+  /** A role change dated for later is applied by the first look at the school's access after its day, and by this check every fifteen minutes. */
+  onModuleInit() {
+    if (process.env.ROLE_SCHEDULE === "off") return;
+    this.timer = setInterval(() => void this.applyAllDue().catch((error) => this.log.error(error)), 15 * 60 * 1000);
+    this.timer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** Every school with a role change waiting. */
+  private async applyAllDue() {
+    const rows = await prisma.configurationItem.findMany({ where: { resource: "role-schedule", deletedAt: null }, select: { schoolId: true }, distinct: ["schoolId"] });
+    for (const row of rows) await this.applyDueRoleChanges(row.schoolId);
+  }
+
+  /** Put into effect each role change whose day has come, as the person who asked for it. A change that can no longer be made is dropped and said so on the audit trail. */
+  async applyDueRoleChanges(schoolId: string) {
+    const waiting = await store(schoolId, "role-schedule").list<ScheduledRole>();
+    const now = Date.now();
+    for (const item of waiting) {
+      if (new Date(item.data.due).getTime() > now) continue;
+      const by = { userId: item.data.by.userId, schoolId, role: item.data.by.role } as unknown as SessionPayload;
+      try {
+        await this.changeRole(by, item.data.userId, { ...item.data.body, effective: "Immediately" });
+      } catch (error) {
+        await prisma.auditLog.create({ data: { schoolId, actorId: item.data.by.userId, action: AuditAction.UPDATE, entityType: "StaffRoleAssignment", entityId: item.data.userId, metadata: { summary: `Scheduled role change to ${item.data.role} could not be made · ${(error as Error).message}` } } });
+      }
+      await store(schoolId, "role-schedule").remove(item.code ?? item.data.userId);
+    }
+  }
+
+  /** Cancel a role change that has not happened yet. */
+  async cancelScheduledRole(session: SessionPayload, userId: string) {
+    const entry = await store(session.schoolId, "role-schedule").get<ScheduledRole>(userId);
+    if (!entry) throw new NotFoundException("Nothing is scheduled for that person.");
+    await store(session.schoolId, "role-schedule").remove(userId);
+    await this.audit(session, AuditAction.UPDATE, "StaffRoleAssignment", userId, { summary: `Scheduled role change to ${entry.data.role} cancelled` });
+    return { userId };
+  }
+
+  /** When a dated change takes effect: the start of tomorrow, of the next term, or of a chosen day. Null means now. */
+  private async dueDate(schoolId: string, effective: string | undefined, date: string | undefined): Promise<Date | null> {
+    if (!effective || /^(Immediately|Now)$/i.test(effective)) return null;
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    if (/tomorrow/i.test(effective)) return new Date(today.getTime() + 86_400_000);
+    if (/next term/i.test(effective)) {
+      const next = await prisma.term.findFirst({ where: { schoolId, startDate: { gt: new Date() } }, orderBy: { startDate: "asc" } });
+      if (!next) throw new BadRequestException("There is no next term set up yet. Choose Tomorrow or a date.");
+      return next.startDate;
+    }
+    if (!date) throw new BadRequestException("Choose the day it takes effect.");
+    const when = new Date(date);
+    if (Number.isNaN(when.getTime())) throw new BadRequestException("That is not a date.");
+    return when.getTime() > Date.now() ? when : null;
+  }
 
   async ok<T>(dataPromise: Promise<T>, message?: string) {
     return { ok: true, success: true, ...(message ? { message } : {}), data: await dataPromise };
@@ -247,17 +311,20 @@ export class AccessService {
   /** The directory of people for the Permissions tab. */
   async overview(session: SessionPayload) {
     const schoolId = session.schoolId;
-    const [users, groups, delegations, recerts] = await Promise.all([
+    await this.applyDueRoleChanges(schoolId);
+    const [users, groups, delegations, recerts, schedule] = await Promise.all([
       this.staffUsers(schoolId),
       this.sensitiveGroups(schoolId),
       this.delegationRows(schoolId),
-      store(schoolId, "recertifications").list<{ by: string; at: string; people: number; note?: string }>()
+      store(schoolId, "recertifications").list<{ by: string; at: string; people: number; note?: string }>(),
+      store(schoolId, "role-schedule").list<ScheduledRole>()
     ]);
+    const scheduled = new Map(schedule.map((item) => [item.data.userId, { to: item.data.role, due: item.data.due }]));
 
     type Person = {
       userId: string; staffId: string | null; name: string; department: string; role: string; roleCode: UserRole; hasTemplate: boolean;
       reach: number; moduleSlugs: string[]; tabs: number; scope: string; fees: string; approve: string; sensitive: string[]; account: string; accountDays: number;
-      above: number; aboveWhere: string[]; below: number; isYou: boolean;
+      above: number; aboveWhere: string[]; below: number; isYou: boolean; scheduled: { to: string; due: string } | null;
     };
     const people: Person[] = [];
     for (const user of users) {
@@ -289,7 +356,8 @@ export class AccessService {
         above: above.length,
         aboveWhere: aboveModules,
         below: below.length,
-        isYou: user.id === session.userId
+        isYou: user.id === session.userId,
+        scheduled: scheduled.get(user.id) ?? null
       });
     }
 
@@ -634,11 +702,13 @@ export class AccessService {
     let approve: string;
     let people: Array<{ userId: string; name: string; department: string; above: number; below: number }> = [];
     let purpose: string | null = null;
+    let fees: string | null = null;
     if (custom) {
       keys = new Set(custom.rolePermissions.map((item) => item.permission.key));
-      const profile = (await store(schoolId, "role-profiles").get<{ scope?: string; approve?: string; purpose?: string }>(custom.id))?.data ?? {};
+      const profile = (await store(schoolId, "role-profiles").get<{ scope?: string; approve?: string; purpose?: string; fees?: string }>(custom.id))?.data ?? {};
       scope = profile.scope ?? "Only what they are assigned";
       approve = profile.approve ?? "Nothing";
+      fees = profile.fees ?? null;
       purpose = custom.description ?? profile.purpose ?? null;
       const assigned = await prisma.userRoleAssignment.findMany({ where: { schoolId, roleId: custom.id }, include: { user: { include: { staffProfile: { include: { department: true } } } } } });
       people = [];
@@ -676,7 +746,7 @@ export class AccessService {
         tabs: grant.tabs
       };
     });
-    return { name: custom?.name ?? name, custom: Boolean(custom), id: custom?.id ?? null, purpose, scope, approve, people, modules };
+    return { name: custom?.name ?? name, custom: Boolean(custom), id: custom?.id ?? null, purpose, scope, approve, fees, people, modules };
   }
 
   /* ───────────────────────── role, scope, scope ends ───────────────────────── */
@@ -717,6 +787,20 @@ export class AccessService {
       throw new ForbiddenException(`You cannot put somebody on the ${input.role} template: it is equal to or above your own authority.`);
     }
     const before = templateName(user.role);
+
+    const due = await this.dueDate(schoolId, input.effective, input.effectiveDate || undefined);
+    if (due) {
+      await store(schoolId, "role-schedule").put(user.id, fullName(user), {
+        userId: user.id,
+        role: input.role,
+        due: due.toISOString(),
+        fromRole: before,
+        body: { ...input, effective: "Immediately", effectiveDate: "" },
+        by: { userId: session.userId, role: session.role }
+      } satisfies ScheduledRole);
+      await this.audit(session, AuditAction.UPDATE, "StaffRoleAssignment", user.id, { summary: `Role change scheduled · ${before} → ${input.role} on ${due.toISOString().slice(0, 10)}`, reason: input.reason });
+      return { userId: user.id, role: input.role, scheduled: due.toISOString() };
+    }
 
     if (target) {
       await prisma.user.update({ where: { id: user.id }, data: { role: target } });
@@ -847,6 +931,38 @@ export class AccessService {
     }
     await this.audit(session, AuditAction.CREATE, "Role", role.id, { summary: `Role created · ${role.name}`, actions: keys.size, mapped });
     return { id: role.id, name: role.name, actions: keys.size, mapped };
+  }
+
+  /** A custom role's own name, purpose, data scope, fee visibility and what it approves. A built-in template's wording is the product's; its tabs and actions are what a school edits. */
+  async updateRole(session: SessionPayload, roleId: string, body: unknown) {
+    const input = z
+      .object({
+        name: z.string().trim().min(2, "Name the role.").optional(),
+        purpose: z.string().trim().min(3, "Say what the role is for.").optional(),
+        scope: z.string().optional(),
+        fees: z.string().optional(),
+        approve: z.string().optional()
+      })
+      .parse(body);
+    const schoolId = session.schoolId;
+    const role = await prisma.role.findFirst({ where: { id: roleId, schoolId, deletedAt: null, isSystem: false } });
+    if (!role) throw new NotFoundException("That custom role does not exist.");
+    if (input.name && input.name.toLowerCase() !== role.name.toLowerCase() && (await prisma.role.findFirst({ where: { schoolId, deletedAt: null, id: { not: role.id }, name: { equals: input.name, mode: "insensitive" } } }))) {
+      throw new BadRequestException(`There is already a role called ${input.name}.`);
+    }
+    const name = input.name ?? role.name;
+    await prisma.role.update({ where: { id: role.id }, data: { name, ...(input.purpose ? { description: input.purpose } : {}) } });
+    const existing = (await store(schoolId, "role-profiles").get<Record<string, unknown>>(role.id))?.data ?? {};
+    await store(schoolId, "role-profiles").put(role.id, name, {
+      ...existing,
+      ...(input.scope ? { scope: input.scope } : {}),
+      ...(input.fees ? { fees: input.fees } : {}),
+      ...(input.approve ? { approve: input.approve } : {}),
+      ...(input.purpose ? { purpose: input.purpose } : {})
+    });
+    this.roles.invalidatePermissionCache();
+    await this.audit(session, AuditAction.UPDATE, "Role", role.id, { summary: input.name && input.name !== role.name ? `Role renamed · ${role.name} → ${name}` : `Role saved · ${name}` });
+    return { id: role.id, name };
   }
 
   async deleteRole(session: SessionPayload, roleId: string) {

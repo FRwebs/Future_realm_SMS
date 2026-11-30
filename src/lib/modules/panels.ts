@@ -880,6 +880,8 @@ export type GridCell = {
   /** Draws it as wrong (a rung that pays less than the one below it). */
   bad?: boolean;
   placeholder?: string;
+  /** Chosen from a list rather than typed. */
+  options?: string[];
   /** Shown in full naira, grouped, instead of as typed. */
   naira?: boolean;
   /** Worked out from other cells of the row: "c2 + c3", "(c2 + c3) * 12". Cells count from 0. */

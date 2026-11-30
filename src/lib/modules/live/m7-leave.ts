@@ -55,6 +55,7 @@ function leaveTypesPanel(types: LeaveOverview["types"]): Panel {
       // condition of it. Nothing is dropped.
       cells: [
         { kind: "name", name: type.name, sub: type.coverRequired ? "Cover required" : "Cover advisory", avatar: false },
+        { kind: "name", name: type.who ?? "All staff", sub: type.from ?? "From day one", avatar: false },
         {
           kind: "name",
           name: type.entitlement === null ? "No ceiling" : `${type.entitlement} ${type.unit === "Weeks" ? "weeks" : type.unit === "Months" ? "months" : type.unit === "Calendar days" ? "calendar days" : "working days"}`,
@@ -89,9 +90,9 @@ function leaveTypesPanel(types: LeaveOverview["types"]): Panel {
       { label: "Evidence", value: "All", options: ["All", ...evidence], match: Object.fromEntries(evidence.map((name) => [name, tokens("evidence", name)])) },
       { label: "Carry-over", value: "All", options: ["All", ...carries], match: Object.fromEntries(carries.map((name) => [name, tokens("carry", name)])) },
     ],
-    head: ["Type", "Entitlement", "Carry-over", "Evidence", "Pay", "Staff see it", "Requests", ""],
+    head: ["Type", "Who may take it", "Entitlement", "Carry-over", "Evidence", "Pay", "Staff see it", "Requests", ""],
     rows: typeRows,
-    summaryRows: [[text("All types", { strong: true }), text(""), text(""), text(""), text(""), text(""), text(String(types.reduce((sum, type) => sum + type.requests, 0)), { strong: true }), text("")]],
+    summaryRows: [[text("All types", { strong: true }), text(""), text(""), text(""), text(""), text(""), text(""), text(String(types.reduce((sum, type) => sum + type.requests, 0)), { strong: true }), text("")]],
     emptyTitle: "No leave type exists yet",
     emptyBody: "Define the first: its entitlement, how it accrues, what evidence it needs and what it does to pay.",
     empty: "No type matches.",
@@ -112,6 +113,7 @@ function leaveBalancesPanel(data: LeaveOverview): Panel {
       row.annual.of === null ? text("—") : (() => { const left = row.annual.of - row.annual.used; return text(`${left} ${left === 1 ? "day" : "days"}`, { strong: true, tone: left <= 0 ? "negative" : left <= 5 ? "attention" : "positive" }); })(),
       row.away ? pill("Away now", "progress") : text("In"),
     ],
+    href: `/staff-access/leave/people/${row.id}`,
     keywords: `${row.away ? "away:Away now|" : "away:In|"}${tokens("dept", row.department)}`,
   }));
   const departments = Array.from(new Set(balances.map((row) => row.department))).filter(Boolean);
@@ -326,6 +328,49 @@ export function leaveBalancesPage(data: LeaveOverview): TabContent {
           leaveBalancesPanel(data),
         ],
       },
+    ],
+  };
+}
+
+/** One person's leave: what is left, how each type has been used, what is waiting and what has been taken. */
+export function leavePersonPage(data: LeaveOverview, staffId: string): (TabContent & { crumb: { label: string; href: string } }) | null {
+  const balance = data.balances.find((row) => row.id === staffId);
+  if (!balance) return null;
+  const requests = data.rows.filter((row) => row.staffId === staffId);
+  const waiting = requests.filter((row) => row.status === "Waiting" || row.status === "In sequence");
+  const past = requests.filter((row) => row.status !== "Waiting" && row.status !== "In sequence");
+  const left = balance.annual.of === null ? null : balance.annual.of - balance.annual.used;
+  const record = recordLeaveDrawer([{ id: balance.id, name: balance.name, role: balance.role }], data.types);
+  const cards: KpiCard[] = [
+    { label: "Annual leave left", value: left === null ? "—" : String(left), unit: left === 1 ? "day" : "days", tone: left === null ? "neutral" : left <= 0 ? "negative" : left <= 5 ? "attention" : "positive" },
+    { label: "Annual taken", value: String(balance.annual.used), unit: balance.annual.of === null ? undefined : `of ${balance.annual.of}` },
+    { label: "Sick taken", value: String(balance.sick.used), unit: balance.sick.of === null ? undefined : `of ${balance.sick.of}` },
+    { label: "Other types", value: String(balance.other) },
+  ];
+  const requestRow = (row: LeaveOverview["rows"][number]): TableRow => {
+    const drawer = decideLeaveDrawer(row, { balance: annualAfter(data, row.staffId, row.type, row.days) });
+    return {
+      id: row.id,
+      cells: [
+        text(row.type, { strong: true }),
+        text(`${row.dates} · ${plural(row.days, "day")}`),
+        text(row.cover, { tone: row.coverState === "Not arranged" && row.coverRequired ? "negative" : undefined }),
+        pill(row.status, LEAVE_TONE[row.status] ?? "neutral"),
+        { kind: "action", label: row.mine ? "Decide" : "Open", drawer },
+      ],
+      drawer,
+    };
+  };
+  const head = ["Type", "Dates", "Cover", "Status", ""];
+  return {
+    title: balance.name,
+    desc: `${balance.role} · ${balance.department}${balance.away ? " · away now" : ""}`,
+    crumb: { label: "Back to Leave", href: "/staff-access/leave" },
+    primary: { label: "Record leave taken", drawer: record },
+    rows: [
+      { cols: "1fr", panels: [{ type: "kpi", per: 4, cards }] },
+      ...(waiting.length ? [{ cols: "1fr", panels: [{ type: "table" as const, title: "Waiting", noun: "request", nounPlural: "requests", head, rows: waiting.map(requestRow) }] }] : []),
+      { cols: "1fr", panels: [{ type: "table" as const, title: "Past leave", noun: "request", nounPlural: "requests", head, rows: past.map(requestRow), per: 10, empty: "No leave taken yet." }] },
     ],
   };
 }

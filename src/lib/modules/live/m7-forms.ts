@@ -226,7 +226,8 @@ export function changeRoleDrawer(person: PersonAccess, overview: AccessOverview)
     } as FormField,
     select("Data scope after the change", [KEEP, ...SCOPES], { required: true, span: 2, hint: "Seeded from the new template. Scope decides whose records every permission operates on." }),
     select("Can approve after the change", [KEEP, ...APPROVES], { required: true }),
-    fixed("Effective", "Immediately", { hint: "It applies on their next screen — they are not signed out. A dated change is not offered yet." }),
+    select("Takes effect", ["Immediately", "Tomorrow", "Start of next term", "On a date"], { required: true, hint: "Immediately applies on their next screen — they are not signed out. A dated change waits for its day, and can be cancelled until then." }),
+    text("Date it takes effect", { type: "date", value: "", optional: true, hint: "Only used for “On a date”" }),
     ...(person.above
       ? [choice("They hold more than the template individually", ["Remove it with the old role", "Keep it and record why"], { span: 2, hint: "This was granted to this person, not to their role, so a role change does not decide it for you." })]
       : []),
@@ -264,6 +265,8 @@ export function changeRoleDrawer(person: PersonAccess, overview: AccessOverview)
         "Work routed to their old role": "routed",
         "Why the role is changing": "reason",
         "Tell them": "tell",
+        "Takes effect": "effective",
+        "Date it takes effect": "effectiveDate",
       },
       encode: { "Change their role to": { [PICK]: "" } },
     },
@@ -572,7 +575,78 @@ export function customRoleDrawer(overview: AccessOverview, from?: string): Drawe
   };
 }
 
+/** Rename a custom role and say what it sees, approves and shows of fees. A built-in template's wording is the product's, so only its tabs and actions are edited. */
+export function editRoleDrawer(grid: { id: string; name: string; purpose: string | null; scope: string; approve: string; fees: string | null }): DrawerSpec {
+  return {
+    mode: "form",
+    kicker: "Roles",
+    title: `Edit the ${grid.name} role`,
+    commitLabel: "Save the role",
+    commitDone: "Role saved",
+    commitDoneBody: "Everyone on it has the new name and rules from their next screen.",
+    fields: [
+      text("Role name", { required: true, span: 2, value: grid.name }),
+      area("What this role is for", { span: 2, value: grid.purpose ?? "" }),
+      select("Sees", withCurrent(SCOPES, grid.scope), { value: grid.scope, required: true, span: 2 }),
+      select("Approves", withCurrent(APPROVES, grid.approve), { value: grid.approve, required: true }),
+      select("Fee amounts", withCurrent(FEES, grid.fees ?? FEES[0]), { value: grid.fees ?? FEES[0], required: true }),
+    ],
+    submit: { endpoint: `${API}/access/roles/${grid.id}`, method: "PATCH", map: { "Role name": "name", "What this role is for": "purpose", Sees: "scope", Approves: "approve", "Fee amounts": "fees" } },
+  };
+}
+
+/** Delete a custom role nobody is on. */
+export function deleteRoleDrawer(grid: { id: string; name: string; people: number }): DrawerSpec {
+  return {
+    mode: "view",
+    kicker: "Roles",
+    title: `Delete the ${grid.name} role`,
+    sub: grid.people ? `${grid.people} ${grid.people === 1 ? "person is" : "people are"} on it. Move them to another role first.` : "Nobody is on it. It disappears from the role picker.",
+    tone: grid.people ? "attention" : "neutral",
+    facts: [["Role", grid.name], ["People on it", String(grid.people)]],
+    ...(grid.people ? {} : { remove: { endpoint: `${API}/access/roles/${grid.id}`, noun: "role", warn: "It cannot be brought back; make it again if you need it." } }),
+  };
+}
+
+/** Put people on a role from the role's own page, previewed by name, replacing what they held individually or not. */
+export function addPeopleToRoleDrawer(role: string, people: Array<{ userId: string; name: string; role: string; department: string }>): DrawerSpec {
+  return {
+    mode: "form",
+    kicker: "Roles",
+    title: `Put people on ${role}`,
+    commitLabel: "Move them",
+    commitDone: "People moved",
+    commitDoneBody: `They are on ${role} from their next screen. Anything granted to them individually is removed so they are exactly what the role says; protected records are untouched.`,
+    reviewNote: "Extra access held individually is removed with the old role.",
+    fields: [
+      {
+        label: "Who",
+        kind: "picker",
+        span: 2,
+        required: true,
+        options: peopleOptions(people),
+        checked: [],
+        placeholder: "Search by name, current role or department",
+      } as FormField,
+      area("Why", { span: 2, optional: true, placeholder: "Moved to Head of Boarding…" }),
+    ],
+    submit: { endpoint: `${API}/access/apply-template`, method: "POST", body: { role }, map: { Who: "userIds", Why: "reason" } },
+  };
+}
+
 /* ───────────────────────── simulation ───────────────────────── */
+
+/** Cancel a role change that is dated for later. */
+export function cancelScheduledRoleDrawer(person: { userId: string; name: string }, scheduled: { to: string; due: string }): DrawerSpec {
+  return {
+    mode: "view",
+    kicker: "People",
+    title: `${person.name} · role change waiting`,
+    sub: `They become ${scheduled.to} on ${new Date(scheduled.due).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Until then nothing changes.`,
+    facts: [["Person", person.name], ["Becomes", scheduled.to]],
+    remove: { endpoint: `${API}/access/people/${person.userId}/schedule`, noun: "scheduled change", warn: "They stay on their current role.", done: "Scheduled change cancelled" },
+  };
+}
 
 export function simulateDrawer(o: { name: string; role: string; modules: ModuleGrant[]; scope: string; approve: string; fees: string; sensitive: string[]; template?: boolean }): DrawerSpec {
   const on = o.modules.filter((module) => module.level > 0);

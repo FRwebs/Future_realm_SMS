@@ -34,7 +34,9 @@ const typeSchema = z.object({
   coverRequired: z.coerce.boolean().default(true),
   halfDays: z.coerce.boolean().default(false),
   statutory: z.coerce.boolean().default(true),
-  visible: z.coerce.boolean().default(true)
+  visible: z.coerce.boolean().default(true),
+  who: z.string().default("All staff"),
+  from: z.string().default("From day one")
 });
 
 const OWNERS = new Set<string>(["SCHOOL_OWNER", "PROPRIETOR"]);

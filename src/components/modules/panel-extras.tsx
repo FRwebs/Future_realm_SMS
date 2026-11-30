@@ -180,6 +180,18 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
         </span>
       );
     }
+    if (cell.options?.length) {
+      const listed = cell.options.includes(value) || !value ? cell.options : [value, ...cell.options];
+      return (
+        <select key={key} value={value || listed[0]} onChange={(event) => onChange(event.target.value)} aria-label={`${panel.head[c]}`} className={cn(inputClass, "cursor-pointer")} style={{ borderColor: CARD_BORDER }}>
+          {listed.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      );
+    }
     return (
       <input
         key={key}

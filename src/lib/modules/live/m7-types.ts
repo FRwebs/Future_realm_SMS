@@ -77,6 +77,8 @@ export type Person = {
   aboveWhere: string[];
   below: number;
   isYou: boolean;
+  /** A role change dated for later: the role it goes to, and the day it takes effect. */
+  scheduled?: { to: string; due: string } | null;
 };
 
 export type TemplateRow = { name: string; custom: boolean; id: string | null; people: number; reach: number; moduleSlugs: string[]; scope: string; approve: string };
@@ -152,6 +154,8 @@ export type TemplateGrid = {
   purpose: string | null;
   scope: string;
   approve: string;
+  /** What a custom role shows of fee amounts; a built-in template's comes from the product. */
+  fees: string | null;
   people: Array<{ userId: string; name: string; department: string; above: number; below: number }>;
   modules: ModuleGrant[];
 };
@@ -377,6 +381,8 @@ export type LeaveTypeRow = {
   statutory: boolean;
   visible: boolean;
   requests: number;
+  who?: string;
+  from?: string;
 };
 
 export type LeaveRow = {
@@ -449,6 +455,12 @@ export type AppraisalOne = {
   staffComment: string | null;
   sharedAt: string | null;
   kpis: Array<KpiRow & { ratingId: string | null; self: number | null; auto: number | null; mine: number | null; comment: string | null; evidence: string | null }>;
+};
+
+/** Every appraisal that was shared, in every cycle, each with its change from the person's own previous cycle. */
+export type AppraisalHistory = {
+  cycles: Array<{ cycle: string; count: number; average: number | null }>;
+  records: Array<{ id: string; staffId: string; cycle: string; name: string; role: string; department: string; rating: number | null; change: number | null; reviewer: string; sharedAt: string | null; acknowledged: boolean }>;
 };
 
 export type Moderation = {

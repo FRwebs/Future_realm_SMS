@@ -233,7 +233,14 @@ export class PayrollService {
     const allowances = band.allowances.map((item, index) => {
       const row = input.rows[index];
       if (!row) return item;
-      return { ...item, name: (row.values.name ?? item.name).trim() || item.name, rate: Number(String(row.values.rate ?? item.rate).replace(/[^0-9.]/g, "")) || 0 };
+      return {
+        ...item,
+        name: (row.values.name ?? item.name).trim() || item.name,
+        rate: Number(String(row.values.rate ?? item.rate).replace(/[^0-9.]/g, "")) || 0,
+        who: (row.values.who ?? item.who) || item.who,
+        basis: (row.values.basis ?? item.basis) || item.basis,
+        treat: (row.values.treat ?? item.treat) || item.treat
+      };
     });
     await prisma.payBand.update({ where: { id }, data: { allowances: allowances as unknown as Prisma.InputJsonValue } });
     await this.audit(session, AuditAction.UPDATE, "PayBand", id, { summary: `Allowances changed · ${band.code}` });
@@ -242,8 +249,10 @@ export class PayrollService {
 
   async addAllowance(session: SessionPayload, id: string, body: unknown) {
     const band = await this.bandOrThrow(session.schoolId, id);
-    const input = z.object({ name: z.string().trim().min(1, "Name the allowance."), rate: z.coerce.number().min(0) }).parse(body);
-    const allowances = [...band.allowances, { name: input.name, who: "Everyone on the band", basis: "Flat monthly", rate: input.rate, treat: "Taxable" }];
+    const input = z
+      .object({ name: z.string().trim().min(1, "Name the allowance."), rate: z.coerce.number().min(0), who: z.string().optional(), basis: z.string().optional(), treat: z.string().optional() })
+      .parse(body);
+    const allowances = [...band.allowances, { name: input.name, who: input.who || "Everyone on the band", basis: input.basis || "Flat monthly", rate: input.rate, treat: input.treat || "Taxable" }];
     await prisma.payBand.update({ where: { id }, data: { allowances: allowances as unknown as Prisma.InputJsonValue } });
     await this.audit(session, AuditAction.UPDATE, "PayBand", id, { summary: `Allowance added · ${band.code} · ${input.name}` });
     return { id };
