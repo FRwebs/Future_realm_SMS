@@ -370,7 +370,7 @@ export const localContracts: Record<string, z.ZodType<unknown>> = {
   "src/lib/modules/live/m10-history.ts#90ccd649": z.unknown(),
   "src/lib/modules/live/m10-review.ts#e29a79fe": z.unknown(),
   "src/lib/modules/live/m10-structures.ts#4159f5f2": z.unknown(),
-  "src/lib/modules/live/m10-structures.ts#945a453e": z.looseObject({ terms: z.array(z.string()), kinds: z.array(z.string()) }),
+  "src/lib/modules/live/m10-structures.ts#945a453e": z.looseObject({ terms: z.array(z.string()), current: z.union([z.string(), z.null()]), kinds: z.array(z.string()) }),
   "src/lib/modules/live/m10-structures.ts#c64b6d8a": z.unknown(),
   "src/lib/modules/live/m10-structures.ts#e88f75be": z.unknown(),
   "src/lib/modules/live/m11-account.ts#85dfa32c": z.unknown(),

@@ -24,7 +24,7 @@ export async function feeManagementLiveTab(tabSlug: string): Promise<TabContent 
   }
   if (tabSlug === "structures") {
     const [data, options] = await Promise.all([loadStructures(), loadStructureOptions()]);
-    return structuresTab(data, options.terms);
+    return structuresTab(data, options.terms, options.current);
   }
   if (tabSlug === "review") return reviewTab(await loadReview());
   if (tabSlug === "history") return historyTab(await loadHistory());

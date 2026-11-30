@@ -229,7 +229,7 @@ const USUAL = [
   { name: "Development levy", type: "Mandatory", freq: "Sessional", amt: "" },
 ];
 
-export function createStructureDrawer(data: Structures, terms: string[]): DrawerSpec {
+export function createStructureDrawer(data: Structures, terms: string[], current?: string | null): DrawerSpec {
   return {
     mode: "form",
     kicker: "Structures",
@@ -258,7 +258,7 @@ export function createStructureDrawer(data: Structures, terms: string[]): Drawer
         ],
         hint: "Edit any line, remove one, or add your own. Nothing here is capped at the items we imagined. Fill in every amount.",
       } as FormField,
-      select("Applies from", terms.length ? terms : ["The current term"], { required: true, span: 2 }),
+      select("Applies from", terms.length ? terms : ["The current term"], { required: true, span: 2, ...(current && terms.includes(current) ? { value: current } : {}) }),
       toggle("Create it as a draft", true, "Draft · nothing is billed", "Publish immediately", { span: 2 }),
     ],
     submit: {

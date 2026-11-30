@@ -53,8 +53,12 @@ export function enrolDrawer(data: EnrolOptions): DrawerSpec {
         hint: "Where this child sits from day one.",
         fields: [
           select("Level", data.levels, { required: true }),
-          select("Class arm", ["Any arm with space", ...data.arms.map((arm) => arm.name)], { required: true, hint: "Choose an arm that belongs to the level. “Any arm with space” fills the emptiest one." }),
-          select("Entry term", data.terms, { required: true }),
+          select("Class arm", ["Any arm with space", ...data.arms.map((arm) => arm.name)], {
+            required: true,
+            hint: "Only the arms of the level you chose are listed. “Any arm with space” fills the emptiest one.",
+            optionsBy: { field: "Level", options: Object.fromEntries(data.levels.map((level) => [level, ["Any arm with space", ...data.arms.filter((arm) => arm.level === level).map((arm) => arm.name)]])) },
+          }),
+          select("Entry term", data.terms, { required: true, ...(data.currentTerm && data.terms.includes(data.currentTerm) ? { value: data.currentTerm } : {}) }),
           choice("Boarding", ["Day", "Boarding"], { hint: "A boarder is placed in a hostel room from the hostel desk; until then they are enrolled as a day student." }),
           text("Previous school", { optional: true, span: 2, placeholder: "St Peter's Primary, Abuja" }),
         ],

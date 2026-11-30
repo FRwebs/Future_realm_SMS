@@ -191,6 +191,8 @@ export class RegistryService {
       levels: levels.map((level) => level.name),
       arms: arms.map((room) => ({ id: room.id, name: armName(room), level: room.classLevel?.name ?? "", seats: Math.max(0, room.capacity - room._count.students) })),
       terms: terms.map((term) => `${term.name} ${term.academicSession?.name ?? ""}`.trim()),
+      /** The term the school is in now: a child is entered into it unless the registrar says otherwise. */
+      currentTerm: (() => { const live = terms.find((term) => term.isCurrent); return live ? `${live.name} ${live.academicSession?.name ?? ""}`.trim() : null; })(),
       guardians: uniqueGuardians.slice(0, 300).map((guardian) => ({ id: guardian.id, name: fullName(guardian), phone: guardian.phone, children: guardian.students.length }))
     };
   }

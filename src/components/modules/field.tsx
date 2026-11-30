@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 import { AddableChecks, LinesField, MatrixField, PickerField } from "@/components/modules/field-extras";
 import type { FormField } from "@/lib/modules/panels";
 import { CARD_BORDER, MUTED } from "@/lib/modules/tones";
@@ -59,6 +61,14 @@ export function initialValue(field: FormField): unknown {
   // its state empty would save a blank for a field the screen says is answered.
   if (field.kind === "select") return field.value ?? field.options[0] ?? "";
   return "value" in field ? (field.value ?? "") : "";
+}
+
+/** The options a select offers right now: its own list, or the one its governing field picks. */
+export function shownOptions(field: FormField, values?: Record<string, unknown>): string[] {
+  if (field.kind !== "select") return [];
+  const by = field.optionsBy;
+  if (!by) return field.options;
+  return by.options[String(values?.[by.field] ?? "")] ?? field.options;
 }
 
 /** Is a field offered right now, given what the other fields hold? */
@@ -171,6 +181,12 @@ export function Field({
   const inPortal = usePhoneKind() !== null;
   const narrow = useNarrow();
   const phoneWidth = inPortal && narrow;
+  // A select whose list follows another field: when the other field changes and the answer is no longer on the list, it moves to the list's first option rather than keep one the screen no longer offers.
+  useEffect(() => {
+    if (field.kind !== "select" || !field.optionsBy) return;
+    const listed = shownOptions(field, values);
+    if (listed.length && !listed.includes(String(value ?? ""))) setValue(listed[0]);
+  }, [field, values, value, setValue]);
 
   const wrap = cn("min-w-0", field.span === 2 && "col-span-full");
 
@@ -461,6 +477,7 @@ export function Field({
   }
 
   if (field.kind === "select") {
+    const listed = shownOptions(field, values);
     return (
       <div className={wrap}>
         {label}
@@ -471,7 +488,7 @@ export function Field({
           className={cn(CONTROL, "cursor-pointer bg-white")}
           style={{ borderColor: CARD_BORDER }}
         >
-          {field.options.map((option) => (
+          {listed.map((option) => (
             <option key={option} value={option}>
               {option}
             </option>

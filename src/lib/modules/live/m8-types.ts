@@ -34,6 +34,7 @@ export type EnrolOptions = {
   levels: string[];
   arms: Array<{ id: string; name: string; level: string; seats: number }>;
   terms: string[];
+  currentTerm?: string | null;
   guardians: Array<{ id: string; name: string; phone: string; children: number }>;
 };
 

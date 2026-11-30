@@ -13,7 +13,7 @@ import { pill, text, type KpiCard, type PanelFact, type PanelTone, type TabConte
  */
 
 export const loadStructures = () => apiGet(`${FEES}/structures`, observe<Structures>(localContracts["src/lib/modules/live/m10-structures.ts#c64b6d8a"]));
-export const loadStructureOptions = () => apiGet(`${FEES}/structures/options`, observe<{ terms: string[]; kinds: string[] }>(localContracts["src/lib/modules/live/m10-structures.ts#945a453e"]));
+export const loadStructureOptions = () => apiGet(`${FEES}/structures/options`, observe<{ terms: string[]; current: string | null; kinds: string[] }>(localContracts["src/lib/modules/live/m10-structures.ts#945a453e"]));
 export const loadStructure = (id: string) => apiGet(`${FEES}/structures/${id}`, observe<StructureDetail>(localContracts["src/lib/modules/live/m10-structures.ts#e88f75be"]));
 export const loadPreview = (id: string) => apiGet(`${FEES}/structures/${id}/preview`, observe<PublishPreview>(localContracts["src/lib/modules/live/m10-structures.ts#4159f5f2"]));
 
@@ -22,9 +22,9 @@ const TYPE_TONE: Record<string, PanelTone> = { Mandatory: "positive", Optional: 
 const token = (kind: string, value: string) => `${kind}:${value}|`;
 export const structureHref = (id: string) => `/fee-management/structures/${id}`;
 
-export function structuresTab(data: Structures, terms: string[]): TabContent {
+export function structuresTab(data: Structures, terms: string[], current?: string | null): TabContent {
   const { totals, structures } = data;
-  const create = createStructureDrawer(data, terms);
+  const create = createStructureDrawer(data, terms, current);
   const cards: KpiCard[] = [
     { label: "Structures", value: String(totals.count), },
     { label: "Expected this term", value: nairaShort(totals.expected), },

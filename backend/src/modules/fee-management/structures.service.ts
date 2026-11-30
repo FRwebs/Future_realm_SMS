@@ -264,7 +264,9 @@ export class StructuresService {
 
   async options(session: SessionPayload) {
     const terms = await prisma.term.findMany({ where: { schoolId: session.schoolId }, include: { academicSession: true }, orderBy: { startDate: "desc" }, take: 9 });
-    return { terms: terms.map((term) => `${term.name} ${term.academicSession?.name ?? ""}`.trim()), kinds: KINDS };
+    const label = (term: (typeof terms)[number]) => `${term.name} ${term.academicSession?.name ?? ""}`.trim();
+    const live = terms.find((term) => term.isCurrent);
+    return { terms: terms.map(label), current: live ? label(live) : null, kinds: KINDS };
   }
 
   private async mapLevelsInternal(schoolId: string, structureId: string, kind: string, names: string[]) {
