@@ -11,7 +11,8 @@ export { fullName, normalPhone, validMobile };
  */
 
 export type GuardianPortal = "Active" | "Invited" | "Not activated";
-export type Delivery = "Delivered" | "Failing" | "No number";
+/** What the school can say before anything is sent: whether a message could reach this family. It is a prediction, never a delivery receipt. */
+export type Delivery = "Reachable" | "Failing" | "No number";
 export type ConsentCoverage = "Complete" | "Gaps" | "None";
 
 /** A login that has been used is active; one that exists and has never been used is only invited. */
@@ -22,8 +23,9 @@ export function guardianPortal(user: { lastLoginAt: Date | null } | null | undef
 
 export function deliveryOf(guardian: { phone: string | null; email: string | null }): Delivery {
   if (!guardian.phone?.trim() && !guardian.email?.trim()) return "No number";
-  if (guardian.phone?.trim() && !validMobile(guardian.phone) && !guardian.email?.trim()) return "Failing";
-  return "Delivered";
+  // A number that cannot receive an SMS is failing — the number is the family's login and every text — even if an email is also on file.
+  if (guardian.phone?.trim() && !validMobile(guardian.phone)) return "Failing";
+  return "Reachable";
 }
 
 export const VISIBILITY = ["Results and report cards", "Attendance", "Fee amounts", "Announcements", "Disciplinary and guidance notes"];

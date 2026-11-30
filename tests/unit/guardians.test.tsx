@@ -17,7 +17,7 @@ vi.mock("@/lib/api/server", () => ({ observe: (schema: unknown) => ({ observed: 
 const markup = (tab: Pick<TabContent, "rows">) => renderToStaticMarkup(<PanelRows rows={tab.rows} />);
 
 function family(over: Partial<FamilyRow> = {}): FamilyRow {
-  return { id: "g-1", name: "Funke Yusuf", relation: "Mother", phone: "08030000000", email: null, occupation: null, portal: "Not activated", delivery: "Delivered", consent: "None", consents: { core: "NOT_GIVEN", health: "NOT_GIVEN" }, children: [{ id: "s-1", name: "Daniel Yusuf", arm: "Nursery 2 A", level: "Nursery 2" }, { id: "s-2", name: "Maryam Yusuf", arm: "Nursery 2 A", level: "Nursery 2" }], owes: 1, amount: 125000, phoneOnly: false, second: false, language: "English", joined: 2026, givenBy: "—", ...over };
+  return { id: "g-1", name: "Funke Yusuf", relation: "Mother", phone: "08030000000", email: null, occupation: null, portal: "Not activated", delivery: "Reachable", consent: "None", consents: { core: "NOT_GIVEN", health: "NOT_GIVEN" }, children: [{ id: "s-1", name: "Daniel Yusuf", arm: "Nursery 2 A", level: "Nursery 2" }, { id: "s-2", name: "Maryam Yusuf", arm: "Nursery 2 A", level: "Nursery 2" }], owes: 1, amount: 125000, phoneOnly: false, second: false, language: "English", joined: 2026, givenBy: "—", ...over };
 }
 
 function families(over: Partial<Families> = {}): Families {
@@ -112,7 +112,7 @@ describe("M9 forms", () => {
 
 function detail(over: Partial<Family> = {}): Family {
   return {
-    id: "g-1", name: "Funke Yusuf", initials: "FY", relation: "Mother", phone: "08030000000", email: null, occupation: null, address: null, language: "English", secondName: null, secondPhone: null, canSms: true, canEmail: true, phoneOnly: null, portal: "Not activated", delivery: "Delivered", invalidPhone: false, joined: 2026,
+    id: "g-1", name: "Funke Yusuf", initials: "FY", relation: "Mother", phone: "08030000000", email: null, occupation: null, address: null, language: "English", secondName: null, secondPhone: null, canSms: true, canEmail: true, phoneOnly: null, portal: "Not activated", delivery: "Reachable", invalidPhone: false, joined: 2026,
     children: [{ id: "s-1", name: "Daniel Yusuf", gender: "Male", boarding: "Boarding", adm: "GFC/25/0001", arm: "Nursery 2 A", level: "Nursery 2", att: 95.2, avg: 69.2, grade: "B", pos: 6, fee: "Part paid", billed: 285000, paid: 160000, owing: 125000, structures: [], state: "Enrolled", primary: true, see: [], collect: true }],
     owes: 1, amount: 125000, billed: 285000, days: 197, receipts: 1, attendance: 95, consent: "None", consents: [{ code: "core", name: "Core record processing", required: true, blocks: "Nothing can be published", status: "NOT_GIVEN", means: null, on: null }], collectors: [], sent: [], familyHref: "/fee-management/collections/families/g-1",
     ...over,

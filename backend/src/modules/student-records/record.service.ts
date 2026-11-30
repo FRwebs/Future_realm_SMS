@@ -422,7 +422,7 @@ export class RecordService {
           occupation: link.guardian.occupation,
           primary: link.isPrimary,
           portal: portalOf(link.guardian.user),
-          delivery: !link.guardian.phone ? "No number" : !validMobile(link.guardian.phone) ? "Failing" : "Delivered",
+          delivery: !link.guardian.phone ? "No number" : !validMobile(link.guardian.phone) ? "Failing" : "Reachable",
           visibility: Array.isArray(link.visibility) ? (link.visibility as string[]) : ["Results and report cards", "Attendance", "Fee amounts", "Announcements"],
           canCollect: link.canCollect
         })),

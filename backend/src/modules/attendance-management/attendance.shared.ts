@@ -8,6 +8,7 @@ import { attendanceRate } from "../../../../src/lib/domain/attendance-rate";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { formatDay } from "../../common/date-format";
+import { reasonRuleOf, type ReasonRule } from "../../common/attendance-mode";
 
 /**
  * What every Attendance tab reads the same way: the school's own rules, which days the school
@@ -47,16 +48,19 @@ export type Policy = {
   alertDays: number;
   alertChannel: string;
   guardianNotifyAt: string;
+  /** Which marks must carry a reason, from the school's Absence reason requirement policy. */
+  reasonRule?: ReasonRule;
 };
 
 export const POLICY_DEFAULTS = { markCutoff: "09:30", target: 92, chronic: 75, watch: 85, minDays: 5, guardianNotifyAt: "10:00" };
 
 export async function loadPolicy(schoolId: string): Promise<Policy> {
   const config = new ConfigStore(schoolId, "attendance");
-  const [late, alert, own] = await Promise.all([
+  const [late, alert, own, reasonRule] = await Promise.all([
     config.get<{ cutoff?: string; countsAsPresent?: boolean }>("LATE_THRESHOLD"),
     config.get<{ channel?: string; consecutiveDays?: number }>("ABSENCE_ALERT"),
-    new ConfigStore(schoolId, "attendance-policy").get<Partial<typeof POLICY_DEFAULTS>>("POLICY")
+    new ConfigStore(schoolId, "attendance-policy").get<Partial<typeof POLICY_DEFAULTS>>("POLICY"),
+    reasonRuleOf(schoolId)
   ]);
   return {
     ...POLICY_DEFAULTS,
@@ -64,7 +68,8 @@ export async function loadPolicy(schoolId: string): Promise<Policy> {
     bell: late?.data.cutoff ?? "08:00",
     lateCounts: late?.data.countsAsPresent ?? true,
     alertDays: alert?.data.consecutiveDays ?? 3,
-    alertChannel: alert?.data.channel ?? "SMS"
+    alertChannel: alert?.data.channel ?? "SMS",
+    reasonRule
   };
 }
 

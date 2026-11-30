@@ -785,6 +785,8 @@ export type MarkerPanel = {
   whyNot: string | null;
   backdated: boolean;
   cutoff: string;
+  /** Which marks the school will not save without a reason: absences only, absences and late arrivals, or none. */
+  reasonRule?: "absent" | "absentLate" | "optional";
   startedAt: string | null;
   markedAt: string | null;
   draftEndpoint: string;

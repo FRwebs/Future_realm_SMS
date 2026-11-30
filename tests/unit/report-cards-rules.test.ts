@@ -1,6 +1,6 @@
 import { armState, bandOf, cardReference, remarkState, suggestion, sumState, toneFor, type ChildCard } from "../../backend/src/modules/report-cards/cards.shared";
 
-const child = (state: ChildCard["state"]): ChildCard => ({ id: state, name: state, adm: "A", average: 60, grade: "C", pos: 1, scores: state !== "Blocked", blockedBy: [], remark: "Submitted", review: true, published: state === "Published", withheld: state === "Withheld", owes: false, state, resultSheetId: null, cardId: null, revision: 1 });
+const child = (state: ChildCard["state"]): ChildCard => ({ id: state, name: state, adm: "A", average: 60, grade: "C", pos: 1, scores: state !== "Blocked", blockedBy: [], remark: state === "Remark owed" ? "Not written" : "Submitted", review: true, published: state === "Published", withheld: state === "Withheld", owes: false, state, resultSheetId: null, cardId: null, revision: 1 });
 const stamp = new Date("2026-04-01T00:00:00Z");
 const row = (state: string) => ({ author: "FORM_MASTER", text: "A steady term.", tone: "Plain", flags: [], state, authorId: "u1", onBehalf: false, submittedAt: stamp, updatedAt: stamp });
 
@@ -40,6 +40,12 @@ describe("M6 completion", () => {
     expect(armState(sumState([child("Published"), child("Published")]))).toBe("Published");
     expect(armState(sumState([child("Ready"), child("Remark owed")]))).toBe("Remarks owed");
     expect(armState(sumState([child("Ready"), child("Awaiting review")]))).toBe("Awaiting review");
+  });
+
+  it("counts a remark as owed even while the child's scores are also outstanding", () => {
+    const blockedAndUnwritten = { ...child("Blocked"), remark: "Not written" as const };
+    expect(sumState([blockedAndUnwritten, child("Ready")]).owed).toBe(1);
+    expect(sumState([{ ...child("Published"), remark: "Not written" as const }]).owed).toBe(0);
   });
 
   it("builds a reference a family can quote", () => {

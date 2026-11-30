@@ -1,7 +1,7 @@
 /** The shapes `/api/v1/parents-guardians` answers with, as the Parents & Guardians tabs and pages read them. */
 
 export type GuardianPortal = "Active" | "Invited" | "Not activated";
-export type Delivery = "Delivered" | "Failing" | "No number";
+export type Delivery = "Reachable" | "Failing" | "No number";
 export type Coverage = "Complete" | "Gaps" | "None";
 
 export type FamilyRow = {

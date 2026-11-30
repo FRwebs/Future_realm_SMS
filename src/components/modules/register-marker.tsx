@@ -26,7 +26,8 @@ const CHOICES: Array<{ value: Status; short: string; label: string; tone: "posit
   { value: "EXCUSED", short: "E", label: "Excused", tone: "submitted" },
 ];
 const LABEL: Record<Status, string> = { PRESENT: "Present", ABSENT: "Absent", LATE: "Late", EXCUSED: "Excused" };
-const PER = 15;
+// The whole roster on one scrolling list: a class of thirty is not thirty taps and a page turn.
+const PER = 1000;
 const SHELL = "min-w-0 overflow-hidden rounded-[14px] border bg-(--color-bg-surface) px-[18px] pb-[12px]";
 const NEEDS_REASON = new Set<Status>(["ABSENT", "EXCUSED"]);
 
@@ -55,6 +56,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const locked = Boolean(panel.whyNot);
+  const reasonRequired = panel.reasonRule === "absent" || panel.reasonRule === "absentLate";
   const submitted = panel.mode === "submitted";
 
   const counts = useMemo(() => {
@@ -64,11 +66,12 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       if (!entry?.status) tally.unmarked += 1;
       else {
         tally[entry.status] += 1;
-        if (entry.status === "ABSENT" && !entry.reasonCode && !entry.reason) tally.noReason += 1;
+        const needsReason = entry.status === "ABSENT" || entry.status === "EXCUSED" || (panel.reasonRule === "absentLate" && entry.status === "LATE");
+        if (needsReason && !entry.reasonCode && !entry.reason) tally.noReason += 1;
       }
     }
     return tally;
-  }, [marks, panel.students]);
+  }, [marks, panel.students, panel.reasonRule]);
   const total = panel.students.length;
   const done = counts.unmarked === 0;
 
@@ -148,12 +151,25 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       });
       return;
     }
+    if (reasonRequired && counts.noReason) {
+      const bare = panel.students.filter((student) => {
+        const entry = marks[student.id];
+        const needs = entry?.status === "ABSENT" || entry?.status === "EXCUSED" || (panel.reasonRule === "absentLate" && entry?.status === "LATE");
+        return needs && !entry.reasonCode && !entry.reason;
+      });
+      openDrawer({
+        mode: "view", kicker: `Attendance · ${panel.arm}`, title: "Some marks need a reason", sub: `${counts.noReason} ${counts.noReason === 1 ? "mark has" : "marks have"} no reason yet.`, readOnly: true,
+        readOnlyNote: "Your school's policy: a register will not save with an unexplained absence.",
+        facts: [...bare.slice(0, 12).map((student): PanelFact => [student.name, LABEL[marks[student.id].status as Status], "Choose a reason on this row"]), ["What to do", "Give each a reason", "Pick one from the list on the row, then preview again"]],
+      });
+      return;
+    }
     const exceptions = panel.students.filter((student) => marks[student.id]?.status && marks[student.id].status !== "PRESENT");
     const facts: PanelFact[] = [
       ["Arm", panel.arm, panel.label],
       ["Children", String(total), "Every one of them is marked"],
       ["Present", String(counts.PRESENT), ""],
-      ["Absent", String(counts.ABSENT), counts.noReason ? `${counts.noReason} with no reason — allowed, but recorded as unexplained` : counts.ABSENT ? "All with a reason" : "Nobody absent"],
+      ["Absent", String(counts.ABSENT), counts.noReason ? (reasonRequired ? `${counts.noReason} with no reason — add one before submitting` : `${counts.noReason} with no reason — allowed, but recorded as unexplained`) : counts.ABSENT ? "All with a reason" : "Nobody absent"],
       ["Late", String(counts.LATE), "Counted as in the room"],
       ["Excused", String(counts.EXCUSED), "Not counted against them"],
       ...exceptions.map((student): PanelFact => [student.name, LABEL[marks[student.id].status as Status], marks[student.id].reasonCode || marks[student.id].reason || "No reason given"]),
@@ -177,8 +193,8 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
         method: "POST",
         body: { date: panel.date, entries: entries(), openedAt: openedAt.current },
         reasonKey: panel.backdated ? "backdateReason" : submitted ? "note" : undefined,
-        reasonLabel: panel.backdated ? "Why this register is being taken late" : submitted ? "What changed (optional)" : undefined,
-        reasonRequired: panel.backdated,
+        reasonLabel: panel.backdated ? "Why this register is being taken late" : submitted ? (reasonRequired ? "What changed" : "What changed (optional)") : undefined,
+        reasonRequired: panel.backdated || (submitted && reasonRequired),
       },
     });
   }

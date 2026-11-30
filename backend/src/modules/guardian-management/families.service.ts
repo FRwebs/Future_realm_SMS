@@ -79,7 +79,7 @@ export type FamilyRow = {
   email: string | null;
   occupation: string | null;
   portal: "Active" | "Invited" | "Not activated";
-  delivery: "Delivered" | "Failing" | "No number";
+  delivery: "Reachable" | "Failing" | "No number";
   consent: "Complete" | "Gaps" | "None";
   consents: Record<string, string>;
   children: Array<{ id: string; name: string; arm: string; level: string }>;
@@ -188,7 +188,7 @@ export class FamiliesService {
 
     const considered = rows.filter((row) => !row.phoneOnly);
     const never = considered.filter((row) => row.portal !== "Active");
-    const reachable = rows.filter((row) => row.delivery !== "No number").length;
+    const reachable = rows.filter((row) => row.delivery === "Reachable").length;
     return {
       rows,
       totals: {
@@ -197,7 +197,7 @@ export class FamiliesService {
         active: rows.filter((row) => row.portal === "Active").length,
         never: never.length,
         neverChildren: never.reduce((sum, row) => sum + row.children.length, 0),
-        failing: rows.filter((row) => row.delivery !== "Delivered").length,
+        failing: rows.filter((row) => row.delivery !== "Reachable").length,
         noPhone: rows.filter((row) => !row.phone?.trim()).length,
         phoneOnly: rows.filter((row) => row.phoneOnly).length,
         second: rows.filter((row) => row.second).length,

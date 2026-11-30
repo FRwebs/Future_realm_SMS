@@ -67,7 +67,8 @@ describe("reaching a family", () => {
   it("tells a bad number from no number", () => {
     expect(deliveryOf({ phone: "", email: null })).toBe("No number");
     expect(deliveryOf({ phone: "123", email: null })).toBe("Failing");
-    expect(deliveryOf({ phone: "123", email: "a@b.ng" })).toBe("Delivered");
-    expect(deliveryOf({ phone: "08031112223", email: null })).toBe("Delivered");
+    // A number that cannot take an SMS is failing even with an email on file; "Reachable" is a prediction, not a delivery receipt.
+    expect(deliveryOf({ phone: "123", email: "a@b.ng" })).toBe("Failing");
+    expect(deliveryOf({ phone: "08031112223", email: null })).toBe("Reachable");
   });
 });

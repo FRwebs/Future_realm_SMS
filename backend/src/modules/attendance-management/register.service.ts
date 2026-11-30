@@ -61,6 +61,12 @@ export type DayRow = {
   case: boolean;
 };
 
+/** Whether a re-saved register would change any mark that was already on it. */
+const changes_will_happen = (existing: Array<{ studentId: string; status: string }>, entries: Array<{ studentId: string; status: string }>) => {
+  const was = new Map(existing.map((row) => [row.studentId, row.status]));
+  return entries.some((entry) => was.has(entry.studentId) && was.get(entry.studentId) !== entry.status);
+};
+
 @Injectable()
 export class RegisterService {
   constructor(private readonly access: Access, private readonly cases: CasesService) {}
@@ -535,6 +541,19 @@ export class RegisterService {
           }
         }
       }
+    }
+
+    // The school's own rule: with it set, a register will not save while a mark that needs a reason has none — and a change to a register
+    // that was already taken says what changed.
+    const rule = policy.reasonRule ?? "absent";
+    if (rule !== "optional") {
+      const needs = (status: string) => status === "ABSENT" || status === "EXCUSED" || (rule === "absentLate" && status === "LATE");
+      const bare = input.entries.filter((entry) => needs(entry.status) && !(entry.reason ?? "").trim() && !(entry.reasonCode ?? "").trim());
+      if (bare.length) {
+        const names = bare.slice(0, 5).map((entry) => onRoll.get(entry.studentId)).filter(Boolean).map((student) => fullName(student!));
+        throw new BadRequestException(`${bare.length} ${bare.length === 1 ? "mark needs" : "marks need"} a reason before the register can be saved: ${names.join(", ")}${bare.length > 5 ? " and more" : ""}. Your school's policy asks for one.`);
+      }
+      if (taken && changes_will_happen(existingRows, input.entries) && !(input.note ?? "").trim()) throw new BadRequestException("Say what changed. Your school's policy asks for a reason when a register that was already taken is corrected.");
     }
 
     const stamp = opts.capturedAt ?? new Date();

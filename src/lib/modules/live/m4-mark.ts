@@ -78,7 +78,7 @@ export function markPage(s: MarkState): MarkPage {
     cols: "1fr",
     panels: [{
       type: "marker", classId: s.arm.id, arm: s.arm.name, date: s.date, label: s.label, students: s.students, reasons: s.reasons, mode: s.mode, whyNot: s.whyNot, backdated: s.backdated,
-      cutoff: s.policy.markCutoff, startedAt: s.startedAt, markedAt: s.markedAt, draftEndpoint: `${AT}/mark/${s.arm.id}/draft`, submitEndpoint: `${AT}/mark/${s.arm.id}/submit`, overviewHref: "/attendance/register",
+      cutoff: s.policy.markCutoff, reasonRule: s.policy.reasonRule, startedAt: s.startedAt, markedAt: s.markedAt, draftEndpoint: `${AT}/mark/${s.arm.id}/draft`, submitEndpoint: `${AT}/mark/${s.arm.id}/submit`, overviewHref: "/attendance/register",
     }],
   });
   rows.push(dayStrip(s.days, s.date, (iso) => markHref(s.arm.id, iso), "Another day's register", {}));

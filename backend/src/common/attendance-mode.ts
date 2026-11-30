@@ -23,6 +23,24 @@ export async function attendanceModeOf(schoolId: string): Promise<AttendanceMode
   return modeOfValue((row?.data as { values?: { mode?: unknown } } | null)?.values?.mode);
 }
 
+/**
+ * Which marks must carry a reason: the School Configuration policy "Absence reason requirement". `absent` — an absence (and an excused day)
+ * needs one and a late arrival does not; `absentLate` — a late arrival needs one too; `optional` — none does.
+ */
+export type ReasonRule = "absent" | "absentLate" | "optional";
+
+export const REASON_RULE_CODE = "absence_reason_requirement";
+
+export async function reasonRuleOf(schoolId: string): Promise<ReasonRule> {
+  const row = await prisma.configurationItem.findFirst({ where: { schoolId, resource: "school-policies", code: REASON_RULE_CODE, deletedAt: null }, select: { data: true } });
+  return reasonRuleOfText((row?.data as { values?: { mode?: unknown } } | null)?.values?.mode);
+}
+
+export const reasonRuleOfText = (value: unknown): ReasonRule => {
+  const text = String(value ?? "Required for absent, optional for late");
+  return /^always/i.test(text) ? "optional" : /absent and late/i.test(text) ? "absentLate" : "absent";
+};
+
 /** The senior classes, where a hybrid school takes a register for each period. */
 export const isSeniorClass = (level: { name: string; schoolSection?: string | null }): boolean =>
   level.schoolSection === "SENIOR_SECONDARY" || /^s{2,3}\s*\d/i.test(level.name.trim());

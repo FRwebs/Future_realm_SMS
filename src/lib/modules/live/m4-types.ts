@@ -11,6 +11,7 @@ export type Policy = {
   alertDays: number;
   alertChannel: string;
   guardianNotifyAt: string;
+  reasonRule?: "absent" | "absentLate" | "optional";
 };
 
 export type Explanation = {

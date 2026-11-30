@@ -110,7 +110,8 @@ export const sumState = (cards: ChildCard[]) => ({
   roll: cards.length,
   ready: cards.filter((card) => card.state === "Ready").length,
   blocked: cards.filter((card) => card.state === "Blocked").length,
-  owed: cards.filter((card) => card.state === "Remark owed").length,
+  // Every card whose form master's remark is not yet submitted — whether or not its scores are also outstanding, so a class blocked on scores still says what is owed.
+  owed: cards.filter((card) => !card.published && !card.withheld && card.remark !== "Submitted").length,
   inReview: cards.filter((card) => card.state === "Awaiting review").length,
   published: cards.filter((card) => card.state === "Published").length,
   withheld: cards.filter((card) => card.state === "Withheld").length
