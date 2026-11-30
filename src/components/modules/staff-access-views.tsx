@@ -58,7 +58,7 @@ export async function StaffRecordView({ id, section }: { id: string; section: Re
   const page = await staffRecordPage(id, section);
   if (!page) notFound();
   return (
-    <Shell content={page.content} back={{ label: "Back to the Directory", href: "/staff-access/directory" }}>
+    <Shell content={page.content} back={{ label: "Back to People", href: "/staff-access/directory" }}>
       <TabBar items={page.tabs} ariaLabel={`${page.name}’s record`} />
     </Shell>
   );
@@ -70,7 +70,7 @@ export async function PersonAccessView({ userId }: { userId: string }) {
   if (!ok) return <AccessDenied backHref="/command-center/today" />;
   const page = await personPage(userId);
   if (!page) notFound();
-  return <Shell content={page.content} back={page.content.crumb ?? { label: "Back to Permissions", href: "/staff-access/permissions" }} />;
+  return <Shell content={page.content} back={page.content.crumb ?? { label: "Back to Roles", href: "/staff-access/permissions" }} />;
 }
 
 export async function ModuleAccessView({ userId, slug }: { userId: string; slug: string }) {
@@ -79,7 +79,7 @@ export async function ModuleAccessView({ userId, slug }: { userId: string; slug:
   if (!ok) return <AccessDenied backHref="/command-center/today" />;
   const page = await modulePage(userId, slug);
   if (!page) notFound();
-  return <Shell content={page.content} back={page.content.crumb ?? { label: "Back to Permissions", href: "/staff-access/permissions" }} />;
+  return <Shell content={page.content} back={page.content.crumb ?? { label: "Back to Roles", href: "/staff-access/permissions" }} />;
 }
 
 export async function RoleTemplateView({ name }: { name: string }) {
@@ -88,7 +88,7 @@ export async function RoleTemplateView({ name }: { name: string }) {
   if (!ok) return <AccessDenied backHref="/command-center/today" />;
   const page = await rolePage(name);
   if (!page) notFound();
-  return <Shell content={page.content} back={page.content.crumb ?? { label: "Back to Permissions", href: "/staff-access/permissions" }} />;
+  return <Shell content={page.content} back={page.content.crumb ?? { label: "Back to Roles", href: "/staff-access/permissions" }} />;
 }
 
 /** Every role template, lifted off the Permissions tab so the map of people opens first. */
@@ -96,7 +96,7 @@ export async function RoleTemplatesView() {
   const ok = await allowed();
   if (ok === null) return null;
   if (!ok) return <AccessDenied backHref="/command-center/today" />;
-  return <Shell content={templatesPage(await loadOverview())} back={{ label: "Back to Permissions", href: "/staff-access/permissions" }} />;
+  return <Shell content={templatesPage(await loadOverview())} back={{ label: "Back to Roles", href: "/staff-access/permissions" }} />;
 }
 
 /** The sensitive groups, likewise: reference, reached from the tab rather than sitting on it. */
@@ -104,7 +104,7 @@ export async function SensitiveGroupsView() {
   const ok = await allowed();
   if (ok === null) return null;
   if (!ok) return <AccessDenied backHref="/command-center/today" />;
-  return <Shell content={groupsPage(await loadOverview())} back={{ label: "Back to Permissions", href: "/staff-access/permissions" }} />;
+  return <Shell content={groupsPage(await loadOverview())} back={{ label: "Back to Roles", href: "/staff-access/permissions" }} />;
 }
 
 /* ─── what used to crowd a tab, now reached by name from its head ───
@@ -150,7 +150,7 @@ export async function OffboardChooserView() {
   if (ok === null) return null;
   if (!ok) return <AccessDenied backHref="/command-center/today" />;
   const content = await offboardChooser();
-  return <Shell content={content} back={content.crumb ?? { label: "Back to the Directory", href: "/staff-access/directory" }} />;
+  return <Shell content={content} back={content.crumb ?? { label: "Back to People", href: "/staff-access/directory" }} />;
 }
 
 export async function OffboardingView({ id }: { id: string }) {
@@ -159,7 +159,7 @@ export async function OffboardingView({ id }: { id: string }) {
   if (!ok) return <AccessDenied backHref="/command-center/today" />;
   const page = await offboardingPage(id);
   if (!page) notFound();
-  return <Shell content={page.content} back={page.content.crumb ?? { label: "Back to the Directory", href: "/staff-access/directory" }} />;
+  return <Shell content={page.content} back={page.content.crumb ?? { label: "Back to People", href: "/staff-access/directory" }} />;
 }
 
 export async function PayrollBandView({ id }: { id: string }) {

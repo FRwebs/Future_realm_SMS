@@ -575,7 +575,7 @@ export async function personPage(userId: string): Promise<PersonPage | null> {
     content: {
       title: person.name,
       desc: `${person.role} · ${person.department}${person.hasTemplate ? "" : " · custom role"}`,
-      crumb: { label: "Back to Permissions", href: "/staff-access/permissions" },
+      crumb: { label: "Back to Roles", href: "/staff-access/permissions" },
       primary: { label: "Edit this access map", drawer: mapDrawer },
       launchers: [
         { label: "Change their role", drawer: changeRoleDrawer(person, overview) },
@@ -754,7 +754,7 @@ export async function rolePage(name: string): Promise<{ content: PageContent; gr
     content: {
       title: `The ${grid.name} template`,
       desc: grid.purpose ?? "What a new account in this role starts from — and what everyone on it holds.",
-      crumb: { label: "Back to Permissions", href: "/staff-access/permissions" },
+      crumb: { label: "Back to Roles", href: "/staff-access/permissions" },
       primary: { label: "Edit the whole template", drawer: permMapDrawer({ kind: "template", grid }) },
       launchers: [
         ...(grid.people.length ? [{ label: `Apply it to the ${grid.people.length}`, drawer: applyTemplateDrawer(overview, { userIds: grid.people.map((person) => person.userId), names: `the ${grid.people.length} on ${grid.name}`, role: grid.name }) }] : []),
@@ -822,7 +822,7 @@ export async function offboardChooser(): Promise<PageContent> {
   return {
     title: "Offboard someone",
     desc: "Choose who is leaving. Everything they hold finds an owner before the account closes.",
-    crumb: { label: "Back to the Directory", href: "/staff-access/directory" },
+    crumb: { label: "Back to People", href: "/staff-access/directory" },
     rows: [
       {
         cols: "1fr",
