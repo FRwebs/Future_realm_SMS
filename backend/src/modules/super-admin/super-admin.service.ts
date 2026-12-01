@@ -1181,7 +1181,7 @@ export class SuperAdminService {
       select: { flaggedForReviewReason: true, verifiedAt: true, verificationRejectedAt: true }
     });
     if (school?.flaggedForReviewReason && !school.verifiedAt && !school.verificationRejectedAt) {
-      throw new BadRequestException("This school has an open risk flag and cannot convert to paid until it clears review.");
+      throw new BadRequestException("This school has an open risk flag, so it cannot be made Active until the flag clears review. Clear it under Reviews & Cases first.");
     }
   }
 

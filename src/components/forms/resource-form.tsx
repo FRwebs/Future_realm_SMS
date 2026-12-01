@@ -335,6 +335,10 @@ export function ResourceForm({
       setTone("danger");
       const nextMessage = error instanceof Error ? error.message : "Something went wrong";
       setMessage(nextMessage);
+      // A refused change goes back to the form: the message sits in the footer, which the confirm step hides, so staying there
+      // would leave the person looking at a Confirm button that does nothing.
+      setNeedsConfirmation(false);
+      setPendingPayload(null);
     } finally {
       setPending(false);
     }
