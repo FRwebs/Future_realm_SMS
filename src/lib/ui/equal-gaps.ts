@@ -62,7 +62,11 @@ function measure(table: HTMLTableElement, mode: "wide" | "narrow"): number[] {
       node.style.whiteSpace = "nowrap";
       node.style.maxWidth = "none";
     }
-    if (node.tagName === "TH" || node.tagName === "TD") node.style.width = "auto";
+    if (node.tagName === "TH" || node.tagName === "TD") {
+      node.style.width = "auto";
+      // The room a right-hand column was given behind its content is this fit's own doing: it is not part of what the column needs.
+      if (node.hasAttribute("data-equal-pad")) node.style.paddingRight = node.getAttribute("data-equal-pad") ?? "";
+    }
     node.style.removeProperty("height");
   });
   // Only the first rows are drawn; the widest cell of a long table is nearly always among them.
@@ -142,6 +146,27 @@ export function useEqualGaps(signature: string, deps: ReadonlyArray<unknown>) {
         const take = spareTotal > 0 ? Math.min(1, over / spareTotal) : 0;
         widths = floors.map((width, index) => width - spare[index] * take);
       }
+
+      // A column whose text sits against its right edge (amounts, counts) would put all of its spare room in front of its content and none after
+      // it, so the gap to the next column's content differed from every other column's. Its share goes behind the content instead, as it does
+      // for a column that starts at the left: every column then ends the same distance after what it holds.
+      const rightHand = (index: number) => {
+        const sample = [cells[index], table.querySelector<HTMLElement>(`tbody tr > :nth-child(${index + 1})`)].filter(Boolean) as HTMLElement[];
+        return sample.length > 0 && sample.every((node) => ["right", "end"].includes(getComputedStyle(node).textAlign));
+      };
+      const spare = widths.map((width, index) => (room >= 0 && !fixedFirst(index) ? Math.max(0, width - wants[index]) : 0));
+      const bodyRows = Array.from(table.querySelectorAll<HTMLElement>("tbody > tr"));
+      cells.forEach((head, index) => {
+        const column = [head, ...bodyRows.map((row) => row.children[index] as HTMLElement | undefined)].filter(Boolean) as HTMLElement[];
+        const right = rightHand(index);
+        column.forEach((node) => {
+          if (!node.hasAttribute("data-equal-pad")) node.setAttribute("data-equal-pad", node.style.paddingRight);
+          const original = node.getAttribute("data-equal-pad") ?? "";
+          // Back to the padding the cell was drawn with, then this fit's share added to it: a fit never builds on the last one's.
+          node.style.paddingRight = original;
+          if (right && spare[index] > 0) node.style.paddingRight = `calc(${original || `${parseFloat(getComputedStyle(node).paddingRight) || 0}px`} + ${Math.floor(spare[index] * 100) / 100}px)`;
+        });
+      });
 
       if (!usesCols) table.style.tableLayout = "fixed";
       owners.forEach((owner, index) => {
