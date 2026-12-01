@@ -97,6 +97,11 @@ const schoolUpdateSchema = z.object({
   prioritySupport: z.coerce.boolean().optional()
 });
 
+/** The people a suspension switched off: they carry the time it did so. Accounts that were never on (an invitation not yet accepted) are not switched on by a reopening. */
+const BACK_ON = { deletedAt: null, suspendedAt: { not: null } } as const;
+/** What a suspension recorded on the school itself, cleared when it is reopened so nothing still reads it as locked. */
+const REOPENED = { suspendedAt: null, suspendedReason: null, lifecycleNote: null } as const;
+
 const schoolStatusChangeSchema = z.object({
   status: tenantStatusSchema,
   reason: z.string().trim().min(3, "A reason is required for every status change.")
@@ -1110,7 +1115,7 @@ export class SuperAdminService {
     assertSuperAdmin(session);
     const school = await prisma.school.update({
       where: { id: schoolId },
-      data: { status: "SUSPENDED", billingStatus: "SUSPENDED", users: { updateMany: { where: { role: { notIn: Array.from(platformRoles) } }, data: { isActive: false, suspendedAt: new Date() } } } }
+      data: { status: "SUSPENDED", billingStatus: "SUSPENDED", statusChangedAt: new Date(), users: { updateMany: { where: { role: { notIn: Array.from(platformRoles) } }, data: { isActive: false, suspendedAt: new Date() } } } }
     });
     await this.audit(session, "SUSPEND", "School", school.id, { reason: "Suspended by Super Admin" }, school.id);
     return this.response({ id: school.id, status: school.status }, "School suspended");
@@ -1121,7 +1126,7 @@ export class SuperAdminService {
     await this.assertNoUnresolvedRiskFlag(schoolId);
     const school = await prisma.school.update({
       where: { id: schoolId },
-      data: { status: "ACTIVE", billingStatus: "ACTIVE", users: { updateMany: { where: { deletedAt: null }, data: { isActive: true, suspendedAt: null } } } }
+      data: { status: "ACTIVE", billingStatus: "ACTIVE", ...REOPENED, users: { updateMany: { where: BACK_ON, data: { isActive: true, suspendedAt: null } } } }
     });
     await this.audit(session, "ACTIVATE", "School", school.id, { reason: "Activated by Super Admin" }, school.id);
     return this.response({ id: school.id, status: school.status }, "School activated");
@@ -1178,7 +1183,9 @@ export class SuperAdminService {
       DELETED: "CANCELLED"
     };
     const shouldDisableUsers = parsed.status === "SUSPENDED" || parsed.status === "ARCHIVED" || parsed.status === "DELETED";
-    const shouldReenableUsers = parsed.status === "ACTIVE";
+    // Leaving a suspension, into any status that lets the school work, switches its people back on — not only into Active, which left a
+    // school moved to Trial or Grace period with nobody able to sign in.
+    const shouldReenableUsers = parsed.status === "ACTIVE" || parsed.status === "TRIAL" || parsed.status === "GRACE_PERIOD";
 
     const school = await prisma.school.update({
       where: { id: schoolId },
@@ -1191,9 +1198,7 @@ export class SuperAdminService {
         ...(shouldDisableUsers
           ? { users: { updateMany: { where: { role: { notIn: Array.from(platformRoles) } }, data: { isActive: false, suspendedAt: new Date() } } } }
           : {}),
-        ...(shouldReenableUsers
-          ? { users: { updateMany: { where: { deletedAt: null }, data: { isActive: true, suspendedAt: null } } } }
-          : {})
+        ...(shouldReenableUsers ? { ...REOPENED, users: { updateMany: { where: BACK_ON, data: { isActive: true, suspendedAt: null } } } } : {})
       }
     });
     const auditAction: AuditAction = parsed.status === "ACTIVE" ? "ACTIVATE" : parsed.status === "SUSPENDED" ? "SUSPEND" : parsed.status === "DELETED" ? "DELETE" : "UPDATE";

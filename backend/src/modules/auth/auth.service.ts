@@ -95,11 +95,12 @@ export class AuthService {
         }
       });
 
-    // Brute-force lockout: five failures inside ten minutes lock the account for fifteen, counted from the fifth.
+    // Brute-force lockout: five failures inside ten minutes lock the account for fifteen, counted from the fifth. Only guesses count: a try
+    // made while the school was suspended, or the account switched off, is not one, so a school that is reopened is not still locked out.
     const since = new Date(Date.now() - (LOCK_WINDOW_MINUTES + LOCK_FOR_MINUTES) * 60 * 1000);
     const failures = await prisma.loginAttempt.findMany({
       // Counted by account, not by what was typed: switching from the email to the User ID does not reset the count.
-      where: { OR: [{ email: normalizedEmail }, ...(user ? [{ userId: user.id }] : [])], success: false, createdAt: { gte: since }, reason: { not: "LOCKED_OUT" } },
+      where: { OR: [{ email: normalizedEmail }, ...(user ? [{ userId: user.id }] : [])], success: false, createdAt: { gte: since }, reason: { notIn: ["LOCKED_OUT", "SCHOOL_SUSPENDED", "ACCOUNT_INACTIVE"] } },
       orderBy: { createdAt: "asc" },
       select: { createdAt: true }
     });
@@ -126,6 +127,12 @@ export class AuthService {
       }
       const minutes = Math.max(1, Math.ceil((lockedUntil.getTime() - Date.now()) / 60_000));
       throw new Error(`Too many failed sign-ins. This account is locked for ${minutes} more ${minutes === 1 ? "minute" : "minutes"}.`);
+    }
+
+    // Somebody whose school is suspended is told so, once they have proved who they are, instead of being told their password is wrong.
+    if (user && !user.deletedAt && !user.isActive && !isPlatformRole(user.role) && user.school.status === "SUSPENDED" && verifyPassword(password, user.passwordHash)) {
+      await recordAttempt(false, "SCHOOL_SUSPENDED");
+      throw new Error("Your school account has been suspended. Please contact support.");
     }
 
     if (!user || user.deletedAt || !user.isActive || !verifyPassword(password, user.passwordHash)) {
