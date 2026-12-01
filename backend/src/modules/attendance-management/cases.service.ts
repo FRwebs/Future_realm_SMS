@@ -1,3 +1,4 @@
+import { hasReason } from "@/lib/domain/attendance-reason";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -229,7 +230,7 @@ export class CasesService {
         }
       } else run = 0;
     }
-    const unexplained = rows.filter((row) => row.status === "ABSENT" && !row.reason && !row.reasonCode).length;
+    const unexplained = rows.filter((row) => row.status === "ABSENT" && !hasReason(row)).length;
     const value = rate(tally, policy.lateCounts);
     const closer = caseRow?.closedById ? await prisma.user.findUnique({ where: { id: caseRow.closedById }, select: { firstName: true, lastName: true } }) : null;
     return {

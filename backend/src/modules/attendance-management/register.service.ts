@@ -12,6 +12,7 @@ import {
 } from "./attendance.shared";
 import { buildLedger, entryFor, isBreach, namesOf, teacherRecord } from "./ledger";
 import { CasesService } from "./cases.service";
+import { hasReason } from "@/lib/domain/attendance-reason";
 
 /**
  * The register itself: the school's day arm by arm, one arm's day, its week and its term, and the
@@ -239,7 +240,7 @@ export class RegisterService {
       return {
         id: student.id, roll: index + 1, name: fullName(student), adm: student.admissionNumber, mark, markLabel: mark === "NONE" ? "Not marked" : MARK_LABEL[mark],
         markedAt: lagosClock(row?.markedAt ?? null), reason, reasonCode: row?.reasonCode ?? null,
-        explained: mark === "PRESENT" || mark === "LATE" || mark === "NONE" ? true : Boolean(reason || row?.reasonCode),
+        explained: mark === "PRESENT" || mark === "LATE" || mark === "NONE" ? true : hasReason({ reason, reasonCode: row?.reasonCode }),
         termRate: rate(tallies.get(student.id) ?? emptyTally(), policy.lateCounts),
         guardian: this.guardianOf(student.guardians),
         case: cased.has(student.id)
@@ -548,7 +549,7 @@ export class RegisterService {
     const rule = policy.reasonRule ?? "absent";
     if (rule !== "optional") {
       const needs = (status: string) => status === "ABSENT" || status === "EXCUSED" || (rule === "absentLate" && status === "LATE");
-      const bare = input.entries.filter((entry) => needs(entry.status) && !(entry.reason ?? "").trim() && !(entry.reasonCode ?? "").trim());
+      const bare = input.entries.filter((entry) => needs(entry.status) && !hasReason(entry));
       if (bare.length) {
         const names = bare.slice(0, 5).map((entry) => onRoll.get(entry.studentId)).filter(Boolean).map((student) => fullName(student!));
         throw new BadRequestException(`${bare.length} ${bare.length === 1 ? "mark needs" : "marks need"} a reason before the register can be saved: ${names.join(", ")}${bare.length > 5 ? " and more" : ""}. Your school's policy asks for one.`);

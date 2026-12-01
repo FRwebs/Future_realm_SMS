@@ -8,3 +8,14 @@ describe("the school's absence reason requirement", () => {
     expect(reasonRuleOfText(undefined)).toBe("absent");
   });
 });
+
+describe("what counts as a reason", () => {
+  it("does not count 'No reason given' as one", async () => {
+    const { hasReason } = await import("@/lib/domain/attendance-reason");
+    expect(hasReason({ reasonCode: "No reason given" })).toBe(false);
+    expect(hasReason({ reasonCode: "No reason given", reason: "  " })).toBe(false);
+    expect(hasReason({ reasonCode: "Illness" })).toBe(true);
+    expect(hasReason({ reasonCode: "No reason given", reason: "Mother phoned the office" })).toBe(true);
+    expect(hasReason({})).toBe(false);
+  });
+});

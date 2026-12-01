@@ -10,6 +10,7 @@ import { sendJson } from "@/lib/modules/submit";
 import { INK, MUTED, toneOf } from "@/lib/modules/tones";
 import { cn } from "@/lib/utils/cn";
 import { readDevicePreferences } from "@/lib/preferences";
+import { hasReason } from "@/lib/domain/attendance-reason";
 
 /**
  * Taking a register, the way the mockup takes it: nobody is present until someone says so, one tap per
@@ -68,7 +69,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       else {
         tally[entry.status] += 1;
         const needsReason = entry.status === "ABSENT" || entry.status === "EXCUSED" || (panel.reasonRule === "absentLate" && entry.status === "LATE");
-        if (needsReason && !entry.reasonCode && !entry.reason) tally.noReason += 1;
+        if (needsReason && !hasReason(entry)) tally.noReason += 1;
       }
     }
     return tally;
@@ -158,7 +159,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       const bare = panel.students.filter((student) => {
         const entry = marks[student.id];
         const needs = entry?.status === "ABSENT" || entry?.status === "EXCUSED" || (panel.reasonRule === "absentLate" && entry?.status === "LATE");
-        return needs && !entry.reasonCode && !entry.reason;
+        return needs && !hasReason(entry);
       });
       openDrawer({
         mode: "view", kicker: `Attendance · ${panel.arm}`, title: "Some marks need a reason", sub: `${counts.noReason} ${counts.noReason === 1 ? "mark has" : "marks have"} no reason yet.`, readOnly: true,
@@ -326,7 +327,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
           {shown.map((student) => {
             const entry = marks[student.id];
             const status = entry?.status ?? null;
-            const needs = status === "ABSENT" && !entry.reasonCode && !entry.reason;
+            const needs = status === "ABSENT" && !hasReason(entry);
             const pill = toneOf(status ? CHOICES.find((choice) => choice.value === status)?.tone : "neutral");
             const away = status === "ABSENT" || status === "EXCUSED" || status === "LATE";
             return (
@@ -426,7 +427,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
               {shown.map((student) => {
                 const entry = marks[student.id];
                 const status = entry?.status ?? null;
-                const needs = status === "ABSENT" && !entry.reasonCode && !entry.reason;
+                const needs = status === "ABSENT" && !hasReason(entry);
                 const pill = toneOf(status ? CHOICES.find((choice) => choice.value === status)?.tone : "neutral");
                 return (
                   <tr key={student.id} className="border-t" style={{ borderColor: "#F0F5F2" }}>
