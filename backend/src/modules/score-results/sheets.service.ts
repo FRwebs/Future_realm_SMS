@@ -289,6 +289,8 @@ export class SheetsService {
     const removals: string[] = [];
     const problems: string[] = [];
     let changed = 0;
+    // Which mark of which child moved, and from what to what: the history of the sheet reads these, not only a count.
+    const moves: Array<{ child: string; component: string; from: string; to: string }> = [];
     const stamp = new Date();
 
     for (const row of input.rows) {
@@ -315,6 +317,7 @@ export class SheetsService {
           if (!absent) {
             absences[student.id] = [...(absences[student.id] ?? []), key];
             changed += 1;
+            moves.push({ child: student.name, component: column.name, from: current ? String(current.score) : "blank", to: "absent" });
           }
           if (current) removals.push(current.id);
           continue;
@@ -322,11 +325,13 @@ export class SheetsService {
         if (absent) {
           absences[student.id] = (absences[student.id] ?? []).filter((entry) => entry !== key);
           changed += 1;
+          if (value === null) moves.push({ child: student.name, component: column.name, from: "absent", to: "blank" });
         }
         if (value === null) {
           if (current) {
             removals.push(current.id);
             changed += 1;
+            moves.push({ child: student.name, component: column.name, from: String(current.score), to: "blank" });
           }
           continue;
         }
@@ -334,10 +339,12 @@ export class SheetsService {
           if (current.score !== value) {
             updates.push(prisma.scoreEntry.update({ where: { id: current.id }, data: { score: value, enteredById: session.userId, recordedAt: stamp, maxScore: column.max, isDraft: true } }));
             changed += 1;
+            moves.push({ child: student.name, component: column.name, from: String(current.score), to: String(value) });
           }
         } else {
           wanted.push({ studentId: student.id, key, value });
           changed += 1;
+          moves.push({ child: student.name, component: column.name, from: absent ? "absent" : "blank", to: String(value) });
         }
       }
     }
@@ -364,7 +371,7 @@ export class SheetsService {
       ...(removals.length ? [prisma.scoreEntry.deleteMany({ where: { id: { in: removals } } })] : []),
       prisma.scoreSheet.update({ where: { id: sheet.id }, data: { absences: cleaned as Prisma.InputJsonValue, enteredByIds: Array.from(new Set([...sheet.enteredByIds, session.userId])), status: sheet.status === "RETURNED" ? "RETURNED" : "IN_PROGRESS" } })
     ]);
-    if (changed) await this.audit(session, AuditAction.UPDATE, sheet.id, { summary: `Scores saved · ${subject.name} · ${arm.room.name}`, changed });
+    if (changed) await this.audit(session, AuditAction.UPDATE, sheet.id, { summary: `Scores saved · ${subject.name} · ${arm.room.name}`, changed, marks: moves.slice(0, 40), ...(moves.length > 40 ? { moreMarks: moves.length - 40 } : {}) });
     return { saved: changed, state: sheet.status === "RETURNED" ? "Returned" : "In progress" };
   }
 

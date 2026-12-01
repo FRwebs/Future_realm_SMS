@@ -119,7 +119,7 @@ export type SheetPage = {
   openFlags: number;
   decision: { submittedAt: string | null; submittedBy: string | null; decidedAt: string | null; decidedBy: string | null; note: string | null; returnedAt: string | null };
   enteredBy: Array<string | undefined>;
-  corrections: { all: number; open: number };
+  corrections: { all: number; open: number; changedSince?: number };
   mine: boolean;
   canDecide: boolean;
   reversible: boolean;
@@ -127,7 +127,7 @@ export type SheetPage = {
   published: boolean;
   cardsWaiting: number;
   /** What has happened to the sheet, oldest first. */
-  history?: Array<{ at: string; by: string; what: string; reason: string | null; changed: number | null }>;
+  history?: Array<{ at: string; by: string; what: string; reason: string | null; changed: number | null; marks?: string[] }>;
 };
 
 export type ResultArm = {

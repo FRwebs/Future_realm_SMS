@@ -189,10 +189,15 @@ export class ReviewService {
     const events = sheet ? await prisma.auditLog.findMany({ where: { schoolId: session.schoolId, entityType: "ScoreSheet", entityId: sheet.id }, orderBy: { createdAt: "asc" }, take: 60, select: { createdAt: true, actorId: true, metadata: true } }) : [];
     const eventPeople = await loadStaffNames(session.schoolId, [...new Set(events.map((event) => event.actorId ?? "").filter(Boolean))]);
     const history = events.map((event) => {
-      const meta = (event.metadata ?? {}) as { summary?: string; reason?: string; note?: string; changed?: number; blanks?: number };
+      const meta = (event.metadata ?? {}) as { summary?: string; reason?: string; note?: string; changed?: number; blanks?: number; marks?: Array<{ child: string; component: string; from: string; to: string }>; moreMarks?: number };
       const summary = String(meta.summary ?? "").split(" · ")[0] ?? "";
-      return { at: event.createdAt.toISOString(), by: event.actorId ? eventPeople.get(event.actorId) ?? "Someone at the school" : "The system", what: summary || "Changed", reason: meta.reason ?? meta.note ?? null, changed: typeof meta.changed === "number" ? meta.changed : null };
+      // Which marks a save changed, in words: "Musa Bello · Classwork 9 → 9.55".
+      const marks = (meta.marks ?? []).map((mark) => `${mark.child} · ${mark.component} ${mark.from} → ${mark.to}`);
+      return { at: event.createdAt.toISOString(), by: event.actorId ? eventPeople.get(event.actorId) ?? "Someone at the school" : "The system", what: summary || "Changed", reason: meta.reason ?? meta.note ?? null, changed: typeof meta.changed === "number" ? meta.changed : null, marks: marks.concat(meta.moreMarks ? [`and ${meta.moreMarks} more`] : []) };
     });
+    // Marks changed since the sheet was first handed in: the sheet's own record of rework, whether or not a formal correction was asked for.
+    const firstSubmitted = events.findIndex((event) => String(((event.metadata ?? {}) as { summary?: string }).summary ?? "").toLowerCase().includes("submitted"));
+    const changedSince = firstSubmitted < 0 ? 0 : events.slice(firstSubmitted + 1).reduce((total, event) => total + (typeof ((event.metadata ?? {}) as { changed?: number }).changed === "number" ? ((event.metadata ?? {}) as { changed: number }).changed : 0), 0);
     return {
       term, arm: { id: arm.room.id, name: arm.room.name }, subject: { id: subject.subjectId, name: subject.name, category: subject.category, passMark: subject.passMark },
       state: subject.state, columns: subject.columns, pinned: subject.pinned, frameworkAt: sheet ? iso(sheet.frameworkAt) : null,
@@ -200,7 +205,7 @@ export class ReviewService {
       rows: subject.rows, stats: { scored: subject.scored, roll: subject.roll, mean: subject.mean, high: subject.high, low: subject.low, passed: subject.passed, failed: subject.failed, armMean: armAverage(arm) }, distribution,
       flags: subject.flags.map((flag) => ({ ...flag, outcome: subject.outcomes[flag.key] ?? null })), outcomes: FLAG_OUTCOMES, openFlags: subject.openFlags,
       decision: { submittedAt: sheet?.submittedAt?.toISOString() ?? null, submittedBy: sheet?.submittedById ? people.get(sheet.submittedById) ?? null : null, decidedAt: decidedAt?.toISOString() ?? null, decidedBy: sheet?.decidedById ? people.get(sheet.decidedById) ?? null : null, note: sheet?.decisionNote ?? null, returnedAt: sheet?.returnedAt?.toISOString() ?? null },
-      enteredBy: (sheet?.enteredByIds ?? []).map((id) => people.get(id)).filter(Boolean), corrections: { all: corrections.length, open: corrections.filter((entry) => entry.status === "AWAITING" || entry.status === "IN_REVIEW").length },
+      enteredBy: (sheet?.enteredByIds ?? []).map((id) => people.get(id)).filter(Boolean), corrections: { all: corrections.length, open: corrections.filter((entry) => entry.status === "AWAITING" || entry.status === "IN_REVIEW").length, changedSince },
       mine, canDecide: subject.state === "Submitted" && !mine, reversible, reverseUntil: decidedAt ? new Date(decidedAt.getTime() + REVERSIBLE_HOURS * 3_600_000).toISOString() : null, published: published > 0,
       cardsWaiting: arm.students.length,
       history

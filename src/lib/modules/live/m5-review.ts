@@ -243,7 +243,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
           ["Sheet state", s.state, s.state === "Returned" ? `Sent back ${when(s.decision.returnedAt)} and not resubmitted` : s.state === "Submitted" ? "Awaiting a decision" : ""],
           ["Submitted on", s.decision.submittedAt ? when(s.decision.submittedAt) : "—", s.decision.submittedBy ?? ""],
           ["Decided by", s.decision.decidedBy ?? (s.state === "Submitted" ? "Awaiting a decision" : "Not yet decided"), s.decision.decidedAt ? when(s.decision.decidedAt) : ""],
-          ["Corrections on this sheet", s.corrections.all ? `${s.corrections.all} requested${s.corrections.open ? ` · ${s.corrections.open} open` : ""}` : "None"],
+          ["Corrections on this sheet", s.corrections.all ? `${s.corrections.all} requested${s.corrections.open ? ` · ${s.corrections.open} open` : ""}` : "None", s.corrections.changedSince ? `${plural(s.corrections.changedSince, "mark")} changed since it was first handed in — listed in the history below` : undefined],
         ],
       },
     ],
@@ -253,9 +253,9 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
     rows.push({
       cols: "1fr",
       panels: [{
-        type: "table", dense: true, title: "History of this sheet", sub: "Oldest first. A return carries the reviewer's comment; a save says how many marks it changed.", noun: "event", nounPlural: "events", noRowOpen: true, per: 12,
+        type: "table", dense: true, title: "History of this sheet", sub: "Oldest first. A return carries the reviewer's comment; a save names each mark it changed, from and to.", noun: "event", nounPlural: "events", noRowOpen: true, per: 12,
         head: ["When", "What happened", "By", "Comment"],
-        rows: s.history.map((event): TableRow => ({ cells: [text(stampAt(event.at), { mono: true }), text(event.changed !== null ? `${event.what} · ${plural(event.changed, "mark")} changed` : event.what, { strong: true }), text(event.by), text(event.reason ?? "—")] })),
+        rows: s.history.map((event): TableRow => ({ cells: [text(stampAt(event.at), { mono: true }), text(event.changed !== null ? `${event.what} · ${plural(event.changed, "mark")} changed` : event.what, { strong: true }), text(event.by), text(event.marks?.length ? event.marks.join(" · ") : event.reason ?? "—")] })),
       }],
     });
   }
