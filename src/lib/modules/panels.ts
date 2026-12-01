@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { birthDateProblem } from "@/lib/domain/birth-date";
+import { emailProblem, phoneProblem } from "@/lib/domain/contact";
 
 /**
  * The panel vocabulary the School Admin mockup builds every tab from.
@@ -524,9 +525,18 @@ export type LineColumn = {
  * types into, so it is the one place the product shows a control rather than a
  * value — a settings page rendered as a list of facts reads as a report.
  */
+const PHONE_LABEL = /^(mobile( number)?|phone( number)?|(second contact|next of kin|emergency contact|guardian)['’]?s? (number|phone)|next of kin number)$/i;
+const EMAIL_LABEL = /^(work |personal |guardian )?email( address)?$/i;
+
 /** Why an amount typed into a field is not acceptable, in words — or null when it is, or when the field has no limits. */
-export function amountProblem(field: { kind: string; amount?: { min?: number; max?: number; over?: string; under?: string }; age?: { min: number; max: number } }, value: unknown): string | null {
+export function amountProblem(field: { kind: string; label?: string; amount?: { min?: number; max?: number; over?: string; under?: string }; age?: { min: number; max: number } }, value: unknown): string | null {
   if (field.kind === "text" && field.age) return birthDateProblem(String(value ?? ""), field.age);
+  if (field.kind === "text" && "label" in field) {
+    const label = String((field as { label?: unknown }).label ?? "");
+    // A phone number or an email address is checked for its shape as it is typed; the country's own rule is the server's.
+    if (PHONE_LABEL.test(label)) return phoneProblem(String(value ?? ""), { country: "shape only" });
+    if (EMAIL_LABEL.test(label)) return emailProblem(String(value ?? ""));
+  }
   const limits = field.kind === "text" ? field.amount : undefined;
   if (!limits) return null;
   const text = String(value ?? "").replace(/[₦$£€\s,]/g, "");

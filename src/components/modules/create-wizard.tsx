@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Field, fieldVisible, initialValue } from "@/components/modules/field";
 import { buildBody, CommitDone, ConfirmSheet, describe, withSeeds, type CommitResult } from "@/components/modules/module-drawer";
-import type { DrawerSpec, FormField } from "@/lib/modules/panels";
+import { amountProblem, type DrawerSpec, type FormField } from "@/lib/modules/panels";
 import { sendJsonForData } from "@/lib/modules/submit";
 import { INK, MUTED } from "@/lib/modules/tones";
 
@@ -29,6 +29,7 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
   const [values, setValues] = useState<Record<string, unknown>>(() => Object.fromEntries(allFields.map((field) => [field.label, initialValue(field)])));
   const [index, setIndex] = useState(0);
   const [missing, setMissing] = useState<string[]>([]);
+  const [tried, setTried] = useState(false);
   const [confirm, setConfirm] = useState<"save" | "leave" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +60,12 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
       if (Array.isArray(value)) return value.length === 0;
       return value === undefined || value === null || String(value).trim() === "";
     });
+  // What is typed and cannot be right (a birth date in the future, a phone number of five digits) stops the step where it is typed, with the reason.
+  const problemsIn = (fields: FormField[]) =>
+    visible(fields).flatMap((field): Array<[string, string]> => {
+      const why = field.kind === "text" ? amountProblem(field, values[field.label]) : null;
+      return why ? [[field.label, why]] : [];
+    });
   const dirty = allFields.some((field) => describe(field, values[field.label]) !== describe(field, initialValue(field)));
   const reviewing = step?.title === "Review";
 
@@ -66,11 +73,14 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
 
   function advance() {
     const gaps = unanswered(step.fields);
-    if (gaps.length) {
+    const wrong = problemsIn(step.fields);
+    if (gaps.length || wrong.length) {
       setMissing(gaps.map((field) => field.label));
+      setTried(true);
       return;
     }
     setMissing([]);
+    setTried(false);
     if (last) setConfirm("save");
     else setIndex(index + 1);
   }
@@ -193,14 +203,14 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
         <div className="grid items-start gap-x-[16px] gap-y-[14px] px-[18px] py-[16px] sm:grid-cols-2">
           {visible(step.fields).map((field) => (
             <div key={field.label} className={field.span === 2 ? "sm:col-span-2" : undefined}>
-              <Field field={field} value={values[field.label]} values={values} setValue={(next) => setValues((current) => withSeeds(allFields, current, field, next))} />
+              <Field field={field} value={values[field.label]} values={values} problem={field.kind === "text" ? amountProblem(field, values[field.label]) : null} setValue={(next) => setValues((current) => withSeeds(allFields, current, field, next))} />
               {missing.includes(field.label) ? <p className="mt-[4px] text-[10.5px] font-semibold" style={{ color: "#B23B3B" }}>This is required before you can go on.</p> : null}
             </div>
           ))}
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-x-[14px] gap-y-[10px] px-[18px] py-[13px]" style={{ background: "#FBFDFC", borderTop: "1px solid #EDF3EF" }}>
           <p className="min-w-[160px] flex-1 text-[10.5px] leading-[1.45]" style={{ color: missing.length ? "#B23B3B" : MUTED, fontWeight: missing.length ? 600 : 400 }}>
-            {missing.length === 1 ? "One required answer is still missing on this step — it is marked above." : missing.length ? `${missing.length} required answers are still missing on this step — each one is marked above.` : last ? (page?.footNote ?? "Nothing is written until you confirm.") : "Nothing is written until the last step."}
+            {tried && !missing.length && problemsIn(step.fields).length ? "An answer on this step is not right — it is marked above." : missing.length === 1 ? "One required answer is still missing on this step — it is marked above." : missing.length ? `${missing.length} required answers are still missing on this step — each one is marked above.` : last ? (page?.footNote ?? "Nothing is written until you confirm.") : "Nothing is written until the last step."}
           </p>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <button type="button" onClick={index === 0 ? leave : () => { setMissing([]); setIndex(index - 1); }} className={quietButton} style={{ borderColor: "#CFDDD5", color: "#435048" }}>

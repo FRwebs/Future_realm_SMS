@@ -68,7 +68,7 @@ export function enrolDrawer(data: EnrolOptions): DrawerSpec {
         hint: "One guardian is enough to enrol; add the rest later.",
         fields: [
           choice("Guardian", ["Link an existing guardian", "Add a new guardian"], { span: 2, value: "Add a new guardian" }),
-          when(picker("Existing guardian", guardianOptions, { placeholder: "Search a guardian by name or phone number", noun: "guardian", nounPlural: "guardians", hint: "Siblings share one account." }), { field: "Guardian", equals: "Link an existing guardian" }),
+          when(picker("Existing guardian", guardianOptions, { required: true, placeholder: "Search a guardian by name or phone number", noun: "guardian", nounPlural: "guardians", hint: "Siblings share one account." }), { field: "Guardian", equals: "Link an existing guardian" }),
           when(text("Guardian name", { required: true, placeholder: "Mrs Ada Okonkwo", span: 2 }), { field: "Guardian", equals: "Add a new guardian" }),
           select("Relationship", RELATIONS, { required: true }),
           when(text("Phone", { required: true, placeholder: "08030000000", hint: "Becomes their portal login." }), { field: "Guardian", equals: "Add a new guardian" }),
