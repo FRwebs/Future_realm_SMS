@@ -1,5 +1,6 @@
 "use client";
 
+import { REACTIVATION_FIELDS, REACTIVATION_LENGTHS } from "@/lib/super-admin/reactivation";
 import { columnVisibilityFeature, rowSelectionFeature, tableFeatures, useTable, type ColumnDef, type RowSelectionState, type ColumnVisibilityState } from "@tanstack/react-table";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -189,6 +190,8 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
   const [submitting, setSubmitting] = useState(false);
   const [statusValue, setStatusValue] = useState("ACTIVE");
   const [statusReason, setStatusReason] = useState("");
+  const [statusDuration, setStatusDuration] = useState<string>("Indefinitely");
+  const [statusUntil, setStatusUntil] = useState("");
   const [managerEmail, setManagerEmail] = useState("");
   const [notifyTitle, setNotifyTitle] = useState("");
   const [notifyBody, setNotifyBody] = useState("");
@@ -212,12 +215,16 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
       dialogNotice.warning("A reason is needed", "Enter at least 3 characters explaining this status change.");
       return;
     }
+    if (statusValue === "ACTIVE" && statusDuration === "Until a date" && !statusUntil) {
+      dialogNotice.warning("Choose an end date", "Pick the day the reactivation ends, or choose Indefinitely.");
+      return;
+    }
     dialogNotice.clear();
     setSubmitting(true);
     try {
       await Promise.all(
         selectedIds.map((schoolId) =>
-          authedFetch(`/api/super-admin/schools/${schoolId}/status`, "PATCH", { status: statusValue, reason: statusReason.trim() })
+          authedFetch(`/api/super-admin/schools/${schoolId}/status`, "PATCH", { status: statusValue, reason: statusReason.trim(), ...(statusValue === "ACTIVE" ? { duration: statusDuration, until: statusUntil } : {}) })
         )
       );
       barNotice.success("Status updated", `${selectedIds.length} school(s) moved to ${statusValue}.`);
@@ -570,6 +577,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                                   confirmMessage="This changes tenant access for all school users and is fully audited."
                                   fields={[
                                     { name: "status", label: "New status", type: "select", defaultValue: school.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED", options: statusChangeOptions },
+                                    ...REACTIVATION_FIELDS,
                                     { name: "reason", label: "Reason", type: "textarea", required: true }
                                   ]}
                                 />
@@ -603,6 +611,25 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
               ))}
             </select>
           </label>
+          {statusValue === "ACTIVE" ? (
+            <>
+              <label className="block">
+                <span className="mb-1.5 block text-[11px] font-semibold text-(--color-text-secondary)">Active for how long</span>
+                <select value={statusDuration} onChange={(event) => setStatusDuration(event.target.value)} className="field-control h-10 w-full rounded-[9px] text-[11.5px]">
+                  {REACTIVATION_LENGTHS.map((length) => (
+                    <option key={length} value={length}>{length}</option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-[10.5px] text-[#5f6e65]">Indefinitely keeps the school active until somebody changes it. A period suspends it again by itself when it ends.</span>
+              </label>
+              {statusDuration === "Until a date" ? (
+                <label className="block">
+                  <span className="mb-1.5 block text-[11px] font-semibold text-(--color-text-secondary)">Active through</span>
+                  <input type="date" value={statusUntil} onChange={(event) => setStatusUntil(event.target.value)} className="field-control h-10 w-full rounded-[9px] text-[11.5px]" />
+                </label>
+              ) : null}
+            </>
+          ) : null}
           <label className="block">
             <span className="mb-1.5 block text-[11px] font-semibold text-(--color-text-secondary)">Reason</span>
             <textarea

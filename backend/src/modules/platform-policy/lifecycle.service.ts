@@ -20,7 +20,7 @@ import type { Policy } from "./policy.shared";
 
 const DAY = 86_400_000;
 
-export type LifecycleKind = "CONCESSION_DUE" | "CONCESSION_EXPIRED" | "TRIAL_ENDING" | "TRIAL_READ_ONLY" | "TRIAL_LOCK_DUE" | "TRIAL_LOCK" | "DORMANT_WATCH" | "DORMANT" | "RECOVERED" | "ADDRESS_RELEASE";
+export type LifecycleKind = "REACTIVATION_ENDED" | "CONCESSION_DUE" | "CONCESSION_EXPIRED" | "TRIAL_ENDING" | "TRIAL_READ_ONLY" | "TRIAL_LOCK_DUE" | "TRIAL_LOCK" | "DORMANT_WATCH" | "DORMANT" | "RECOVERED" | "ADDRESS_RELEASE";
 
 export type SchoolFacts = {
   status: string; billingStatus: string; isPersonalWorkspace: boolean;
@@ -111,11 +111,29 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /** Schools reactivated for a period whose period is over. */
+  private async reactivationsEnded(now: Date) {
+    return prisma.school.findMany({ where: { deletedAt: null, status: "ACTIVE", activeUntil: { not: null, lte: now } }, select: { id: true, name: true, ownerEmail: true, status: true } });
+  }
+
+  /** The end of a reactivation: the school is suspended again, its people are switched off and signed out, and its owner is told. */
+  private async endReactivation(school: { id: string; name: string; ownerEmail: string | null }, now: Date) {
+    await prisma.$transaction([
+      prisma.school.update({ where: { id: school.id }, data: { status: "SUSPENDED", billingStatus: "SUSPENDED", activeUntil: null, suspendedAt: now, suspendedReason: "Reactivation period ended", statusReason: "Reactivation period ended", statusChangedAt: now, lifecycleNote: "Reactivation ended: suspended", lifecycleAt: now } }),
+      prisma.user.updateMany({ where: { schoolId: school.id, role: { notIn: ["SUPER_ADMIN", "PLATFORM_OWNER"] }, isActive: true }, data: { isActive: false, suspendedAt: now } }),
+      prisma.platformSession.updateMany({ where: { schoolId: school.id, revokedAt: null }, data: { revokedAt: now } }),
+    ]);
+    await this.tell(school, "Your school has been suspended", `${school.name}'s reactivation period has ended, so the school is suspended again. Nothing has been deleted. Contact your account manager or support to have it reopened.`);
+    await this.note(school.id, "REACTIVATION_ENDED", "Reactivation period ended — school suspended");
+  }
+
   /** What would happen if the engine ran now — nothing is changed. */
   async preview(now = new Date()) {
     const entries = await this.load(now);
     const due = await this.concessionsDue(now);
+    const ended = await this.reactivationsEnded(now);
     return [
+      ...ended.map((school) => ({ schoolId: school.id, school: school.name, kind: "REACTIVATION_ENDED" as LifecycleKind, status: school.status, lastLoginAt: null })),
       ...entries.flatMap((entry) => entry.actions.map((kind) => ({ schoolId: entry.school.id, school: entry.school.name, kind, status: entry.school.status, lastLoginAt: entry.lastLoginAt?.toISOString() ?? null }))),
       ...due.map(({ row, kind }) => ({ schoolId: row.school.id, school: row.school.name, kind, status: row.school.status, lastLoginAt: null })),
     ];
@@ -135,6 +153,14 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
           } catch (error) {
             this.log.warn(`${entry.school.name} · ${kind}: ${error instanceof Error ? error.message : "failed"}`);
           }
+        }
+      }
+      for (const school of await this.reactivationsEnded(now)) {
+        try {
+          await this.endReactivation(school, now);
+          applied.push({ school: school.name, kind: "REACTIVATION_ENDED" });
+        } catch (error) {
+          this.log.warn(`${school.name} · REACTIVATION_ENDED: ${error instanceof Error ? error.message : "failed"}`);
         }
       }
       for (const { row, kind } of await this.concessionsDue(now)) {
@@ -198,7 +224,7 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
       }
       case "TRIAL_LOCK": {
         await prisma.$transaction([
-          prisma.school.update({ where: { id: school.id }, data: { status: "SUSPENDED", suspendedAt: now, suspendedReason: "Trial ended and no plan chosen", statusReason: "Trial ended and no plan chosen", statusChangedAt: now, lifecycleNote: "Trial ended: locked", ...stamp } }),
+          prisma.school.update({ where: { id: school.id }, data: { status: "SUSPENDED", activeUntil: null, suspendedAt: now, suspendedReason: "Trial ended and no plan chosen", statusReason: "Trial ended and no plan chosen", statusChangedAt: now, lifecycleNote: "Trial ended: locked", ...stamp } }),
           prisma.platformSession.updateMany({ where: { schoolId: school.id, revokedAt: null }, data: { revokedAt: now } }),
         ]);
         await this.tell(school, "Your school has been locked", `${school.name} was locked because the trial ended without a plan. Nothing has been deleted. Contact your account manager or support and they can reopen it once a plan is agreed.`, { key: "trial.locked", vars: { school: school.name } });

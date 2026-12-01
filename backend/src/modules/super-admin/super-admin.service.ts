@@ -104,8 +104,33 @@ const REOPENED = { suspendedAt: null, suspendedReason: null, lifecycleNote: null
 
 const schoolStatusChangeSchema = z.object({
   status: tenantStatusSchema,
-  reason: z.string().trim().min(3, "A reason is required for every status change.")
+  reason: z.string().trim().min(3, "A reason is required for every status change."),
+  /** How long a reactivation lasts: "Indefinitely" (the default), a number of days, or "Until a date" with `until`. Read only when the status is Active. */
+  duration: z.string().trim().optional(),
+  until: z.string().trim().optional()
 });
+
+const DAY_MS = 86_400_000;
+
+/**
+ * When a reactivation ends, as a date — or null for one that does not. A school reactivated for a period is suspended again by itself at the
+ * end of it; one reactivated indefinitely stays active until somebody changes it.
+ */
+export function reactivationEnd(duration: string | undefined, until: string | undefined, now = new Date()): Date | null {
+  const choice = (duration ?? "").trim().toLowerCase();
+  if (!choice || choice.startsWith("indefinite")) return null;
+  const days = /^(\d{1,3})\s*days?$/.exec(choice);
+  if (days) return new Date(now.getTime() + Number(days[1]) * DAY_MS);
+  if (choice.startsWith("until")) {
+    if (!until) throw new BadRequestException("Choose the date the reactivation ends.");
+    const end = new Date(`${until.slice(0, 10)}T23:59:59.999Z`);
+    if (Number.isNaN(end.getTime())) throw new BadRequestException("That is not a real date.");
+    if (end.getTime() <= now.getTime()) throw new BadRequestException("The reactivation has to end in the future.");
+    if (end.getTime() - now.getTime() > 3660 * DAY_MS) throw new BadRequestException("A reactivation can be set for ten years at most; choose Indefinitely for no end.");
+    return end;
+  }
+  throw new BadRequestException("Choose how long the school is reactivated for.");
+}
 
 const accountManagerSchema = z.object({
   accountManagerEmail: z.string().trim().email()
@@ -962,6 +987,7 @@ export class SuperAdminService {
       schoolGroup: school.schoolGroup ? { id: school.schoolGroup.id, name: school.schoolGroup.name } : null,
       dataExportedAt: school.dataExportedAt?.toISOString() ?? null,
       statusReason: school.statusReason,
+      activeUntil: school.activeUntil?.toISOString() ?? null,
       statusChangedAt: school.statusChangedAt?.toISOString() ?? null,
       accountManager: accountManager ? { id: accountManager.id, name: `${accountManager.firstName} ${accountManager.lastName}`, email: accountManager.email } : null,
       contacts: contacts.map((contact) => ({
@@ -1115,7 +1141,7 @@ export class SuperAdminService {
     assertSuperAdmin(session);
     const school = await prisma.school.update({
       where: { id: schoolId },
-      data: { status: "SUSPENDED", billingStatus: "SUSPENDED", statusChangedAt: new Date(), users: { updateMany: { where: { role: { notIn: Array.from(platformRoles) } }, data: { isActive: false, suspendedAt: new Date() } } } }
+      data: { status: "SUSPENDED", billingStatus: "SUSPENDED", activeUntil: null, statusChangedAt: new Date(), users: { updateMany: { where: { role: { notIn: Array.from(platformRoles) } }, data: { isActive: false, suspendedAt: new Date() } } } }
     });
     await this.audit(session, "SUSPEND", "School", school.id, { reason: "Suspended by Super Admin" }, school.id);
     return this.response({ id: school.id, status: school.status }, "School suspended");
@@ -1126,7 +1152,7 @@ export class SuperAdminService {
     await this.assertNoUnresolvedRiskFlag(schoolId);
     const school = await prisma.school.update({
       where: { id: schoolId },
-      data: { status: "ACTIVE", billingStatus: "ACTIVE", ...REOPENED, users: { updateMany: { where: BACK_ON, data: { isActive: true, suspendedAt: null } } } }
+      data: { status: "ACTIVE", billingStatus: "ACTIVE", activeUntil: null, ...REOPENED, users: { updateMany: { where: BACK_ON, data: { isActive: true, suspendedAt: null } } } }
     });
     await this.audit(session, "ACTIVATE", "School", school.id, { reason: "Activated by Super Admin" }, school.id);
     return this.response({ id: school.id, status: school.status }, "School activated");
@@ -1187,12 +1213,16 @@ export class SuperAdminService {
     // school moved to Trial or Grace period with nobody able to sign in.
     const shouldReenableUsers = parsed.status === "ACTIVE" || parsed.status === "TRIAL" || parsed.status === "GRACE_PERIOD";
 
+    // Only an Active school can carry an end date: any other status clears it.
+    const activeUntil = parsed.status === "ACTIVE" ? reactivationEnd(parsed.duration, parsed.until) : null;
+    const reasonText = activeUntil ? `${parsed.reason} (active until ${activeUntil.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })})` : parsed.reason;
     const school = await prisma.school.update({
       where: { id: schoolId },
       data: {
         status: parsed.status,
         billingStatus: billingStatusForStatus[parsed.status],
-        statusReason: parsed.reason,
+        activeUntil,
+        statusReason: reasonText,
         statusChangedAt: new Date(),
         deletedAt: parsed.status === "DELETED" ? new Date() : undefined,
         ...(shouldDisableUsers
@@ -1202,8 +1232,8 @@ export class SuperAdminService {
       }
     });
     const auditAction: AuditAction = parsed.status === "ACTIVE" ? "ACTIVATE" : parsed.status === "SUSPENDED" ? "SUSPEND" : parsed.status === "DELETED" ? "DELETE" : "UPDATE";
-    await this.audit(session, auditAction, "School", school.id, { status: parsed.status, reason: parsed.reason }, school.id);
-    return this.response({ id: school.id, status: school.status }, "School status updated");
+    await this.audit(session, auditAction, "School", school.id, { status: parsed.status, reason: parsed.reason, ...(parsed.status === "ACTIVE" ? { activeUntil: activeUntil?.toISOString() ?? "Indefinitely" } : {}) }, school.id);
+    return this.response({ id: school.id, status: school.status, activeUntil: school.activeUntil?.toISOString() ?? null }, "School status updated");
   }
 
   async listPendingVerificationSchools(session: SessionPayload) {
@@ -1265,6 +1295,7 @@ export class SuperAdminService {
         verificationRejectedAt: new Date(),
         verificationRejectionReason: parsed.reason,
         status: "SUSPENDED",
+        activeUntil: null,
         billingStatus: "SUSPENDED",
         statusReason: `Verification rejected: ${parsed.reason}`,
         statusChangedAt: new Date(),
@@ -1294,6 +1325,7 @@ export class SuperAdminService {
       where: { id: schoolId },
       data: {
         status: "SUSPENDED",
+        activeUntil: null,
         billingStatus: "SUSPENDED",
         statusReason: `Closed under risk review: ${parsed.evidenceNotes}`,
         statusChangedAt: new Date(),
@@ -1968,7 +2000,7 @@ export class SuperAdminService {
 
   async suspendBilling(session: SessionPayload, schoolId: string) {
     assertAnyPlatformRole(session, billingRoles, "Billing suspension is restricted to platform finance roles.");
-    const school = await prisma.school.update({ where: { id: schoolId }, data: { billingStatus: "OVERDUE", status: "SUSPENDED" } });
+    const school = await prisma.school.update({ where: { id: schoolId }, data: { billingStatus: "OVERDUE", status: "SUSPENDED", activeUntil: null } });
     await this.audit(session, "BILLING_UPDATE", "School", school.id, { billingStatus: "OVERDUE" }, school.id);
     return this.response({ schoolId: school.id }, "Billing suspended");
   }

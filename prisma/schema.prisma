@@ -686,6 +686,8 @@ model School {
   status                        TenantStatus                   @default(TRIAL)
   billingStatus                 BillingStatus                  @default(TRIAL)
   trialEndsAt                   DateTime?
+  /// When a reactivation ends and the school is suspended again; null means the school was reactivated indefinitely.
+  activeUntil                   DateTime?
   /// Null until the school chooses to begin its 30 days — "Not yet" at signup still creates the school.
   trialStartedAt                DateTime?
   /// Inactivity: when the school was first judged dormant, when its owner was told, and when its web address falls due for release.

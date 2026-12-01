@@ -544,6 +544,7 @@ export interface SuperAdminSchoolDetail {
   schoolGroup: { id: string; name: string } | null;
   dataExportedAt: string | null;
   statusReason?: string | null;
+  activeUntil?: string | null;
   statusChangedAt: string | null;
   accountManager: { id: string; name: string; email: string } | null;
   contacts: SuperAdminSchoolContact[];

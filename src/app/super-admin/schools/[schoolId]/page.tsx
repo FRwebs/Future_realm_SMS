@@ -1,3 +1,4 @@
+import { REACTIVATION_FIELDS } from "@/lib/super-admin/reactivation";
 import type { ReactNode } from "react";
 import Link from "next/link";
 
@@ -217,6 +218,7 @@ export default async function SuperAdminSchoolDetailPage({
                 <p className="mt-1 text-[10.5px] text-[#5f6e65]">Account manager: {school.accountManager.name}</p>
               ) : null}
               {school.statusReason ? <p className="mt-1 text-[10.5px] text-[#5f6e65]">Last status reason: {school.statusReason}</p> : null}
+              {school.status === "ACTIVE" && school.activeUntil ? <p className="mt-1 text-[10.5px] font-semibold text-[#8A5A10]">Reactivated until {formatDate(school.activeUntil)} · suspended again automatically after that</p> : null}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -235,6 +237,7 @@ export default async function SuperAdminSchoolDetailPage({
               confirmMessage="This changes tenant access for all school users and is fully audited."
               fields={[
                 { name: "status", label: "New status", type: "select", defaultValue: school.status, options: statusOptions },
+                ...REACTIVATION_FIELDS,
                 { name: "reason", label: "Reason", type: "textarea", required: true }
               ]}
             />
@@ -400,6 +403,7 @@ export default async function SuperAdminSchoolDetailPage({
                   confirmMessage="This changes tenant access for all school users and is fully audited."
                   fields={[
                     { name: "status", label: "New status", type: "select", defaultValue: school.status, options: statusOptions },
+                    ...REACTIVATION_FIELDS,
                     { name: "reason", label: "Reason", type: "textarea", required: true }
                   ]}
                 />

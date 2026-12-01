@@ -44,6 +44,8 @@ export interface ResourceField {
   wizardStep?: string;
   /** Spans both columns. Textareas and multiselects do this already; this is for the rest. */
   full?: boolean;
+  /** Shown only while another field holds one of these values: a question that matters only for one answer to an earlier one. */
+  showWhen?: { field: string; equals: string[] } | Array<{ field: string; equals: string[] }>;
 }
 
 /**
@@ -452,7 +454,7 @@ export function ResourceForm({
     return "Details";
   };
   const segments: Array<{ section?: string; step?: string; kind: "toggle" | "switch" | "locked" | "field"; fields: ResourceField[] }> = [];
-  for (const rawField of fields.filter((field) => field.type !== "hidden")) {
+  for (const rawField of fields.filter((field) => field.type !== "hidden" && (!field.showWhen || [field.showWhen].flat().every((rule) => rule.equals.includes(live[rule.field] ?? ""))))) {
     const field = sectioned ? rawField : { ...rawField, section: sectionOf(rawField) };
     const kind: "toggle" | "switch" | "locked" | "field" = field.type === "locked" || field.type === "toggle" || (field.type === "static" && /^(fixed for everyone|withheld by policy)/i.test(field.section ?? "")) ? "locked" : field.type === "switch" ? "switch" : "field";
     const last = segments[segments.length - 1];

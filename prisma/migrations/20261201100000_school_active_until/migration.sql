@@ -1,0 +1,1 @@
+ALTER TABLE "School" ADD COLUMN "activeUntil" TIMESTAMP(3);

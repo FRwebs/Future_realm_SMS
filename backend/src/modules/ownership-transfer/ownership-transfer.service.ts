@@ -175,7 +175,7 @@ export class OwnershipTransferService {
     if (parsed.triggerType === "DISPUTE") {
       // A dispute between claimants is never a transfer — the account is frozen
       // read-only and both parties notified; there is nothing further to approve.
-      await prisma.school.update({ where: { id: schoolId }, data: { status: "SUSPENDED", statusReason: "Ownership dispute — frozen pending resolution", statusChangedAt: new Date() } });
+      await prisma.school.update({ where: { id: schoolId }, data: { status: "SUSPENDED", activeUntil: null, statusReason: "Ownership dispute — frozen pending resolution", statusChangedAt: new Date() } });
     }
 
     return { ok: true, message: "Ownership transfer opened.", data: mapTransfer(transfer) };
