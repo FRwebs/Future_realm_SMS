@@ -1,5 +1,6 @@
 "use client";
 
+import { EqualTable } from "@/components/ui/equal-table";
 import { useMemo, useState } from "react";
 
 import { LineChart } from "@/components/modules/line-chart";
@@ -322,14 +323,14 @@ function Detail({ view, cur, scope, today, terms, current, past, go, open, termR
     return (
       <section className={shell} style={{ borderColor: "#DEE8E2" }}>
         <h2 className="text-[12.5px] font-semibold" style={{ color: "#0D2315" }}>Week by week</h2><p className="mb-[8px] mt-[3px] text-[10.5px]" style={{ color: "#5E6D64" }}>Open a week to see each day.</p>
-        <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-left"><thead><tr style={{ color: "#5E6D64" }}>{["Week", "Dates", "Present", "Away", "Late", "Rate"].map((h) => <th key={h} className={`${head} py-[6px] pr-[8px]`}>{h}</th>)}</tr></thead><tbody>
+        <div className="overflow-x-auto"><EqualTable className="w-full min-w-[420px] text-left"><thead><tr style={{ color: "#5E6D64" }}>{["Week", "Dates", "Present", "Away", "Late", "Rate"].map((h) => <th key={h} className={`${head} py-[6px] pr-[8px]`}>{h}</th>)}</tr></thead><tbody>
           {weeks.map((m, i) => { const s = summary(scope.filter((record) => monday(record.date) === m)); const swatch = toneOf(toneFor(s.pct)); return (
             <tr key={m} className="cursor-pointer border-t hover:bg-[#F1F8F4]" style={{ borderColor: "#F2F7F4" }} onClick={() => go("Week", m)}>
               <td className="py-[9px] pr-[8px] text-[11.5px] font-bold">W{weekNo(m) || weeks.length - i}</td><td className="pr-[8px] text-[11.5px]" style={{ color: "#435048" }}>{short(m)} – {short(addDays(m, 4))}</td><td className="pr-[8px] text-[11.5px] tabular-nums">{s.present} of {s.counted}</td><td className="pr-[8px] text-[11.5px] tabular-nums">{s.away.length}</td><td className="pr-[8px] text-[11.5px] tabular-nums">{s.late}</td>
               <td><span className="rounded-full border px-[8px] py-[2px] text-[10.5px] font-semibold" style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}>{pct(s.pct)}</span></td>
             </tr>
           ); })}
-        </tbody></table></div>
+        </tbody></EqualTable></div>
       </section>
     );
   }
@@ -338,7 +339,7 @@ function Detail({ view, cur, scope, today, terms, current, past, go, open, termR
   return (
     <section className={shell} style={{ borderColor: "#DEE8E2" }}>
       <h2 className="text-[12.5px] font-semibold" style={{ color: "#0D2315" }}>{view === "Year" ? `Terms in ${cur}` : "Every term on record"}</h2><p className="mb-[8px] mt-[3px] text-[10.5px]" style={{ color: "#5E6D64" }}>{view === "Year" ? "Open a term to see it week by week." : "Each figure matches the attendance line on that term’s report card."}</p>
-      <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left"><thead><tr style={{ color: "#5E6D64" }}>{["Term", "Class", "Dates", "Present", "Away", "Late", "Rate"].map((h) => <th key={h} className={`${head} py-[6px] pr-[8px]`}>{h}</th>)}</tr></thead><tbody>
+      <div className="overflow-x-auto"><EqualTable className="w-full min-w-[560px] text-left"><thead><tr style={{ color: "#5E6D64" }}>{["Term", "Class", "Dates", "Present", "Away", "Late", "Rate"].map((h) => <th key={h} className={`${head} py-[6px] pr-[8px]`}>{h}</th>)}</tr></thead><tbody>
         {rows.map(({ term, s }) => { const swatch = toneOf(toneFor(s.pct)); return (
           <tr key={term.id} className="cursor-pointer border-t hover:bg-[#F1F8F4]" style={{ borderColor: "#F2F7F4", background: term.id === current ? "#F7FAF8" : undefined }} onClick={() => go("Term", term.id)}>
             <td className="py-[9px] pr-[8px]"><span className="block text-[11.5px] font-semibold">{term.name}</span><span className="block text-[10px]" style={{ color: "#5E6D64" }}>{term.session}{term.id === current ? " · now" : ""}</span></td>
@@ -348,7 +349,7 @@ function Detail({ view, cur, scope, today, terms, current, past, go, open, termR
             <td><span className="rounded-full border px-[8px] py-[2px] text-[10.5px] font-semibold" style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}>{pct(s.pct)}</span></td>
           </tr>
         ); })}
-      </tbody></table></div>
+      </tbody></EqualTable></div>
     </section>
   );
 }

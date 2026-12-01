@@ -162,7 +162,7 @@ describe("M07 Leave", () => {
     expect(leaveTab(data).launchers?.map((act) => act.label)).toEqual(["Define a leave type", "Add an approval step", "Record leave taken off-system", "Export the register"]);
   });
 
-  it("states a leave type's whole policy in nine columns, who may take it and cover included", () => {
+  it("states a leave type's whole policy in eight columns, who may take it and cover included", () => {
     const withType = leave([leaveRow()]);
     withType.types = [{
       code: "ANNUAL", name: "Annual leave", entitlement: 24, unit: "Working days", per: "a session", accrual: "Accrues monthly",
@@ -171,8 +171,8 @@ describe("M07 Leave", () => {
     }];
     const page = leavePolicyPage(withType);
     const table = page.rows.flatMap((row) => row.panels).find((panel) => panel.type === "table");
-    expect(table?.type === "table" ? table.head.length : 0).toBe(9);
-    expect(table?.type === "table" ? table.rows[0]?.cells.length : 0).toBe(9);
+    expect(table?.type === "table" ? table.head.length : 0).toBe(8);
+    expect(table?.type === "table" ? table.rows[0]?.cells.length : 0).toBe(8);
     expect(markup(page)).toContain("All staff");
     expect(markup(page)).toContain("Cover required");
     expect(markup(page)).toContain("Accrues monthly");

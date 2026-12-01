@@ -8,6 +8,7 @@ import { Columns3, Download, Send, Shuffle, User, X } from "lucide-react";
 
 import { ActionMenu, ActionMenuButton, ActionMenuLink } from "@/components/ui/action-menu";
 import { Modal } from "@/components/ui/modal";
+import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import { InlineNotice, useNotice } from "@/components/ui/inline-notice";
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
 import type { SuperAdminSchoolRow } from "@/lib/domain/types";
@@ -160,6 +161,8 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
   const [columnsOpen, setColumnsOpen] = useState(false);
+  // Every column ends the same distance after its longest cell, and every row is as tall as the usual one.
+  const tableRef = useEqualGaps("schools", [schools.length, columnVisibility]);
   const table = useTable({
     features,
     columns: tableColumns,
@@ -433,7 +436,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
               </div>
               <div className="overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="min-w-full border-separate border-spacing-0">
+                  <table ref={tableRef} className="min-w-full border-separate border-spacing-0">
                     <thead className="bg-[#F7FAF8]">
                       <tr>
                         <th className="w-[30.5px] border-b border-[#E6EEE9] px-[16px] py-3">

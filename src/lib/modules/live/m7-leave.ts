@@ -54,7 +54,7 @@ function leaveTypesPanel(types: LeaveOverview["types"]): Panel {
       // cell: what the type grants with how it accrues, and the type with whether cover is a
       // condition of it. Nothing is dropped.
       cells: [
-        { kind: "name", name: type.name, sub: type.coverRequired ? "Cover required" : "Cover advisory", avatar: false },
+        { kind: "name", name: type.name, sub: `${type.coverRequired ? "Cover required" : "Cover advisory"}${type.visible ? "" : " · Hidden from staff"}`, avatar: false },
         { kind: "name", name: type.who ?? "All staff", sub: type.from ?? "From day one", avatar: false },
         {
           kind: "name",
@@ -65,7 +65,6 @@ function leaveTypesPanel(types: LeaveOverview["types"]): Panel {
         text(type.carry),
         text(type.evidence),
         pill(type.pay, /Unpaid/.test(type.pay) ? "attention" : /Half/.test(type.pay) ? "progress" : "positive"),
-        text(type.visible ? "Visible" : "Hidden", { tone: type.visible ? undefined : "attention" }),
         text(String(type.requests)),
         { kind: "action", label: "Edit", drawer },
       ],
@@ -90,9 +89,9 @@ function leaveTypesPanel(types: LeaveOverview["types"]): Panel {
       { label: "Evidence", value: "All", options: ["All", ...evidence], match: Object.fromEntries(evidence.map((name) => [name, tokens("evidence", name)])) },
       { label: "Carry-over", value: "All", options: ["All", ...carries], match: Object.fromEntries(carries.map((name) => [name, tokens("carry", name)])) },
     ],
-    head: ["Type", "Who may take it", "Entitlement", "Carry-over", "Evidence", "Pay", "Staff see it", "Requests", ""],
+    head: ["Type", "Who may take it", "Entitlement", "Carry-over", "Evidence", "Pay", "Requests", ""],
     rows: typeRows,
-    summaryRows: [[text("All types", { strong: true }), text(""), text(""), text(""), text(""), text(""), text(""), text(String(types.reduce((sum, type) => sum + type.requests, 0)), { strong: true }), text("")]],
+    summaryRows: [[text("All types", { strong: true }), text(""), text(""), text(""), text(""), text(""), text(String(types.reduce((sum, type) => sum + type.requests, 0)), { strong: true }), text("")]],
     emptyTitle: "No leave type exists yet",
     emptyBody: "Define the first: its entitlement, how it accrues, what evidence it needs and what it does to pay.",
     empty: "No type matches.",

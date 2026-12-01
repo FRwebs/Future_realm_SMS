@@ -1,5 +1,6 @@
 "use client";
 
+import { EqualTable } from "@/components/ui/equal-table";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -42,7 +43,7 @@ function Table({ head, rows, empty }: { head: string[]; rows: string[][]; empty:
   if (!rows.length) return <p className="rounded-[11px] border border-(--color-border-default) p-4 text-[11.5px] text-(--color-text-muted)">{empty}</p>;
   return (
     <div className="overflow-x-auto rounded-[11px] border border-(--color-border-default) bg-white">
-      <table className="w-full text-left text-[11.5px]">
+      <EqualTable className="w-full text-left text-[11.5px]">
         <thead>
           <tr>{head.map((cell) => <th key={cell} className="px-4 py-2 text-[10px] font-bold uppercase tracking-[0.04em] text-(--color-text-muted)">{cell}</th>)}</tr>
         </thead>
@@ -53,7 +54,7 @@ function Table({ head, rows, empty }: { head: string[]; rows: string[][]; empty:
             </tr>
           ))}
         </tbody>
-      </table>
+      </EqualTable>
     </div>
   );
 }
@@ -116,7 +117,7 @@ export function CardPreview({ id, name }: { id: string; name: string }) {
             {card.header ? <div className="border-b border-[#EDF3EF] pb-2 text-center"><p className="text-[13px] font-bold text-(--color-text-primary)">{card.header.school}</p><p className="text-(--color-text-muted)">{card.header.term} · {card.header.session}</p></div> : null}
             {card.identity ? <p className="text-(--color-text-secondary)"><b className="text-(--color-text-primary)">{card.identity.pupil}</b> · {card.identity.class} · {card.identity.admissionNumber} · present {card.identity.daysPresent} days</p> : null}
             <div className="overflow-x-auto">
-              <table className="w-full text-left">
+              <EqualTable className="w-full text-left">
                 <thead>
                   <tr className="text-[10px] uppercase tracking-[0.04em] text-(--color-text-muted)"><th className="py-1 pr-2">Subject</th><th className="px-1">CA1</th><th className="px-1">CA2</th><th className="px-1">Exam</th><th className="px-1">Total</th><th className="px-1">Grade</th>{showAverage ? <th className="px-1">Avg</th> : null}{showPosition ? <th className="px-1">Pos</th> : null}</tr>
                 </thead>
@@ -125,7 +126,7 @@ export function CardPreview({ id, name }: { id: string; name: string }) {
                     <tr key={row.subject} className="border-t border-[#F2F7F4]"><td className="py-1 pr-2 font-semibold">{row.subject}</td><td className="px-1">{row.ca1}</td><td className="px-1">{row.ca2}</td><td className="px-1">{row.exam}</td><td className="px-1 font-semibold">{row.total}</td><td className="px-1">{row.grade}</td>{showAverage ? <td className="px-1">{row.average ?? "—"}</td> : null}{showPosition ? <td className="px-1">{row.position ?? "—"}</td> : null}</tr>
                   ))}
                 </tbody>
-              </table>
+              </EqualTable>
             </div>
             {card.cumulative ? <p className="text-(--color-text-secondary)">Cumulative: {card.cumulative}</p> : null}
             {card.domains ? <p className="text-(--color-text-secondary)">Behaviour: {card.domains.join(" · ")}</p> : null}

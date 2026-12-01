@@ -1,5 +1,6 @@
 "use client";
 
+import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import Link from "next/link";
 import type { Route } from "next";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -98,6 +99,8 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
   const pages = Math.max(1, Math.ceil(visible.length / PER));
   const current = Math.min(page, pages - 1);
   const shown = visible.slice(current * PER, current * PER + PER);
+  // Every column ends the same distance after its longest cell, and every row is as tall as the usual one.
+  const tableRef = useEqualGaps("register", [shown.length, current]);
 
   function set(id: string, status: Status) {
     setNote(null);
@@ -411,7 +414,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
         </div>
 
         <div className="mx-[-18px] hidden overflow-x-auto md:block">
-          <table className="w-full min-w-[760px] border-collapse text-left">
+          <table ref={tableRef} className="w-full min-w-[760px] border-collapse text-left">
             <thead>
               <tr style={{ background: "#F7FAF8" }}>
                 {["Roll", "Child", "Admission no", "Mark", "Status", "Reason", "Term %"].map((head) => (

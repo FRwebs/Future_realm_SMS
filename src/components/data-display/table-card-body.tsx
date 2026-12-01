@@ -16,6 +16,7 @@ import {
   type RowSelectionState,
   type SortingState,
 } from "@tanstack/react-table";
+import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, Columns3 } from "lucide-react";
 
@@ -233,6 +234,8 @@ function StandardTableCardBody({
   );
 
   const tableRows = table.getRowModel().rows;
+  // Every column ends the same distance after its longest cell, and every row is as tall as the usual one.
+  const tableRef = useEqualGaps(columns.map((column) => column.key).join("|"), [tableRows.length, pageIndex, sorting]);
   const pageRows = tableRows.map((tableRow) => tableRow.original);
   const total = rows.length;
   const totalPages = pageSize ? Math.max(1, Math.ceil(total / pageSize)) : 1;
@@ -389,7 +392,7 @@ function StandardTableCardBody({
             <div className="hidden md:block">
               <div className="overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="min-w-full border-separate border-spacing-0 text-[12.5px]">
+                  <table ref={tableRef} className="min-w-full border-separate border-spacing-0 text-[12.5px]">
                     <caption className="sr-only">{title}</caption>
                     <thead className="bg-[#F7FAF8]">
                       <tr>

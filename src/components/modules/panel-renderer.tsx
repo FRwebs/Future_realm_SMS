@@ -49,6 +49,7 @@ import { CARD_BORDER, INK, MUTED, toneOf } from "@/lib/modules/tones";
 import { useUiText } from "@/hooks/use-ui-text";
 import { cn } from "@/lib/utils/cn";
 import { onDevice, useHeldCounts } from "@/lib/offline/use-held";
+import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import { columnWidths, planColumns } from "@/lib/ui/table-columns";
 import { deskTrim } from "@/lib/ui/tight-copy";
 
@@ -886,6 +887,8 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
   // turning a page never shifts the columns under the reader.
   const plan = planColumns(panel.head, filteredRows, { authored: panel.cols, align: aligns, selectable: panel.selectable });
   const widths = columnWidths(plan, Boolean(panel.selectable));
+  // Where the panel has room to spare, every column ends the same distance after its longest cell.
+  const tableRef = useEqualGaps(panel.head.join("|"), [widths.join("|"), filteredRows.length, safePage]);
   // A dense table is one asked to fit its panel, so it gives the outer edges back some of
   // their padding on a narrow screen — 18px on each end of a four-column table is a tenth
   // of a phone's width, and spending it on margin is what pushes the table into a slider.
@@ -1209,6 +1212,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
         <div className="mx-[-18px] hidden min-w-0 overflow-x-auto md:block" tabIndex={0} role="region" aria-label={panel.title ? `${panel.title} — scrolls sideways` : "Table — scrolls sideways"}>
           <table
+            ref={tableRef}
             className={cn("w-full border-collapse", dense && "min-w-0")}
             /*
              * The floor stops a table being squashed into unreadability, but it is an estimate made

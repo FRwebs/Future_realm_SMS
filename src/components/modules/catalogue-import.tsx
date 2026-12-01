@@ -1,5 +1,6 @@
 "use client";
 
+import { EqualTable } from "@/components/ui/equal-table";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -82,7 +83,7 @@ export function CatalogueImport({ base, templateHref, who }: { base: string; tem
             </div>
           ) : (
             <div className="mt-2 max-h-[220px] overflow-auto rounded-[10px] border" style={{ borderColor: BORDER }}>
-              <table className="w-full text-left text-[11.5px]">
+              <EqualTable className="w-full text-left text-[11.5px]">
                 <thead><tr style={{ color: MUTED }}><th className="px-3 py-2">Curriculum</th><th className="px-3 py-2">Subject</th><th className="px-3 py-2">Stage</th><th className="px-3 py-2">Term</th><th className="px-3 py-2">Topics</th><th className="px-3 py-2" /></tr></thead>
                 <tbody>
                   {preview.entries.map((entry) => (
@@ -92,7 +93,7 @@ export function CatalogueImport({ base, templateHref, who }: { base: string; tem
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </EqualTable>
             </div>
           )}
           {done ? (

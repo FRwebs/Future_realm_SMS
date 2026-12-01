@@ -10,6 +10,7 @@ import {
   type RowData,
   type SortingState,
 } from "@tanstack/react-table";
+import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils/cn";
@@ -60,11 +61,12 @@ export function ReadOnlyTable<TRow extends RowData>({
   );
   const table = useTable({ features, columns: defs, data: rows, getRowId, state: { sorting }, onSortingChange: setSorting });
 
-  if (rows.length === 0) return <>{empty}</>;
   const shown = table.getRowModel().rows;
+  const tableRef = useEqualGaps(defs.map((def) => String(def.id ?? "")).join("|"), [shown.length, sorting]);
+  if (rows.length === 0) return <>{empty}</>;
 
   return (
-    <table className="w-full border-collapse text-left">
+    <table ref={tableRef} className="w-full border-collapse text-left">
       <caption className="sr-only">{caption}</caption>
       <thead>
         <tr>

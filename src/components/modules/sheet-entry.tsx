@@ -1,5 +1,6 @@
 "use client";
 
+import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
@@ -104,6 +105,8 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
   const pages = Math.max(1, Math.ceil(visible.length / PER));
   const current = Math.min(page, pages - 1);
   const shown = visible.slice(current * PER, current * PER + PER);
+  // Every column ends the same distance after its longest cell, and every row is as tall as the usual one.
+  const tableRef = useEqualGaps("sheet-entry", [shown.length, current]);
 
   const changes = () =>
     panel.rows
@@ -198,7 +201,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
         </div>
 
         <div className="mx-[-18px] overflow-x-auto">
-          <table className="w-full border-collapse text-left" style={{ minWidth: 520 + panel.columns.length * 74 }}>
+          <table ref={tableRef} className="w-full border-collapse text-left" style={{ minWidth: 520 + panel.columns.length * 74 }}>
             <thead>
               <tr style={{ background: "#F7FAF8" }}>
                 <th className="px-[18px] py-[8px] text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Child</th>

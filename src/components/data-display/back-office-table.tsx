@@ -15,6 +15,7 @@ import {
   type PaginationState,
   type RowSelectionState,
 } from "@tanstack/react-table";
+import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 
@@ -131,6 +132,8 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
   const pages = per ? Math.max(1, Math.ceil(matching.length / per)) : 1;
   const current = Math.min(pageIndex, pages - 1);
   const shown = table.getRowModel().rows;
+  // Every column ends the same distance after its longest cell, and every row is as tall as the usual one.
+  const tableRef = useEqualGaps(columns.map((column) => column.key).join("|"), [shown.length, current, matching.length]);
   const hasHead = Boolean(title) || Boolean(actions) || Boolean(meta);
 
   async function run(action: SelectionAction) {
@@ -235,7 +238,7 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
         <div className="px-[18px] py-[23.5px] text-center text-[11.5px] text-[#5f6e65]">{needle && all.length ? `Nothing matches “${query.trim()}” in this table.` : emptyState}</div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-full border-separate border-spacing-0 text-[11.5px]">
+          <table ref={tableRef} className="w-full min-w-full border-separate border-spacing-0 text-[11.5px]">
             <caption className="sr-only">{title}</caption>
             <thead>
               <tr>

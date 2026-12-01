@@ -1,5 +1,6 @@
 "use client";
 
+import { EqualTable } from "@/components/ui/equal-table";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -104,7 +105,7 @@ export function ScoreImport({ classId, subjectId, back }: { classId: string; sub
           ) : null}
           {preview.changes.length ? (
             <div className="mt-3 max-h-[320px] overflow-auto rounded-[10px] border" style={{ borderColor: BORDER }}>
-              <table className="w-full text-left text-[11.5px]">
+              <EqualTable className="w-full text-left text-[11.5px]">
                 <thead><tr style={{ color: MUTED }}><th className="px-3 py-2">Child</th><th className="px-3 py-2">Component</th><th className="px-3 py-2">Now</th><th className="px-3 py-2">Becomes</th></tr></thead>
                 <tbody>
                   {preview.changes.map((change) => (
@@ -116,7 +117,7 @@ export function ScoreImport({ classId, subjectId, back }: { classId: string; sub
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </EqualTable>
             </div>
           ) : null}
           {done ? (
