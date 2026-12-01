@@ -3,7 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { MoreVertical } from "lucide-react";
+import { MoreHorizontal, MoreVertical } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 import { usePortalType } from "@/components/layout/portal-context";
@@ -26,6 +26,7 @@ export function ActionMenu({
   triggerText,
   panelClassName,
   compact: compactProp,
+  icon,
 }: {
   children: React.ReactNode;
   align?: "left" | "right";
@@ -35,6 +36,8 @@ export function ActionMenu({
   panelClassName?: string;
   /** The Back Office row menu: a bare ⋮ and a slim panel. On by default inside the Back Office, off elsewhere. */
   compact?: boolean;
+  /** "dots" draws the ellipsis lying down, as a table or page head's "more" does; the default stands it up, as a row's does. */
+  icon?: "dots";
 }) {
   const inBackOffice = usePortalType() === "super_admin";
   const compact = compactProp ?? inBackOffice;
@@ -70,7 +73,7 @@ export function ActionMenu({
                 !compact && "hover:border-(--color-accent-primary) hover:bg-(--color-accent-primary-dim) hover:text-(--color-text-accent)",
               )}
             >
-              <MoreVertical className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+              {icon === "dots" ? <MoreHorizontal className="h-3.5 w-3.5" /> : <MoreVertical className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />}
             </button>
           </DropdownMenu.Trigger>
         </Tooltip>

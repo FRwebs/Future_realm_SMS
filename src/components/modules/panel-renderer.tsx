@@ -27,6 +27,7 @@ import { Field, initialValue } from "@/components/modules/field";
 import { buildBody } from "@/components/modules/module-drawer";
 import { PhoneFacts, PhoneList, PhoneNote, PhoneStats, PhoneSteps, PhoneTable } from "@/components/modules/phone-teacher-panels";
 import { ModuleDrawer } from "@/components/modules/lazy-drawer";
+import { ActionMenu, ActionMenuButton, ActionMenuLink } from "@/components/ui/action-menu";
 import type {
   DrawerSpec,
   KpiCard,
@@ -222,6 +223,15 @@ export const PANEL_SHELL =
   "panel-card min-w-0 overflow-hidden rounded-[14px] border bg-(--color-bg-surface) px-[18px] pb-[12px]";
 
 /** The mockup's two panel-action faces: ink for the primary, outlined otherwise. */
+/** At most two acts stay on a panel's head: primaries first, then the authored order. The remainder is offered in a menu. */
+export function splitActs(acts: PanelAction[] | undefined): { shown: PanelAction[]; more: PanelAction[] } {
+  const all = acts ?? [];
+  const own = all.filter((act) => !act.phoneOnly);
+  if (own.length <= 2) return { shown: all, more: [] };
+  const keep = new Set([...own.filter((act) => act.primary), ...own.filter((act) => !act.primary)].slice(0, 2));
+  return { shown: all.filter((act) => act.phoneOnly || keep.has(act)), more: own.filter((act) => !keep.has(act)) };
+}
+
 function panelActClass(primary?: boolean, phoneOnly?: boolean) {
   return cn(
     "inline-flex items-center whitespace-nowrap rounded-[8px] text-[10.5px] font-semibold transition-[background,border-color] duration-150",
@@ -260,6 +270,9 @@ export function PanelHeader({
   joined?: boolean;
 }) {
   const swatch = toneOf(tagTone);
+  // Two buttons sit on a panel's head; the rest wait behind an ellipsis. A primary is never the one that is tucked away, and the
+  // acts a page head repeats for the phone (`phoneOnly`) are not part of the count — they are not drawn on a laptop at all.
+  const { shown, more } = splitActs(acts);
   // The copy rule: a panel heading that restates itself underneath loses the restatement rather than
   // wrapping — on a phone to its own budget, on a laptop to the wider one.
   const { node: line, hidePhone: subOffPhone } = useTightLine("bsub", sub, "sub");
@@ -319,7 +332,7 @@ export function PanelHeader({
           ) : null}
           {acts?.length ? (
             <div className="flex flex-none items-center gap-[7px]">
-              {acts.map((act) =>
+              {shown.map((act) =>
                 act.export ? (
                   <button
                     key={act.label}
@@ -339,6 +352,23 @@ export function PanelHeader({
                   />
                 ),
               )}
+              {more.length ? (
+                <ActionMenu compact triggerLabel="More actions" icon="dots">
+                  {more.map((act) =>
+                    act.export ? (
+                      <ActionMenuButton key={act.label} onClick={onExport}>{act.label}</ActionMenuButton>
+                    ) : act.run ? (
+                      <ActionMenuButton key={act.label} onClick={act.run}>{act.label}</ActionMenuButton>
+                    ) : act.href && act.download ? (
+                      <ActionMenuButton key={act.label} onClick={() => window.location.assign(act.href!)}>{act.label}</ActionMenuButton>
+                    ) : act.href ? (
+                      <ActionMenuLink key={act.label} href={act.href}>{act.label}</ActionMenuLink>
+                    ) : act.drawer ? (
+                      <ActionMenuButton key={act.label} onClick={() => openDrawer(act.drawer!)}>{act.label}</ActionMenuButton>
+                    ) : null,
+                  )}
+                </ActionMenu>
+              ) : null}
             </div>
           ) : null}
         </div>

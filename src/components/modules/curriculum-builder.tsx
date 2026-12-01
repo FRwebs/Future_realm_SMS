@@ -300,12 +300,7 @@ function BuilderHead({
           </p>
         </div>
         <div className="flex min-w-0 flex-[0_1_auto] flex-wrap items-center justify-end gap-2">
-          <Link href={backHref as Route<string>} className={pill}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M19 12H6M11 5.5 5.5 12l5.5 6.5" />
-            </svg>
-            <span>Back to all curricula</span>
-          </Link>
+          {/* Two buttons on the head, never three: mid-way the way back is the previous section, and from the first it is the list. */}
           {backLabel && onBack ? (
             <button type="button" onClick={onBack} className={pill}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -313,7 +308,14 @@ function BuilderHead({
               </svg>
               <span>{backLabel}</span>
             </button>
-          ) : null}
+          ) : (
+            <Link href={backHref as Route<string>} className={pill}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 12H6M11 5.5 5.5 12l5.5 6.5" />
+              </svg>
+              <span>Back to all curricula</span>
+            </Link>
+          )}
           <button
             type="button"
             onClick={onPrimary}
