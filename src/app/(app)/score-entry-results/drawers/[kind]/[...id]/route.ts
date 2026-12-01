@@ -5,6 +5,7 @@ import { localContracts } from "@/lib/api/local-contracts.zod";
 import { SR } from "@/lib/modules/live/m5-forms";
 import type { Explain } from "@/lib/modules/live/m5-types";
 import type { DrawerSpec, PanelFact } from "@/lib/modules/panels";
+import { bandSpan } from "@/lib/domain/band-span";
 
 /** The explanation behind one number, prepared when it is asked for: read from what was stored, never recomputed to taste. */
 export async function GET(_request: Request, { params }: { params: Promise<{ kind: string; id: string[] }> }) {
@@ -28,7 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
       ...data.lines.map((line): PanelFact => [line.name, line.total === null ? "No total" : String(line.total), line.why]),
       ["Sum of the subjects that count", String(data.sum), `${data.count} ${data.count === 1 ? "subject" : "subjects"}`],
       ["Average", data.average === null ? "—" : `${data.sum} ÷ ${data.count} = ${data.average}`, "The mean of the subjects that count"],
-      ["Grade", data.grade ?? "—", `${data.scheme} · ${data.bands.map((band) => `${band.label} ${band.min}–${Math.floor(band.max)}`).join(" · ")}`],
+      ["Grade", data.grade ?? "—", `${data.scheme} · ${data.bands.map((band) => `${band.label} ${bandSpan(band, data.bands, band.max)}`).join(" · ")}`],
       ["Position", data.pos ? `${data.pos} of ${data.outOf} in ${data.arm}` : "Not ranked", "Ties share the position"],
     ];
     return NextResponse.json({ mode: "view", kicker: "Explain this result", title: `${data.student.name} · ${data.term}`, sub: "Every subject that went into the average, and every one that was left out and why.", facts, tone: "positive", readOnly: true } satisfies Partial<DrawerSpec>);

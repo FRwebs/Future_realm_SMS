@@ -6,6 +6,7 @@ import { armReviewHref, correctionLabel, correctionTone, decideCorrectionDrawer,
 import type { ArmBroadsheet, Correction, CorrectionOptions, ResultsOverview, StudentPage } from "@/lib/modules/live/m5-types";
 import { plural } from "@/lib/modules/live/m7-format";
 import { name as nameCell, pill, text, type DrawerSpec, type ListItem, type PanelRow, type TabContent, type TableRow } from "@/lib/modules/panels";
+import { bandSpan } from "@/lib/domain/band-span";
 
 /** Results begin at the school, then any arm's broadsheet, then any child — read from approved sheets only. */
 
@@ -209,7 +210,7 @@ export function studentResultPage(p: StudentPage, from: "review" | "results", op
           ["Framework", keys.map((column) => `${column.name} ${column.weight}%`).join(" · "), "The components pinned to each sheet when it was begun"],
           ["Aggregation", "Sum across the components of a subject", "Then the mean across subjects that count"],
           ["Absence handling", "Worked out over what was sat", "Never scored zero"],
-          ["Grading", p.scheme, p.bands.map((band) => `${band.label} ${band.min}–${Math.floor(band.max)}`).join(" · ")],
+          ["Grading", p.scheme, p.bands.map((band) => `${band.label} ${bandSpan(band, p.bands, band.max)}`).join(" · ")],
           ["Position", "By arm and by class", "Ties share the position"],
           ["Corrections", p.corrections.length ? `${p.corrections.length} on this child's scores` : "None", "A published result is revised, not replaced"],
         ],

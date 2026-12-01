@@ -24,6 +24,7 @@ import {
   type TableRow,
 } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
+import { bandSpan } from "@/lib/domain/band-span";
 
 /**
  * M02 School Configuration, read from `GET /v1/configuration/:resource`.
@@ -2147,8 +2148,8 @@ function round1(value: number): string {
  * top is truncated, never rounded — rounding 69.99 up to 70 would show two
  * bands both claiming 70.
  */
-function bandRange(band: GradingBand): string {
-  return `${Math.floor(band.minScore)}–${Math.floor(band.maxScore)}`;
+function bandRange(band: GradingBand, all: GradingBand[]): string {
+  return bandSpan({ min: band.minScore }, all.map((item) => ({ min: item.minScore })), band.maxScore);
 }
 
 /** What a section's components come to: how many, and what their weights total. */
@@ -2208,7 +2209,7 @@ function curriculumLayers(
             offTotal.length ? "off in " + offTotal.length + " section(s)" : "100"
           }`
         : "Not set — how a term becomes one number",
-      href: "/score-results/components",
+      href: "/school-configuration/curriculum/in-force",
     },
     {
       key: "grading" as const,
@@ -2217,7 +2218,7 @@ function curriculumLayers(
       sub: scheme?.bands.length
         ? `${scheme.bands.length} bands · contiguous · pass ${scheme.passMark ?? "—"}`
         : "Not set — what a number is called",
-      href: "/score-results/grading",
+      href: "/school-configuration/curriculum/in-force",
     },
     {
       key: "report" as const,
@@ -2946,7 +2947,7 @@ export function curriculumDetailContent(
                 rows: bands.map((band) => ({
                   cells: [
                     text(band.label, { strong: true }),
-                    text(bandRange(band)),
+                    text(bandRange(band, bands)),
                     text(band.remark ?? "—"),
                     text(String(band.order), { mono: true }),
                     {

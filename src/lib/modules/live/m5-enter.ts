@@ -5,6 +5,7 @@ import type { BroadsheetEnter, Chooser, Grid, State } from "@/lib/modules/live/m
 import { plural } from "@/lib/modules/live/m7-format";
 import { name as nameCell, pill, text, type PanelRow, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
+import { bandSpan } from "@/lib/domain/band-span";
 
 /** Enter — choosing the sheet, typing into it, previewing all of it, and handing it in. */
 
@@ -196,7 +197,7 @@ export function previewPage(g: Grid): { content: TabContent & Crumb } {
   rows.push({
     cols: "1fr 1fr",
     panels: [
-      { type: "bars", title: "Grade spread", sub: "Against this school's own bands.", rows: g.bands.map((band) => { const count = g.rows.filter((row) => row.grade === band.label).length; return { label: `${band.label} · ${band.min}–${Math.floor(band.max)}`, value: Math.round((count / Math.max(1, s.scored)) * 100), display: String(count), tone: gradeTone(band.label) }; }) },
+      { type: "bars", title: "Grade spread", sub: "Against this school's own bands.", rows: g.bands.map((band) => { const count = g.rows.filter((row) => row.grade === band.label).length; return { label: `${band.label} · ${bandSpan(band, g.bands, band.max)}`, value: Math.round((count / Math.max(1, s.scored)) * 100), display: String(count), tone: gradeTone(band.label) }; }) },
       {
         type: "facts", title: "Checks run on this sheet", per: 1, sub: "Every one of these passes before the Submit button will do anything.",
         facts: [

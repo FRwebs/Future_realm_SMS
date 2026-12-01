@@ -7,6 +7,7 @@ import type { ArmReview, ReviewOverview, SheetPage } from "@/lib/modules/live/m5
 import { plural } from "@/lib/modules/live/m7-format";
 import { stampAt } from "@/lib/school-clock";
 import { name as nameCell, pill, text, type DrawerSpec, type PanelRow, type PanelTone, type TabContent, type TableRow, type TrackerRow } from "@/lib/modules/panels";
+import { bandSpan } from "@/lib/domain/band-span";
 
 /** Review — which arms are done, and who is holding the rest up. Decisions are taken on the sheet itself. */
 
@@ -232,7 +233,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
   rows.push({
     cols: "1.1fr 1fr",
     panels: [
-      { type: "bars", title: "Grade distribution", sub: "Where the class actually landed.", rows: s.distribution.filter((band) => band.count).map((band) => ({ label: `${band.label} · ${band.min}–${Math.floor(band.max)}`, value: Math.round((band.count / Math.max(1, st.scored)) * 100), display: `${band.count} ${band.count === 1 ? "child" : "children"}`, tone: gradeTone(band.label) })) },
+      { type: "bars", title: "Grade distribution", sub: "Where the class actually landed.", rows: s.distribution.filter((band) => band.count).map((band) => ({ label: `${band.label} · ${bandSpan(band, s.distribution, band.max)}`, value: Math.round((band.count / Math.max(1, st.scored)) * 100), display: `${band.count} ${band.count === 1 ? "child" : "children"}`, tone: gradeTone(band.label) })) },
       {
         type: "facts", title: "Who teaches this subject here", tag: owner ? owner.role.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()) : "Unassigned", tagTone: owner ? "positive" : "negative", sub: "The only person who can enter a score against these children.", meta: owner ? `${owner.staffNo ? `Staff number ${owner.staffNo}` : "Staff"}${owner.dept ? ` · ${owner.dept}` : ""}` : "Nobody mapped", per: 1,
         acts: owner?.id ? [{ label: "Notify them", drawer: notifyTeacher }, { label: "Open their record", primary: true, href: `/staff-access/directory/${owner.id}` }] : [{ label: "Assign a teacher", primary: true, href: "/class-timetable/teaching" }],
