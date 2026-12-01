@@ -9,6 +9,7 @@ import { canOpenModule } from "@/lib/auth/server-access";
 import { getServerSession } from "@/lib/auth/session";
 import { FEES, naira } from "@/lib/modules/live/m10-forms";
 import { plural } from "@/lib/modules/live/m7-format";
+import { EqualTable } from "@/components/ui/equal-table";
 
 export const metadata: Metadata = { title: "Fee Management · Statement", description: "Every payment in the period, as one document." };
 
@@ -77,7 +78,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
           </div>
           {data.rows.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-[11px]">
+              <EqualTable className="w-full min-w-[720px] text-[11px]">
                 <thead className="bg-[#F7FAF8] text-[9.5px] uppercase tracking-wider text-[#5E6D64]">
                   <tr>{["Date", "Receipt", "Student", "Class and arm", "Amount", "Method", "Reference", "Recorded by"].map((head) => <th key={head} className="px-[14px] py-[9px] text-left">{head}</th>)}</tr>
                 </thead>
@@ -95,7 +96,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </EqualTable>
               {data.rows.length > 200 ? <p className="border-t border-[#F2F7F4] px-[18px] py-[10px] text-[10.5px] text-[#6B7A71]">Showing the first 200 of {data.rows.length}. The spreadsheet carries all of them.</p> : null}
             </div>
           ) : (

@@ -1,5 +1,6 @@
 import type { DocCell, DocumentSpec } from "@/lib/modules/panels";
 import { toneOf } from "@/lib/modules/tones";
+import { EqualTable } from "@/components/ui/equal-table";
 
 const cellOf = (cell: DocCell) => (typeof cell === "string" ? { text: cell } : cell);
 
@@ -44,7 +45,7 @@ export function DocumentPaper({ doc, className = "" }: { doc: DocumentSpec; clas
 
       {(doc.tables ?? []).map((table, index) => (
         <div key={table.title ?? index} className="mt-[16px] overflow-x-auto rounded-[9px] border border-[#E6EEE9]">
-          <table className="w-full min-w-[460px] border-collapse text-[10.5px]">
+          <EqualTable className="w-full min-w-[460px] border-collapse text-[10.5px]">
             <thead className="bg-[#F7FAF8]">
               <tr>
                 {table.heads.map((head, i) => (
@@ -69,7 +70,7 @@ export function DocumentPaper({ doc, className = "" }: { doc: DocumentSpec; clas
                 </tr>
               ))}
             </tbody>
-          </table>
+          </EqualTable>
         </div>
       ))}
 

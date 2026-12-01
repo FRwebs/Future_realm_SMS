@@ -5,6 +5,7 @@ import { Fragment, useMemo, useState } from "react";
 import type { FormField, MatrixRow, PickerOption } from "@/lib/modules/panels";
 import { CARD_BORDER, INK, MUTED } from "@/lib/modules/tones";
 import { cn } from "@/lib/utils/cn";
+import { EqualTable } from "@/components/ui/equal-table";
 
 type Kind<K extends FormField["kind"]> = Extract<FormField, { kind: K }>;
 
@@ -304,7 +305,7 @@ export function MatrixField({
         </div>
       ) : null}
       <div className="max-h-[320px] overflow-auto rounded-[11px] border" style={{ borderColor: "#E4EDE8" }}>
-        <table className="w-full min-w-[420px] border-collapse">
+        <EqualTable className="w-full min-w-[420px] border-collapse">
           <thead>
             <tr style={{ background: "#F7FAF8" }}>
               <th className="sticky top-0 bg-[#F7FAF8] px-[11px] py-[8px] text-left text-[9.5px] font-semibold uppercase tracking-wider" style={{ color: MUTED }}>
@@ -388,7 +389,7 @@ export function MatrixField({
               </tr>
             ) : null}
           </tbody>
-        </table>
+        </EqualTable>
       </div>
     </div>
   );
