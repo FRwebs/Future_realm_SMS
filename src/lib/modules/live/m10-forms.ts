@@ -229,6 +229,12 @@ const USUAL = [
   { name: "Development levy", type: "Mandatory", freq: "Sessional", amt: "" },
 ];
 
+/** Where each class sits now, in words: the published structures it would leave when a new one is published. */
+function classesOnPublished(data: Structures): string {
+  const held = data.structures.filter((row) => row.state === "Published" && row.classes.length).map((row) => `${row.classes.join(", ")} on ${row.name}`);
+  return held.length ? ` Now: ${held.slice(0, 4).join("; ")}${held.length > 4 ? `; and ${held.length - 4} more` : ""}.` : "";
+}
+
 export function createStructureDrawer(data: Structures, terms: string[], current?: string | null): DrawerSpec {
   return {
     mode: "form",
@@ -237,12 +243,12 @@ export function createStructureDrawer(data: Structures, terms: string[], current
     commitLabel: "Create the structure",
     commitDone: "Structure created",
     commitDoneBody: "It is a draft. Nothing is billed until you publish it.",
-    reviewNote: "A structure charges a group of classes. Creating one never bills anybody — publishing does.",
+    reviewNote: "A structure charges a group of classes. Creating one never bills anybody — publishing does. A draft leaves every published structure as it is; a class moves to this one only when it is published.",
     fields: [
       text("Structure name", { required: true, span: 2, placeholder: "Junior Secondary · day" }),
       text("Reference", { optional: true, placeholder: "FS-JS-D", hint: "Quoted on every invoice generated from it. Left blank, one is made." }),
       select("Kind", KINDS, { required: true, value: "Day", hint: "A class sits on one structure of each kind: a day structure and a boarding supplement can share a class." }),
-      checks("Classes mapped to it", data.levels.map((level) => level.name), [], { required: true, span: 2, hint: "A class can only sit on one structure of this kind at a time — mapping it here removes it from wherever it is now." }),
+      checks("Classes mapped to it", data.levels.map((level) => level.name), [], { required: true, span: 2, hint: `A class sits on one structure of this kind at a time. As a draft this changes nothing; publishing it takes the class from the published structure it is on.${classesOnPublished(data)}` }),
       {
         label: "Fee items",
         kind: "lines",

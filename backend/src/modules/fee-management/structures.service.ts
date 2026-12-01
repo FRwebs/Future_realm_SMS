@@ -269,16 +269,34 @@ export class StructuresService {
     return { terms: terms.map(label), current: live ? label(live) : null, kinds: KINDS };
   }
 
-  private async mapLevelsInternal(schoolId: string, structureId: string, kind: string, names: string[]) {
+  /**
+   * Map classes onto a structure. A class sits on one structure of a kind at a time, but only a structure that is live takes a class from
+   * the one it is on: a draft is mapped without touching anything published, and the move happens when it is published (`takeClasses`).
+   */
+  private async mapLevelsInternal(schoolId: string, structureId: string, kind: string, names: string[], live = true) {
     const levels = await prisma.classLevel.findMany({ where: { schoolId, name: { in: names } } });
     const removed: string[] = [];
+    const willLeave: string[] = [];
     for (const level of levels) {
-      const others = await prisma.feeStructureLevel.findMany({ where: { classLevelId: level.id, kind, feeStructureId: { not: structureId } }, include: { feeStructure: { select: { name: true } } } });
-      for (const other of others) removed.push(`${level.name} left ${other.feeStructure.name}`);
-      await prisma.feeStructureLevel.deleteMany({ where: { classLevelId: level.id, kind, feeStructureId: { not: structureId } } });
+      const others = await prisma.feeStructureLevel.findMany({ where: { classLevelId: level.id, kind, feeStructureId: { not: structureId } }, include: { feeStructure: { select: { name: true, listState: true } } } });
+      if (live) {
+        for (const other of others) removed.push(`${level.name} left ${other.feeStructure.name}`);
+        await prisma.feeStructureLevel.deleteMany({ where: { classLevelId: level.id, kind, feeStructureId: { not: structureId } } });
+      } else {
+        for (const other of others.filter((entry) => entry.feeStructure.listState !== "DRAFT" && entry.feeStructure.listState !== "ARCHIVED")) willLeave.push(`${level.name} will leave ${other.feeStructure.name} when this is published`);
+      }
       await prisma.feeStructureLevel.upsert({ where: { feeStructureId_classLevelId: { feeStructureId: structureId, classLevelId: level.id } }, update: { kind }, create: { feeStructureId: structureId, classLevelId: level.id, kind } });
     }
-    return { mapped: levels.map((level) => level.name), removed, unknown: names.filter((name) => !levels.some((level) => level.name === name)) };
+    return { mapped: levels.map((level) => level.name), removed, willLeave, unknown: names.filter((name) => !levels.some((level) => level.name === name)) };
+  }
+
+  /** Publishing is when a structure takes its classes from the published structure they were on (a draft that shared them is left as it is). */
+  private async takeClasses(structureId: string, kind: string) {
+    const mine = await prisma.feeStructureLevel.findMany({ where: { feeStructureId: structureId }, select: { classLevelId: true } });
+    if (!mine.length) return;
+    await prisma.feeStructureLevel.deleteMany({
+      where: { classLevelId: { in: mine.map((entry) => entry.classLevelId) }, kind, feeStructureId: { not: structureId }, feeStructure: { listState: { notIn: ["DRAFT", "ARCHIVED"] } } }
+    });
   }
 
   async create(session: SessionPayload, body: unknown) {
@@ -304,7 +322,7 @@ export class StructuresService {
         items: { create: input.items.map((item) => this.itemData(item)) }
       }
     });
-    const mapping = await this.mapLevelsInternal(schoolId, created.id, input.kind, input.classes.filter((name) => name !== "All classes"));
+    const mapping = await this.mapLevelsInternal(schoolId, created.id, input.kind, input.classes.filter((name) => name !== "All classes"), !input.draft);
     await this.audit(session, AuditAction.CREATE, "FeeStructure", created.id, { summary: `Fee structure created · ${input.name}`, ref });
     return { id: created.id, ref, ...mapping };
   }
@@ -360,7 +378,7 @@ export class StructuresService {
   async mapLevels(session: SessionPayload, id: string, body: unknown) {
     const input = z.object({ classes: z.array(z.string()).min(1, "Choose the classes."), from: z.string().optional(), tell: z.coerce.boolean().optional() }).parse(body);
     const structure = await this.structureOrThrow(session.schoolId, id);
-    const result = await this.mapLevelsInternal(session.schoolId, id, structure.kind, input.classes);
+    const result = await this.mapLevelsInternal(session.schoolId, id, structure.kind, input.classes, stateOf(structure) !== "Draft");
     if (input.classes.includes("All classes")) await prisma.feeStructure.update({ where: { id }, data: { allClasses: true } });
     await this.audit(session, AuditAction.UPDATE, "FeeStructure", id, { summary: `Classes mapped · ${structure.name}`, ...result });
     return result;
@@ -596,6 +614,7 @@ export class StructuresService {
       const wallet = await prisma.notificationWallet.findUnique({ where: { schoolId } });
       if ((wallet?.smsBalance ?? 0) < expected.sms) throw new BadRequestException(`Telling the families by SMS needs ${expected.sms} credits and the school has ${wallet?.smsBalance ?? 0}. Untick SMS to tell them in-app and by email only, or ask the office to top up.`);
     }
+    await this.takeClasses(id, structure.kind);
     const term = structure.termId ? await prisma.term.findUnique({ where: { id: structure.termId } }) : await currentTerm(schoolId);
     const dueOn = input.dueOn ? new Date(input.dueOn) : structure.dueDate ?? new Date(Date.now() + 14 * 86_400_000);
     const students = await this.studentsFor(schoolId, structure);
