@@ -112,11 +112,15 @@ export class ResultsService {
     const theirs = approved.find((entry) => entry.id === studentId);
     const arms = await loadAll(session.schoolId, term, undefined);
     const level = arms.filter((entry) => entry.room.levelId === arm.room.levelId);
-    const levelResults = level.flatMap((entry) => studentResults(entry, true).filter((result) => result.average !== null));
+    // A class position is given only among children whose results are complete, as the arm position is: a child still waiting on a sheet
+    // is out of the ranking, so the page never says "1 of 3" beside "position in arm —".
+    const levelResults = level.flatMap((entry) => studentResults(entry, true).filter((result) => result.average !== null && result.ready));
     const levelRanks = rank(levelResults.map((result) => ({ id: result.id, value: result.average as number })));
     const staff = await loadStaffNames(session.schoolId, arm.subjects.flatMap((subject) => [subject.teacherId ?? ""]));
-    const passed = arm.subjects.filter((subject) => (subject.rows.find((row) => row.id === studentId)?.total ?? -1) >= subject.passMark).length;
-    const credits = arm.subjects.filter((subject) => (subject.rows.find((row) => row.id === studentId)?.total ?? -1) >= CREDIT_MARK).length;
+    // Passes and credits are counted on approved sheets only, like the average they sit beside.
+    const approvedSubjects = arm.subjects.filter((subject) => subject.state === "Approved");
+    const passed = approvedSubjects.filter((subject) => (subject.rows.find((row) => row.id === studentId)?.total ?? -1) >= subject.passMark).length;
+    const credits = approvedSubjects.filter((subject) => (subject.rows.find((row) => row.id === studentId)?.total ?? -1) >= CREDIT_MARK).length;
     const absences = arm.subjects.filter((subject) => (subject.rows.find((row) => row.id === studentId)?.absent ?? 0) > 0).map((subject) => subject.name);
 
     /* the session so far: this child's other terms, read from their own result sheets */
@@ -136,13 +140,13 @@ export class ResultsService {
       term, scheme: arm.scheme, passMark: arm.passMark, arm: { id: arm.room.id, name: arm.room.name, level: arm.room.levelName }, student,
       summary: {
         average: mine?.average ?? null, approvedAverage: theirs?.average ?? null, grade: mine?.grade ?? null, pos: mine?.pos ?? null, outOf: results.filter((entry) => entry.pos !== null).length,
-        levelPos: theirs?.average != null ? levelRanks.get(studentId) ?? null : null, levelOutOf: levelResults.length, level: arm.room.levelName,
+        levelPos: theirs?.ready && theirs.average != null ? levelRanks.get(studentId) ?? null : null, levelOutOf: levelResults.length, level: arm.room.levelName,
         scored: mine?.scored ?? 0, expected: mine?.expected ?? 0, passed, credits, armAverage: round1(mean(results.filter((entry) => entry.average !== null).map((entry) => entry.average as number)) ?? 0), ready: mine?.ready ?? false, blockedBy: mine?.blockedBy ?? []
       },
       absences,
       subjects: arm.subjects.map((subject) => {
         const row = subject.rows.find((entry) => entry.id === studentId);
-        return { subjectId: subject.subjectId, name: subject.name, state: subject.state, teacher: subject.teacherId ? staff.get(subject.teacherId) ?? subject.teacher : null, columns: subject.columns, cells: row?.cells ?? {}, total: row?.total ?? null, grade: row?.grade ?? null, pos: row?.pos ?? null, rating: row?.rating ?? "Not scored", scored: subject.scored, passMark: subject.passMark, counts: subject.counts };
+        return { subjectId: subject.subjectId, name: subject.name, state: subject.state, teacher: subject.teacherId ? staff.get(subject.teacherId) ?? subject.teacher : null, columns: subject.columns, cells: row?.cells ?? {}, total: row?.total ?? null, grade: subject.state === "Approved" ? row?.grade ?? null : null, pos: subject.state === "Approved" ? row?.pos ?? null : null, rating: subject.state === "Approved" ? row?.rating ?? "Not scored" : "Waiting on the sheet", scored: subject.scored, passMark: subject.passMark, counts: subject.counts };
       }),
       session: { name: term.session, terms: termsList, average: sessionAverage === null ? null : round1(sessionAverage), direction: previous && theirs?.average != null ? Math.round((theirs.average - previous.average) * 10) / 10 : null },
       attendance: attRate !== null ? { pct: attRate, days: countedDays(attTally) } : null,
@@ -177,7 +181,9 @@ export class ResultsService {
     const entries = await prisma.scoreEntry.findMany({ where: { schoolId: session.schoolId, studentId, subjectId, resultSheet: { termId: term.id } }, select: { assessmentComponentId: true, score: true, recordedAt: true, enteredById: true } });
     const people = await loadStaffNames(session.schoolId, [...entries.map((entry) => entry.enteredById), subject.sheet?.decidedById ?? ""]);
     const corrections = await prisma.scoreCorrection.findMany({ where: { schoolId: session.schoolId, studentId, subjectId, termId: term.id }, orderBy: { createdAt: "asc" } });
-    const band = gradeOf(arm.bands, row.total);
+    // A place in the class, a grade and a rating come only from a sheet that has been approved.
+    const approvedSheet = subject.state === "Approved";
+    const band = approvedSheet ? gradeOf(arm.bands, row.total) : null;
     const lines = subject.columns.map((column) => {
       const entry = entries.find((value) => value.assessmentComponentId === column.id);
       const absent = row.cells[column.key] === "ABS";
@@ -189,10 +195,10 @@ export class ResultsService {
     const levelRank = rank(levelPos).get(studentId) ?? null;
     return {
       kind: "subject" as const, student, arm: arm.room.name, term: term.name, subject: subject.name, total: row.total, lines, grade: band ? { label: band.label, remark: band.remark, min: band.min, max: band.max, gpa: band.gpa } : null,
-      pos: row.pos, outOf: subject.scored, levelPos: levelRank, levelOutOf: levelPos.length, level: arm.room.levelName, teacher: subject.teacher, state: subject.state,
+      pos: approvedSheet ? row.pos : null, outOf: subject.scored, levelPos: approvedSheet ? levelRank : null, levelOutOf: levelPos.length, level: arm.room.levelName, teacher: subject.teacher, state: subject.state,
       approvedBy: subject.sheet?.decidedById ? people.get(subject.sheet.decidedById) ?? null : null, approvedAt: subject.sheet?.decidedAt ? iso(subject.sheet.decidedAt) : null,
       frameworkAt: subject.sheet ? iso(subject.sheet.frameworkAt) : null, corrections: corrections.map((entry) => ({ component: entry.componentName, from: entry.fromScore, to: entry.toScore, status: entry.status, at: iso(entry.createdAt) })),
-      rating: ratingOf(row.total, arm.bands, subject.passMark), ordinal: row.pos ? ordinal(row.pos) : null,
+      rating: approvedSheet ? ratingOf(row.total, arm.bands, subject.passMark) : "Waiting on the sheet", ordinal: approvedSheet && row.pos ? ordinal(row.pos) : null,
     };
   }
 }

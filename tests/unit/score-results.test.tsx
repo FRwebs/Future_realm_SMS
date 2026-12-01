@@ -219,5 +219,17 @@ describe("M5 results", () => {
     expect(html).toContain("never scored zero");
     expect(html).toContain("This child&#x27;s report card is blocked");
     expect(html).toContain("ABS");
+    // Nothing prints while a subject that counts still waits on its sheet.
+    expect(html).not.toContain("Print this result");
+  });
+
+  it("offers to print a result only once every sheet behind it is approved", () => {
+    const student: StudentPage = {
+      term, scheme: "A–F", passMark: 40, arm: { id: "a1", name: "JSS 2 A", level: "JSS 2" }, student: { id: "1", name: "Ada Obi", adm: "GFC/1" },
+      summary: { average: 62, approvedAverage: 62, grade: "B", pos: 3, outOf: 20, levelPos: 4, levelOutOf: 40, level: "JSS 2", scored: 1, expected: 1, passed: 1, credits: 1, armAverage: 58, ready: true, blockedBy: [] },
+      absences: [], subjects: [{ subjectId: "s1", name: "Chemistry", state: "Approved", teacher: "Mr D", columns, cells: { CA: 30, EXAM: 32 }, total: 62, grade: "B", pos: 3, rating: "Good", scored: 20, passMark: 40, counts: true }],
+      session: { name: "2025/2026", terms: [], average: null, direction: null }, attendance: null, card: null, corrections: [], generated: "", bands: [{ label: "A", min: 70, max: 100, remark: "Excellent", gpa: null }],
+    };
+    expect(markup(studentResultPage(student, "review", options).content)).toContain("Print this result");
   });
 });
