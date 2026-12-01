@@ -149,7 +149,7 @@ function entryFacts(entry: AuditEntry): PanelFact[] {
 
   return [
     ["Action", readable(entry.action)],
-    ["Record type", entry.entityType],
+    ["Record type", readable(entry.entityType.replace(/-/g, " "))],
     ["Record", typeof meta.name === "string" && meta.name ? `${meta.name}` : entry.entityId ?? "—", typeof meta.name === "string" && entry.entityId ? entry.entityId : undefined] as PanelFact,
     ["Who", entry.actor ?? "system"],
     ["Role", entry.actorRole ? readable(entry.actorRole) : "—"],

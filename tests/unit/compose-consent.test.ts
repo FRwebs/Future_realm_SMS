@@ -6,8 +6,8 @@ const audiences = [
 ];
 vi.mock("@/lib/api/server", () => ({ apiGet: async () => audiences, observe: () => undefined }));
 
-type Field = { label: string; kind: string; by?: { field: string; cases: Record<string, { value: string }> }; value?: string };
-type Panel = { type: string; title?: string; body?: string; acts?: unknown[]; fields?: Field[]; submit?: { map?: Record<string, string> } };
+type Field = { label: string; kind: string; by?: { field: string; and?: string; cases: Record<string, { value: string; hint?: string }> }; value?: string };
+type Panel = { type: string; title?: string; tag?: string; meta?: string; body?: string; acts?: unknown[]; fields?: Field[]; submit?: { map?: Record<string, string> } };
 
 const compose = async (to: string) => {
   const tab = await communicationCenterLiveTab("compose", { to });

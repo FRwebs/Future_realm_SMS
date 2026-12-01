@@ -244,8 +244,8 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     return { ok: true, success: true, ...(message ? { message } : {}), data: await dataPromise };
   }
 
-  private async audit(session: SessionPayload, action: AuditAction, entityType: string, entityId: string, metadata?: Prisma.InputJsonValue) {
-    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action, entityType, entityId, metadata } });
+  private async audit(session: SessionPayload, action: AuditAction, entityType: string, entityId: string, metadata?: Prisma.InputJsonValue, change?: { old: Prisma.InputJsonObject; new: Prisma.InputJsonObject }) {
+    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action, entityType, entityId, metadata, ...(change ? { oldValue: change.old, newValue: change.new } : {}) } });
   }
 
   /* ───────────────────────── people ───────────────────────── */
@@ -787,6 +787,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       throw new ForbiddenException(`You cannot put somebody on the ${input.role} template: it is equal to or above your own authority.`);
     }
     const before = templateName(user.role);
+    const profileBefore = (await store(schoolId, "access-profiles").get<AccessProfile>(user.id))?.data ?? {};
 
     const due = await this.dueDate(schoolId, input.effective, input.effectiveDate || undefined);
     if (due) {
@@ -798,7 +799,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
         body: { ...input, effective: "Immediately", effectiveDate: "" },
         by: { userId: session.userId, role: session.role }
       } satisfies ScheduledRole);
-      await this.audit(session, AuditAction.UPDATE, "StaffRoleAssignment", user.id, { summary: `Role change scheduled · ${before} → ${input.role} on ${due.toISOString().slice(0, 10)}`, reason: input.reason });
+      await this.audit(session, AuditAction.UPDATE, "StaffRoleAssignment", user.id, { name: fullName(user), summary: `Role change scheduled · ${before} → ${input.role} on ${due.toISOString().slice(0, 10)}`, reason: input.reason });
       return { userId: user.id, role: input.role, scheduled: due.toISOString() };
     }
 
@@ -815,7 +816,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       await prisma.userPermissionOverride.deleteMany({ where: { schoolId, userId: user.id } });
     }
     if (input.scope || input.approve) {
-      const existing = (await store(schoolId, "access-profiles").get<AccessProfile>(user.id))?.data ?? {};
+      const existing = profileBefore;
       await store(schoolId, "access-profiles").put(user.id, fullName(user), { ...existing, ...(input.scope ? { scope: input.scope } : {}), ...(input.approve ? { approve: input.approve } : {}) });
     }
     if (input.sensitive === "Remove them with the old role") {
@@ -826,12 +827,19 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       }
     }
     this.roles.invalidatePermissionCache(user.id, schoolId);
-    await this.audit(session, AuditAction.UPDATE, "StaffRoleAssignment", user.id, {
-      summary: `Role changed · ${before} → ${input.role}`,
-      reason: input.reason,
-      routed: input.routed,
-      individual: input.individual
-    });
+    // The entry names the person and says what changed — the role, and the scope and approval rights where they were set — as it was and now.
+    const was: Record<string, string> = { Role: before };
+    const now: Record<string, string> = { Role: input.role };
+    if (input.scope) { was["Data scope"] = String(profileBefore.scope ?? "Not set"); now["Data scope"] = String(input.scope); }
+    if (input.approve) { was["Approval rights"] = JSON.stringify(profileBefore.approve ?? "Not set"); now["Approval rights"] = JSON.stringify(input.approve); }
+    await this.audit(
+      session,
+      AuditAction.UPDATE,
+      "StaffRoleAssignment",
+      user.id,
+      { name: fullName(user), summary: `Role changed · ${before} → ${input.role}`, reason: input.reason, routed: input.routed, individual: input.individual },
+      { old: was, new: now }
+    );
     if (input.tell) {
       await prisma.announcement.create({
         data: { schoolId, createdById: session.userId, channel: "IN_APP", audience: "Teachers and staff", title: `Your role is now ${input.role}`, body: `${fullName(user)}, your access matches the ${input.role} role from your next screen. Reason: ${input.reason}` }

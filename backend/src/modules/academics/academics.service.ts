@@ -132,7 +132,8 @@ const sectionWeightsSchema = z.object({
   section: schoolSectionSchema,
   termId: z.string().nullable().optional(),
   weights: z.record(z.string(), z.coerce.number().min(0).max(100)),
-  maxScores: z.record(z.string(), z.coerce.number().min(1).max(100)).optional()
+  maxScores: z.record(z.string(), z.coerce.number().min(1).max(100)).optional(),
+  reason: z.string().trim().max(500).optional()
 });
 
 const sectionAssessmentComponentSetSchema = z.object({
@@ -457,7 +458,7 @@ export class AcademicsService {
   }
 
   /** Every change to a mark, a weight or a band is written down: who, what, and the values before and after. */
-  private async auditFramework(session: SessionPayload, action: AuditAction, entityType: string, entityId: string, change: { summary: string; before: unknown; after: unknown; reason?: string }) {
+  private async auditFramework(session: SessionPayload, action: AuditAction, entityType: string, entityId: string, change: { summary: string; before: unknown; after: unknown; reason?: string; name?: string }) {
     await prisma.auditLog.create({
       data: {
         schoolId: session.schoolId,
@@ -467,7 +468,7 @@ export class AcademicsService {
         entityId,
         oldValue: (change.before ?? undefined) as never,
         newValue: (change.after ?? undefined) as never,
-        metadata: { summary: change.summary, ...(change.reason ? { reason: change.reason } : {}) } as never
+        metadata: { summary: change.summary, ...(change.name ? { name: change.name } : {}), ...(change.reason ? { reason: change.reason } : {}) } as never
       }
     });
   }
@@ -1871,6 +1872,7 @@ export class AcademicsService {
       const shape = (row: { code: string; name: string; weight: number; maxScore: number; type: string }) => ({ code: row.code, name: row.name, weight: row.weight, maxScore: row.maxScore, type: row.type });
       await this.auditFramework(session, AuditAction.UPDATE, "assessment-component-set", `${parsed.section}:${termId ?? "all"}`, {
         summary: `Assessment framework changed · ${parsed.section.replace(/_/g, " ").toLowerCase()}`,
+        name: `${parsed.section.replace(/_/g, " ").toLowerCase().replace(/^\w/, (letter) => letter.toUpperCase())} assessment components`,
         reason: reasonOf(payload),
         ...componentSetChange(before.map(shape), written.map(shape))
       });
@@ -1900,6 +1902,8 @@ export class AcademicsService {
     return this.replaceSectionAssessmentComponents(session, {
       section: parsed.section,
       termId,
+      // The reason typed on the form goes with the change into the audit entry.
+      reason: parsed.reason,
       components: rows.map((row) => ({
         name: row.name,
         code: row.code,
