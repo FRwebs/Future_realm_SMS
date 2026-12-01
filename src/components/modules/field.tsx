@@ -191,7 +191,9 @@ export function Field({
   const wrap = cn("min-w-0", field.span === 2 && "col-span-full");
 
   if (field.kind === "static") {
-    const picked = field.by ? field.by.cases[String(values?.[field.by.field] ?? "")] : undefined;
+    const first = field.by ? String(values?.[field.by.field] ?? "") : "";
+    const second = field.by?.and ? `|${values?.[field.by.and] === false ? "off" : "on"}` : "";
+    const picked = field.by ? field.by.cases[`${first}${second}`] ?? field.by.cases[first] : undefined;
     // A field that is the product of two others is worked out on every keystroke, so the answer is
     // never one input behind what has been typed.
     const product = field.times

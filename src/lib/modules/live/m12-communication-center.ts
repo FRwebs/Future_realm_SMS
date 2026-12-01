@@ -181,6 +181,12 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
   const staffTo = chosen.key === "Staff";
   const alone = Boolean(direct) && staffTo;
   const oneTo = chosen.key === "One person" || chosen.key === "Selected people";
+  // What the same send would use if the consent rule were switched off: the families who have not agreed are added, at the same
+  // credits each as the families already counted (one each where none is yet counted).
+  const everyone = chosen.reach + (chosen.noConsent ?? 0);
+  const perFamily = chosen.reach > 0 ? chosen.credits / chosen.reach : 1;
+  const everyoneCredits = Math.ceil(perFamily * everyone);
+  const everyoneNaira = chosen.reach > 0 ? (chosen.naira / chosen.reach) * everyone : everyoneCredits * 3.8;
 
   const tiles: TileItem[] = audiences.map((item) => ({
     label: item.key,
@@ -263,7 +269,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
             : {
                 type: "form",
                 title: "Audience",
-                tag: `${chosen.reach} will receive`,
+                tag: chosen.noConsent ? `${chosen.reach} have agreed · ${chosen.reach + chosen.noConsent} in all` : `${chosen.reach} will receive`,
                 tagTone: "positive",
                 sub: staffTo
                   ? "Filter the staff list by role, department or account state."
@@ -312,7 +318,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
             title: "Message",
             tag: "Cost shown before it sends",
             sub: "Merge fields resolve against a real record before you can send.",
-            meta: `Sent as ${chosen.key} · ${chosen.reach} will receive`,
+            meta: chosen.noConsent ? `Sent as ${chosen.key} · ${chosen.reach} have agreed, ${chosen.reach + chosen.noConsent} if consent is ignored` : `Sent as ${chosen.key} · ${chosen.reach} will receive`,
             per: 1,
             fields: [
               { label: "Name this send", kind: "text", value: "", placeholder: "Fee reminder · second", required: true, hint: "What it is called in Sent, so it can be found again" },
@@ -330,9 +336,15 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
                 value: staffTo ? "Free — nothing is charged" : `${chosen.credits} SMS credits · ${naira(chosen.naira)}`,
                 by: {
                   field: "Channel",
+                  and: "Only families who consented to notifications",
                   cases: {
                     "In-app · free": { value: "Free — nothing is charged" },
-                    "SMS · ₦3.80 each": { value: `${chosen.credits} SMS credits · ${naira(chosen.naira)}`, hint: `For the ${chosen.reach} who will receive it.` },
+                    "SMS · ₦3.80 each": { value: `${chosen.credits} SMS credits · ${naira(chosen.naira)}`, hint: `For the ${chosen.reach} who have agreed to notifications.` },
+                    // With the consent rule switched off (an emergency) the families who have not agreed are reached too, so the cost is theirs added.
+                    "SMS · ₦3.80 each|off": {
+                      value: `About ${everyoneCredits} SMS credits · ${naira(everyoneNaira)}`,
+                      hint: `For all ${everyone} families. The check before it goes gives the exact figure.`,
+                    },
                     Email: { value: "No SMS credits used", hint: "Only families with an email on file are reached." },
                     "Rich messaging": { value: "No SMS credits used", hint: "The exact cost is shown in the check before it goes." },
                   },

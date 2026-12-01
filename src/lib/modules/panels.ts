@@ -578,7 +578,12 @@ export type FormField = {
       kind: "static";
       value: string;
       /** What it says depends on another field: the case for that field's current value, else `value`. */
-      by?: { field: string; cases: Record<string, { value: string; hint?: string }> };
+      by?: {
+        field: string;
+        cases: Record<string, { value: string; hint?: string }>;
+        /** A second field the answer also depends on (a switch reads "on" or "off"): its case is looked up first as "<first>|<second>". */
+        and?: string;
+      };
       /**
        * The product of two other fields, worked out as they are typed.
        *

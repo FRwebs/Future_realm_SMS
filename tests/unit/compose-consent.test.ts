@@ -34,6 +34,17 @@ describe("composing a message to families", () => {
     expect(cost.by!.cases.Email!.value).toBe("No SMS credits used");
   });
 
+  it("moves the cost with the consent switch, so one screen never quotes two prices", async () => {
+    const { message, audience } = await compose("Guardians");
+    const cost = message.fields!.find((field) => field.label === "What it costs")!;
+    expect(cost.by!.and).toBe("Only families who consented to notifications");
+    // 38 families have agreed, 341 would be reached with the rule off: the credits scale with them.
+    expect(cost.by!.cases["SMS · ₦3.80 each|off"]!.value).toMatch(/About 341 SMS credits/);
+    expect(cost.by!.cases["SMS · ₦3.80 each|off"]!.hint).toMatch(/all 341 families/);
+    expect(audience.tag).toMatch(/38 have agreed · 341 in all/);
+    expect(message.meta).toMatch(/341 if consent is ignored/);
+  });
+
   it("does not quote an SMS price in the summary line, and names what an emergency would reach", async () => {
     const { note } = await compose("Guardians");
     expect(note.title).toBe("38 people will receive this");
