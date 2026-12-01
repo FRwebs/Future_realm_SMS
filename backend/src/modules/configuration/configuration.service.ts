@@ -1250,6 +1250,15 @@ export class ConfigurationService {
       orderBy: [{ opensAt: "asc" }]
     });
     const day = (value: Date) => value.toISOString().slice(0, 10);
+    // A window is set on a stored copy of the section's component, whose maximum and weight are the ones it was made with. The curriculum
+    // is the one source of truth, so the figures shown are the section component's now, read by section and code for the window's term.
+    const live = await prisma.sectionAssessmentComponent.findMany({ where: { schoolId: session.schoolId, isActive: true } });
+    const liveFor = (code: string | null, forTerm: string) => {
+      const [section, key] = String(code ?? "").split(":");
+      if (!section || !key) return null;
+      const own = live.filter((item) => item.section === section && (key === "EXAM" ? item.type === "EXAMINATION" : item.code === key));
+      return own.find((item) => item.termId === forTerm) ?? own.find((item) => item.termId === null) ?? null;
+    };
     return {
       mode: "table",
       records: rows.map((row) => ({
@@ -1261,8 +1270,8 @@ export class ConfigurationService {
         componentCode: row.component.code,
         /** The section the component belongs to, read from its code ("PRIMARY:TEST_1:10"); empty for a component every section shares. */
         section: SECTION_NAME[String(row.component.code ?? "").split(":")[0]] ?? null,
-        maxScore: row.component.maxScore,
-        weight: row.component.weight,
+        maxScore: liveFor(row.component.code, row.termId)?.maxScore ?? row.component.maxScore,
+        weight: liveFor(row.component.code, row.termId)?.weight ?? row.component.weight,
         opensAt: day(row.opensAt),
         closesAt: day(row.closesAt),
         releaseAt: day(row.releaseAt),
@@ -1292,6 +1301,11 @@ export class ConfigurationService {
   /** Weight and maximum live on the component, so editing them from the window edits the component. */
   private async syncComponent(schoolId: string, componentId: string, parsed: { maxScore?: number; weight?: number }) {
     if (parsed.maxScore === undefined && parsed.weight === undefined) return;
+    // A section's component is set once, in the curriculum; a window may not carry a second figure for it.
+    const stored = await prisma.assessmentComponent.findFirst({ where: { id: componentId, schoolId }, select: { code: true } });
+    if (String(stored?.code ?? "").includes(":")) {
+      throw new BadRequestException("The maximum and the weight of a section's component are set in Assessment components, not on its window.");
+    }
     await prisma.assessmentComponent.updateMany({
       where: { id: componentId, schoolId },
       data: { maxScore: parsed.maxScore, weight: parsed.weight }

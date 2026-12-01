@@ -1278,22 +1278,30 @@ function windowFields(
     window
       ? { label: "Term", kind: "static", value: window.termName }
       : { label: "Term", kind: "select", value: termLabel, options: termLabels, required: true },
-    {
-      label: "Maximum score",
-      kind: "text",
-      value: window ? String(window.maxScore) : "",
-      optional: !window,
-      required: Boolean(window),
-      hint: window ? undefined : "Leave blank to keep what the component already has",
-    },
-    {
-      label: "Weight (%)",
-      kind: "text",
-      value: window ? String(window.weight) : "",
-      optional: !window,
-      required: Boolean(window),
-      hint: window ? "All components must total 100" : "Blank keeps the component's own weight. All must total 100",
-    },
+    // A section's own component has its maximum and weight set once, in Assessment components; the window only shows them.
+    ...(window?.section
+      ? ([
+          { label: "Maximum score", kind: "static", value: String(window.maxScore), hint: "Set in Assessment components" },
+          { label: "Weight (%)", kind: "static", value: String(window.weight), hint: "Set in Assessment components" },
+        ] as FormField[])
+      : ([
+          {
+            label: "Maximum score",
+            kind: "text",
+            value: window ? String(window.maxScore) : "",
+            optional: !window,
+            required: Boolean(window),
+            hint: window ? undefined : "Leave blank to keep what the component already has",
+          },
+          {
+            label: "Weight (%)",
+            kind: "text",
+            value: window ? String(window.weight) : "",
+            optional: !window,
+            required: Boolean(window),
+            hint: window ? "All components must total 100" : "Blank keeps the component's own weight. All must total 100",
+          },
+        ] as FormField[])),
     {
       label: "Opens",
       kind: "text",
