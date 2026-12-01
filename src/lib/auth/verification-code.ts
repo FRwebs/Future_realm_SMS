@@ -13,3 +13,13 @@ export function newVerificationCode(length: number): string {
   if (!smtpIsConfigured()) return STAND_IN_CODE;
   return Array.from({ length }, () => Math.floor(Math.random() * 10)).join("");
 }
+
+/**
+ * Is this the stand-in code? Sign-in and sign-up both say "6-digit code", so someone told the code is 1111 types six ones as often as
+ * four. While no mail server is connected either is accepted; once one is, only the code that was mailed is.
+ */
+export function isStandInCode(input: string): boolean {
+  if (smtpIsConfigured()) return false;
+  const typed = input.trim();
+  return typed === STAND_IN_CODE || typed === STAND_IN_CODE.repeat(3).slice(0, 6);
+}

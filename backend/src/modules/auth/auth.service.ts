@@ -10,7 +10,7 @@ import { assertPasswordNotReused, rememberPassword } from "../../../../src/lib/a
 import { looksLikeUserCode, normaliseUserCode } from "../../../../src/lib/auth/user-code";
 import { normalPhone, validMobile } from "../../../../src/lib/messaging/merge";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
-import { newVerificationCode } from "../../../../src/lib/auth/verification-code";
+import { isStandInCode, newVerificationCode } from "../../../../src/lib/auth/verification-code";
 import { isPlatformRole } from "../../../../src/lib/auth/role-architecture";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { teamAccess } from "../team-access/team-access.service";
@@ -277,7 +277,7 @@ export class AuthService {
     const record = await prisma.emailVerificationCode.findFirst({ where: { userId, purpose: "LOGIN_MFA", consumedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
     if (!record) throw new Error("That code has expired. Sign in again to get a new one.");
     if (record.attempts >= MFA_MAX_ATTEMPTS) throw new Error("Too many wrong codes. Sign in again to get a new one.");
-    if (!verifyPassword(code.trim(), record.codeHash)) {
+    if (!verifyPassword(code.trim(), record.codeHash) && !isStandInCode(code)) {
       await prisma.emailVerificationCode.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } });
       await recordAttempt(false, "MFA_INVALID");
       throw new Error("That code is not right.");
