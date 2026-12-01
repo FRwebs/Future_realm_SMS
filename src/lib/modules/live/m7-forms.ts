@@ -36,28 +36,17 @@ export const checks = (label: string, options: string[], checked: string[], o: R
 export const toggle = (label: string, on: boolean, onLabel: string, offLabel: string, o: Record<string, unknown> = {}) => ({ label, kind: "toggle", on, onLabel, offLabel, ...o }) as FormField;
 export const fixed = (label: string, value: string, o: Record<string, unknown> = {}) => ({ label, kind: "static", value, ...o }) as FormField;
 
-export const SCOPES = [
-  "Only their own subject-arms",
-  "Their form class and their subject-arms",
-  "Their whole department",
-  "A single campus",
-  "The whole school",
-];
 export const FEES = [
   "Cannot see fee information",
   "Can see paid or unpaid, never amounts",
   "Can see full amounts",
   "Can see amounts and record payments",
 ];
-export const APPROVES = [
-  "Nothing",
-  "Score sheets only",
-  "Score sheets and report cards",
-  "Fee adjustments only",
-  "Payments and waivers",
-  "Everything routed to this role",
-];
-export const KEEP = "As the new template has it";
+import { APPROVES as APPROVE_CHOICES, KEEP as KEEP_CHOICE, SCOPES as SCOPE_CHOICES } from "@/lib/domain/access-choices";
+
+export const SCOPES: string[] = [...SCOPE_CHOICES];
+export const APPROVES: string[] = [...APPROVE_CHOICES];
+export const KEEP = KEEP_CHOICE;
 
 /** A list of choices that always holds what is set today, even where it is not one of the standard few. */
 export const withCurrent = (options: string[], current: string) => (current && !options.includes(current) ? [current, ...options] : options);
@@ -284,7 +273,7 @@ export function scopeDrawer(person: PersonAccess): DrawerSpec {
     commitDone: "Data scope changed",
     commitDoneBody: "It is recorded against the account and shown on every access map.",
     reviewNote:
-      "Scope decides WHOSE records every permission applies to. It is recorded here and shown everywhere; teachers are narrowed to their own subject-arms and form class by assignment today, and the other scopes are advisory until each module reads them.",
+      "Scope decides WHOSE records every permission applies to. A teacher is narrowed to their own subject-arms, or to their form class and subject-arms, by the server; anyone else sees the whole school. A scope that no module applies yet is not offered, so nothing here reads as protection it does not give.",
     fields: [
       select("Scope", withCurrent(SCOPES, person.scope), { value: person.scope, required: true, span: 2 }),
       select("Fee amounts", withCurrent(FEES, person.fees), { value: person.fees, required: true, span: 2, hint: "Independent of scope — a teacher scoped to their own class still should not see what that family owes." }),

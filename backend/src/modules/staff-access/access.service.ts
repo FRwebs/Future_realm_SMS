@@ -1,3 +1,4 @@
+import { APPROVES, KEEP, LEGACY_SCOPES, SCOPES } from "@/lib/domain/access-choices";
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { AuditAction, PermissionOverrideType, Prisma, UserRole } from "@prisma/client";
 import { z } from "zod";
@@ -123,6 +124,10 @@ const profileSchema = z.object({
 });
 
 type ScheduledRole = { userId: string; role: string; due: string; fromRole: string; body: Record<string, unknown>; by: { userId: string; role: string } };
+
+/** What a data scope or an approval right may be: the standard choices, the wordings the role templates carry, and the older ones already on records. */
+const knownScopes = () => new Set<string>([...SCOPES, ...LEGACY_SCOPES, ...schoolRoleTemplates.map((template) => template.dataScope)]);
+const knownApprovals = () => new Set<string>([...APPROVES, ...schoolRoleTemplates.map((template) => template.canApprove)]);
 
 const changeRoleSchema = z.object({
   role: z.string().min(1, "Choose the new role."),
@@ -753,6 +758,8 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
 
   async setProfile(session: SessionPayload, userId: string, body: unknown) {
     const input = profileSchema.parse(body);
+    if (input.scope && !knownScopes().has(input.scope)) throw new BadRequestException(`"${input.scope}" is not a data scope.`);
+    if (input.approve && !knownApprovals().has(input.approve)) throw new BadRequestException(`"${input.approve}" is not something a person can approve.`);
     const user = await prisma.user.findFirst({ where: { id: userId, schoolId: session.schoolId, deletedAt: null } });
     if (!user) throw new NotFoundException("That person is not on this school's staff.");
     await this.assertCanManage(session, user);
@@ -788,6 +795,10 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     }
     const before = templateName(user.role);
     const profileBefore = (await store(schoolId, "access-profiles").get<AccessProfile>(user.id))?.data ?? {};
+    const chosenScope = input.scope && input.scope !== KEEP ? input.scope : undefined;
+    const chosenApprove = input.approve && input.approve !== KEEP ? input.approve : undefined;
+    if (chosenScope && !knownScopes().has(chosenScope)) throw new BadRequestException(`"${chosenScope}" is not a data scope.`);
+    if (chosenApprove && !knownApprovals().has(chosenApprove)) throw new BadRequestException(`"${chosenApprove}" is not something a person can approve.`);
 
     const due = await this.dueDate(schoolId, input.effective, input.effectiveDate || undefined);
     if (due) {
@@ -815,10 +826,12 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     if (input.individual === "Remove it with the old role") {
       await prisma.userPermissionOverride.deleteMany({ where: { schoolId, userId: user.id } });
     }
-    if (input.scope || input.approve) {
-      const existing = profileBefore;
-      await store(schoolId, "access-profiles").put(user.id, fullName(user), { ...existing, ...(input.scope ? { scope: input.scope } : {}), ...(input.approve ? { approve: input.approve } : {}) });
-    }
+    // The words on the form that mean "as the new role has it" are never saved as a person's access. They clear what the old role left
+    // on the person, so the new template is what applies; only a real choice is stored.
+    const { scope: _oldScope, approve: _oldApprove, ...otherProfile } = profileBefore;
+    void _oldScope;
+    void _oldApprove;
+    await store(schoolId, "access-profiles").put(user.id, fullName(user), { ...otherProfile, ...(chosenScope ? { scope: chosenScope } : {}), ...(chosenApprove ? { approve: chosenApprove } : {}) });
     if (input.sensitive === "Remove them with the old role") {
       for (const group of await this.sensitiveGroups(schoolId)) {
         if (group.holders.includes(user.id)) {
@@ -830,8 +843,8 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     // The entry names the person and says what changed — the role, and the scope and approval rights where they were set — as it was and now.
     const was: Record<string, string> = { Role: before };
     const now: Record<string, string> = { Role: input.role };
-    if (input.scope) { was["Data scope"] = String(profileBefore.scope ?? "Not set"); now["Data scope"] = String(input.scope); }
-    if (input.approve) { was["Approval rights"] = JSON.stringify(profileBefore.approve ?? "Not set"); now["Approval rights"] = JSON.stringify(input.approve); }
+    if (chosenScope) { was["Data scope"] = String(profileBefore.scope ?? "The old role's"); now["Data scope"] = chosenScope; }
+    if (chosenApprove) { was["Approval rights"] = String(profileBefore.approve ?? "The old role's"); now["Approval rights"] = chosenApprove; }
     await this.audit(
       session,
       AuditAction.UPDATE,
