@@ -120,6 +120,32 @@ function assertTermDates(startDate: Date, endDate: Date, breakStart?: Date | nul
   }
 }
 
+function dayText(date: Date) {
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/**
+ * A day belongs to one term. The term must sit inside its session and may not share a day with another term of that session,
+ * and the message names the term it clashes with so the form can say what to change.
+ */
+async function assertTermClear(academicSessionId: string, startDate: Date, endDate: Date, ignoreId?: string) {
+  const [academicSession, others] = await Promise.all([
+    prisma.academicSession.findUnique({ where: { id: academicSessionId }, select: { name: true, startDate: true, endDate: true } }),
+    prisma.term.findMany({ where: { academicSessionId, ...(ignoreId ? { id: { not: ignoreId } } : {}) }, select: { name: true, startDate: true, endDate: true } })
+  ]);
+  if (academicSession && (startDate.getTime() < academicSession.startDate.getTime() || endDate.getTime() > academicSession.endDate.getTime())) {
+    throw new BadRequestException(
+      `A term has to fall inside its session. ${academicSession.name} runs from ${dayText(academicSession.startDate)} to ${dayText(academicSession.endDate)}.`
+    );
+  }
+  const clash = others.find((other) => startDate.getTime() <= other.endDate.getTime() && endDate.getTime() >= other.startDate.getTime());
+  if (clash) {
+    throw new BadRequestException(
+      `These dates overlap ${clash.name}, which runs from ${dayText(clash.startDate)} to ${dayText(clash.endDate)}. A day can belong to only one term.`
+    );
+  }
+}
+
 const stringList = z.array(z.string().trim().min(1)).optional();
 
 const schoolSchema = z.object({
@@ -781,6 +807,7 @@ export class ConfigurationService {
     const breakStart = optionalDate(parsed.breakStart) ?? null;
     const breakEnd = optionalDate(parsed.breakEnd) ?? null;
     assertTermDates(startDate, endDate, breakStart, breakEnd);
+    await assertTermClear(parsed.academicSessionId, startDate, endDate);
     const siblings = await prisma.term.findMany({ where: { academicSessionId: parsed.academicSessionId }, select: { order: true } });
     const order = siblings.some((item) => item.order === parsed.order)
       ? Math.max(...siblings.map((item) => item.order)) + 1
@@ -817,6 +844,7 @@ export class ConfigurationService {
       const breakStart = parsed.breakStart === undefined ? term.breakStart : optionalDate(parsed.breakStart) ?? null;
       const breakEnd = parsed.breakEnd === undefined ? term.breakEnd : optionalDate(parsed.breakEnd) ?? null;
       assertTermDates(startDate, endDate, breakStart, breakEnd);
+      if (parsed.startDate || parsed.endDate) await assertTermClear(term.academicSessionId, startDate, endDate, term.id);
       if (makeCurrent) await prisma.term.updateMany({ where: { schoolId: session.schoolId }, data: { isCurrent: false } });
       const updated = await prisma.term.update({
         where: { id },
