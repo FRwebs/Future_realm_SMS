@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 
 import { usePhoneKind } from "@/components/layout/phone-shell";
+import { RetryWhenAwake } from "@/components/layout/retry-when-awake";
+import { ReadOnlyFence, useBlocked } from "@/components/layout/read-only";
 import { useTightLine } from "@/components/modules/tight-line";
 import { Field, initialValue } from "@/components/modules/field";
 import { buildBody } from "@/components/modules/module-drawer";
@@ -164,6 +166,16 @@ function TriggerControl({
   children?: React.ReactNode;
 }) {
   const body = children ?? label;
+  const reason = useBlocked()(trigger);
+
+  // A school that may not write is shown the action and why it cannot be used, rather than a form it would lose.
+  if (reason) {
+    return (
+      <button type="button" disabled title={reason} aria-label={`${label} — ${reason}`} className={cn(className, "cursor-not-allowed opacity-50")} style={style}>
+        {body}
+      </button>
+    );
+  }
 
   if (trigger.run) {
     return (
@@ -1657,7 +1669,9 @@ export function PanelView({ panel, openDrawer }: { panel: Panel; openDrawer: Ope
   const only = "show" in panel ? panel.show : undefined;
   const phone =
     teacherPhone && (panel.type === "kpi" || panel.type === "list" || panel.type === "note" || panel.type === "facts" || (panel.type === "steps" && !panel.prevHref && !panel.nextHref) || (panel.type === "table" && !panel.window && !panel.selectable && !panel.bulkActs));
-  if (!phone) return <PanelViewDesktop panel={panel} openDrawer={openDrawer} />;
+  // A page that failed because the service was asleep reads itself again once it wakes.
+  const retry = panel.type === "note" && panel.awaitService ? <RetryWhenAwake /> : null;
+  if (!phone) return retry ? <><PanelViewDesktop panel={panel} openDrawer={openDrawer} />{retry}</> : <PanelViewDesktop panel={panel} openDrawer={openDrawer} />;
   return (
     <>
       {only === "desktop" ? null : <div className="md:hidden">
@@ -1671,6 +1685,7 @@ export function PanelView({ panel, openDrawer }: { panel: Panel; openDrawer: Ope
       {only === "phone" ? null : <div className="max-md:hidden">
         <PanelViewDesktop panel={panel} openDrawer={openDrawer} />
       </div>}
+      {retry}
     </>
   );
 }
@@ -2930,7 +2945,7 @@ function FormPanel({
 
   if (panel.type === "roster") {
     // One register per class and day: moving to another day shows that day's own marks, never the last one's.
-    return <AttendanceGrid key={`${panel.classId}:${panel.date}`} panel={panel} />;
+    return <ReadOnlyFence><AttendanceGrid key={`${panel.classId}:${panel.date}`} panel={panel} /></ReadOnlyFence>;
   }
 
   if (panel.type === "tierChange") {
@@ -2940,8 +2955,8 @@ function FormPanel({
   if (panel.type === "embed") return <EmbeddedPanel component={panel.component} props={panel.props} openDrawer={openDrawer} />;
   // Marks are held in the component while they are typed, so a register or a score sheet for another class, day or subject — or one
   // that has since been submitted — is a different component, started from what is stored for it.
-  if (panel.type === "marker") return <RegisterMarker key={`${panel.classId}:${panel.date}:${panel.mode}:${panel.markedAt ?? ""}`} panel={panel} openDrawer={openDrawer} />;
-  if (panel.type === "sheet") return <SheetEntry key={`${panel.classId}:${panel.subjectId}:${panel.saveEndpoint}`} panel={panel} openDrawer={openDrawer} />;
+  if (panel.type === "marker") return <ReadOnlyFence><RegisterMarker key={`${panel.classId}:${panel.date}:${panel.mode}:${panel.markedAt ?? ""}`} panel={panel} openDrawer={openDrawer} /></ReadOnlyFence>;
+  if (panel.type === "sheet") return <ReadOnlyFence><SheetEntry key={`${panel.classId}:${panel.subjectId}:${panel.saveEndpoint}`} panel={panel} openDrawer={openDrawer} /></ReadOnlyFence>;
   if (panel.type === "days") return <DayStrip panel={panel} />;
 
   if (panel.type === "grid") return <GridPanelView panel={panel} openDrawer={openDrawer} />;

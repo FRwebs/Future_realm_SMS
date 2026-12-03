@@ -11,6 +11,7 @@ import { armName, currentTerm, daysSince, feeStateOf, gradeBands, gradeOf, initi
 import { RELATIONS, VISIBILITY, deliveryOf, fullName, guardianPortal, normalPhone, notifyGuardian, validMobile } from "./guardians.shared";
 import { formatDay } from "../../common/date-format";
 import { checkContacts, emailText, phoneText } from "../../common/contact-check";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * A family is not a row per child. Four children in three arms is ONE family, one login and one
@@ -34,8 +35,8 @@ const addSchema = z.object({
   children: z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value : value ? [value] : [])).refine((value) => value.length > 0, "Map at least one child."),
   see: z.array(z.string()).default(["Results and report cards", "Attendance", "Fee amounts", "Announcements"]),
   consent: z.array(z.string()).default([]),
-  collect: z.coerce.boolean().default(true),
-  invite: z.coerce.boolean().default(true)
+  collect: flag().default(true),
+  invite: flag().default(true)
 });
 
 const contactSchema = z.object({
@@ -49,7 +50,7 @@ const contactSchema = z.object({
   address: z.string().optional(),
   occupation: z.string().optional(),
   language: z.string().optional(),
-  tell: z.coerce.boolean().default(true)
+  tell: flag().default(true)
 });
 
 const mapSchema = z.object({
@@ -57,18 +58,18 @@ const mapSchema = z.object({
   relation: z.string().default("Mother"),
   order: z.string().default("Primary contact"),
   see: z.array(z.string()).default(["Results and report cards", "Attendance", "Fee amounts", "Announcements"]),
-  collect: z.coerce.boolean().default(true),
-  tell: z.coerce.boolean().default(true)
+  collect: flag().default(true),
+  tell: flag().default(true)
 });
 
-const phoneOnlySchema = z.object({ reason: z.string().min(1), reach: z.string().default("SMS and a printed copy"), best: z.string().trim().min(10, "Give the best number to call."), time: z.string().default("Afternoon"), print: z.coerce.boolean().default(true) });
+const phoneOnlySchema = z.object({ reason: z.string().min(1), reach: z.string().default("SMS and a printed copy"), best: z.string().trim().min(10, "Give the best number to call."), time: z.string().default("Afternoon"), print: flag().default(true) });
 
 const mergeSchema = z.object({
   keep: z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value[0] : value)),
   merge: z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value[0] : value)),
   prefer: z.string().default("The surviving record's details"),
   reason: z.string().trim().min(8, "Say why these are the same family."),
-  tell: z.coerce.boolean().default(false)
+  tell: flag().default(false)
 });
 
 export type FamilyRow = {

@@ -369,7 +369,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                       disabled={locked}
                       value={entry.reasonCode}
                       aria-label={`Reason — ${student.name}`}
-                      onChange={(event) => setReason(student.id, { reasonCode: event.target.value })}
+                      onChange={(event) => setReason(student.id, { reasonCode: event.target.value, reason: "" })}
                       className="h-[42px] w-full rounded-[10px] border bg-white px-[10px] text-[13px]"
                       style={{ borderColor: needs ? "#E8B4B4" : "#DEE8E2", color: entry.reasonCode ? "#435048" : needs ? "#B23B3B" : "#12796A" }}
                     >
@@ -473,7 +473,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                             disabled={locked}
                             value={entry.reasonCode}
                             aria-label={`Reason — ${student.name}`}
-                            onChange={(event) => setReason(student.id, { reasonCode: event.target.value })}
+                            onChange={(event) => setReason(student.id, { reasonCode: event.target.value, reason: "" })}
                             className="w-full max-w-[210px] rounded-[8px] border bg-white px-[8px] py-[5px] text-[11px]"
                             style={{ borderColor: needs ? "#E8B4B4" : "#DEE8E2", color: entry.reasonCode ? "#435048" : needs ? "#B23B3B" : "#12796A" }}
                           >

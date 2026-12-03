@@ -38,6 +38,8 @@ import { assertGuardianMaySee } from "../parent-portal/guardian-policy";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { componentFor } from "../../../../src/lib/modules/allocation-build";
 import { formatNigeriaClassName, normalizeNigeriaClassValue } from "../../../../src/lib/school-options";
+import { flag } from "../../../../src/lib/domain/flag";
+import { payerOf } from "../../common/admission-money";
 
 const moneySchema = z.coerce.number().min(0);
 const dateStringSchema = z.string().min(4).refine((value) => !Number.isNaN(new Date(value).getTime()), "Invalid date");
@@ -61,8 +63,8 @@ const feeStructureItemSchema = z.object({
   source: z.string().max(120).optional().or(z.literal("")),
   supplier: z.string().max(120).optional().or(z.literal("")),
   audience: z.enum(["EVERYONE", "BOARDERS", "DAY"]).default("EVERYONE"),
-  showPrice: z.coerce.boolean().default(true),
-  isOptional: z.coerce.boolean().default(false)
+  showPrice: flag().default(true),
+  isOptional: flag().default(false)
 });
 
 /** One line added to, or changed on, a list that already exists. */
@@ -79,7 +81,7 @@ export const allocationItemSchema = z
     // "Required", "Optional", "Boarders only" and "Day students only" are one
     // question in the form and two columns in the table.
     needed: z.enum(["REQUIRED", "OPTIONAL", "BOARDERS", "DAY"]).default("REQUIRED"),
-    showPrice: z.coerce.boolean().default(true)
+    showPrice: flag().default(true)
   })
   .partial({ componentType: true, quantity: true, needed: true, showPrice: true });
 
@@ -103,7 +105,7 @@ export const feeStructureSchema = z.object({
   classId: z.string().optional().or(z.literal("")),
   studentCategory: z.string().optional().or(z.literal("")),
   recurrence: z.enum(["TERM", "SESSION", "ONE_TIME"]).default("TERM"),
-  isOneTime: z.coerce.boolean().default(false),
+  isOneTime: flag().default(false),
   dueDate: dateStringSchema.optional().or(z.literal("")),
   listState: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).optional(),
   ownerName: z.string().optional().or(z.literal("")),
@@ -122,7 +124,7 @@ export const createInvoiceSchema = z.object({
   discount: moneySchema.default(0),
   fine: moneySchema.default(0),
   dueOn: dateStringSchema,
-  issueAsDraft: z.coerce.boolean().default(false)
+  issueAsDraft: flag().default(false)
 });
 
 export const generateInvoicesSchema = z.object({
@@ -136,7 +138,7 @@ export const paymentSchema = z.object({
   invoiceId: z.string(),
   email: z.string().email().optional().or(z.literal("")),
   amount: z.coerce.number().min(1),
-  allowOverpayment: z.coerce.boolean().default(false),
+  allowOverpayment: flag().default(false),
   method: z.enum(["CASH", "TRANSFER", "BANK_TRANSFER", "POS", "CHEQUE", "ONLINE", "USSD"]).default("ONLINE"),
   provider: z.enum(["PAYSTACK", "FLUTTERWAVE"]).optional(),
   reference: z.string().optional().or(z.literal("")),
@@ -217,7 +219,7 @@ export const sensitiveActionSchema = z.object({
 
 export const financeSettingsSchema = z.object({
   paymentMethods: z.array(z.string()).default(["CASH", "BANK_TRANSFER", "POS", "ONLINE"]),
-  allowOverpayment: z.coerce.boolean().default(false),
+  allowOverpayment: flag().default(false),
   reminderScheduleDays: z.array(z.coerce.number().int().min(0)).default([3, 0]),
   receiptPrefix: z.string().min(2).max(6).default("RCT"),
 });
@@ -1380,7 +1382,7 @@ export class FinanceService {
       }
     });
     await this.allocatePayment(schoolId, payment.id);
-    await this.notifyStudentGuardians(schoolId, payment.studentId, "Payment received", `Payment ${payment.reference} has been verified.`);
+    if (payment.studentId) await this.notifyStudentGuardians(schoolId, payment.studentId, "Payment received", `Payment ${payment.reference} has been verified.`);
     return this.generateReceipt(schoolId, actorId, payment.id);
   }
 
@@ -1431,7 +1433,7 @@ export class FinanceService {
     });
     await prisma.payment.update({ where: { id: payment.id }, data: { receiptNumber: receipt.receiptNumber } });
     await this.audit(schoolId, issuedById, "CREATE", "Receipt", receipt.id, { receiptNumber: receipt.receiptNumber });
-    await this.notifyStudentGuardians(schoolId, payment.studentId, "Receipt available", `Receipt ${receipt.receiptNumber} is ready.`);
+    if (payment.studentId) await this.notifyStudentGuardians(schoolId, payment.studentId, "Receipt available", `Receipt ${receipt.receiptNumber} is ready.`);
     return this.mapReceipt(receipt, payment.invoice.invoiceNumber);
   }
 
@@ -1585,7 +1587,7 @@ export class FinanceService {
       },
       orderBy: { paidAt: "desc" },
     });
-    return payments.map((payment) => this.mapPayment(payment));
+    return payments.map((payment) => this.mapPayment({ ...payment, student: payerOf(payment), studentId: payment.studentId ?? "" }));
   }
 
   async listInstallmentPlans(schoolId: string): Promise<InstallmentPlanView[]> {
@@ -1666,7 +1668,7 @@ export class FinanceService {
     ]);
 
     const invoices = invoicesRaw.map((invoice) => this.mapInvoice(invoice));
-    const payments = paymentsRaw.map((payment) => this.mapPayment(payment));
+    const payments = paymentsRaw.map((payment) => this.mapPayment({ ...payment, student: payerOf(payment), studentId: payment.studentId ?? "" }));
     const installmentPlans = plansRaw.map((plan) => this.mapInstallmentPlan(plan));
     const adjustments = invoicesRaw.flatMap((invoice) =>
       invoice.adjustments.map((adjustment) => ({
@@ -1834,8 +1836,8 @@ export class FinanceService {
     const metaRows = [
       ["Receipt Number", typeof receipt === "string" ? receipt : receipt.receiptNumber],
       ["Date", new Date(payment.paidAt ?? new Date()).toLocaleDateString("en-NG")],
-      ["Student", studentName(payment.student)],
-      ["Class", className(payment.student.currentClass)],
+      ["Student", studentName(payerOf(payment))],
+      ["Class", className(payerOf(payment).currentClass)],
       ["Session / Term", `${payment.invoice.academicSession?.name ?? "-"} / ${payment.invoice.term?.name ?? "-"}`],
       ["Reference", payment.reference],
       ["Payment Method", payment.method],

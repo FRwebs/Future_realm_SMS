@@ -8,6 +8,7 @@ import { ConfigStore } from "../staff-access/staff-access.shared";
 import { CONSENT_DEFAULTS, FAMILY_LEVEL, answerKey, loadConsentTypes, type ConsentType } from "../student-records/consent.shared";
 import { FamiliesService } from "./families.service";
 import { notifyGuardian } from "./guardians.shared";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Consent is the evidence a school produces when a regulator asks on what basis it holds a
@@ -24,10 +25,10 @@ const typeSchema = z.object({
   covers: z.string().trim().min(3, "Say what it covers."),
   blocks: z.string().trim().min(3, "Say what a gap blocks."),
   means: z.array(z.string()).default([]),
-  askNow: z.coerce.boolean().default(false)
+  askNow: flag().default(false)
 });
 
-const recordSchema = z.object({ answers: z.record(z.string(), z.string()), date: z.string().optional(), tell: z.coerce.boolean().default(false), note: z.string().optional() });
+const recordSchema = z.object({ answers: z.record(z.string(), z.string()), date: z.string().optional(), tell: flag().default(false), note: z.string().optional() });
 
 const requestSchema = z.object({
   ask: z.array(z.string()).min(1, "Choose what to ask for."),
@@ -36,7 +37,7 @@ const requestSchema = z.object({
   noPortal: z.string().default("Send a printed form"),
   message: z.string().optional(),
   remind: z.string().optional(),
-  withdrawn: z.coerce.boolean().default(false),
+  withdrawn: flag().default(false),
   families: z.array(z.string()).optional()
 });
 

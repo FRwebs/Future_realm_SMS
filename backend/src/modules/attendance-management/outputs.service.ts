@@ -6,6 +6,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { notifyGuardian } from "../guardian-management/guardians.shared";
 import { type Tally, add, armName, currentTerm, dayOf, emptyTally, fullName, iso, loadPolicy, longDay, notifyStaff, rate, today, weekStart } from "./attendance.shared";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * What leaves Attendance: an official extract (a "spool"), the record sent to a family, and a
@@ -26,7 +27,7 @@ const spoolSchema = z.object({
   include: z.union([z.string(), z.array(z.string())]).optional(),
   format: z.string().default("PDF · for printing and filing"),
   purpose: z.string().default("School records"),
-  letterhead: z.coerce.boolean().default(true)
+  letterhead: flag().default(true)
 });
 
 const sendSchema = z.object({
@@ -37,7 +38,7 @@ const sendSchema = z.object({
   language: z.string().default("Match each guardian’s own preference"),
   who: z.string().default("Every guardian on the record"),
   note: z.string().trim().optional(),
-  letterhead: z.coerce.boolean().default(true)
+  letterhead: flag().default(true)
 });
 
 const notifySchema = z.object({
@@ -49,7 +50,7 @@ const notifySchema = z.object({
   due: z.string().optional(),
   copy: z.union([z.string(), z.array(z.string())]).optional().transform(list),
   message: z.string().trim().min(8, "Write the message that will be sent."),
-  link: z.coerce.boolean().default(true),
+  link: flag().default(true),
   kicker: z.string().default("Attendance"),
   href: z.string().optional()
 });

@@ -46,7 +46,7 @@ function decisionFacts(page: SheetPage): PanelFact[] {
   ];
 }
 
-export function decisionDrawer(page: SheetPage, kind: "approve" | "rework" | "decline"): DrawerSpec {
+export function decisionDrawer(page: SheetPage, kind: "approve" | "rework" | "void"): DrawerSpec {
   const teacher = page.teacher?.name ?? "the teacher";
   const base = { classId: page.arm.id, subjectId: page.subject.id };
   const endpoint = `${SR}/review/${base.classId}/${base.subjectId}/decide`;
@@ -70,14 +70,15 @@ export function decisionDrawer(page: SheetPage, kind: "approve" | "rework" | "de
       submit: { endpoint, method: "POST", body: { decision: "rework" }, reasonKey: "reason", reasonLabel: "What must be corrected — required", reasonRequired: true },
     };
   }
+  const marks = page.rows.reduce((total, row) => total + Object.values(row.cells).filter((cell) => cell !== null).length, 0);
   return {
-    mode: "commit", kicker: "Score review · preview before you decline", title: `Decline ${page.subject.name} · ${page.arm.name}`,
-    sub: `Nothing on this sheet will count, and ${teacher} must enter it again from scratch.`,
-    facts: [...decisionFacts(page), ["What declining does", "Voids the whole sheet", `${page.subject.name} · ${page.arm.name} returns to Not started`], ["The teacher", "Enters it again from scratch", "They are told your reason verbatim"], ["Cards", "Stay blocked", `${page.cardsWaiting} report cards in ${page.arm.name}`], ["If it is only partly wrong", "Send it back for rework instead", "That keeps what was entered and asks for a correction"]],
-    commitLabel: "Decline this sheet", commitNote: `${teacher} is notified with your reason.`, commitDone: `${page.subject.name} · ${page.arm.name} declined`,
-    commitDoneBody: `The sheet is void and reads Not started again. ${teacher} has your reason and must enter it afresh.`,
+    mode: "commit", kicker: "Score review · this removes marks", title: `Void ${page.subject.name} · ${page.arm.name}`,
+    sub: `Every mark on this sheet is removed and ${teacher} must enter it again. To correct some of it, send it back for rework instead — that keeps every mark.`,
+    facts: [...decisionFacts(page), ["Marks that will be removed", String(marks), "A copy of each is kept in the audit log"], ["The sheet", "Returns to Not started", `${teacher} enters it again and is told your reason`], ["Cards", "Stay blocked", `${page.cardsWaiting} report cards in ${page.arm.name}`]],
+    commitLabel: `Void the sheet and remove ${marks} ${marks === 1 ? "mark" : "marks"}`, commitNote: `${teacher} is notified with your reason.`, commitDone: `${page.subject.name} · ${page.arm.name} voided`,
+    commitDoneBody: `The sheet reads Not started again. ${teacher} has your reason. The removed marks are recorded in the audit log.`,
     next: { label: `Back to ${page.arm.name}`, href: armReviewHref(page.arm.id) },
-    submit: { endpoint, method: "POST", body: { decision: "decline" }, reasonKey: "reason", reasonLabel: "Why you are declining it — required", reasonRequired: true },
+    submit: { endpoint, method: "POST", body: { decision: "void" }, reasonKey: "reason", reasonLabel: "Why the whole sheet is being removed — required", reasonRequired: true },
   };
 }
 
@@ -146,7 +147,7 @@ export function submitDrawer(g: Grid): DrawerSpec {
       ["Sheet", `${g.subject.name} · ${g.arm.name}`, `${g.term.name} ${g.term.session}`],
       ["Children", String(s.roll), "Every one of them needs a mark or an A"],
       ["Scored", `${s.scored} of ${s.roll}`, s.blanks ? `${s.blanks} still blank — they will have no total` : "No blanks"],
-      ["Marked absent", String(s.absences), "Worked out over what was sat, never scored zero"],
+      ["Marked absent", String(s.absences), "Counted by the school's absence rule"],
       ["Highest", s.high ? String(s.high.total) : "—", s.high?.name ?? ""],
       ["Lowest", s.low ? String(s.low.total) : "—", s.low ? `${s.low.name}${best.length && s.low.total < g.passMark ? " · below the pass mark" : ""}` : ""],
       ["Average", s.mean === null ? "—" : String(s.mean), s.armMean === null ? "" : `Arm average ${s.armMean}`],
@@ -204,6 +205,10 @@ export function decideCorrectionDrawer(c: Correction): DrawerSpec {
       ["Reason", c.reason, c.evidence ?? "No evidence described"], ["What happened", c.explanation, ""], ["Requested by", c.requestedBy, c.requestedAt],
       ["Effect if approved", effect ? `Average ${effect.avgBefore ?? "—"} → ${effect.avgAfter ?? "—"}` : "Worked out when decided", effect ? `Position ${effect.posBefore ?? "—"} now` : ""],
       ["Reached a family?", c.reachedParent ? "Yes" : "No", c.reachedParent ? "Revision issued and the family told if approved" : "The result has not been published"],
+      // Everyone else whose place would move: their cards are revised with this one, and their families told.
+      ...(c.reachedParent && effect?.moved
+        ? ([["Other cards that will be revised", effect.moved.length ? `${effect.moved.length}` : "None", effect.moved.length ? "Their places move; their own marks do not" : "No other child’s place moves"], ...effect.moved.map((entry): PanelFact => [entry.name, entry.changes.join(" · "), "Card revised and family told"])] as PanelFact[])
+        : []),
       ...(c.stepOneBy ? ([["First step", `Agreed by ${c.stepOneBy}`, ""]] as PanelFact[]) : []),
     ],
     fields: [choice("Decision", ["Approve the correction", "Decline the correction"], { value: "Approve the correction" }), area("Note", { span: 2, optional: true, hint: "Required if you decline — the person who asked is told why." })],
@@ -219,7 +224,9 @@ export function viewCorrectionDrawer(c: Correction): DrawerSpec {
       ["Subject", `${c.subject} · ${c.arm}`, c.component], ["Child", c.student, c.adm], ["Change", `${c.from ?? "blank"} → ${c.to < 0 ? "absent" : c.to}`, ""], ["Reason", c.reason, c.evidence ?? ""], ["What happened", c.explanation, ""],
       ["Requested by", c.requestedBy, c.requestedAt], ["Decided by", c.decidedBy ?? "—", c.decidedAt ?? ""], ...(c.note ? ([["Decision note", c.note, ""]] as PanelFact[]) : []),
       ["Effect", c.effect ? `Average ${c.effect.avgBefore ?? "—"} → ${c.effect.avgAfter ?? "—"}` : "—", c.effect ? `Position ${c.effect.posBefore ?? "—"} → ${c.effect.posAfter ?? "—"}` : ""],
-      ["Reached a family?", c.reachedParent ? "Yes" : "No", c.revision ? `Revision ${c.revision} issued · the earlier version is kept` : ""], ["State", c.status === "APPROVED" ? "Approved" : "Declined", ""],
+      ["Reached a family?", c.reachedParent ? "Yes" : "No", c.revision ? `Revision ${c.revision} issued · the earlier version is kept` : ""],
+      ...(c.effect?.moved?.length ? ([["Other cards revised", `${c.effect.moved.length}`, "Places moved"], ...c.effect.moved.map((entry): PanelFact => [entry.name, entry.changes.join(" · "), ""])] as PanelFact[]) : []),
+      ["State", c.status === "APPROVED" ? "Approved" : "Declined", ""],
     ],
   };
 }

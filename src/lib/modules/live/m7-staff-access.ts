@@ -144,6 +144,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null)
   const { counts, rows } = directory;
   const never = rows.filter((row) => row.account === "Never activated");
   const extraBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.above]));
+  const addedBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.addedRoles ?? []]));
   const scheduledBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.scheduled ?? null]));
   const attention = new Map(rows.map((row) => [row.userId, attentionOf(row, extraBy.get(row.userId) ?? 0)]));
   const needs = rows.filter((row) => attention.get(row.userId));
@@ -182,7 +183,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null)
         {
           kind: "name",
           name: row.role,
-          sub: scheduledBy.get(row.userId) ? `→ ${scheduledBy.get(row.userId)!.to} ${dayLabel(scheduledBy.get(row.userId)!.due)}` : extra > 0 ? `+ ${plural(extra, "extra action")}` : undefined,
+          sub: scheduledBy.get(row.userId) ? `→ ${scheduledBy.get(row.userId)!.to} ${dayLabel(scheduledBy.get(row.userId)!.due)}` : addedBy.get(row.userId)?.length ? `+ ${addedBy.get(row.userId)!.join(", ")}` : extra > 0 ? `+ ${plural(extra, "extra action")}` : undefined,
           avatar: false,
         },
         row.account === "Never activated" ? { kind: "pill", label: status.label, tone: status.tone, drawer: inviteDrawer([row]) } : pill(status.label, status.tone),

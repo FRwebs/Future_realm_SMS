@@ -5,7 +5,7 @@ import { plural } from "@/lib/modules/live/m7-format";
 import { FEES, createStructureDrawer, deleteStructureDrawer, duplicateDrawer, editItemsDrawer, mapClassDrawer, naira, nairaShort, publishDrawer, raiseDrawer, ruleDrawer, unmapDrawer } from "@/lib/modules/live/m10-forms";
 import type { PublishPreview, StructureDetail, Structures } from "@/lib/modules/live/m10-types";
 import type { FeePage } from "@/lib/modules/live/m10-collections";
-import { pill, text, type KpiCard, type PanelFact, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
+import { pill, text, type DrawerSpec, type KpiCard, type PanelFact, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
 
 /**
  * Structures: what each group of classes is charged, item by item. Several structures run side by
@@ -209,6 +209,14 @@ export function structurePage(detail: StructureDetail, preview: PublishPreview, 
     id: level.id,
     cells: [text(level.name, { strong: true }), text(String(level.students)), text(naira(level.billed), { mono: true }), level.pct === null ? text("—") : text(`${level.pct}%`, { strong: true, tone: level.pct >= 80 ? "positive" : "attention" }), { kind: "action", label: "Unmap", drawer: unmapDrawer(detail, level) }],
   }));
+  const waiting = detail.unbilled?.count ?? 0;
+  // Anyone who arrived by a route that could not bill them (or before this was fixed) is named here, and billed in one step.
+  const billThem: DrawerSpec = {
+    mode: "commit", kicker: "Structures", title: `Bill ${waiting} ${waiting === 1 ? "child" : "children"} now`, sub: "Only those with no invoice on this structure are billed. Anyone already billed is untouched.",
+    facts: [["Who", (detail.unbilled?.names ?? []).join(", ") + (waiting > (detail.unbilled?.names.length ?? 0) ? ` and ${waiting - (detail.unbilled?.names.length ?? 0)} more` : ""), ""], ["Each is billed", naira(detail.termly), "Before any family discount the school's rules give"], ["Families", "Told in the app", "No SMS is sent"]],
+    commitLabel: "Raise the invoices", commitDone: "Invoices raised", commitDoneBody: "Each child now owes this term's fees, and their guardian has been told in the app.",
+    submit: { endpoint: `${FEES}/structures/${detail.id}/publish`, method: "POST", body: { applyRules: true, notify: ["In-app"] } },
+  };
   const facts: PanelFact[] = [
     ["Reference", detail.ref, "Quoted on every invoice generated from it"],
     ["Kind", detail.kind, detail.kind === "Boarding supplement" ? "Charged on top of the class structure" : "A class sits on one of each kind"],
@@ -233,6 +241,9 @@ export function structurePage(detail: StructureDetail, preview: PublishPreview, 
     rows: [
       ...(draft
         ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "attention" as PanelTone, icon: "M6.5 3.5h8L18.5 8v12.5h-12zM9 12.5h6M9 16h4", title: "This structure is a draft and nobody has been billed on it", body: "Publishing generates an invoice for every student in the mapped classes and notifies their guardians. The preview shows exactly what will happen before it happens.", acts: [{ label: "Preview and publish", drawer: publish }] }] }]
+        : []),
+      ...(waiting
+        ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "negative" as PanelTone, title: `${waiting} ${waiting === 1 ? "child in these classes has" : "children in these classes have"} no invoice`, body: `${(detail.unbilled?.names ?? []).join(", ")}${waiting > (detail.unbilled?.names.length ?? 0) ? " and others" : ""}. Nothing is owed by them until they are billed.`, acts: [{ label: "Bill them now", primary: true, drawer: billThem }] }] }]
         : []),
       { cols: "1fr", panels: [{ type: "kpi", title: detail.name, per: 6, cards }] },
       {

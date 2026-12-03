@@ -17,6 +17,7 @@ import { PhoneTeacherBar } from "@/components/layout/phone-teacher-bar";
 import { PortalTabBar } from "@/components/layout/portal-tab-bar";
 import type { TabBarItem } from "@/components/layout/portal-tab-bar";
 import { PlatformNotices } from "@/components/layout/platform-notices";
+import { ReadOnlyProvider } from "@/components/layout/read-only";
 import type { ParentChrome } from "@/lib/api/parent-workspace";
 import type { StudentChrome } from "@/lib/api/student-workspace";
 import { NavigationNoticeListener } from "@/components/layout/navigation-notice-listener";
@@ -124,6 +125,7 @@ export function DashboardShell({
 
   return (
     <PortalProvider value={portalType}>
+    <ReadOnlyProvider value={portalType === "school" ? platformSync?.readOnly?.reason ?? null : null}>
     <PermissionProvider permissions={permissions}>
     <PhoneShellProvider value={Boolean(phoneTabs?.items.length)}>
     <PhoneKindProvider value={phoneTabs?.items.length ? (parentChrome ? "parent" : studentChrome ? "student" : adminPhone ? "admin" : teacherRail ? "teacher" : null) : null}>
@@ -281,6 +283,7 @@ export function DashboardShell({
     </PhoneKindProvider>
     </PhoneShellProvider>
     </PermissionProvider>
+    </ReadOnlyProvider>
     </PortalProvider>
   );
 }

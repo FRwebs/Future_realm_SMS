@@ -2,31 +2,27 @@
 
 import { useEffect, useState } from "react";
 
-import { OUTBOX_KINDS, outboxCount, type OutboxEntry } from "@/lib/offline/outbox";
+import { OUTBOX_KINDS, onOutboxChange, readOutbox, type OutboxEntry } from "@/lib/offline/outbox";
 
-export type HeldCounts = Record<OutboxEntry["kind"], number>;
+export type HeldCounts = Record<OutboxEntry["kind"] | "ALL", number>;
 
-/**
- * What this device is still holding, by kind.
- *
- * A figure on a page is otherwise the school's, read on the server, and the server cannot know what
- * one teacher's phone is carrying. This reads it off the device after the page has mounted, so a
- * card can say "2 waiting" and mean it. Until then the authored figure stands, which is what the
- * server rendered — so the page does not flicker a number it has not checked.
- */
+/** What this device holds, by kind and in all, kept up to date. Null until the device has been read. */
 export function useHeldCounts(enabled = true): HeldCounts | null {
   const [held, setHeld] = useState<HeldCounts | null>(null);
   useEffect(() => {
     if (!enabled) return;
-    const read = () => setHeld(Object.fromEntries(OUTBOX_KINDS.map((kind) => [kind, outboxCount(kind)])) as HeldCounts);
+    let gone = false;
+    const read = () =>
+      void readOutbox().then((entries) => {
+        if (gone) return;
+        setHeld({ ...(Object.fromEntries(OUTBOX_KINDS.map((kind) => [kind, entries.filter((entry) => entry.kind === kind).length])) as Record<OutboxEntry["kind"], number>), ALL: entries.length });
+      });
     read();
-    // Another tab sending the queue, or this one going back online, changes what is waiting here.
-    window.addEventListener("storage", read);
-    window.addEventListener("online", read);
+    const stop = onOutboxChange(read);
     const tick = window.setInterval(read, 15_000);
     return () => {
-      window.removeEventListener("storage", read);
-      window.removeEventListener("online", read);
+      gone = true;
+      stop();
       window.clearInterval(tick);
     };
   }, [enabled]);
@@ -39,7 +35,28 @@ export function useHeldCounts(enabled = true): HeldCounts | null {
  * A figure above zero means work is waiting to be sent, which is the one thing about it worth
  * noticing, so the card takes the attention tone the moment there is something there.
  */
-export function onDevice<T extends { device?: OutboxEntry["kind"]; value: string; tone?: unknown }>(cards: T[], held: HeldCounts | null): T[] {
+export function onDevice<T extends { device?: OutboxEntry["kind"] | "ALL"; value: string; tone?: unknown }>(cards: T[], held: HeldCounts | null): T[] {
   if (!held) return cards;
   return cards.map((card) => (card.device ? { ...card, value: String(held[card.device]), tone: held[card.device] ? "attention" : card.tone } : card));
+}
+
+/** Whether this device is connected, and how much it is holding to send — what every "all work saved" line reads. */
+export function useDeviceSync(): { online: boolean; queued: number } {
+  const [state, setState] = useState({ online: true, queued: 0 });
+  useEffect(() => {
+    let gone = false;
+    const read = () =>
+      void readOutbox().then((entries) => {
+        if (!gone) setState({ online: navigator.onLine, queued: entries.length });
+      });
+    read();
+    const stop = onOutboxChange(read);
+    const tick = window.setInterval(read, 10_000);
+    return () => {
+      gone = true;
+      stop();
+      window.clearInterval(tick);
+    };
+  }, []);
+  return state;
 }

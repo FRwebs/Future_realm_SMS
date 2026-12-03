@@ -13,6 +13,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { toLocale } from "../../common/locale";
 import { preferencesSchema, type Preferences } from "../../../../src/lib/preferences";
 import { ensureUserCode } from "../../../../src/lib/auth/user-code";
+import { deviceName, hide } from "../student-portal/student-workspace.service";
 
 const optionalText = z.string().trim().optional().or(z.literal(""));
 const optionalEmail = z.string().trim().email().optional().or(z.literal(""));
@@ -174,6 +175,58 @@ function parseRequestFields(value: Record<string, unknown> | string) {
 
 @Injectable()
 export class ProfileService {
+  /* ───────────────────────── the account's own record ───────────────────────── */
+
+  /** Where this account is really signed in, when the password last changed, and sign-ins refused in the last thirty days. */
+  async myAccess(session: SessionPayload, currentTokenHash: string | undefined) {
+    const since = new Date(Date.now() - 30 * 86_400_000);
+    const [rows, user, failed] = await Promise.all([
+      prisma.platformSession.findMany({ where: { userId: session.userId, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { lastActivityAt: "desc" }, take: 20 }),
+      prisma.user.findUnique({ where: { id: session.userId }, select: { passwordChangedAt: true, createdAt: true } }),
+      prisma.loginAttempt.count({ where: { userId: session.userId, success: false, createdAt: { gte: since } } })
+    ]);
+    return {
+      passwordChangedAt: user?.passwordChangedAt?.toISOString() ?? null,
+      accountCreatedAt: user?.createdAt.toISOString() ?? null,
+      failedSignIns: failed,
+      sessions: rows.map((row) => ({
+        id: row.id, device: deviceName(row.device), where: hide(row.ipAddress) || "Address not recorded",
+        lastActiveAt: row.lastActivityAt.toISOString(), startedAt: row.createdAt.toISOString(),
+        current: Boolean(currentTokenHash) && row.tokenHash === currentTokenHash
+      }))
+    };
+  }
+
+  /** End one of the account's own sessions. The device in hand is signed out with Sign out, not from this list. */
+  async endMySession(session: SessionPayload, id: string, currentTokenHash: string | undefined) {
+    const row = await prisma.platformSession.findFirst({ where: { id, userId: session.userId } });
+    if (!row) throw new NotFoundException("That device is not signed in.");
+    if (currentTokenHash && row.tokenHash === currentTokenHash) throw new BadRequestException("This is the device you are using. Use Sign out to leave it.");
+    if (!row.revokedAt) {
+      await prisma.platformSession.update({ where: { id }, data: { revokedAt: new Date() } });
+      await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: "UPDATE", entityType: "Session", entityId: id, metadata: { summary: `Signed out ${deviceName(row.device)}` } } });
+    }
+    return { device: deviceName(row.device) };
+  }
+
+  /** This person's own slice of the audit log — the same rows anyone reviewing them reads. */
+  async myActivity(session: SessionPayload) {
+    const where = { schoolId: session.schoolId, actorId: session.userId };
+    const since = new Date(Date.now() - 90 * 86_400_000);
+    const [rows, counts] = await Promise.all([
+      prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, select: { id: true, action: true, entityType: true, createdAt: true, metadata: true } }),
+      prisma.auditLog.groupBy({ by: ["action"], where: { ...where, createdAt: { gte: since } }, _count: { _all: true } })
+    ]);
+    return {
+      since: since.toISOString(),
+      counts: Object.fromEntries(counts.map((row) => [row.action, row._count._all])),
+      entries: rows.map((row) => {
+        const meta = (row.metadata ?? {}) as { summary?: string; reason?: string };
+        return { id: row.id, at: row.createdAt.toISOString(), action: row.action, entity: row.entityType, summary: meta.summary ?? null, reason: meta.reason ?? null };
+      })
+    };
+  }
+
   ok<T>(data: Promise<T> | T, message = "Request completed") {
     return Promise.resolve(data).then((resolved) => ({ ok: true, success: true, message, data: resolved }));
   }

@@ -23,7 +23,7 @@ const sendSchema = z.object({
   draftId: z.string().optional(),
 });
 
-type Meta = { guardianIds?: string[]; classIds?: string[]; acknowledge?: boolean; draft?: boolean; audience?: string; key?: string };
+type Meta = { guardianIds?: string[]; classIds?: string[]; acknowledge?: boolean; draft?: boolean; audience?: string; key?: string; consent?: boolean };
 
 /**
  * Messages, as a form master sends them: to the families of their own class and nobody else's, with the cost shown before it goes.
@@ -65,7 +65,7 @@ export class TeacherMessagesService {
       arms: me.formArms,
       families: families.map((family) => ({
         id: family.id, name: family.name, phone: family.phone ?? "", email: family.email ?? "", children: family.children, arms: family.arms, canSms: family.canSms, canEmail: family.canEmail, canWhatsApp: Boolean(family.canWhatsApp),
-        portal: family.portal, language: family.language,
+        portal: family.portal, language: family.language, consented: Boolean(family.consented),
       })),
       wallet: { sms: wallet?.smsBalance ?? 0, whatsapp: wallet?.whatsappBalance ?? 0 }, whatsappOffered: (await plansFeatures.entitled(session.schoolId, "communications.whatsapp")).allowed, threshold: Number.isFinite(threshold) ? threshold : null, sender: school?.name ?? "Your school", smsNaira: SMS_NAIRA,
       drafts: drafts.filter((row) => (row.audience as Meta | null)?.draft).map((row) => {
@@ -97,9 +97,11 @@ export class TeacherMessagesService {
       return { id: saved.id, draft: true, reach: chosen.length, credits: 0, needsApproval: false, threshold: null, label, channel: input.channel };
     }
 
-    // The same arithmetic the composer showed: who can be reached on this channel, and what each family's own message costs.
-    const plan = this.dispatcher.plan(channelOf(input.channel), input.body, chosen, name);
-    if (!plan.reach) throw new BadRequestException("Nobody in that audience can be reached on this channel, so there is nothing to send. Fix the contact details first.");
+    // The same arithmetic the composer showed: who can be reached on this channel, and what each family's own message costs. A family
+    // that has not agreed to notifications is left out, exactly as on the office's screen; an emergency is not a teacher's to send.
+    meta.consent = true;
+    const plan = this.dispatcher.plan(channelOf(input.channel), input.body, chosen, name, { requireConsent: true });
+    if (!plan.reach) throw new BadRequestException(plan.noConsent ? "Nobody in that audience has agreed to notifications, so there is nothing to send. The office can ask them for consent (Parents & Guardians > Consent)." : "Nobody in that audience can be reached on this channel, so there is nothing to send. Fix the contact details first.");
     const [wallet, threshold] = await Promise.all([prisma.notificationWallet.findUnique({ where: { schoolId: session.schoolId } }), ConfigStoreThreshold(session.schoolId)]);
     if (input.channel === "WHATSAPP") {
       const allowed = await plansFeatures.entitled(session.schoolId, "communications.whatsapp");

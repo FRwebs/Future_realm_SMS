@@ -34,10 +34,43 @@ async function boot() {
     keys: async () => [...store.keys()],
   };
   const world = { online: true, reply: () => page("<html>register</html>") as Response };
+  // The held work, as the app's IndexedDB would hold it: just enough of the interface for the worker to read and clear it.
+  const held = new Map<string, { clientId: string; seq: number }>();
+  const meta = new Map<string, string>([["csrf", "tok"]]);
+  const told: unknown[] = [];
+  const posted: Array<{ url: string; token: string; ids: string[] }> = [];
+  const later = <T,>(result: T) => {
+    const request: { result: T; onsuccess?: () => void } = { result };
+    queueMicrotask(() => request.onsuccess?.());
+    return request;
+  };
+  const database = {
+    objectStoreNames: { contains: () => true },
+    createObjectStore: () => undefined,
+    close: () => undefined,
+    transaction: () => {
+      const transaction: { oncomplete?: () => void; objectStore: (name: string) => unknown } = {
+        objectStore: (name: string) => ({
+          getAll: () => later([...held.values()]),
+          get: (key: string) => later(meta.get(key)),
+          delete: (key: string) => void (name === "outbox" && held.delete(key)),
+        }),
+      };
+      setTimeout(() => transaction.oncomplete?.(), 0);
+      return transaction;
+    },
+  };
+  const indexedDB = { open: () => later(database) };
   const context = {
-    self: { location: { origin: "http://school.test" }, addEventListener: (type: string, fn: Listener) => { listeners[type] = fn; }, skipWaiting: () => undefined, clients: { claim: () => undefined } },
+    self: { location: { origin: "http://school.test" }, addEventListener: (type: string, fn: Listener) => { listeners[type] = fn; }, skipWaiting: () => undefined, clients: { claim: () => undefined, matchAll: async () => [{ postMessage: (message: unknown) => void told.push(message) }] } },
+    indexedDB,
+    queueMicrotask,
     caches,
-    fetch: async () => { if (!world.online) throw new TypeError("offline"); return world.reply(); },
+    fetch: async (input: unknown, init?: { method?: string; headers?: Record<string, string>; body?: string }) => {
+      if (!world.online) throw new TypeError("offline");
+      if (init?.method === "POST") posted.push({ url: String(input), token: init.headers?.["x-csrf-token"] ?? "", ids: (JSON.parse(init.body ?? "{}") as { entries: Array<{ clientId: string }> }).entries.map((entry) => entry.clientId) });
+      return world.reply();
+    },
     Request, Response, Headers, URL, Date, Number, Promise,
   };
   runInNewContext(readFileSync("public/sw.js", "utf8"), context);
@@ -54,7 +87,13 @@ async function boot() {
     await Promise.all(waits);
     return answer ? await (answer as Promise<Response>).then((response) => response, () => "network error" as const) : null;
   }
-  return { ask, world, store, wipes: () => wiped };
+  /** The browser saying there is a connection again, with or without a tab open. */
+  async function sync(tag = "fr-outbox") {
+    let work: Promise<unknown> = Promise.resolve();
+    listeners.sync!({ tag, waitUntil: (value: Promise<unknown>) => (work = value) });
+    await work;
+  }
+  return { ask, sync, held, posted, told, world, store, wipes: () => wiped };
 }
 
 /** A response the way the browser hands one to a worker: a real page from this site. */
@@ -148,5 +187,28 @@ describe("the service worker", () => {
     sw.world.reply = () => page("<html>fresh from the school</html>");
     const online = (await sw.ask({ url: REGISTER, mode: "navigate" })) as Response;
     expect(await online.text()).toContain("fresh from the school");
+  });
+
+  const answered = (ids: string[]) => new Response(JSON.stringify({ ok: true, data: ids.map((clientId) => ({ clientId, state: "APPLIED" })) }), { status: 200 });
+
+  it("sends held work in the order it was written when the connection returns, with no tab needed, and clears only what was answered", async () => {
+    const sw = await boot();
+    sw.held.set("b", { clientId: "b", seq: 2 });
+    sw.held.set("a", { clientId: "a", seq: 1 });
+    sw.world.reply = () => answered(["a"]);
+    await sw.sync();
+    expect(sw.posted).toEqual([{ url: "/api/v1/sync/replay", token: "tok", ids: ["a", "b"] }]);
+    expect([...sw.held.keys()]).toEqual(["b"]);
+    expect(sw.told).toEqual([{ type: "fr:outbox-sent", sent: 1 }]);
+  });
+
+  it("keeps everything and fails the sync, so the browser tries again, when the school does not take it", async () => {
+    const sw = await boot();
+    sw.held.set("a", { clientId: "a", seq: 1 });
+    sw.world.reply = () => new Response(JSON.stringify({ ok: false }), { status: 401 });
+    await expect(sw.sync()).rejects.toThrow();
+    sw.world.online = false;
+    await expect(sw.sync()).rejects.toThrow();
+    expect([...sw.held.keys()]).toEqual(["a"]);
   });
 });

@@ -111,15 +111,15 @@ export class StudentRecordsController {
     return ok(this.record.reveal(session, id, body));
   }
 
+  // No module permission here: who may read a concern is decided by who holds it (the service), never by a role's tick boxes —
+  // a counsellor or Proprietor who holds one must not be locked out by them.
   @Get("safeguarding")
-  @RequirePermission("student-records.changes.view")
   safeguardingList(@CurrentSession() session: SessionPayload) {
     return ok(this.safeguarding.list(session));
   }
 
   @Post("safeguarding/:id/decide")
-  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
-  @RequirePermission("student-records.changes.view")
+  @UseGuards(SessionGuard, CsrfGuard)
   safeguardingDecide(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
     return ok(this.safeguarding.decide(session, id, body), "Recorded.");
   }

@@ -1,6 +1,6 @@
 import { prisma } from "../../../../src/lib/db/prisma";
 import { nigerianTermGradeBands } from "../../../../src/lib/domain/grading";
-import { round2, scoreTotal } from "../../../../src/lib/domain/score-total";
+import { round2, scoreTotal, type AbsenceRule, type ScoreTotal } from "../../../../src/lib/domain/score-total";
 import { armName, fullName } from "../attendance-management/attendance.shared";
 
 export { armName, fullName, round2 };
@@ -163,8 +163,8 @@ export function rank(items: Array<{ id: string; value: number }>): Map<string, n
 export type CellValue = number | typeof ABSENT | null;
 
 /** A child's row on a sheet: what is entered against each column, and what it adds up to. The rule is shared with every screen that recomputes it. */
-export function totalOf(columns: Column[], cells: Record<string, CellValue>): { total: number | null; blank: number; absent: number; entered: number; complete: boolean } {
-  return scoreTotal(columns, cells);
+export function totalOf(columns: Column[], cells: Record<string, CellValue>, absence?: AbsenceRule): ScoreTotal {
+  return scoreTotal(columns, cells, absence);
 }
 
 /* ───────────────────────── verification ───────────────────────── */

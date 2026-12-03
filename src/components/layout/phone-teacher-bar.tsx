@@ -3,13 +3,13 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { NotificationBell, initials } from "@/components/layout/topbar";
 import { accountPath } from "@/lib/modules/account";
 import type { SessionUser } from "@/lib/domain/types";
 import type { TeacherRail } from "@/lib/navigation/workflows";
-import { readOutbox } from "@/lib/offline/outbox";
+import { useDeviceSync } from "@/lib/offline/use-held";
 import type { PortalType } from "@/lib/navigation/registry";
 
 /** Where a teacher's day starts; the one screen whose bar is the light one with the greeting under it. */
@@ -24,24 +24,7 @@ type Sync = { tone: "positive" | "offline" | "critical"; label: string; short: s
  * decoration. It is re-read when the connection changes and whenever the outbox says it moved.
  */
 function useSync(): Sync {
-  const [online, setOnline] = useState(true);
-  const [queued, setQueued] = useState(0);
-  useEffect(() => {
-    const read = () => { setOnline(navigator.onLine); setQueued(readOutbox().length); };
-    read();
-    window.addEventListener("online", read);
-    window.addEventListener("offline", read);
-    window.addEventListener("storage", read);
-    window.addEventListener("fr:outbox-flush", read);
-    const timer = window.setInterval(read, 15_000);
-    return () => {
-      window.removeEventListener("online", read);
-      window.removeEventListener("offline", read);
-      window.removeEventListener("storage", read);
-      window.removeEventListener("fr:outbox-flush", read);
-      window.clearInterval(timer);
-    };
-  }, []);
+  const { online, queued } = useDeviceSync();
   if (!online) return { tone: "offline", label: queued ? `${queued} ${queued === 1 ? "item" : "items"} saved on this phone · sends when you reconnect` : "Offline · everything saves to this phone", short: queued ? `${queued} waiting` : "Offline" };
   if (queued) return { tone: "offline", label: `${queued} ${queued === 1 ? "item" : "items"} waiting to sync · tap to send`, short: `${queued} waiting` };
   return { tone: "positive", label: "Synced · nothing waiting on this phone", short: "Synced" };

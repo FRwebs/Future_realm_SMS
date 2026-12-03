@@ -1,5 +1,5 @@
 import type { CalEvent } from "@/lib/modules/live/student/shared";
-import { addDays, askDrawer, dayOf, dDow, dLong, dShort, dueText, handInDrawer, loadAskable, loadAssignments, loadCalendar, loadCards, loadMe, loadSubjects, loadTimetable, monday, num, ord, workPill } from "@/lib/modules/live/student/shared";
+import { addDays, askDrawer, dayOf, dDow, dLong, dShort, dueText, handInDrawer, loadAskable, loadAssignments, loadCalendar, loadCards, loadMe, loadSubjects, loadTimetable, mark, monday, num, ord, workPill, cardColumns } from "@/lib/modules/live/student/shared";
 import type { Card, Me, Subjects, Work } from "@/lib/modules/live/student/shared";
 import type { StudentContent } from "@/lib/modules/live/student/shared";
 import type { DrawerSpec, LinePoint, ListItem, Panel, PanelFact, PanelTone, TableCellKind, TableRow } from "@/lib/modules/panels";
@@ -119,8 +119,8 @@ async function pastSubjects(me: Me, cardId: string): Promise<StudentContent | nu
   if (!card) return null;
   const subjectCards = card.subjects.map((subject, index) => ({
     id: subject.id, name: subject.name, abbr: abbr(subject.name), teacher: subject.position ? `${ord(subject.position)} of ${subject.of} in ${card.arm}` : card.arm, swatch: SWATCH[index % SWATCH.length]!,
-    flag: null, topic: null, open: "", final: { value: num(subject.total), sub: `${subject.grade}${subject.classAverage === null ? "" : ` · class average ${num(subject.classAverage)}`}` },
-    parts: subject.parts.map((part) => ({ name: part.name, value: num(part.score), max: String(part.max), pending: false, fill: `${Math.min(100, Math.round((part.score / part.max) * 100))}%` })),
+    flag: null, topic: null, open: "", final: { value: mark(subject.total), sub: `${subject.grade}${subject.classAverage === null ? "" : ` · class average ${num(subject.classAverage)}`}` },
+    parts: subject.parts.map((part) => ({ name: part.name, value: mark(part.score), max: String(part.max), pending: false, fill: typeof part.score === "number" && part.max ? `${Math.min(100, Math.round((part.score / part.max) * 100))}%` : "0%" })),
     foot: `Published ${dLong(card.published)}`, drawer: traceDrawer(card, subject, me), scheme: null,
   }));
   return {
@@ -133,7 +133,7 @@ async function pastSubjects(me: Me, cardId: string): Promise<StudentContent | nu
         cards: [
           { label: "Class and arm", value: card.arm, icon: "people" },
           { label: "Subjects that term", value: String(card.subjects.length), icon: "layers" },
-          { label: "Term average", value: num(card.average), tone: "progress", icon: "bars" },
+          { label: "Term average", value: mark(card.average), tone: "progress", icon: "bars" },
           { label: "Position in arm", value: card.position ? `${ord(card.position)} of ${card.size}` : "—", tone: "positive", icon: "star" },
           { label: "Attendance", value: `${card.attendance.present} of ${card.attendance.days}`, icon: "calendar" },
         ],
@@ -285,8 +285,8 @@ function traceDrawer(card: Card, subject: Card["subjects"][number], me: Me): Dra
   return {
     kicker: `${card.term} ${card.session}`, title: `${subject.name} · how it was reached`, sub: `${me.name} · ${card.arm}`, mode: "view", readOnly: true,
     facts: [
-      ...subject.parts.map((part): PanelFact => [part.name, `${num(part.score)} of ${part.max}`, `Counts for ${Math.round((part.max / (out || 1)) * 100)}% of the total`]),
-      ["Total", `${num(subject.total)} of ${out}`, "The parts added together, as the school stored them"],
+      ...subject.parts.map((part): PanelFact => [part.name, part.score === "ABS" ? "Absent" : `${mark(part.score)} of ${part.max}`, `Counts for ${Math.round((part.max / (out || 1)) * 100)}% of the total`]),
+      ["Total", `${mark(subject.total)} of ${out}`, subject.parts.some((part) => part.score === "ABS") ? "An absence is left out of the working, never counted as zero" : "The parts added together, as the school stored them"],
       ["Grade", subject.grade, "From the school’s grading scale"],
       ["Position", subject.position ? `${ord(subject.position)} of ${subject.of}` : "—", "Ties share a position"],
       ["Class average", subject.classAverage === null ? "—" : `${subject.classAverage} of ${out}`, "Everyone in your class who was marked"],
@@ -294,14 +294,16 @@ function traceDrawer(card: Card, subject: Card["subjects"][number], me: Me): Dra
   };
 }
 
+/** Said beside a card's date, where a correction has revised it since it was first issued. */
+const revised = (card: Card) => ((card.revision ?? 1) > 1 ? ` · revision ${card.revision}` : "");
+
 function cardDrawer(card: Card, me: Me): DrawerSpec {
-  const head = card.subjects[0]?.parts ?? [];
   return {
-    kicker: "Report card", title: `${card.term} · ${card.session}`, sub: `${me.name} · ${card.arm} · published ${dLong(card.published)}`, mode: "view", readOnly: true,
+    kicker: "Report card", title: `${card.term} · ${card.session}`, sub: `${me.name} · ${card.arm} · published ${dLong(card.published)}${revised(card)}`, mode: "view", readOnly: true,
     facts: [
-      ["Average", num(card.average), card.position ? `${ord(card.position)} of ${card.size} in ${card.arm}` : "Not ranked"], ["Grade", card.grade || "—", ""],
+      ["Average", mark(card.average), card.position ? `${ord(card.position)} of ${card.size} in ${card.arm}` : "Not ranked"], ["Grade", card.grade || "—", ""],
       ["Attendance", `${card.attendance.present} of ${card.attendance.days} days`, ""],
-      ...card.subjects.map((subject): PanelFact => [subject.name, `${num(subject.total)} · ${subject.grade}`, head.map((part, index) => `${part.name} ${num(subject.parts[index]?.score ?? 0)}`).join(" · ")]),
+      ...card.subjects.map((subject): PanelFact => [subject.name, `${mark(subject.total)} · ${subject.grade}`, subject.parts.map((part) => `${part.name} ${mark(part.score)}`).join(" · ")]),
       // The ratings beside the marks, where the school published them: an earlier card opened from
       // the list is the whole card, not a shorter version of the one on the page.
       ...(card.traits ?? []).flatMap((group) => group.items.map((item): PanelFact => [item.label, item.value, group.title])),
@@ -330,7 +332,7 @@ export async function resultsPage(query: Record<string, string | undefined>): Pr
 
   if (tab === "Progress over time") {
     const oldest = cards[cards.length - 1]!;
-    const change = latest.average - oldest.average;
+    const change = (latest.average ?? 0) - (oldest.average ?? 0);
     const best = [...cards].sort((a, b) => (a.position ?? 999) / Math.max(1, a.size) - (b.position ?? 999) / Math.max(1, b.size))[0]!;
     const same = cards.filter((card) => card.arm === latest.arm).slice(0, 3).reverse();
     return {
@@ -340,7 +342,7 @@ export async function resultsPage(query: Record<string, string | undefined>): Pr
           type: "kpi", bare: true, per: 4,
           cards: [
             { label: "Report cards on record", value: String(cards.length), icon: "doc" },
-            { label: "Latest average", value: num(latest.average), tone: "progress", icon: "bars" },
+            { label: "Latest average", value: mark(latest.average), tone: "progress", icon: "bars" },
             { label: "Change since the first card", value: `${change >= 0 ? "+" : "−"}${num(Math.abs(Math.round(change * 100) / 100))}`, tone: change >= 0 ? "positive" : "attention", icon: "trendUp" },
             { label: "Best position", value: best.position ? `${ord(best.position)} of ${best.size}` : "—", tone: "positive", icon: "trophy" },
           ],
@@ -349,11 +351,11 @@ export async function resultsPage(query: Record<string, string | undefined>): Pr
           type: "table", title: "Every report card", sub: "Kept exactly as published. Open any one to read it.", noun: "report card", nounPlural: "report cards", head: ["Report card", "Class", "Average", "Position", "Grade", "Attendance", "Published", ""], per: 12, dense: true,
           rows: cards.map((card, index): TableRow => ({
             drawer: cardDrawer(card, me), keywords: `${card.term} ${card.session}`,
-            cells: [{ kind: "name", name: card.term, sub: `${card.session}${index === 0 ? " · latest" : ""}`, avatar: false }, { kind: "text", text: card.arm }, { kind: "text", text: num(card.average), strong: true }, { kind: "text", text: card.position ? `${ord(card.position)} of ${card.size}` : "—" }, { kind: "pill", label: card.grade || "—", tone: card.grade ? gradeTone(card.grade) : "neutral" }, { kind: "text", text: `${card.attendance.present} of ${card.attendance.days}` }, { kind: "text", text: dShort(card.published) }, { kind: "action", label: "Open", drawer: cardDrawer(card, me) }],
+            cells: [{ kind: "name", name: card.term, sub: `${card.session}${index === 0 ? " · latest" : ""}`, avatar: false }, { kind: "text", text: card.arm }, { kind: "text", text: mark(card.average), strong: true }, { kind: "text", text: card.position ? `${ord(card.position)} of ${card.size}` : "—" }, { kind: "pill", label: card.grade || "—", tone: card.grade ? gradeTone(card.grade) : "neutral" }, { kind: "text", text: `${card.attendance.present} of ${card.attendance.days}` }, { kind: "text", text: dShort(card.published) }, { kind: "action", label: "Open", drawer: cardDrawer(card, me) }],
           })),
         }]),
         row(same.length > 1 ? "minmax(0,1fr) minmax(0,1.2fr)" : "1fr", [
-          { type: "line", title: "Term average over time", sub: "Every report card, oldest first.", unit: "", points: [...cards].reverse().map((card): LinePoint => ({ label: termShort(card.term, card.session), v: card.average, tip: `${card.term} ${card.session} · average ${num(card.average)}`, tone: card === latest ? "positive" : "progress", on: card === latest })), foot: `${change >= 0 ? "Up" : "Down"} ${num(Math.abs(Math.round(change * 100) / 100))} points across ${cards.length} report cards.` },
+          { type: "line", title: "Term average over time", sub: "Every report card, oldest first.", unit: "", points: [...cards].reverse().map((card): LinePoint => ({ label: termShort(card.term, card.session), v: card.average, tip: `${card.term} ${card.session} · average ${mark(card.average)}`, tone: card === latest ? "positive" : "progress", on: card === latest })), foot: `${change >= 0 ? "Up" : "Down"} ${num(Math.abs(Math.round(change * 100) / 100))} points across ${cards.length} report cards.` },
           ...(same.length > 1 ? [{
             type: "table" as const, title: "Subject by subject", sub: `Your last ${same.length} report cards in ${latest.arm}.`, noun: "subject", nounPlural: "subjects", per: 0, dense: true, head: ["Subject", ...same.map((card) => `${card.term.replace(/ Term$/, "")} ${card.session.slice(2, 4)}`), "Change"],
             rows: latest.subjects.map((subject): TableRow => {
@@ -367,12 +369,13 @@ export async function resultsPage(query: Record<string, string | undefined>): Pr
     };
   }
 
-  const comps = latest.subjects[0]?.parts ?? [];
+  const comps = cardColumns(latest);
   const released = subjects.components.map((component) => {
     const scores = subjects.subjects.map((subject) => subject.parts.find((part) => part.code === component.code)?.score ?? null).filter((score): score is number => score !== null);
     return { component, avg: scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null, count: scores.length };
   });
-  const strongest = [...latest.subjects].sort((a, b) => b.total - a.total)[0];
+  const strongest = [...latest.subjects].sort((a, b) => (b.total ?? -1) - (a.total ?? -1))[0];
+  const thisTerm = me.term && latest.term === me.term.name ? latest : null;
   return {
     ...head,
     rows: [
@@ -380,24 +383,24 @@ export async function resultsPage(query: Record<string, string | undefined>): Pr
         type: "facts", title: `${me.term?.name ?? "This term"} so far`, sub: released.some((entry) => entry.avg !== null) ? "Released since the last report card." : "Nothing has been released for this term yet.", per: 4,
         facts: [
           ...released.map((entry): PanelFact => [entry.component.name, entry.avg === null ? "Not yet" : `${num(Math.round(entry.avg * 10) / 10)} / ${entry.component.max}`, entry.avg === null ? "Released when your teachers approve it" : `Released for ${entry.count} ${entry.count === 1 ? "subject" : "subjects"}`]),
-          ["Report card", "Not yet", "Published at the end of term"],
+          thisTerm ? ["Report card", "Published", `${dLong(thisTerm.published)}${revised(thisTerm)}`] : ["Report card", "Not yet", "Published at the end of term"],
         ],
       }]),
       row("1fr", [{
         type: "kpi", bare: true, per: 4,
         cards: [
-          { label: "Average", value: num(latest.average), tone: "progress", icon: "bars" },
+          { label: "Average", value: mark(latest.average), tone: "progress", icon: "bars" },
           { label: "Position", value: latest.position ? `${ord(latest.position)} of ${latest.size}` : "Not ranked", icon: "trophy" },
           { label: "Strongest", value: strongest?.name ?? "—", tone: "positive", icon: "star" },
           { label: "Attendance that term", value: `${latest.attendance.present} of ${latest.attendance.days}`, icon: "calendar" },
         ],
       }]),
       row("1fr", [{
-        type: "table", title: `${latest.term} ${latest.session} report card`, sub: `Published ${dLong(latest.published)}. Tap any subject to see how its score was reached.`, noun: "subject", nounPlural: "subjects", per: 0, dense: true,
+        type: "table", title: `${latest.term} ${latest.session} report card`, sub: `Published ${dLong(latest.published)}${revised(latest)}. Tap any subject to see how its score was reached.`, noun: "subject", nounPlural: "subjects", per: 0, dense: true,
         head: ["Subject", ...comps.map((part) => `${part.name} · ${part.max}`), "Total", "Grade", "Position", ""],
         rows: latest.subjects.map((subject): TableRow => ({
           drawer: traceDrawer(latest, subject, me),
-          cells: [{ kind: "name", name: subject.name, sub: teacherOf.get(subject.name) || undefined, avatar: false }, ...comps.map((part, index): TableCellKind => ({ kind: "text", text: subject.parts[index] ? num(subject.parts[index]!.score) : "—" })), { kind: "text", text: num(subject.total), strong: true }, { kind: "pill", label: subject.grade, tone: gradeTone(subject.grade) }, { kind: "text", text: subject.position ? ord(subject.position) : "—" }, { kind: "action", label: "Explain", drawer: traceDrawer(latest, subject, me) }],
+          cells: [{ kind: "name", name: subject.name, sub: teacherOf.get(subject.name) || undefined, avatar: false }, ...comps.map((column): TableCellKind => ({ kind: "text", text: mark(subject.parts.find((part) => part.name === column.name)?.score) })), { kind: "text", text: mark(subject.total), strong: true }, { kind: "pill", label: subject.grade, tone: gradeTone(subject.grade) }, { kind: "text", text: subject.position ? ord(subject.position) : "—" }, { kind: "action", label: "Explain", drawer: traceDrawer(latest, subject, me) }],
         })),
       }]),
       // The half of a report card that is not a number: what the form master rated you on. It is
@@ -410,7 +413,7 @@ export async function resultsPage(query: Record<string, string | undefined>): Pr
         : []),
       row("minmax(0,1.2fr) minmax(0,1fr)", [
         { type: "list", title: "What the teachers wrote", items: [{ label: latest.teacherComment || "No remark was written.", sub: latest.teacherBy ? `Form master · ${latest.teacherBy}` : latest.formMaster ? `Form master · ${latest.formMaster}` : me.formMaster ? `Form master · ${me.formMaster.name}` : "Form master" }, { label: latest.principalComment || "No remark was written.", sub: latest.principalBy ? `Principal · ${latest.principalBy}` : "Principal" }] },
-        { type: "list", title: "Earlier report cards", acts: [{ label: "All of them", href: "/portals/student/results?tab=Progress+over+time" }], empty: "This is your first report card.", items: cards.slice(1, 4).map((card): ListItem => ({ label: `${card.term} ${card.session}`, sub: `${card.arm} · average ${num(card.average)} · published ${dShort(card.published)}`, pill: "Open", tone: "progress", drawer: cardDrawer(card, me) })) },
+        { type: "list", title: "Earlier report cards", acts: [{ label: "All of them", href: "/portals/student/results?tab=Progress+over+time" }], empty: "This is your first report card.", items: cards.slice(1, 4).map((card): ListItem => ({ label: `${card.term} ${card.session}`, sub: `${card.arm} · average ${mark(card.average)} · published ${dShort(card.published)}`, pill: "Open", tone: "progress", drawer: cardDrawer(card, me) })) },
       ]),
     ],
   };

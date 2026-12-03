@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { InlineNotice, useNotice } from "@/components/ui/inline-notice";
-import { flushOutbox, readOutbox } from "@/lib/offline/outbox";
+import { flushOutbox } from "@/lib/offline/outbox";
 
 /**
  * Sends what this device held while it had no connection, the moment it has one again — and says what became of it,
@@ -17,7 +17,7 @@ export function OutboxSync() {
 
   useEffect(() => {
     async function run() {
-      if (busy.current || !readOutbox().length) return;
+      if (busy.current) return;
       busy.current = true;
       try {
         const result = await flushOutbox();
@@ -32,8 +32,16 @@ export function OutboxSync() {
     void run();
     window.addEventListener("online", run);
     window.addEventListener("fr:outbox-flush", run);
+    // The service worker sends in the background; when it has, the page re-reads so what is shown is what the school now holds.
+    const sentElsewhere = (event: MessageEvent) => {
+      if ((event.data as { type?: string } | null)?.type !== "fr:outbox-sent") return;
+      window.dispatchEvent(new Event("fr:outbox"));
+      router.refresh();
+    };
+    navigator.serviceWorker?.addEventListener("message", sentElsewhere);
     const timer = window.setInterval(run, 60_000);
     return () => {
+      navigator.serviceWorker?.removeEventListener("message", sentElsewhere);
       window.removeEventListener("online", run);
       window.removeEventListener("fr:outbox-flush", run);
       window.clearInterval(timer);

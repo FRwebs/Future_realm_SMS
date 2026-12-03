@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { safeguardingLeads } from "../../common/safeguarding-leads";
+import { safeguardingHolders, safeguardingLeads } from "../../common/safeguarding-leads";
 import { armName, fullName } from "./records.shared";
 
 const decideSchema = z.object({ status: z.enum(["ACKNOWLEDGED", "ACTION_TAKEN", "CLOSED"]), note: z.string().trim().min(5, "Say what was done — the audit stream keeps it.") });
@@ -26,7 +26,7 @@ export class SafeguardingService {
   }
 
   async list(session: SessionPayload) {
-    if (!(await this.canRead(session))) return { canRead: false as const, rows: [], open: 0, urgent: 0 };
+    if (!(await this.canRead(session))) return { canRead: false as const, rows: [], open: 0, urgent: 0, holder: (await safeguardingHolders(session.schoolId)).who };
     const rows = await prisma.safeguardingConcern.findMany({ where: { schoolId: session.schoolId }, orderBy: [{ status: "asc" }, { urgent: "desc" }, { createdAt: "desc" }], take: 100 });
     const students = await prisma.student.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.studentId))] } }, select: { id: true, firstName: true, lastName: true, admissionNumber: true, currentClass: { select: { name: true, arm: true } } } });
     const people = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.raisedById))] } }, select: { id: true, firstName: true, lastName: true, role: true } });

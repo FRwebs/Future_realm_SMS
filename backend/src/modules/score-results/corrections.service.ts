@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { LEADER_ROLES, currentTerm, iso, notifyStaff } from "../attendance-management/attendance.shared";
-import { type ArmData, loadArm, loadStaffNames, studentResults } from "./arm";
+import { type ArmData, loadArm, loadStaffNames, placesOf, studentResults, withMark } from "./arm";
 import { CardService } from "../report-cards/card.service";
 import { ABSENT, fullName, ordinal, readFramework } from "./scores.shared";
 import { syncResultSheets } from "./sync";
@@ -28,7 +28,31 @@ const requestSchema = z.object({
   explanation: z.string().trim().min(8, "Say what happened — it stays beside both marks."),
   evidence: z.string().trim().optional()
 });
+const movedLine = (moved: Moved[]) => (moved.length ? `${moved.slice(0, 4).map((entry) => `${entry.name} (${entry.changes[0]})`).join(", ")}${moved.length > 4 ? ` and ${moved.length - 4} more` : ""}` : "None — no other child’s place moves");
 const decideSchema = z.object({ decision: z.string().min(1), note: z.string().trim().optional() });
+
+export type Moved = { student: string; name: string; changes: string[] };
+
+/**
+ * Whose places a change would move, among the children who already hold a card. `except` is the child whose mark is corrected: their card
+ * is revised whatever happens.
+ */
+export function movedBy(before: ArmData, after: ArmData, published: Set<string>, except: string): Moved[] {
+  const out: Moved[] = [];
+  for (const student of before.students) {
+    if (student.id === except || !published.has(student.id)) continue;
+    const was = placesOf(before, student.id);
+    const now = placesOf(after, student.id);
+    const changes: string[] = [];
+    if (was.position !== now.position) changes.push(`overall ${was.position ? ordinal(was.position) : "—"} → ${now.position ? ordinal(now.position) : "—"}`);
+    for (const [subject, place] of now.subjects) {
+      const earlier = was.subjects.get(subject)?.pos ?? null;
+      if (earlier !== place.pos) changes.push(`${subject} ${earlier ? ordinal(earlier) : "—"} → ${place.pos ? ordinal(place.pos) : "—"}`);
+    }
+    if (changes.length) out.push({ student: student.id, name: student.name, changes });
+  }
+  return out;
+}
 
 const personAverage = (arm: ArmData, studentId: string) => {
   const results = studentResults(arm);
@@ -48,6 +72,13 @@ export class ScoreCorrectionsService {
     const term = await currentTerm(schoolId);
     if (!term) throw new NotFoundException("No term is current.");
     return { id: term.id, name: term.name };
+  }
+
+  /** The children of an arm whose card for the term has been issued. */
+  private async holdingCards(schoolId: string, termId: string, arm: ArmData) {
+    const ids = arm.students.map((student) => student.id);
+    const cards = await prisma.reportCard.findMany({ where: { schoolId, termId, studentId: { in: ids }, publishedAt: { not: null } }, select: { studentId: true } });
+    return new Set(cards.map((card) => card.studentId));
   }
 
   private async otherApprover(schoolId: string, excluded: string[]) {
@@ -90,7 +121,7 @@ export class ScoreCorrectionsService {
           id: row.id, classId: row.classId, subjectId: row.subjectId, studentId: row.studentId, arm: roomOf.get(row.classId) ?? "—", subject: subjectOf.get(row.subjectId) ?? "—", student: student ? fullName(student) : "—", adm: student?.admissionNumber ?? "",
           component: row.componentName, from: row.fromScore, to: row.toScore, reason: row.reasonCode, explanation: row.explanation, evidence: row.evidence, status: row.status, open, reachedParent: row.reachedParent,
           requestedBy: people.get(row.requestedById) ?? "—", requestedById: row.requestedById, requestedAt: iso(row.createdAt), stepOneBy: row.stepOneById ? people.get(row.stepOneById) ?? null : null, decidedBy: row.decidedById ? people.get(row.decidedById) ?? null : null, decidedAt: row.decidedAt ? iso(row.decidedAt) : null,
-          note: row.decisionNote, effect: row.effect as null | { avgBefore: number | null; avgAfter: number | null; posBefore: number | null; posAfter: number | null }, revision: row.revision, steps: row.reachedParent ? 2 : 1,
+          note: row.decisionNote, effect: row.effect as null | { avgBefore: number | null; avgAfter: number | null; posBefore: number | null; posAfter: number | null; moved?: Moved[] }, revision: row.revision, steps: row.reachedParent ? 2 : 1,
           nextStep: row.status === "AWAITING" ? 1 : row.status === "IN_REVIEW" ? 2 : null
         };
       })
@@ -121,19 +152,13 @@ export class ScoreCorrectionsService {
     if (pending) throw new BadRequestException("A correction to that same mark is already waiting for a decision.");
     const published = await prisma.resultSheet.count({ where: { schoolId: session.schoolId, studentId: student.id, termId: term.id, OR: [{ status: "PUBLISHED" }, { publishedAt: { not: null } }] } });
 
-    /* what it would do — worked out against the sheet as it stands, never guessed */
+    /* what it would do — worked out against the sheet as it stands, by the sheet's own rules, never guessed */
     const before = personAverage(arm, student.id);
-    const copy = structuredClone({ rows: subject.rows }) as { rows: typeof subject.rows };
-    const copied = copy.rows.find((entry) => entry.id === student.id);
-    if (copied) {
-      copied.cells[column.key] = to === null ? ABSENT : to;
-      const entered = subject.columns.reduce((sum, value) => sum + (typeof copied.cells[value.key] === "number" ? (copied.cells[value.key] as number) : 0), 0);
-      const any = subject.columns.some((value) => typeof copied.cells[value.key] === "number");
-      copied.total = any ? Math.round(entered * 100) / 100 : null;
-    }
-    const totals = arm.subjects.map((entry) => (entry.subjectId === subject.subjectId ? copied?.total ?? null : entry.rows.find((r) => r.id === student.id)?.total ?? null)).filter((value): value is number => typeof value === "number");
-    const avgAfter = totals.length ? Math.round((totals.reduce((a, b) => a + b, 0) / totals.length) * 100) / 100 : null;
-    const effect = { avgBefore: before.average, avgAfter, posBefore: before.pos, posAfter: null };
+    const changed = withMark(arm, subject.subjectId, student.id, column.key, to === null ? ABSENT : to);
+    const after = personAverage(changed, student.id);
+    const avgAfter = after.average;
+    const moved = published > 0 ? movedBy(arm, changed, await this.holdingCards(session.schoolId, term.id, arm), student.id) : [];
+    const effect = { avgBefore: before.average, avgAfter, posBefore: before.pos, posAfter: after.pos, moved };
 
     const created = await prisma.scoreCorrection.create({
       data: { schoolId: session.schoolId, termId: term.id, classId, subjectId: subject.subjectId, studentId: student.id, sheetId: subject.sheet?.id ?? null, componentId: column.id, componentName: column.name, fromScore: from, toScore: to ?? -1, reasonCode: input.reason, explanation: input.explanation, evidence: input.evidence || null, status: "AWAITING", reachedParent: published > 0, requestedById: session.userId, effect: effect as unknown as Prisma.InputJsonValue }
@@ -141,7 +166,7 @@ export class ScoreCorrectionsService {
     await this.audit(session, AuditAction.CREATE, created.id, { summary: `Score correction requested · ${subject.name} · ${from ?? "blank"} → ${to ?? "absent"}`, reachedParent: published > 0 });
     const approvers = await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: ["EXAM_OFFICER", "EXAMINATION_OFFICER"] as never[] } }, select: { id: true } });
     if (approvers.length) await notifyStaff(session.schoolId, session.userId, approvers.map((entry) => entry.id), { title: "Score review · a correction is waiting", body: `${subject.name}: ${from ?? "blank"} → ${to ?? "absent"} (${input.reason}). ${published ? "The result has already reached the family." : "It has not reached the family."}`, channels: ["In-app inbox"], link: "/score-entry-results/results" });
-    return { id: created.id, steps: published ? 2 : 1, reachedParent: published > 0, fields: [["Subject", subject.name], ["Change", `${from ?? "blank"} → ${to ?? "absent"}`], ["Reached a family?", published ? "Yes — decided in two steps, and a revision is issued" : "No — one approval"], ["Effect on the average", `${before.average ?? "—"} → ${avgAfter ?? "—"}`]] };
+    return { id: created.id, steps: published ? 2 : 1, reachedParent: published > 0, fields: [["Subject", subject.name], ["Change", `${from ?? "blank"} → ${to ?? "absent"}`], ["Reached a family?", published ? "Yes — decided in two steps, and a revision is issued" : "No — one approval"], ["Effect on the average", `${before.average ?? "—"} → ${avgAfter ?? "—"}`], ...(published ? [["Other cards that would be revised", movedLine(moved)]] : [])] };
   }
 
   async decide(session: SessionPayload, id: string, body: unknown) {
@@ -193,7 +218,6 @@ export class ScoreCorrectionsService {
     await syncResultSheets(session.schoolId, term, row.classId, session.userId);
     const after = await loadArm(session.schoolId, term, row.classId);
     const now = after ? personAverage(after, row.studentId) : before;
-    await prisma.scoreCorrection.update({ where: { id }, data: { effect: { avgBefore: before.average, avgAfter: now.average, posBefore: before.pos, posAfter: now.pos } as unknown as Prisma.InputJsonValue } });
     let told = 0;
     let issued: number | null = null;
     if (row.reachedParent) {
@@ -203,7 +227,21 @@ export class ScoreCorrectionsService {
       issued = reissued?.revision ?? null;
       if (issued) await prisma.scoreCorrection.update({ where: { id }, data: { revision: issued } });
     }
+    /* every other card whose places this moved is revised too, so no two cards of the class contradict each other */
+    const revised: Moved[] = [];
+    if (after) {
+      const published = await this.holdingCards(session.schoolId, row.termId, after);
+      const movedNow = new Set(movedBy(arm, after, published, row.studentId).map((entry) => entry.student));
+      for (const studentId of published) {
+        if (studentId === row.studentId) continue;
+        const result = await this.cards.reposition(session.schoolId, session.userId, studentId, row.termId, placesOf(after, studentId), movedNow.has(studentId), "Positions in the class changed after another pupil's mark was corrected.");
+        if (!result) continue;
+        revised.push({ student: studentId, name: result.name, changes: result.changes });
+        told += result.told;
+      }
+    }
+    await prisma.scoreCorrection.update({ where: { id }, data: { effect: { avgBefore: before.average, avgAfter: now.average, posBefore: before.pos, posAfter: now.pos, moved: revised } as unknown as Prisma.InputJsonValue } });
     await this.audit(session, AuditAction.APPROVE, id, { summary: `Score correction approved · ${subject.name} · ${row.fromScore ?? "blank"} → ${absent ? "absent" : row.toScore}`, revision: issued, selfPass });
-    return { state: "Approved", fields: [["The mark", `${row.fromScore ?? "blank"} → ${absent ? "absent" : row.toScore}`], ["Average", `${before.average ?? "—"} → ${now.average ?? "—"}`], ["Position", `${before.pos ? ordinal(before.pos) : "—"} → ${now.pos ? ordinal(now.pos) : "—"}`], ...(row.reachedParent ? [["Revision", `Revision ${issued ?? "—"} issued · ${told} ${told === 1 ? "family" : "families"} told · the earlier version is kept`]] : [])] };
+    return { state: "Approved", fields: [["The mark", `${row.fromScore ?? "blank"} → ${absent ? "absent" : row.toScore}`], ["Average", `${before.average ?? "—"} → ${now.average ?? "—"}`], ["Position", `${before.pos ? ordinal(before.pos) : "—"} → ${now.pos ? ordinal(now.pos) : "—"}`], ...(row.reachedParent ? [["Revision", `Revision ${issued ?? "—"} issued · ${told} ${told === 1 ? "family" : "families"} told · the earlier version is kept`]] : []), ...(revised.length ? [["Other cards revised", `${revised.length} · places moved: ${movedLine(revised)}`]] : [])] };
   }
 }

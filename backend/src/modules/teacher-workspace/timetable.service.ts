@@ -6,6 +6,7 @@ import { isSchoolDay, lagosClock, today } from "../attendance-management/attenda
 import { armName } from "../fee-management/fees.shared";
 import { loadAll } from "../score-results/arm";
 import { TeacherWorkspaceService } from "./workspace.service";
+import { withClosures } from "../../common/school-calendar";
 
 const DAYS = [1, 2, 3, 4, 5];
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -36,7 +37,7 @@ export class TeacherTimetableService {
     const now = new Date();
     const date = today(now);
     const clock = lagosClock(now) ?? "00:00";
-    const term = await prisma.term.findUniqueOrThrow({ where: { id: me.term.id } });
+    const term = await withClosures(session.schoolId, await prisma.term.findUniqueOrThrow({ where: { id: me.term.id } }));
     const dow = new Date(date).getUTCDay();
 
     const [entries, publishedAnywhere] = await Promise.all([

@@ -16,6 +16,9 @@ export function DocumentPaper({ doc, className = "" }: { doc: DocumentSpec; clas
     <section data-print-grid="true" className={`relative break-inside-avoid overflow-hidden rounded-[12px] border border-[#DEE8E2] bg-white px-[26px] py-[24px] text-[#0D2315] print:rounded-none print:border-0 print:px-6 print:py-6 ${className}`}>
       <header className="flex items-start justify-between gap-[18px] border-b-2 border-[#0D2315] pb-[14px]">
         <div className="min-w-0">
+          {doc.letterhead.logo?.startsWith("data:image/") ? (
+            <img src={doc.letterhead.logo} alt="" className="mb-[8px] h-[44px] w-auto max-w-[140px] object-contain" />
+          ) : null}
           <h1 className="font-(family-name:--font-heading) text-[17px] font-extrabold leading-[1.2] tracking-[-0.01em]">{doc.letterhead.name}</h1>
           {doc.letterhead.place ? <p className="mt-[3px] text-[10.5px] leading-normal text-[#5F6E65]">{doc.letterhead.place}</p> : null}
           {doc.letterhead.contact ? <p className="text-[10.5px] leading-normal text-[#5F6E65]">{doc.letterhead.contact}</p> : null}
@@ -144,6 +147,21 @@ export function DocumentPaper({ doc, className = "" }: { doc: DocumentSpec; clas
             <p className="mt-[8px] text-[11px] text-[#5f6e65]">{doc.list.empty}</p>
           )}
         </section>
+      ) : null}
+
+      {doc.signatures?.length ? (
+        <div className="mt-[26px] grid grid-cols-2 gap-[26px]">
+          {doc.signatures.map((line) => (
+            <div key={line.label} className="min-w-0">
+              <div className="flex h-[40px] items-end border-b border-[#5f6e65]">
+                {line.image?.startsWith("data:image/") ? (
+                  <img src={line.image} alt="" className="max-h-[38px] w-auto max-w-[140px] object-contain" />
+                ) : null}
+              </div>
+              <p className="mt-[4px] text-[9.5px] text-[#5f6e65]">{line.label}</p>
+            </div>
+          ))}
+        </div>
       ) : null}
 
       {doc.footNote || doc.footRef ? (

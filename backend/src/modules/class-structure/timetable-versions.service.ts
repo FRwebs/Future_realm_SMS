@@ -17,6 +17,7 @@ import {
 } from "../../../../src/lib/modules/timetable-periods";
 import { armDisplayName, stageOf } from "./class-structure.service";
 import { notifyStudents } from "../student-portal/student-notify";
+import { flag } from "../../../../src/lib/domain/flag";
 
 export { buildPeriods, clashesIn };
 export type { Cell, Grid, PeriodInfo };
@@ -45,7 +46,7 @@ const settingsSchema = z.object({
   breakAfter: z.union([z.coerce.number().int().min(1).max(15), z.literal(""), z.literal("No break")]).optional(),
   schoolDays: z.array(z.string()).min(1, "Pick at least one school day.").optional(),
   appliesTo: z.string().default("Every arm"),
-  checkClashes: z.coerce.boolean().default(true)
+  checkClashes: flag().default(true)
 });
 
 const createSchema = settingsSchema.extend({

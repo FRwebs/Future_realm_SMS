@@ -87,10 +87,12 @@ export type CardData = {
   classTeacherRemark: string; principalRemark: string; classTeacherBy: string | null; principalBy: string | null;
   traits: Array<{ title: string; items: Array<{ label: string; value: string }> }>;
   resumption: string | null; issuedAt: string | null; scheme: string; frameworkNote: string;
+  /** The grading scale the card was issued on. Absent on cards issued before it was kept. */
+  bands?: Array<{ label: string; min: number; max: number; remark: string }>;
 };
 
 export type CardView = {
-  school: { name: string; place: string; contact: string };
+  school: { name: string; place: string; contact: string; logo?: string | null; signature?: string | null; stamp?: string | null };
   card: CardData;
   live: boolean;
   snapshot: boolean;

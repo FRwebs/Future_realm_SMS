@@ -6,6 +6,7 @@ import { phoneText } from "../../common/contact-check";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { guardianCard, personName, staffCard, studentCard } from "../../common/person-select";
+import { flag } from "../../../../src/lib/domain/flag";
 
 const disciplineSchema = z.object({
   studentId: z.string().min(1),
@@ -21,7 +22,7 @@ const counselingSchema = z.object({
   category: z.string().min(2),
   summary: z.string().min(3),
   confidentialNote: z.string().optional(),
-  principalVisible: z.coerce.boolean().default(false),
+  principalVisible: flag().default(false),
   followUpDate: z.string().optional()
 });
 

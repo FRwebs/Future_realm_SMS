@@ -33,6 +33,7 @@ import {
 } from "../../../../src/lib/domain/types";
 import { formatNigeriaClassName, normalizeNigeriaClassValue } from "../../../../src/lib/school-options";
 import { RolesManagementService } from "../roles-management/roles-management.service";
+import { flag } from "../../../../src/lib/domain/flag";
 
 const nigeriaClassInputSchema = z
   .string()
@@ -70,8 +71,8 @@ export const scoreSheetSchema = z.object({
 const gradingSchemeSchema = z.object({
   name: z.string().min(3).max(120),
   description: z.string().max(500).optional(),
-  isActive: z.coerce.boolean().default(true),
-  rankingEnabled: z.coerce.boolean().default(true),
+  isActive: flag().default(true),
+  rankingEnabled: flag().default(true),
   passMark: z.coerce.number().min(0).max(100).default(40),
   bandsJson: z.string().optional()
 });
@@ -83,7 +84,7 @@ const assessmentComponentSchema = z.object({
   maxScore: z.coerce.number().min(1).max(100),
   order: z.coerce.number().int().min(1).default(1),
   termId: z.string().optional(),
-  isActive: z.coerce.boolean().default(true)
+  isActive: flag().default(true)
 });
 
 const resultActionSchema = z.object({
@@ -121,7 +122,7 @@ const sectionAssessmentComponentSchema = z.object({
   order: z.coerce.number().int().min(1).default(1),
   termId: z.string().optional(),
   academicSessionId: z.string().optional(),
-  isActive: z.coerce.boolean().default(true)
+  isActive: flag().default(true)
 });
 
 /**
@@ -162,7 +163,7 @@ const sectionAssessmentComponentPatchSchema = z.object({
   weight: z.coerce.number().min(0).max(100).optional(),
   maxScore: z.coerce.number().min(1).max(100).optional(),
   order: z.coerce.number().int().min(1).optional(),
-  isActive: z.coerce.boolean().optional()
+  isActive: flag().optional()
 });
 
 const gradeBandSchema = z.object({
@@ -203,16 +204,16 @@ const subjectSchema = z.object({
   section: schoolSectionSchema.optional(),
   applicableClassLevelsJson: z.string().optional(),
   classLevels: z.array(z.string()).optional(),
-  isWaecSubject: z.coerce.boolean().default(false),
-  isCore: z.coerce.boolean().default(false),
-  isOptional: z.coerce.boolean().default(false),
-  religionSpecific: z.coerce.boolean().default(false),
+  isWaecSubject: flag().default(false),
+  isCore: flag().default(false),
+  isOptional: flag().default(false),
+  religionSpecific: flag().default(false),
   subjectCombination: z.string().max(30).optional().or(z.literal("")),
   periodsPerWeek: z.coerce.number().int().min(1).max(30).default(3),
-  requiresLab: z.coerce.boolean().default(false),
+  requiresLab: flag().default(false),
   sortOrder: z.coerce.number().int().min(0).default(0),
   trackSpecific: z.string().max(60).optional(),
-  tradeSubject: z.coerce.boolean().default(false),
+  tradeSubject: flag().default(false),
   status: z.string().max(40).default("ACTIVE")
 });
 
@@ -223,8 +224,8 @@ const assignSubjectTeacherSchema = z.object({
   class_id: z.string().optional(),
   teacherId: z.string().optional().nullable(),
   teacher_id: z.string().optional().nullable(),
-  applyToAllArms: z.coerce.boolean().default(false),
-  apply_to_all_arms: z.coerce.boolean().optional(),
+  applyToAllArms: flag().default(false),
+  apply_to_all_arms: flag().optional(),
   reason: z.string().max(500).optional().nullable()
 });
 
@@ -244,7 +245,7 @@ const assessmentScoresSchema = z.object({
 const broadsheetCompileSchema = z.object({
   termId: z.string().optional(),
   classId: z.string().min(1),
-  rankingEnabled: z.coerce.boolean().default(true)
+  rankingEnabled: flag().default(true)
 });
 
 const broadsheetActionSchema = z.object({
@@ -423,6 +424,9 @@ function calculateCompetitionPositions(items: Array<{ key: string; score: number
   return positions;
 }
 
+/** The term holds marks, so this change may not be made now — only asked for from next term. */
+export class FrameworkLockedException extends BadRequestException {}
+
 @Injectable()
 export class AcademicsService {
   constructor(private readonly rolesManagementService: RolesManagementService) {}
@@ -452,8 +456,8 @@ export class AcademicsService {
     const held = await this.marksHeld(session.schoolId, section);
     if (!held.count) return;
     const where = section ? ` in ${section.replace(/_/g, " ").toLowerCase()}` : "";
-    throw new BadRequestException(
-      `${what} are locked: ${held.count} ${held.count === 1 ? "mark is" : "marks are"} already entered for ${held.term}${where}. Changing them now would change results that already exist, so it cannot be done in the middle of a term. Make the change for next term instead.`
+    throw new FrameworkLockedException(
+      `${what} are locked: ${held.count} ${held.count === 1 ? "mark is" : "marks are"} already entered for ${held.term}${where}. Changing them now would change results that already exist, so it cannot be done in the middle of a term. Ask for it to apply from next term instead.`
     );
   }
 

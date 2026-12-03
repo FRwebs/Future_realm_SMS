@@ -1,3 +1,4 @@
+import { ReadOnlyFence } from "@/components/layout/read-only";
 import type { Metadata } from "next";
 
 import { AccessDenied } from "@/components/feedback/access-denied";
@@ -28,5 +29,5 @@ export default async function BuildCurriculumPage() {
     return <AccessDenied backHref="/command-center/today" />;
   }
 
-  return <CurriculumBuilder backHref="/school-configuration/curriculum" />;
+  return <ReadOnlyFence><CurriculumBuilder backHref="/school-configuration/curriculum" /></ReadOnlyFence>;
 }

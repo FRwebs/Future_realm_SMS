@@ -8,11 +8,17 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { notifyGuardian } from "../guardian-management/guardians.shared";
 import {
   Access, type ArmRow, type Mark, MARK_LABEL, REASONS, type Tally, add, addDays, armName, currentTerm, dayOf, emptyTally, focusDay, fullName,
-  isSchoolDay, iso, lagosClock, loadArms, loadPolicy, longDay, rate, schoolDaysBetween, shortDay, termCalendar, today, weekStart, round1
+  closureOn, isSchoolDay, iso, lagosClock, loadArms, loadPolicy, longDay, rate, schoolDaysBetween, shortDay, termCalendar, today, weekStart, round1
 } from "./attendance.shared";
 import { buildLedger, entryFor, isBreach, namesOf, teacherRecord } from "./ledger";
 import { CasesService } from "./cases.service";
-import { hasReason } from "@/lib/domain/attendance-reason";
+import { hasReason, ownWords } from "@/lib/domain/attendance-reason";
+
+/** Why no register is due on a day: the closure the calendar records, where there is one. */
+const notSitting = (term: Parameters<typeof closureOn>[0], date: Date) => {
+  const closed = closureOn(term, date);
+  return closed ? `School closed — ${closed}. No register is due.` : `${longDay(date)} is not a school day in ${term.name}.`;
+};
 
 /**
  * The register itself: the school's day arm by arm, one arm's day, its week and its term, and the
@@ -148,16 +154,17 @@ export class RegisterService {
       termByArm.set(row.classId, tally);
     }
 
+    const closed = closureOn(term, date);
     const cutoffPassed = !focus.today || (lagosClock(new Date()) ?? "00:00") > policy.markCutoff;
     const rows = arms.map((arm) => {
       const entry = entryFor(ledger, arm.id, date);
       const tally = byArm.get(arm.id) ?? emptyTally();
-      const state = entry.state === "MISSING" ? "Unmarked" : entry.state === "DRAFT" ? "In progress" : "Marked";
+      const state = entry.state === "MISSING" ? (closed ? "School closed" : "Unmarked") : entry.state === "DRAFT" ? "In progress" : "Marked";
       return {
         id: arm.id, name: arm.name, master: arm.master, masterId: arm.masterId, dept: arm.dept,
         /* a register states the roll of its own day; an arm not yet marked has today's */
         roll: state === "Marked" ? Math.max(entry.roll, tally.present + tally.late + tally.absent + tally.excused) || arm.roll : arm.roll, state,
-        pastCutoff: state !== "Marked" && cutoffPassed,
+        pastCutoff: !closed && state !== "Marked" && cutoffPassed,
         present: tally.present, late: tally.late, absent: tally.absent, excused: tally.excused,
         rate: state === "Marked" ? rate(tally, policy.lateCounts) : null,
         markedAt: entry.markedAt,
@@ -200,7 +207,7 @@ export class RegisterService {
     const chronic = await this.cases.syncCases(schoolId, term, policy);
 
     return {
-      date: iso(date), label: longDay(date), today: focus.today, note: focus.note,
+      date: iso(date), label: longDay(date), today: focus.today, note: focus.note, closed,
       term: { id: term.id, name: term.name, start: iso(dayOf(term.startDate)), end: iso(dayOf(term.endDate)) },
       since: calendar.since ? iso(calendar.since) : null,
       policy, day, arms: rows, teachers,
@@ -236,7 +243,7 @@ export class RegisterService {
     const students: DayRow[] = roster.map((student, index) => {
       const row = marks.get(student.id);
       const mark = (row?.status ?? "NONE") as Mark | "NONE";
-      const reason = row?.reason ?? null;
+      const reason = row ? ownWords(row) || row.reasonCode || row.reason : null;
       return {
         id: student.id, roll: index + 1, name: fullName(student), adm: student.admissionNumber, mark, markLabel: mark === "NONE" ? "Not marked" : MARK_LABEL[mark],
         markedAt: lagosClock(row?.markedAt ?? null), reason, reasonCode: row?.reasonCode ?? null,
@@ -273,7 +280,7 @@ export class RegisterService {
 
     return {
       arm: { id: arm.id, name: arm.display, master: arm.classTeacher ? fullName(arm.classTeacher) : null, masterId: arm.classTeacherId, phone: arm.classTeacher?.phone ?? null, staffNo: arm.classTeacher?.staffProfile?.employeeNo ?? null, dept: arm.classTeacher?.staffProfile?.department?.name ?? null, others: owned.map(armName) },
-      date: iso(date), label: longDay(date), isToday: date.getTime() === now.getTime(), isSchoolDay: isSchoolDay(term, date), taken,
+      date: iso(date), label: longDay(date), isToday: date.getTime() === now.getTime(), isSchoolDay: isSchoolDay(term, date), closed: closureOn(term, date), taken,
       register: { state: entry.state, markedAt: entry.markedAt, by: entry.byId ? (await namesOf(schoolId, [entry.byId])).get(entry.byId) ?? null : null },
       students,
       counts: { roll: taken ? rows.length : students.length, present: count("PRESENT"), absent: count("ABSENT"), late: count("LATE"), excused: count("EXCUSED"), unexplained: taken ? students.filter((student) => (student.mark === "ABSENT") && !student.explained).length : 0 },
@@ -443,7 +450,7 @@ export class RegisterService {
       whyNot = error instanceof Error ? error.message : "You cannot mark this register.";
     }
     if (!whyNot && date > now) whyNot = "A register cannot be taken for a day that has not happened.";
-    if (!whyNot && !isSchoolDay(term, date)) whyNot = `${longDay(date)} is not a school day in ${term.name}.`;
+    if (!whyNot && !isSchoolDay(term, date)) whyNot = notSitting(term, date);
     if (!whyNot && submitted && prior) whyNot = "This register closed to free edits at midnight. A correction needs a reason and an approval.";
     const canBackdate = await this.access.can(session, "attendance.mark.approve");
     if (!whyNot && !submitted && prior && !canBackdate) whyNot = "This day's register was never taken. Backdating one needs a school administrator's approval rights.";
@@ -460,7 +467,7 @@ export class RegisterService {
         return {
           id: student.id, roll: index + 1, name: fullName(student), adm: student.admissionNumber,
           status: (mine?.status ?? (staged?.status as Mark | undefined) ?? null) as Mark | null,
-          reason: mine?.reason ?? staged?.reason ?? "", reasonCode: mine?.reasonCode ?? staged?.reasonCode ?? "",
+          reason: ownWords({ reason: mine?.reason ?? staged?.reason, reasonCode: mine?.reasonCode ?? staged?.reasonCode }), reasonCode: mine?.reasonCode ?? staged?.reasonCode ?? "",
           termRate: rate(tallies.get(student.id) ?? emptyTally(), policy.lateCounts)
         };
       }),
@@ -477,11 +484,11 @@ export class RegisterService {
     await this.access.assertMarker(session, { ...arm, id: classId });
     const date = dayOf(input.date);
     if (date > today()) throw new BadRequestException("A register cannot be taken for a day that has not happened.");
-    if (!isSchoolDay(term, date)) throw new BadRequestException(`${longDay(date)} is not a school day in ${term.name}.`);
+    if (!isSchoolDay(term, date)) throw new BadRequestException(notSitting(term, date));
     const existing = await prisma.attendanceRegister.findUnique({ where: { classId_date: { classId, date } } });
     if (existing?.status === "SUBMITTED") throw new BadRequestException("This register has already been submitted — correct it instead of saving a draft.");
     const roll = await prisma.student.count({ where: { schoolId, currentClassId: classId, status: "ACTIVE" } });
-    const draft = Object.fromEntries(input.entries.map((entry) => [entry.studentId, { status: entry.status, reason: entry.reason ?? "", reasonCode: entry.reasonCode ?? "" }])) as Prisma.InputJsonValue;
+    const draft = Object.fromEntries(input.entries.map((entry) => [entry.studentId, { status: entry.status, reason: ownWords(entry), reasonCode: entry.reasonCode ?? "" }])) as Prisma.InputJsonValue;
     const saved = await prisma.attendanceRegister.upsert({
       where: { classId_date: { classId, date } },
       update: { draft, markedById: session.userId, roll },
@@ -504,7 +511,7 @@ export class RegisterService {
     const date = dayOf(input.date);
     const now = opts.capturedAt ? today(opts.capturedAt) : today();
     if (date > now) throw new BadRequestException("A register cannot be taken for a day that has not happened.");
-    if (!isSchoolDay(term, date)) throw new BadRequestException(`${longDay(date)} is not a school day in ${term.name}.`);
+    if (!isSchoolDay(term, date)) throw new BadRequestException(notSitting(term, date));
 
     const roster = await this.roster(schoolId, classId);
     const onRoll = new Map(roster.map((student) => [student.id, student]));
@@ -514,7 +521,7 @@ export class RegisterService {
     const missing = roster.filter((student) => !given.has(student.id));
     if (missing.length) throw new BadRequestException(`${missing.length} ${missing.length === 1 ? "child has" : "children have"} no mark. An unmarked child is not a present one — set every row.`);
 
-    const existingRows = await prisma.studentAttendance.findMany({ where: { schoolId, classId, date, subjectId: null }, select: { id: true, studentId: true, status: true, reason: true } });
+    const existingRows = await prisma.studentAttendance.findMany({ where: { schoolId, classId, date, subjectId: null }, select: { id: true, studentId: true, status: true, reason: true, reasonCode: true } });
     const register = await prisma.attendanceRegister.findUnique({ where: { classId_date: { classId, date } } });
     const taken = register?.status === "SUBMITTED" || existingRows.length > 0;
     const prior = date < now;
@@ -544,6 +551,9 @@ export class RegisterService {
       }
     }
 
+    // Only the reason chosen now is kept: a copy of an earlier choice left in the words box is not carried forward.
+    for (const entry of input.entries) entry.reason = ownWords(entry);
+
     // The school's own rule: with it set, a register will not save while a mark that needs a reason has none — and a change to a register
     // that was already taken says what changed.
     const rule = policy.reasonRule ?? "absent";
@@ -567,7 +577,7 @@ export class RegisterService {
       const reason = entry.status === "ABSENT" || entry.status === "EXCUSED" || entry.status === "LATE" ? entry.reason || entry.reasonCode || null : null;
       if (mine) {
         if (mine.status !== entry.status) changes.push({ studentId: entry.studentId, from: mine.status, to: entry.status });
-        if (mine.status !== entry.status || (mine.reason ?? null) !== reason) {
+        if (mine.status !== entry.status || (mine.reason ?? null) !== reason || (mine.reasonCode ?? null) !== (entry.reasonCode || null)) {
           operations.push(prisma.studentAttendance.update({ where: { id: mine.id }, data: { status: entry.status, reason, reasonCode: entry.reasonCode || null, markedById: session.userId, markedAt: stamp } }));
         }
       } else {

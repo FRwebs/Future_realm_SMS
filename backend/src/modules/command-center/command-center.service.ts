@@ -5,6 +5,7 @@ import { endOfDay, startOfDay } from "date-fns";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { closedDays } from "../../common/school-calendar";
 
 /**
  * The figures behind M01 Command Center · Today.
@@ -38,6 +39,8 @@ export type CommandCenterToday = {
     marked: number;
     classesTotal: number;
     classesUnmarked: number;
+    /** What closed the school today, where the calendar says it is closed: no register is due. */
+    closed?: string | null;
   };
   collection: { collected: number; expected: number };
   results: { submitted: number; expected: number; returned: number };
@@ -142,6 +145,9 @@ export class CommandCenterService {
       }),
     ]);
 
+    // The calendar is kept in days, and today is the day it is in Lagos — not the server's midnight read in UTC.
+    const lagosToday = new Date(Date.now() + 3_600_000);
+    const closedToday = Object.values(await closedDays(schoolId, lagosToday, lagosToday))[0] ?? null;
     const marked = attendanceToday.reduce((sum, row) => sum + row._count._all, 0);
     const present = attendanceToday
       .filter((row) => row.status === "PRESENT" || row.status === "LATE")
@@ -167,7 +173,8 @@ export class CommandCenterService {
         present,
         marked,
         classesTotal,
-        classesUnmarked: Math.max(0, classesTotal - markedClasses.length),
+        classesUnmarked: closedToday ? 0 : Math.max(0, classesTotal - markedClasses.length),
+        closed: closedToday,
       },
       collection: { collected: total - balance, expected: total },
       results: {

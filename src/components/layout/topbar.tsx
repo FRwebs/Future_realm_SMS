@@ -66,7 +66,7 @@ import { apiJson, getUrl } from "@/lib/api/client";
 import { membershipsContract, myProfileContract, notificationsContract } from "@/lib/api/contracts";
 import { PhoneNotificationSheet } from "@/components/layout/phone-teacher-notifications";
 import { roleLabels } from "@/lib/auth/roles";
-import { readOutbox } from "@/lib/offline/outbox";
+import { useDeviceSync } from "@/lib/offline/use-held";
 import type {
   SessionUser,
   StudentPortalNotificationView,
@@ -682,26 +682,7 @@ function canBroadcast(session: SessionUser) {
  */
 function SyncPill() {
   const t = useTranslations("shell");
-  const [online, setOnline] = useState(true);
-  const [waiting, setWaiting] = useState(0);
-
-  useEffect(() => {
-    const update = () => { setOnline(navigator.onLine); setWaiting(readOutbox().length); };
-    update();
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    // Another tab sending the queue, or this one holding something new, changes what is waiting.
-    window.addEventListener("storage", update);
-    window.addEventListener("fr:outbox-flush", update);
-    const tick = window.setInterval(update, 10_000);
-    return () => {
-      window.removeEventListener("online", update);
-      window.removeEventListener("offline", update);
-      window.removeEventListener("storage", update);
-      window.removeEventListener("fr:outbox-flush", update);
-      window.clearInterval(tick);
-    };
-  }, []);
+  const { online, queued: waiting } = useDeviceSync();
 
   const tone = waiting
     ? { bg: "#FBF3E4", fg: "#8A5A0B", dot: "#D08A12", bd: "#F1DFB8" }

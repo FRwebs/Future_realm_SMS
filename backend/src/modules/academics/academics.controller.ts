@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards, Put } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -10,14 +10,43 @@ import { RequirePermission } from "../../auth/require-permission.decorator";
 import { RolesGuard } from "../../auth/roles.guard";
 import { Roles } from "../../auth/roles.decorator";
 import { SessionGuard } from "../../auth/session.guard";
+import { absenceRuleView, setAbsenceRule } from "../../common/absence-rule";
 import { AcademicsService } from "./academics.service";
+import { FrameworkChangesService } from "./framework-changes.service";
 
 @ApiTags("academics")
 @Controller("v1/academics")
 @UseGuards(SessionGuard, RolesGuard)
 export class AcademicsController {
-  constructor(private readonly academicsService: AcademicsService) {}
+  constructor(private readonly academicsService: AcademicsService, private readonly changes: FrameworkChangesService) {}
 
+  @Get("framework-changes")
+  @Roles("SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "ADMINISTRATOR", "PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS", "ADMIN_OFFICER", "EXAM_OFFICER", "EXAMINATION_OFFICER")
+  async frameworkChanges(@CurrentSession() session: SessionPayload) {
+    return { ok: true, data: await this.changes.list(session) };
+  }
+
+  @Post("framework-changes/:changeId/decide")
+  @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
+  @Roles("SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS")
+  async decideFrameworkChange(@CurrentSession() session: SessionPayload, @Param("changeId") changeId: string, @Body() body: Record<string, unknown>) {
+    return { ok: true, data: await this.changes.decide(session, changeId, body) };
+  }
+
+
+  /** What an absent mark does — the school's own rule, read by the engine, the grids and the report card. */
+  @Get("absence-rule")
+  @Roles("SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "ADMINISTRATOR", "PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS", "ADMIN_OFFICER", "EXAM_OFFICER", "EXAMINATION_OFFICER")
+  async absenceRule(@CurrentSession() session: SessionPayload) {
+    return { ok: true, data: await absenceRuleView(session.schoolId) };
+  }
+
+  @Put("absence-rule")
+  @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
+  @Roles("SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "ADMINISTRATOR", "PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS")
+  async setAbsenceRule(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
+    return { ok: true, data: await setAbsenceRule(session, body) };
+  }
 
   @Get("score-roster")
   @Roles("SUPER_ADMIN", "SCHOOL_OWNER", "PRINCIPAL", "ADMIN_OFFICER", "TEACHER", "EXAM_OFFICER")
@@ -147,7 +176,7 @@ export class AcademicsController {
     @Param("componentId") componentId: string,
     @Body() body: Record<string, unknown>
   ) {
-    return { ok: true, data: await this.academicsService.updateSectionAssessmentComponent(session, componentId, body) };
+    return { ok: true, data: await this.changes.run(session, "updateSectionAssessmentComponent", [componentId, body], body, () => this.changes.describeComponent(session, componentId, body), () => this.academicsService.updateSectionAssessmentComponent(session, componentId, body)) };
   }
 
   @Delete("section-assessment-components/:componentId")
@@ -155,9 +184,10 @@ export class AcademicsController {
   @Roles("SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "ADMINISTRATOR", "PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS", "ADMIN_OFFICER", "EXAM_OFFICER", "EXAMINATION_OFFICER")
   async retireSectionAssessmentComponent(
     @CurrentSession() session: SessionPayload,
-    @Param("componentId") componentId: string
+    @Param("componentId") componentId: string,
+    @Body() body: Record<string, unknown>
   ) {
-    return { ok: true, data: await this.academicsService.retireSectionAssessmentComponent(session, componentId) };
+    return { ok: true, data: await this.changes.run(session, "retireSectionAssessmentComponent", [componentId], body, () => this.changes.describeComponent(session, componentId, undefined), () => this.academicsService.retireSectionAssessmentComponent(session, componentId)) };
   }
 
   @Post("grading-schemes/:schemeId/bands")
@@ -168,7 +198,7 @@ export class AcademicsController {
     @Param("schemeId") schemeId: string,
     @Body() body: Record<string, unknown>
   ) {
-    return { ok: true, data: await this.academicsService.addGradeBand(session, schemeId, body) };
+    return { ok: true, data: await this.changes.run(session, "addGradeBand", [schemeId, body], body, () => this.changes.describeBand(session, null, body), () => this.academicsService.addGradeBand(session, schemeId, body)) };
   }
 
   @Patch("grading-schemes/:schemeId/bands/:bandId")
@@ -180,7 +210,7 @@ export class AcademicsController {
     @Param("bandId") bandId: string,
     @Body() body: Record<string, unknown>
   ) {
-    return { ok: true, data: await this.academicsService.updateGradeBand(session, schemeId, bandId, body) };
+    return { ok: true, data: await this.changes.run(session, "updateGradeBand", [schemeId, bandId, body], body, () => this.changes.describeBand(session, bandId, body), () => this.academicsService.updateGradeBand(session, schemeId, bandId, body)) };
   }
 
   @Delete("grading-schemes/:schemeId/bands/:bandId")
@@ -189,30 +219,31 @@ export class AcademicsController {
   async deleteGradeBand(
     @CurrentSession() session: SessionPayload,
     @Param("schemeId") schemeId: string,
-    @Param("bandId") bandId: string
+    @Param("bandId") bandId: string,
+    @Body() body: Record<string, unknown>
   ) {
-    return { ok: true, data: await this.academicsService.deleteGradeBand(session, schemeId, bandId) };
+    return { ok: true, data: await this.changes.run(session, "deleteGradeBand", [schemeId, bandId], body, () => this.changes.describeBand(session, bandId, undefined), () => this.academicsService.deleteGradeBand(session, schemeId, bandId)) };
   }
 
   @Post("section-assessment-components/bulk")
   @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
   @Roles("SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "ADMINISTRATOR", "PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS", "ADMIN_OFFICER", "EXAM_OFFICER", "EXAMINATION_OFFICER")
   async replaceSectionAssessmentComponents(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
-    return { ok: true, data: await this.academicsService.replaceSectionAssessmentComponents(session, body) };
+    return { ok: true, data: await this.changes.run(session, "replaceSectionAssessmentComponents", [body], body, () => this.changes.describeSet("Replace the assessment set", body), () => this.academicsService.replaceSectionAssessmentComponents(session, body)) };
   }
 
   @Post("section-assessment-components/weights")
   @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
   @Roles("SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "ADMINISTRATOR", "PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS", "ADMIN_OFFICER", "EXAM_OFFICER", "EXAMINATION_OFFICER")
   async adjustSectionWeights(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
-    return { ok: true, data: await this.academicsService.adjustSectionWeights(session, body) };
+    return { ok: true, data: await this.changes.run(session, "adjustSectionWeights", [body], body, () => this.changes.describeSet("Change the weights and maximums", body), () => this.academicsService.adjustSectionWeights(session, body)) };
   }
 
   @Post("section-assessment-components")
   @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
   @Roles("SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "ADMINISTRATOR", "PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS", "ADMIN_OFFICER", "EXAM_OFFICER", "EXAMINATION_OFFICER")
   async createSectionAssessmentComponent(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
-    return { ok: true, data: await this.academicsService.createSectionAssessmentComponent(session, body) };
+    return { ok: true, data: await this.changes.run(session, "createSectionAssessmentComponent", [body], body, () => this.changes.describeSet("Add an assessment component", body), () => this.academicsService.createSectionAssessmentComponent(session, body)) };
   }
 
   @Get("academic-assessments")

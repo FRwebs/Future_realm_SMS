@@ -6,10 +6,11 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { isPlatformRole } from "../../../../src/lib/navigation/registry";
 import { isSchoolStaffRole } from "../../../../src/lib/modules/school-access";
-import { LEAVE_TYPE_DEFAULTS, PAYROLL_SETUP_DEFAULT, type BandAllowance, type BandStep, type LeaveTypePolicy, type PayrollSetup } from "../../../../src/lib/modules/staff-policy";
+import { LEAVE_TYPE_DEFAULTS, PAYROLL_SETUP_DEFAULT, isPensionable, type BandAllowance, type BandStep, type LeaveTypePolicy, type PayrollSetup } from "../../../../src/lib/modules/staff-policy";
 import { ClassStructureService } from "../class-structure/class-structure.service";
 import { FlowsService } from "./flows.service";
 import { fullName, store, templateName } from "./staff-access.shared";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Pay: one structure, and every person mapped into it.
@@ -43,6 +44,10 @@ export type PayLine = {
   taxable: number;
   paye: number;
   pension: number;
+  /** What pension was worked on, and the school's own share of it. */
+  pensionBase: number;
+  pensionable: string[];
+  employerPension: number;
   nhf: number;
   deductions: number;
   net: number;
@@ -76,7 +81,7 @@ const bandSchema = z.object({
   allowances: z.array(z.object({ name: z.string().trim().default(""), who: z.string().default("Everyone on the band"), basis: z.string().default("Flat monthly"), rate: z.coerce.number().default(0), treat: z.string().default("Taxable") })).default([]),
   employerPension: z.coerce.number().min(0).max(30).default(10),
   nextReview: z.string().optional(),
-  isOpen: z.coerce.boolean().default(true)
+  isOpen: flag().default(true)
 });
 
 @Injectable()
@@ -112,8 +117,8 @@ export class PayrollService {
         approver: z.string(),
         payslips: z.string(),
         visibleTo: z.array(z.string()).default([]),
-        roundNet: z.coerce.boolean().default(false),
-        holdFinal: z.coerce.boolean().default(true)
+        roundNet: flag().default(false),
+        holdFinal: flag().default(true)
       })
       .parse(body);
     const current = await this.setup(session.schoolId);
@@ -269,7 +274,7 @@ export class PayrollService {
 
   async setBandOpen(session: SessionPayload, id: string, body: unknown) {
     const band = await this.bandOrThrow(session.schoolId, id);
-    const input = z.object({ open: z.coerce.boolean() }).parse(body);
+    const input = z.object({ open: flag() }).parse(body);
     await prisma.payBand.update({ where: { id }, data: { isOpen: input.open } });
     await this.audit(session, AuditAction.UPDATE, "PayBand", id, { summary: `${band.code} ${input.open ? "opened to" : "closed to"} new staff` });
     return { id, open: input.open };
@@ -337,9 +342,13 @@ export class PayrollService {
         return { name: item.name, amount: naira(base * prorate), treat: item.treat, inPay, employer: /Employer cost/.test(item.treat) };
       });
     const allowTotal = lines.filter((item) => item.inPay).reduce((sum, item) => sum + item.amount, 0);
-    const employerCost = lines.filter((item) => item.employer).reduce((sum, item) => sum + item.amount, 0) + naira((full * band.employerPension) / 100 * prorate);
-    const taxableAllow = lines.filter((item) => item.inPay && item.treat === "Taxable").reduce((sum, item) => sum + item.amount, 0);
-    const pension = naira((gross * setup.pensionRate) / 100);
+    // Pension, both shares, is worked on basic pay plus the allowances the law (or the school) makes pensionable — not on basic alone.
+    const pensionableLines = lines.filter((item) => item.inPay && isPensionable(item, setup));
+    const pensionBase = gross + pensionableLines.reduce((sum, item) => sum + item.amount, 0);
+    const employerPension = naira((pensionBase * band.employerPension) / 100);
+    const employerCost = lines.filter((item) => item.employer).reduce((sum, item) => sum + item.amount, 0) + employerPension;
+    const taxableAllow = lines.filter((item) => item.inPay && /^Taxable/.test(item.treat)).reduce((sum, item) => sum + item.amount, 0);
+    const pension = naira((pensionBase * setup.pensionRate) / 100);
     const nhf = naira((gross * setup.nhfRate) / 100);
     const taxable = gross + taxableAllow;
     const paye = naira(this.annualTax((taxable - pension - nhf) * 12, setup) / 12);
@@ -354,6 +363,9 @@ export class PayrollService {
       taxable,
       paye,
       pension,
+      pensionBase,
+      pensionable: pensionableLines.map((item) => item.name),
+      employerPension,
       nhf,
       deductions,
       net,
@@ -585,7 +597,7 @@ export class PayrollService {
         reason: z.string().min(1, "Say why."),
         note: z.string().optional(),
         method: z.string().default("Bank transfer"),
-        backdate: z.coerce.boolean().default(false)
+        backdate: flag().default(false)
       })
       .parse(body);
     const band = await this.bandOrThrow(session.schoolId, input.band);
@@ -649,28 +661,26 @@ export class PayrollService {
         },
         include: { items: true }
       }));
-    const have = new Set(run.items.map((item) => item.staffId));
+    const have = new Map(run.items.map((item) => [item.staffId, item]));
     const byId = new Map(data.bands.map((band) => [band.id, band]));
     for (const profile of data.profiles) {
-      if (have.has(profile.id) || !profile.payBandId || !profile.payStep) continue;
+      const held = have.get(profile.id);
+      // A figure nobody has approved yet is brought up to date; once a payment has moved past draft it is left exactly as decided.
+      if ((held && held.status !== "DRAFT") || !profile.payBandId || !profile.payStep) continue;
       const band = byId.get(profile.payBandId);
       if (!band) continue;
       const calc = this.line(band, profile.payStep, { roleCode: profile.user.role, formClass: data.formTeachers.has(profile.userId), periods: data.periods.get(profile.userId) ?? 0, startsThisMonth: null }, data.setup, data.unpaid.get(profile.id) ?? 0, working);
-      await prisma.payrollItem.create({
-        data: {
-          schoolId: session.schoolId,
-          payrollRunId: run.id,
-          staffId: profile.id,
-          basicSalary: calc.gross,
-          allowances: calc.allowances as unknown as Prisma.InputJsonValue,
-          deductions: { paye: calc.paye, pension: calc.pension, nhf: calc.nhf } as unknown as Prisma.InputJsonValue,
-          netSalary: calc.net,
-          bandCode: band.code,
-          step: profile.payStep,
-          method: profile.payMethod ?? "Bank transfer",
-          status: "DRAFT"
-        }
-      });
+      const figures = {
+        basicSalary: calc.gross,
+        allowances: calc.allowances as unknown as Prisma.InputJsonValue,
+        deductions: { paye: calc.paye, pension: calc.pension, nhf: calc.nhf, pensionBase: calc.pensionBase, employerPension: calc.employerPension } as unknown as Prisma.InputJsonValue,
+        netSalary: calc.net,
+        bandCode: band.code,
+        step: profile.payStep,
+        method: profile.payMethod ?? "Bank transfer"
+      };
+      if (held) await prisma.payrollItem.update({ where: { id: held.id }, data: figures });
+      else await prisma.payrollItem.create({ data: { schoolId: session.schoolId, payrollRunId: run.id, staffId: profile.id, ...figures, status: "DRAFT" } });
     }
     return prisma.payrollRun.findUniqueOrThrow({ where: { id: run.id }, include: { items: true } });
   }
@@ -688,7 +698,7 @@ export class PayrollService {
         why: z.string().trim().min(3, "Say why — whoever reviews pay in two years reads this."),
         reference: z.string().optional(),
         paidOn: z.string().optional(),
-        tell: z.coerce.boolean().optional()
+        tell: flag().optional()
       })
       .parse(body);
     const run = await this.ensureRun(session);
@@ -720,7 +730,7 @@ export class PayrollService {
         payOn: z.string().min(1, "Give the day it is paid."),
         reason: z.string().trim().min(5, "Say what is owed and how it was worked out."),
         recover: z.string().default("Not recoverable — this is owed"),
-        statutory: z.coerce.boolean().default(true)
+        statutory: flag().default(true)
       })
       .parse(body);
     const profile = await prisma.staffProfile.findFirst({ where: { id: input.staff, schoolId: session.schoolId }, include: { user: true } });

@@ -39,6 +39,7 @@ import {
   validMobile
 } from "./records.shared";
 import { formatDay } from "../../common/date-format";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * One child, in full: who they are, how they are scoring, what has reached their family, what
@@ -55,7 +56,7 @@ const noteSchema = z.object({
   action: z.string().optional(),
   outcome: z.string().default("Closed"),
   visible: z.string().default("Form master, counsellor and leadership"),
-  tell: z.coerce.boolean().default(false)
+  tell: flag().default(false)
 });
 
 const collectorSchema = z.object({
@@ -65,7 +66,7 @@ const collectorSchema = z.object({
   photo: z.string().trim().min(3, "A collector with no photograph on file cannot collect."),
   applies: z.string().default("This child only"),
   until: z.string().optional(),
-  notify: z.coerce.boolean().default(true)
+  notify: flag().default(true)
 });
 
 const documentSchema = z.object({
@@ -87,8 +88,8 @@ const mapSchema = z.object({
   occupation: z.string().optional(),
   language: z.string().optional(),
   see: z.array(z.string()).default(["Results and report cards", "Attendance", "Fee amounts", "Announcements"]),
-  collect: z.coerce.boolean().default(true),
-  invite: z.coerce.boolean().default(true)
+  collect: flag().default(true),
+  invite: flag().default(true)
 });
 
 function isoDate(date: Date | null | undefined) {

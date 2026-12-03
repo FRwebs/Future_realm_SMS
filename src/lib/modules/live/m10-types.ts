@@ -47,7 +47,7 @@ export type Collections = {
   receiptPrefix: string;
 };
 
-export type FormClass = { className: string; rows: Array<{ id: string; name: string; adm: string; status: string; guardian: string }>; outstanding: number };
+export type FormClass = { sight?: "none" | "status" | "amounts"; className: string; rows: Array<{ id: string; name: string; adm: string; status: string; guardian: string }>; outstanding: number };
 
 export type FamilyDetail = {
   family: FamilyRow & { email: string | null; guardianId: string | null };
@@ -102,6 +102,8 @@ export type StructureDetail = Omit<StructureRow, "items"> & {
   items: Array<{ id: string; name: string; type: string; freq: string; amount: number; takers: number; expected: number; collected: number; pct: number | null }>;
   levels: Array<{ id: string; name: string; students: number; billed: number; pct: number | null }>;
   allLevels: Array<{ id: string; name: string }>;
+  /** Children in this published structure's classes who have no invoice on it. */
+  unbilled?: { count: number; names: string[] };
   publishedOn: string;
   termLabel: string | null;
   termlyAll: number;

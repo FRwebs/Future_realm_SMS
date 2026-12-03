@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { PAYMENT_MODE, armName, currentTerm, fullName, isoDay, loadFamilies, num } from "./fees.shared";
+import { payerOf } from "../../common/admission-money";
 
 /**
  * History: the ledger. Every term, every section, every receipt — and a statement a school can
@@ -80,8 +81,8 @@ export class HistoryService {
         id: receipt.paymentId ?? receipt.id,
         ref: receipt.receiptNumber,
         student: receipt.payment ? fullName(receipt.payment.student) : "—",
-        adm: receipt.payment?.student.admissionNumber ?? "",
-        arm: armName(receipt.payment?.student.currentClass),
+        adm: receipt.payment ? payerOf(receipt.payment).admissionNumber : "",
+        arm: armName(receipt.payment ? payerOf(receipt.payment).currentClass : undefined),
         amount: num(receipt.amount),
         mode: receipt.payment ? PAYMENT_MODE[String(receipt.payment.method)] ?? String(receipt.payment.method) : "—",
         bankRef: receipt.payment?.schoolBankReference ?? null,
@@ -108,7 +109,7 @@ export class HistoryService {
       orderBy: { paidAt: "desc" }
     });
     const which = (input.which ?? "").toLowerCase();
-    const rows = payments.filter((payment) => {
+    const rows = payments.map((payment) => ({ ...payment, student: payerOf(payment) })).filter((payment) => {
       const level = payment.student.currentClass?.classLevel;
       if (input.scope === "A section") return which && sectionOf(String(level?.schoolSection ?? level?.section ?? "")).toLowerCase() === which;
       if (input.scope === "A class") return which && (level?.name ?? "").toLowerCase() === which;

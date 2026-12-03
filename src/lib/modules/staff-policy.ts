@@ -89,10 +89,24 @@ export type PayrollSetup = {
   roundNet: boolean;
   holdFinal: boolean;
   pensionRate: number;
+  /**
+   * The allowances pension is worked on besides basic pay, matched in the allowance's name. In Nigeria the Pension Reform Act 2014 s.4(1)
+   * takes at least basic, housing and transport. Any other allowance can be marked pensionable by its treatment. Left unset, the
+   * country profile decides (see pensionAllowancesOf).
+   */
+  pensionAllowances?: string[];
   nhfRate: number;
   /** Annual, in naira. The first band is the tax-free slice. */
   taxBands: TaxBand[];
 };
+
+/** The allowance names a payroll setup counts as pensionable: its own list, else its country's rule. */
+export const pensionAllowancesOf = (setup: { profile: string; pensionAllowances?: string[] }): string[] =>
+  setup.pensionAllowances ?? (setup.profile.startsWith("Nigeria") ? ["Housing", "Accommodation", "Rent", "Transport"] : []);
+
+/** Whether pension is worked on this allowance as well as on basic pay. Only money actually paid can be pensionable. */
+export const isPensionable = (allowance: { name: string; treat: string }, setup: { profile: string; pensionAllowances?: string[] }): boolean =>
+  !/not pay/.test(allowance.treat) && (/pensionable/i.test(allowance.treat) || pensionAllowancesOf(setup).some((word) => new RegExp(`\\b${word}`, "i").test(allowance.name)));
 
 export const PAYROLL_SETUP_DEFAULT: PayrollSetup = {
   currency: "₦ Nigerian naira",
@@ -129,7 +143,7 @@ export const PAY_OPTIONS = {
   groups: ["Leadership", "Academic · senior", "Academic · teaching", "Administration", "Support", "Other — described below"],
   who: ["Everyone on the band", "Form masters only", "Post holders only", "Heads of department only", "Boarding staff only", "Named people only"],
   basis: ["Flat monthly", "% of gross", "Per term", "Per period taught"],
-  treatment: ["Taxable", "Non-taxable to the statutory limit", "Reimbursement — not pay", "Employer cost — not pay"],
+  treatment: ["Taxable", "Taxable · pensionable", "Non-taxable to the statutory limit", "Reimbursement — not pay", "Employer cost — not pay"],
   shapes: ["Even · 8% a step", "Even · 12% a step", "Even · 15% a step", "Flat · one rate", "I will set each step myself"],
   statuses: ["Paid", "Awaiting approval", "Approved", "Held", "Returned to draft"],
   methods: ["Bank transfer", "Cash · collected at the bursary", "Mobile money"],

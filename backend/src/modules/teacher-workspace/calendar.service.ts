@@ -5,6 +5,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { DAY_MS, addDays, dayOf, iso, isSchoolDay, loadPolicy, schoolDaysBetween, today } from "../attendance-management/attendance.shared";
 import { liveFramework, loadBands, type SectionName } from "../score-results/scores.shared";
 import { TeacherWorkspaceService } from "./workspace.service";
+import { withClosures } from "../../common/school-calendar";
 
 export type CalendarKind = "Assessment" | "Closed" | "Event" | "Deadline" | "Attention";
 
@@ -23,7 +24,7 @@ export class TeacherCalendarService {
     const schoolId = session.schoolId;
     const now = new Date();
     const date = today(now);
-    const term = await prisma.term.findUniqueOrThrow({ where: { id: me.term.id } });
+    const term = await withClosures(session.schoolId, await prisma.term.findUniqueOrThrow({ where: { id: me.term.id } }));
     const early = me.persona === "early-years";
 
     const [termsInSession, windows, events, policy, bands, sheetCount] = await Promise.all([

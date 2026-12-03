@@ -8,6 +8,7 @@ import { attendanceModeOf, noPeriodRegisterBecause, takesPeriodRegister } from "
 import { activeCovers } from "../../common/teaching-scope";
 import { REASONS, dayOf, iso, isSchoolDay, lagosClock, longDay, loadPolicy, today, type Mark } from "../attendance-management/attendance.shared";
 import { armName, fullName } from "../fee-management/fees.shared";
+import { withClosures } from "../../common/school-calendar";
 
 const entrySchema = z.object({ studentId: z.string().min(1), status: z.enum(["PRESENT", "ABSENT", "LATE", "EXCUSED"]), reason: z.string().trim().optional(), reasonCode: z.string().trim().optional() });
 const submitSchema = z.object({ date: z.string().min(8), entries: z.array(entrySchema).min(1, "Mark at least one child before saving."), openedAt: z.string().optional(), note: z.string().trim().optional() });
@@ -26,7 +27,7 @@ export class PeriodRegistersService {
   private async term(schoolId: string) {
     const term = await prisma.term.findFirst({ where: { schoolId, isCurrent: true } });
     if (!term) throw new NotFoundException("No term is current, so there is no register to take.");
-    return term;
+    return withClosures(schoolId, term);
   }
 
   /** Whether this person teaches this subject-arm — the only way to hold its period register. */

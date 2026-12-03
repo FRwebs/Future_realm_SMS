@@ -1,3 +1,4 @@
+import { absenceWords } from "@/lib/domain/score-total";
 import { apiGet, observe } from "@/lib/api/server";
 import { isRanked } from "@/lib/domain/score-total";
 import { localContracts } from "@/lib/api/local-contracts.zod";
@@ -269,7 +270,7 @@ export function teacherGridPage(g: Grid, v: SheetsView): Content {
       arm: g.arm.name, subject: g.subject.name, window: (v.windowName ?? "scores").toLowerCase(),
       columns: g.columns.map((column) => ({ key: column.key, id: column.id, name: column.name, short: column.short, max: column.max, weight: column.weight })),
       rows: g.rows.map((entry, index) => ({ id: entry.id, name: entry.name, adm: entry.adm, roll: index + 1, cells: entry.cells })),
-      bands: g.bands.map((band) => ({ label: band.label, min: band.min })), passMark: g.passMark, whyNot: g.blocked,
+      bands: g.bands.map((band) => ({ label: band.label, min: band.min })), passMark: g.passMark, absence: g.absence, whyNot: g.blocked,
       returned: g.returned ? { note: g.returned.note, by: g.returned.by ? `${g.returned.by}${g.returned.byRole ? `, ${g.returned.byRole.toLowerCase()}` : ""}` : null } : null,
       saveEndpoint: `/api/v1/score-results/enter/${g.arm.id}/${g.subject.id}/save`, previewHref: previewHref(g.arm.id, g.subject.id), importHref: g.editable ? `${gridHref(g.arm.id, g.subject.id)}/import` : null,
       switchers, remove, frameworkLabel: g.pinned ? "Framework pinned to this sheet" : "",
@@ -305,7 +306,7 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
       ["Sheet", `${g.subject.name} · ${g.arm.name}`, `${g.term.name} ${g.term.session}`],
       ["Complete rows", `${g.rows.length - blanks} of ${g.rows.length}`, blanks ? `${blanks} unfinished` : "Every child is complete"],
       ["Class average", meanRanked === null ? "—" : String(meanRanked), `${ranked.length - failed} of ${ranked.length} at the pass mark or above`],
-      ["Absent", plural(absMarks, "mark"), "Worked out over what was sat, never zero"],
+      ["Absent", plural(absMarks, "mark"), absenceWords(g.absence)],
       ["Goes to", "The review queue", "An Exam Officer, who decides it — because you entered it, you cannot approve it"],
       ["After submission", "Locked to you", "A change needs the reviewer to return it"],
     ],
@@ -361,7 +362,7 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
         facts: [
           ["Marks within their maxima", "Passed", g.columns.map((column) => `${column.short} ${column.max}`).join(" · ")],
           ["Blanks", blanks ? `${blanks} — they will have no total` : "None", blanks ? whoIsMissing : ""],
-          ["Absences", plural(absMarks, "mark"), "Worked out over what was sat, never scored zero"],
+          ["Absences", plural(absMarks, "mark"), absenceWords(g.absence)],
           ["Goes to", "The review queue", "An Exam Officer decides it"],
           ["Entered by", g.enteredBy.length ? g.enteredBy.join(", ") : own ? "You" : "Another teacher", own ? "Because you entered it, you cannot approve it" : ""],
         ] as PanelFact[],

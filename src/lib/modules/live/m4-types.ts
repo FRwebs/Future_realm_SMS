@@ -37,7 +37,7 @@ export type ArmDay = {
   masterId: string | null;
   dept: string | null;
   roll: number;
-  state: "Marked" | "In progress" | "Unmarked";
+  state: "Marked" | "In progress" | "Unmarked" | "School closed";
   pastCutoff: boolean;
   present: number;
   late: number;
@@ -56,6 +56,8 @@ export type Overview = {
   label: string;
   today: boolean;
   note: string | null;
+  /** What the calendar says closed the school that day, where it did. */
+  closed?: string | null;
   term: { id: string; name: string; start: string; end: string };
   since: string | null;
   policy: Policy;
@@ -92,6 +94,7 @@ export type Day = {
   label: string;
   isToday: boolean;
   isSchoolDay: boolean;
+  closed?: string | null;
   taken: boolean;
   register: { state: string; markedAt: string | null; by: string | null };
   students: DayStudent[];
@@ -182,6 +185,7 @@ export type BackdatedRow = { id: string; who: string; arm: string; markedOn: str
 
 export type Compliance = {
   date: string;
+  closed?: string | null;
   label: string;
   today: boolean;
   note: string | null;

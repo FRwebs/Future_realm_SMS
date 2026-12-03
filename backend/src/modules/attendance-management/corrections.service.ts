@@ -8,6 +8,7 @@ import {
   Access, CORRECTION_REASONS, LEADER_ROLES, MARK_LABEL, type Mark, REASONS, armName, currentTerm, dayOf, fullName, iso, loadPolicy, markOf, shortDay, today
 } from "./attendance.shared";
 import { CasesService } from "./cases.service";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * A saved register is never silently edited. A same-day change is free and logged; an earlier one
@@ -22,7 +23,7 @@ const requestSchema = z.object({
   to: z.string().min(1, "Choose what it should be corrected to."),
   reason: z.string().min(1, "Choose the reason for the correction."),
   explanation: z.string().trim().min(8, "Say what happened — it is kept beside both marks."),
-  evidence: z.coerce.boolean().default(false)
+  evidence: flag().default(false)
 });
 
 const bulkSchema = z.object({
@@ -42,8 +43,8 @@ const reasonSchema = z.object({
   students: z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value : [value])),
   reason: z.string().min(1, "Choose a reason."),
   explanation: z.string().trim().optional(),
-  evidence: z.coerce.boolean().default(false),
-  excuse: z.coerce.boolean().default(false)
+  evidence: flag().default(false),
+  excuse: flag().default(false)
 });
 
 @Injectable()

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { DEFAULT_PREFERENCES, PREFS_COOKIE, decodeDevicePreferences, devicePreferencesFrom, encodeDevicePreferences, landingPathFor, preferencesSchema, readDevicePreferences } from "@/lib/preferences";
 import { sendJson } from "@/lib/modules/submit";
-import { OUTBOX_KEYS } from "@/lib/offline/outbox";
+import { readOutbox } from "@/lib/offline/outbox";
 
 describe("a person's own settings", () => {
   it("lands where they asked, and nowhere strange when they did not", () => {
@@ -48,14 +48,14 @@ describe("working offline, as the person chose", () => {
   it("holds a register on the device while offline, by default", async () => {
     goOffline();
     await expect(sendJson(registerEndpoint, "POST", { marks: [] })).resolves.toEqual({ queued: true });
-    expect(localStorage.getItem(OUTBOX_KEYS.ATTENDANCE)).not.toBeNull();
+    expect(await readOutbox()).toHaveLength(1);
   });
 
   it("refuses it, saying why, when the person asked for nothing to be kept on the device", async () => {
     document.cookie = `${PREFS_COOKIE}=${encodeDevicePreferences({ density: "Compact", confirmLeave: true, keepOffline: false, dateFormat: "4 Sep 2026" })}; path=/`;
     goOffline();
     await expect(sendJson(registerEndpoint, "POST", { marks: [] })).rejects.toThrow(/chosen not to keep work on this device/);
-    expect(localStorage.getItem(OUTBOX_KEYS.ATTENDANCE)).toBeNull();
+    expect(await readOutbox()).toHaveLength(0);
   });
 });
 

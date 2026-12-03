@@ -209,7 +209,7 @@ export function studentResultPage(p: StudentPage, from: "review" | "results", op
         facts: [
           ["Framework", keys.map((column) => `${column.name} ${column.weight}%`).join(" · "), "The components pinned to each sheet when it was begun"],
           ["Aggregation", "Sum across the components of a subject", "Then the mean across subjects that count"],
-          ["Absence handling", "Worked out over what was sat", "Never scored zero"],
+          ["Absence handling", "By the school's absence rule", "Set under Curriculum · Absent handling"],
           ["Grading", p.scheme, p.bands.map((band) => `${band.label} ${bandSpan(band, p.bands, band.max)}`).join(" · ")],
           ["Position", "By arm and by class", "Ties share the position"],
           ["Corrections", p.corrections.length ? `${p.corrections.length} on this child's scores` : "None", "A published result is revised, not replaced"],

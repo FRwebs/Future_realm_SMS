@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { isNamesake, namesakesOf } from "@/lib/domain/namesakes";
-import { hasTooManyDecimals, scoreTotal, type ScoreCell } from "@/lib/domain/score-total";
+import { absenceWords, hasTooManyDecimals, scoreTotal, type ScoreCell } from "@/lib/domain/score-total";
 import type { DrawerSpec, SheetEntryPanel } from "@/lib/modules/panels";
 import { sendJson } from "@/lib/modules/submit";
 import { INK, MUTED, toneOf } from "@/lib/modules/tones";
@@ -66,13 +66,13 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
             else parsed[column.key] = number;
           }
         }
-        // The server's own rule: an absence is worked out over what was sat; a blank keeps the row out of the totals.
-        const sum = scoreTotal(panel.columns, parsed);
+        // The server's own rule, with the school's choice of what an absence does; a blank keeps the row out of the totals.
+        const sum = scoreTotal(panel.columns, parsed, panel.absence);
         const blank = sum.blank - bad;
         const done = blank === 0 && bad === 0;
-        return { row, total: sum.total, blank, absent: sum.absent, bad, done, grade: done && sum.total !== null ? gradeOf(panel.bands, sum.total) : null, state: bad ? "Out of range" : blank ? "Blank" : "Scored" };
+        return { row, total: sum.total, blank, absent: sum.absent, bad, done, grade: done && sum.total !== null ? gradeOf(panel.bands, sum.total) : null, state: bad ? "Out of range" : blank ? "Blank" : sum.held ?? "Scored" };
       }),
-    [cells, panel.bands, panel.columns, panel.rows],
+    [cells, panel.absence, panel.bands, panel.columns, panel.rows],
   );
 
   const stats = useMemo(() => {
@@ -161,7 +161,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
         {kpi("Entered", `${stats.entered} of ${stats.total}`, "A fraction, never a percentage", stats.blankRows ? "attention" : "positive")}
         {kpi("Class average", stats.average === null ? "—" : String(stats.average), "Recomputes as you type")}
         {kpi("Blank", String(stats.blankRows), "Blank is not zero", stats.blankRows ? "attention" : "neutral")}
-        {kpi("Absent", String(stats.absent), "Worked out over what was sat, not scored zero", "withheld")}
+        {kpi("Absent", String(stats.absent), absenceWords(panel.absence), "withheld")}
         {kpi("Out of range", String(stats.bad), stats.bad ? "Above the column maximum" : "Every entry is within its maximum", stats.bad ? "negative" : "positive")}
       </div>
 
@@ -260,7 +260,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
         </div>
 
         <div className="mx-[-18px] mb-[-12px] flex flex-wrap items-center justify-between gap-[10px] border-t px-[18px] py-[10px]" style={{ borderColor: "#EDF3EF", background: "#F7FAF8" }}>
-          <p className="max-w-[560px] text-[10.5px] leading-normal" style={{ color: MUTED }}>A = absent: the total is worked out over what was sat. A blank cell is not a zero — it is a score that has not been entered.</p>
+          <p className="max-w-[560px] text-[10.5px] leading-normal" style={{ color: MUTED }}>A = absent. {absenceWords(panel.absence)}. A blank cell is not a zero — it is a score that has not been entered.</p>
           <div className="flex flex-wrap items-center gap-[6px]">
             {pages > 1 ? (
               <>

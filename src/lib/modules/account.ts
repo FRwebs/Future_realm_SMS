@@ -1,3 +1,4 @@
+import { formatDay } from "@/lib/date-format";
 import { ALL_LOCALES, DEFAULT_LOCALE, LOCALE_NAMES, type Locale } from "@/i18n/locales";
 import { DATE_FORMATS, DENSITIES, NOTIFY_ABOUT, NOTIFY_BY, OPEN_ON_CHOICES, QUIET_HOURS, devicePreferencesFrom, type Preferences } from "@/lib/preferences";
 import { systemRoleLabels } from "@/lib/permissions/catalog";
@@ -35,7 +36,6 @@ import {
   type ModuleContent,
   type Panel,
   type PanelFact,
-  type PanelTone,
   type TabContent,
   type TableRow,
 } from "@/lib/modules/panels";
@@ -439,23 +439,28 @@ function preferencesTab(session: SessionUser, schoolName: string, profile: MyPro
 
 /* ---------------------------------------------------------------- Security */
 
-type DeviceSession = {
-  device: string;
-  platform: string;
-  where: string;
-  lastActive: string;
-  state: "This device" | "Active";
+/** What the server holds about this account: where it is signed in, and when the password last changed. */
+export type MyAccess = {
+  passwordChangedAt: string | null;
+  accountCreatedAt: string | null;
+  failedSignIns: number;
+  sessions: Array<{ id: string; device: string; where: string; lastActiveAt: string; startedAt: string; current: boolean }>;
 };
 
-const deviceSessions: DeviceSession[] = [
-  { device: "Principal iPhone", platform: "iOS 18 · Safari", where: "Wuse II, Abuja", lastActive: "Now", state: "This device" },
-  { device: "Office desktop", platform: "Windows · Chrome", where: "Wuse II, Abuja", lastActive: "2 hours ago", state: "Active" },
-  { device: "Staff room tablet", platform: "Android · Chrome", where: "Wuse II, Abuja", lastActive: "Yesterday, 16:04", state: "Active" },
-];
+export type MyActivity = {
+  since: string;
+  counts: Record<string, number>;
+  entries: Array<{ id: string; at: string; action: string; entity: string; summary: string | null; reason: string | null }>;
+};
 
-const otherSessions = deviceSessions.filter((entry) => entry.state !== "This device").length;
+const when = (iso: string) => formatDay(new Date(iso), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
+const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
 
-function securityTab(session: SessionUser, schoolName: string, profile: MyProfile): TabContent {
+function securityTab(session: SessionUser, schoolName: string, profile: MyProfile, access: MyAccess | null): TabContent {
+  const sessions = access?.sessions ?? [];
+  const otherSessions = sessions.filter((entry) => !entry.current).length;
+  // Never changed is said as never changed — not as an age somebody made up.
+  const changed = !access ? "Not available" : access.passwordChangedAt ? (daysAgo(access.passwordChangedAt) === 0 ? "Today" : `${daysAgo(access.passwordChangedAt)} days ago`) : "Not since the account was made";
   const changePassword: DrawerSpec = {
     mode: "commit",
     kicker: "Security",
@@ -465,7 +470,7 @@ function securityTab(session: SessionUser, schoolName: string, profile: MyProfil
       ["New password", "Eight characters or more", "And not one you have used here before"],
       ["Other sessions", `${otherSessions} signed out`, "This device stays signed in"],
       ["Unsynced work", "Kept on those devices", "It syncs when they sign in again"],
-      ["Last changed", "118 days ago", "School policy asks for 180 days"],
+      ["Last changed", changed],
     ],
     commitLabel: "Update password",
     commitDone: "Password updated",
@@ -513,19 +518,18 @@ function securityTab(session: SessionUser, schoolName: string, profile: MyProfil
             },
             {
               label: "Password last changed",
-              value: "118 days ago",
-              tone: "attention",
+              value: changed,
               link: "Change it",
               drawer: changePassword,
             },
             {
               label: "Active sessions",
-              value: String(deviceSessions.length),
+              value: access ? String(sessions.length) : "—",
             },
             {
-              label: "Failed sign-ins",
-              value: "0",
-              tone: "positive",
+              label: "Failed sign-ins · 30 days",
+              value: access ? String(access.failedSignIns) : "—",
+              tone: access?.failedSignIns ? "attention" : "positive",
             },
           ],
         },
@@ -589,19 +593,20 @@ function securityTab(session: SessionUser, schoolName: string, profile: MyProfil
         {
           type: "table",
           title: "Where you are signed in",
-          sub: "Any session can be ended from here.",
-          meta: `${deviceSessions.length} sessions · 2 devices`,
+          sub: "Any other session can be ended from here.",
+          meta: access ? `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}` : "Not available just now",
           noun: "session",
           nounPlural: "sessions",
           head: ["Device", "Where", "Last active", "State", ""],
-          rows: deviceSessions.map(
+          empty: "No session to show.",
+          rows: sessions.map(
             (entry): TableRow => ({
               cells: [
-                nameCell(entry.device, entry.platform, { avatar: false }),
+                nameCell(entry.device, `Signed in ${when(entry.startedAt)}`, { avatar: false }),
                 text(entry.where),
-                text(entry.lastActive),
-                pill(entry.state, entry.state === "This device" ? "positive" : "neutral"),
-                entry.state === "This device"
+                text(when(entry.lastActiveAt)),
+                pill(entry.current ? "This device" : "Active", entry.current ? "positive" : "neutral"),
+                entry.current
                   ? text("—")
                   : {
                       kind: "action",
@@ -610,25 +615,16 @@ function securityTab(session: SessionUser, schoolName: string, profile: MyProfil
                         mode: "commit",
                         kicker: "Security",
                         title: `End the session on ${entry.device}`,
-                        sub: `${entry.platform} · last active ${entry.lastActive.toLowerCase()}.`,
-                        facts: [
-                          ["Device", entry.device, entry.platform],
-                          ["Where", entry.where],
-                          ["Last active", entry.lastActive],
-                          [
-                            "Unsynced work",
-                            "Stays on that device",
-                            "Ending a session does not lose it — it syncs when they sign in again",
-                          ],
-                          ["Effect", "They are signed out immediately"],
-                        ],
+                        sub: `Last active ${when(entry.lastActiveAt)}.`,
+                        facts: [["Device", entry.device], ["Where", entry.where], ["Effect", "That device is signed out at once"]],
                         commitLabel: "End the session",
                         commitDone: "Session ended",
-                        commitDoneBody: `${entry.device} is signed out. Anything unsynced is still on it.`,
+                        commitDoneBody: `${entry.device} is signed out.`,
+                        submit: { endpoint: `/api/v1/profile/me/sessions/${entry.id}/revoke`, method: "POST" },
                       },
                     },
               ],
-              keywords: entry.platform,
+              keywords: entry.device,
             }),
           ),
         },
@@ -639,53 +635,33 @@ function securityTab(session: SessionUser, schoolName: string, profile: MyProfil
 
 /* ------------------------------------------------------------- My activity */
 
-type ActivityEntry = {
-  when: string;
-  action: string;
-  detail: string;
-  category: string;
-};
+const CATEGORY: Record<string, string> = { LOGIN: "Sign-ins", EXPORT: "Exports", APPROVE: "Decisions", REJECT: "Decisions", PAYMENT: "Money", CREATE: "Changes", UPDATE: "Changes", DELETE: "Changes", SETTINGS_UPDATE: "Changes", RESET_PASSWORD: "Access", SUSPEND: "Access", ACTIVATE: "Access" };
+const spaced = (value: string) => value.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
+const sentence = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
-const myActivity: ActivityEntry[] = [
-  { when: "Today, 09:41", action: "Opened a sensitive record", detail: "Aisha Mohammed · counselling notes · the family may request this log", category: "Sensitive" },
-  { when: "Today, 08:12", action: "Marked a register", detail: "JSS 2A · 4 September · 31 present, 2 absent, 1 late · 48 seconds", category: "Attendance" },
-  { when: "Yesterday, 17:20", action: "Approved 12 score sheets", detail: "JSS 1 · English Language · no anomalies flagged", category: "Approvals" },
-  { when: "Yesterday, 14:02", action: "Sent a message", detail: "Parents' consultation day · 318 recipients · ₦1,208.40", category: "Communication" },
-  { when: "2 Sep, 11:48", action: "Returned an approval", detail: "Backdated register · “state which network outage”", category: "Approvals" },
-  { when: "2 Sep, 09:31", action: "Exported a dataset", detail: "Attendance · every mark · 38,000 rows · Excel", category: "Exports" },
-  { when: "1 Sep, 16:10", action: "Changed a permission", detail: "Mrs Folake Adeniyi · Sciences approval by delegation · reason recorded", category: "Access" },
-  { when: "28 Aug, 08:02", action: "Approved a send above the threshold", detail: "Fee reminder · 214 families · 191 delivered", category: "Communication" },
-];
-
-function myActivityTab(session: SessionUser, schoolName: string): TabContent {
+function myActivityTab(session: SessionUser, schoolName: string, activity: MyActivity | null): TabContent {
+  const count = (...actions: string[]) => (activity ? String(actions.reduce((sum, action) => sum + (activity.counts[action] ?? 0), 0)) : "—");
+  const entries = (activity?.entries ?? []).map((entry) => ({
+    when: when(entry.at),
+    action: entry.action === "LOGIN" ? "Signed in" : entry.summary ?? sentence(`${spaced(entry.action)} · ${spaced(entry.entity)}`),
+    detail: entry.reason ?? sentence(spaced(entry.entity)),
+    category: CATEGORY[entry.action] ?? "Changes",
+  }));
+  const categories = Array.from(new Set(entries.map((entry) => entry.category)));
   return {
     title: "My activity",
     desc: `Your own slice of the audit log · ${session.name} · ${schoolName}`,
-    primary: {
-      label: "Export my activity",
-      drawer: {
-        kicker: "My activity",
-        title: "Export your own activity",
-        sub: "The same entries anyone reviewing you would see.",
-        facts: [
-          ["Entries", "Your own, across every module"],
-          ["Editable", "No", "Not by you, and not by anybody else"],
-          ["Format", "Excel and CSV"],
-          ["This export", "Itself logged", "Taking it appears in the log"],
-        ],
-      },
-    },
     rows: [
       row("1fr", [
         {
           type: "kpi",
-          per: 5,
+          title: "Last 90 days",
+          per: 4,
           cards: [
-            { label: "Decisions made", value: "96", tone: "attention" },
-            { label: "Registers marked", value: "34 of 34", tone: "positive" },
-            { label: "Remarks written", value: "612 of 1,560", tone: "attention" },
-            { label: "Messages sent", value: "9", },
-            { label: "Exports taken", value: "4", },
+            { label: "Sign-ins", value: count("LOGIN") },
+            { label: "Changes made", value: count("CREATE", "UPDATE", "DELETE", "SETTINGS_UPDATE") },
+            { label: "Decisions", value: count("APPROVE", "REJECT") },
+            { label: "Exports taken", value: count("EXPORT") },
           ],
         },
       ]),
@@ -694,43 +670,24 @@ function myActivityTab(session: SessionUser, schoolName: string): TabContent {
           type: "table",
           title: "What you have done",
           sub: "Your own slice of the audit log — the same entries anyone reviewing you would see.",
-          meta: "Read-only · nothing here can be edited",
+          meta: activity ? "Read-only · the latest 200" : "Not available just now",
           search: "Search your own activity",
           noun: "entry",
           nounPlural: "entries",
           per: 8,
-          filters: [
-            {
-              label: "Category",
-              value: "All",
-              options: ["All", "Sensitive", "Attendance", "Approvals", "Communication", "Exports", "Access"],
-              column: 3,
-            },
-          ],
+          empty: "Nothing is recorded against your account yet.",
+          filters: [{ label: "Category", value: "All", options: ["All", ...categories], column: 3 }],
           head: ["When", "Action", "Detail", "Category"],
-          rows: myActivity.map(
+          rows: entries.map(
             (entry): TableRow => ({
-              cells: [
-                text(entry.when),
-                text(entry.action, { strong: true }),
-                text(entry.detail),
-                text(entry.category),
-              ],
+              cells: [text(entry.when), text(entry.action, { strong: true }), text(entry.detail), text(entry.category)],
               drawer: {
                 kicker: `${entry.category} · ${entry.when}`,
                 title: entry.action,
                 sub: `${session.name} · ${roleLabelOf(session.role)}.`,
                 readOnly: true,
-                readOnlyNote:
-                  "You cannot edit your own activity, and neither can anyone else. This is the entry a reviewer reads.",
-                tone: (entry.category === "Sensitive" ? "sensitive" : undefined) as PanelTone | undefined,
-                facts: [
-                  ["When", entry.when],
-                  ["Action", entry.action],
-                  ["Detail", entry.detail],
-                  ["Category", entry.category],
-                  ["Retention", "10 years", "Legal obligation · immutable"],
-                ],
+                readOnlyNote: "You cannot edit your own activity, and neither can anyone else. This is the entry a reviewer reads.",
+                facts: [["When", entry.when], ["Action", entry.action], ["Detail", entry.detail], ["Category", entry.category]],
               },
               keywords: entry.category,
             }),
@@ -743,7 +700,7 @@ function myActivityTab(session: SessionUser, schoolName: string): TabContent {
           tone: "sensitive",
           icon: "M7 10.5V8a5 5 0 0 1 10 0v2.5M5.5 10.5h13v9h-13z",
           title: "You cannot edit your own activity, and neither can anyone else",
-          body: "The audit log is immutable and retained for ten years. This tab exists so you can see what is recorded about you, in the same words a reviewer would read.",
+          body: "This tab exists so you can see what is recorded about you, in the same words a reviewer would read.",
           acts: [{ label: "Open the full audit log", href: "/audit-security/audit-log" }],
         },
       ]),
@@ -757,11 +714,12 @@ export function accountContentFor(
   schoolName = "your school",
   profile: MyProfile = {},
   words: AccountWords = { language: "Language", languageSub: "", languageHint: "", saved: "Saved to your account.", save: "Save language" },
+  record: { access?: MyAccess | null; activity?: MyActivity | null } = {},
 ): ModuleContent {
   return {
     profile: profileTab(session, schoolName, profile),
     preferences: preferencesTab(session, schoolName, profile, words),
-    security: securityTab(session, schoolName, profile),
-    "my-activity": myActivityTab(session, schoolName),
+    security: securityTab(session, schoolName, profile, record.access ?? null),
+    "my-activity": myActivityTab(session, schoolName, record.activity ?? null),
   };
 }

@@ -1,3 +1,4 @@
+import { ReadOnlyFence } from "@/components/layout/read-only";
 import Link from "next/link";
 import type { Route } from "next";
 
@@ -25,7 +26,7 @@ export default async function TellTheSchoolPage() {
         <h1 className="mt-3 font-(--font-heading) text-[26px] font-black text-(--color-text-primary)">Tell the school</h1>
         <p className="mt-1 text-[13px] text-(--color-text-secondary)">An absence explanation, a change of who collects your child, or a question. A person at the school owns it from the moment it arrives.</p>
       </section>
-      <TellTheSchool options={options} submissions={submissions} />
+      <ReadOnlyFence><TellTheSchool options={options} submissions={submissions} /></ReadOnlyFence>
     </div>
   );
 }

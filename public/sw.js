@@ -1,14 +1,16 @@
 /*
  * FutureRealm service worker.
  *
- * It does four things and nothing else:
+ * It does five things and nothing else:
  *   1. Keeps the app's own static files (scripts, styles, fonts, images) so a repeat visit on a slow connection is instant.
  *   2. Shows a plain "you are offline" page when a page cannot be fetched, instead of the browser's error.
  *   3. Keeps the two pages a teacher has to be able to open with no connection — a register and a score sheet — after they have been
  *      opened once online on this device, so they open, and what is written on them is held by the app's own outbox until there is a
  *      connection. Nothing else signed-in is ever stored, API calls never are, a stored page is wiped at every sign-in and sign-out
  *      (so a shared phone never shows the last person's children), and it is not served once it is older than PAGE_TTL.
- *   4. Stays out of the way of everything else private: what a person sees always comes from the server.
+ *   4. Sends the work the app is holding (a register, scores, an observation) as soon as there is a connection again, even with every
+ *      tab closed, where the browser offers background sync. What the school does not answer for stays held.
+ *   5. Stays out of the way of everything else private: what a person sees always comes from the server.
  */
 const VERSION = "v2";
 const STATIC_CACHE = `fr-static-${VERSION}`;
@@ -35,6 +37,61 @@ self.addEventListener("activate", (event) => {
       .then((keys) => Promise.all(keys.filter((key) => key.startsWith("fr-") && key !== STATIC_CACHE && key !== PAGES_CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
+});
+
+/* ── held work ── the database the app writes (src/lib/offline/store.ts): keep the names in step. */
+const OUTBOX_DB = "fr-offline";
+const REPLAY_URL = "/api/v1/sync/replay";
+
+const settled = (request) => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+
+async function openOutbox() {
+  const opening = indexedDB.open(OUTBOX_DB, 1);
+  opening.onupgradeneeded = () => {
+    if (!opening.result.objectStoreNames.contains("outbox")) opening.result.createObjectStore("outbox", { keyPath: "clientId" });
+    if (!opening.result.objectStoreNames.contains("meta")) opening.result.createObjectStore("meta");
+  };
+  return settled(opening);
+}
+
+/** The sign-in token the school asks for with a write: from the cookie where the worker can read it, else as the app last left it. */
+async function sendingToken(db) {
+  const cookie = self.cookieStore ? await self.cookieStore.get("fr_csrf") : null;
+  if (cookie && cookie.value) return cookie.value;
+  return (await settled(db.transaction("meta", "readonly").objectStore("meta").get("csrf"))) || "";
+}
+
+async function sendHeld() {
+  const db = await openOutbox();
+  try {
+    const held = (await settled(db.transaction("outbox", "readonly").objectStore("outbox").getAll())).sort((a, b) => a.seq - b.seq);
+    if (!held.length) return;
+    const token = await sendingToken(db);
+    let sent = 0;
+    for (let at = 0; at < held.length; at += 50) {
+      const response = await fetch(REPLAY_URL, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "x-csrf-token": token }, body: JSON.stringify({ entries: held.slice(at, at + 50) }) });
+      const payload = await response.json().catch(() => ({}));
+      // Not signed in, or the school is unwell: everything stays, and the failure asks the browser to try again later.
+      if (!response.ok || !payload.data) throw new Error("not taken");
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction("outbox", "readwrite");
+        for (const answer of payload.data) transaction.objectStore("outbox").delete(answer.clientId);
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
+      });
+      sent += payload.data.length;
+    }
+    if (sent) for (const client of await self.clients.matchAll({ type: "window" })) client.postMessage({ type: "fr:outbox-sent", sent });
+  } finally {
+    db.close();
+  }
+}
+
+self.addEventListener("sync", (event) => {
+  if (event.tag === "fr-outbox") event.waitUntil(sendHeld());
 });
 
 const isStaticAsset = (url) =>

@@ -82,7 +82,7 @@ export interface SchoolContextView {
 export interface PlatformSyncView {
   school: { name: string; plan: string; tier: string; status: string; billingStatus: string; trialEndsAt: string | null };
   pendingSwitch: { to: string; from: string | null } | null;
-  readOnly: { reason: string; kind: "maintenance" | "trial" } | null;
+  readOnly: { reason: string; kind: "maintenance" | "trial" | "lapsed" } | null;
   platformMessage: string | null;
   windows: Array<{ id: string; title: string; message: string; startsAt: string; endsAt: string; active: boolean }>;
   announcements: Array<{ id: string; title: string; body: string; type: "INFO" | "WARNING" | "CRITICAL" | "NEW_FEATURE" | "PROMOTION"; publishedAt: string | null }>;

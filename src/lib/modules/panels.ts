@@ -115,7 +115,7 @@ export type DocumentSpec = {
   heading: string;
   state?: { label: string; tone: PanelTone };
   meta?: string;
-  letterhead: { name: string; place?: string; contact?: string };
+  letterhead: { name: string; place?: string; contact?: string; /** The school's mark, as a data image. */ logo?: string };
   kicker: string;
   title: string;
   ref?: string;
@@ -128,6 +128,8 @@ export type DocumentSpec = {
   summary?: Array<{ label: string; value: string; strong?: boolean }>;
   groups?: Array<{ title: string; items: Array<[string, string]> }>;
   blocks?: Array<{ label: string; body: string; by?: string }>;
+  /** Lines a person signs or stamps, with the image on file where there is one. */
+  signatures?: Array<{ label: string; image?: string }>;
   /** A short list under the blocks: the payments against an invoice. */
   list?: { title: string; empty: string; items: Array<{ left: string; right: string }> };
   footNote?: string;
@@ -297,7 +299,7 @@ export type KpiCard = {
    * waiting here. The page is drawn on the server, which cannot know, so the authored value stands
    * until the device has been read and then the real count replaces it.
    */
-  device?: "ATTENDANCE" | "SCORE_ENTRY" | "OBSERVATION";
+  device?: "ATTENDANCE" | "SCORE_ENTRY" | "OBSERVATION" | "ALL";
 } & Trigger;
 
 export type TableCellKind =
@@ -834,6 +836,8 @@ export type SheetEntryPanel = {
   subject: string;
   columns: SheetColumn[];
   rows: SheetRowData[];
+  /** What an absent mark does this term — the grid totals by the same rule the server uses. */
+  absence?: import("@/lib/domain/score-total").AbsenceRule;
   /** Grade bands in force, highest first. */
   bands: Array<{ label: string; min: number }>;
   passMark: number;
@@ -1119,6 +1123,8 @@ export type Panel =
       /** SVG path for the note's icon chip. Defaults to the mockup's warning triangle. */
       icon?: string;
       acts?: PanelAction[];
+      /** The note says the service did not answer: the page asks until it does, then reads itself again. */
+      awaitService?: boolean;
       /** Drawn on one kind of screen only. A phone has no room for the desktop's explanations; a laptop has no use for the phone's. */
       show?: "desktop" | "phone";
     }

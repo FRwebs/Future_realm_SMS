@@ -8,6 +8,7 @@ import { PermissionsGuard } from "../../auth/permissions.guard";
 import { RequirePermission } from "../../auth/require-permission.decorator";
 import { SessionGuard } from "../../auth/session.guard";
 import { CollectionsService } from "./collections.service";
+import { FeeAmountsGuard } from "./fee-amounts.guard";
 import { HistoryService } from "./history.service";
 import { ReviewService } from "./review.service";
 import { StructuresService } from "./structures.service";
@@ -30,6 +31,7 @@ export class FeeManagementController {
   /* collections */
 
   @Get("collections")
+  @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.collections.view")
   collectionsOverview(@CurrentSession() session: SessionPayload) {
     return this.collections.ok(this.collections.overview(session));
@@ -49,6 +51,7 @@ export class FeeManagementController {
   }
 
   @Get("payments/:id/receipt")
+  @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.collections.view")
   receipt(@CurrentSession() session: SessionPayload, @Param("id") id: string) {
     return this.collections.ok(this.collections.receipt(session, id));
@@ -69,6 +72,7 @@ export class FeeManagementController {
   }
 
   @Get("families/:id")
+  @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.collections.view")
   family(@CurrentSession() session: SessionPayload, @Param("id") id: string) {
     return this.collections.ok(this.collections.family(session, id));
@@ -105,6 +109,7 @@ export class FeeManagementController {
   /* structures */
 
   @Get("structures")
+  @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.structures.view")
   structuresOverview(@CurrentSession() session: SessionPayload) {
     return this.structures.ok(this.structures.overview(session));
@@ -159,12 +164,14 @@ export class FeeManagementController {
   }
 
   @Get("structures/:id")
+  @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.structures.view")
   structure(@CurrentSession() session: SessionPayload, @Param("id") id: string) {
     return this.structures.ok(this.structures.detail(session, id));
   }
 
   @Get("structures/:id/preview")
+  @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.structures.view")
   previewPublish(@CurrentSession() session: SessionPayload, @Param("id") id: string) {
     return this.structures.ok(this.structures.preview(session, id));
@@ -216,6 +223,7 @@ export class FeeManagementController {
   /* review */
 
   @Get("review")
+  @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.review.view")
   reviewOverview(@CurrentSession() session: SessionPayload) {
     return this.review.ok(this.review.overview(session));
@@ -252,12 +260,14 @@ export class FeeManagementController {
   /* history */
 
   @Get("history")
+  @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.history.view")
   historyOverview(@CurrentSession() session: SessionPayload) {
     return this.history.ok(this.history.overview(session));
   }
 
   @Get("history/statement")
+  @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.history.export")
   statement(@CurrentSession() session: SessionPayload, @Query() query: Record<string, string>) {
     return this.history.ok(this.history.statement(session, query));

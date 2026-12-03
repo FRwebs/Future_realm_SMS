@@ -9,6 +9,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { roleTemplateFor, schoolPermissionsForRole } from "../../../../src/lib/modules/school-access";
 import { schoolPermissionKeysForRoleTemplate } from "../../../../src/lib/modules/school-modules";
 import { allGrantablePermissionKeys, allPermissionKeys, grantablePermissionCatalog, groupPermissions, permissionModules, schoolModulePermissionModules, systemRolePermissionKeys } from "../../../../src/lib/permissions/catalog";
+import { isOwnRole } from "../../common/added-roles";
 
 const roleSchema = z.object({
   name: z.string().trim().min(2),
@@ -200,7 +201,7 @@ export class RolesManagementService implements OnModuleInit {
    * their role template (with whatever the school has changed on it), and the custom roles
    * they have been put on. A person's "above their template" is measured from here.
    */
-  async basePermissionSet(userId: string | null, schoolId: string, role: UserRole): Promise<Set<string>> {
+  async basePermissionSet(userId: string | null, schoolId: string, role: UserRole, options: { added?: boolean } = {}): Promise<Set<string>> {
     const resolved = new Set<string>([...(systemRolePermissionKeys[role] ?? []), ...schoolPermissionsForRole(role)]);
     if (roleManagerFallback.has(role)) {
       resolved.add("roles.view");
@@ -234,6 +235,8 @@ export class RolesManagementService implements OnModuleInit {
         include: { role: { include: { rolePermissions: { include: { permission: true } } } } }
       });
       for (const assignment of assignments) {
+        // `added: false` asks for the template alone, so what a role added on top gives can be told apart from it.
+        if (options.added === false && !isOwnRole(assignment.role, role)) continue;
         for (const rolePermission of assignment.role.rolePermissions) resolved.add(rolePermission.permission.key);
       }
     }

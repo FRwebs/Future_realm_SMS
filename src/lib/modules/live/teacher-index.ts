@@ -58,7 +58,7 @@ export async function getTeacherTabContent(code: string, tabSlug: string, query:
     return await builder(tabSlug, me, permissions, query);
   } catch (error) {
     return {
-      rows: [{ cols: "1fr", panels: [{ type: "note", tone: "attention", title: "This page could not be loaded", body: `${error instanceof Error ? error.message : "The request failed."} Nothing here has been replaced with example figures — try again, and if it keeps failing, raise it in Sync & Support.` }] }],
+      rows: [{ cols: "1fr", panels: [{ type: "note", tone: "attention", title: "This page could not be loaded", awaitService: error instanceof Error && error.name === "ServiceNotAnswering", body: `${error instanceof Error ? error.message : "The request failed."} Nothing here has been replaced with example figures — try again, and if it keeps failing, raise it in Sync & Support.` }] }],
     };
   }
 }

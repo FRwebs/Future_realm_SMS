@@ -7,6 +7,7 @@ import { armName } from "../fee-management/fees.shared";
 import { loadStaffNames } from "../score-results/arm";
 import { PeriodRegistersService } from "./period-registers.service";
 import { TeacherWorkspaceService } from "./workspace.service";
+import { withClosures } from "../../common/school-calendar";
 
 /**
  * The register history of a teaching person: the form master's own arm, day by day; and for everyone else, the period registers they
@@ -29,7 +30,7 @@ export class RegisterHistoryService {
     const me = await this.workspace.me(session);
     if (!me.term) return { term: null, date: null, schoolDays: 0, markedToday: 0, correctionsPending: 0, registers: [] };
     const schoolId = session.schoolId;
-    const term = await prisma.term.findUniqueOrThrow({ where: { id: me.term.id } });
+    const term = await withClosures(session.schoolId, await prisma.term.findUniqueOrThrow({ where: { id: me.term.id } }));
     const now = today();
     // schoolDaysBetween returns the days themselves, not a count.
     const schoolDays = schoolDaysBetween(term, dayOf(term.startDate), now < dayOf(term.endDate) ? now : dayOf(term.endDate)).length;
@@ -168,7 +169,7 @@ export class RegisterHistoryService {
     const me = await this.workspace.me(session);
     if (!me.term) throw new NotFoundException("No term is current, so there is no register history to read.");
     const schoolId = session.schoolId;
-    const term = await prisma.term.findUniqueOrThrow({ where: { id: me.term.id } });
+    const term = await withClosures(session.schoolId, await prisma.term.findUniqueOrThrow({ where: { id: me.term.id } }));
     const policy = await loadPolicy(schoolId);
     const now = today();
     const arm = me.formArms.find((entry) => entry.id === classId) ?? me.formArms[0] ?? null;

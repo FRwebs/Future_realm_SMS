@@ -30,6 +30,7 @@ import {
   type TierKey
 } from "./billing.shared";
 import { PaymentsService } from "./payments.service";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * The plan: what Future Realm costs at the school's current roll, and how to change it. Renewal
@@ -43,7 +44,7 @@ const renewSchema = z.object({
   /** The plan to be on, chosen when paying from a trial — it applies from today. */
   plan: z.string().optional(),
   payBy: z.string().default("Card · now"),
-  autoRenew: z.coerce.boolean().default(false),
+  autoRenew: flag().default(false),
   remind: z.string().default("14 days before"),
   invoiceTo: z.string().optional(),
   email: z.string().optional()
@@ -53,7 +54,7 @@ const switchSchema = z.object({
   to: z.string().min(1, "Choose the plan to switch to."),
   effective: z.string().default("Start of next term"),
   reason: z.string().default("Other"),
-  keepCredits: z.coerce.boolean().default(true)
+  keepCredits: flag().default(true)
 });
 
 /** A scheduled move to a cheaper tier is a pending downgrade; anything else is not. */

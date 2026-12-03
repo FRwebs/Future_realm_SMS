@@ -144,7 +144,7 @@ export const schoolContextContract = typed<SchoolContextView>()(z.object({
 export const platformSyncContract = typed<PlatformSyncView>()(z.object({
   school: z.object({ name: z.string(), plan: z.string(), tier: z.string(), status: z.string(), billingStatus: z.string(), trialEndsAt: z.string().nullable() }),
   pendingSwitch: z.object({ to: z.string(), from: z.string().nullable() }).nullable(),
-  readOnly: z.object({ reason: z.string(), kind: z.enum(["maintenance", "trial"]) }).nullable(),
+  readOnly: z.object({ reason: z.string(), kind: z.enum(["maintenance", "trial", "lapsed"]) }).nullable(),
   platformMessage: z.string().nullable(),
   windows: z.array(z.object({ id: z.string(), title: z.string(), message: z.string(), startsAt: z.string(), endsAt: z.string(), active: z.boolean() })),
   announcements: z.array(z.object({ id: z.string(), title: z.string(), body: z.string(), type: z.enum(["INFO", "WARNING", "CRITICAL", "NEW_FEATURE", "PROMOTION"]), publishedAt: z.string().nullable() })),

@@ -10,6 +10,7 @@ import { ConfigStore } from "../staff-access/staff-access.shared";
 import { currentTerm, daysSince, fullName } from "../student-records/records.shared";
 import { notifyGuardian } from "./guardians.shared";
 import { openSubmission, submissionTypes } from "./submission-intake";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Everything families have sent in, with an owner, a state and an age. Which submissions a
@@ -40,7 +41,7 @@ const logSchema = z.object({
   owner: z.string().optional()
 });
 
-const resolveSchema = z.object({ decision: z.string().default("Resolved"), outcome: z.string().trim().min(4, "Record the outcome — an item cannot be closed without one."), tell: z.coerce.boolean().default(true) });
+const resolveSchema = z.object({ decision: z.string().default("Resolved"), outcome: z.string().trim().min(4, "Record the outcome — an item cannot be closed without one."), tell: flag().default(true) });
 
 const stateLabel = (state: string) => (state === "IN_PROGRESS" ? "In progress" : state.charAt(0) + state.slice(1).toLowerCase());
 

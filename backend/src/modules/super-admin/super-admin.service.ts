@@ -35,6 +35,7 @@ import { BackupService } from "./backup.service";
 import { platformPolicy } from "../platform-policy/policy.service";
 import { roundAmount } from "../platform-policy/policy.shared";
 import { REAL_STUDENTS } from "./sample";
+import { flag } from "../../../../src/lib/domain/flag";
 
 const pageSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -83,18 +84,18 @@ const schoolCreateSchema = z.object({
   notes: z.string().optional(),
   // The address the Back Office chose and checked. Left out, the school's name still decides one.
   slug: z.string().trim().toLowerCase().optional(),
-  sendWelcomeEmail: z.coerce.boolean().default(true),
+  sendWelcomeEmail: flag().default(true),
   // Which ways the invitation goes out. The page offers all three and only email ever left, so the
   // other two are carried here rather than implied.
-  sendWhatsApp: z.coerce.boolean().default(false),
-  sendSms: z.coerce.boolean().default(false)
+  sendWhatsApp: flag().default(false),
+  sendSms: flag().default(false)
 });
 
 const schoolUpdateSchema = z.object({
   name: z.string().trim().min(2).optional(),
   plan: planSchema.optional(),
   status: tenantStatusSchema.optional(),
-  prioritySupport: z.coerce.boolean().optional()
+  prioritySupport: flag().optional()
 });
 
 /** The people a suspension switched off: they carry the time it did so. Accounts that were never on (an invitation not yet accepted) are not switched on by a reopening. */
@@ -145,7 +146,7 @@ const schoolContactSchema = z.object({
   role: z.string().trim().min(2),
   phone: z.string().trim().optional(),
   email: z.string().trim().email().optional(),
-  isPrimary: z.coerce.boolean().default(false)
+  isPrimary: flag().default(false)
 });
 
 const schoolGroupCreateSchema = z.object({
@@ -284,7 +285,7 @@ const supportTicketSchema = z.object({
 const ticketMessageSchema = z.object({
   body: z.string().optional(),
   cannedResponseId: z.string().optional(),
-  internalOnly: z.coerce.boolean().default(false)
+  internalOnly: flag().default(false)
 });
 
 const ticketStatusSchema = z.object({
@@ -382,7 +383,7 @@ const audienceFilterSchema = z.object({
   state: z.string().trim().optional(),
   city: z.string().trim().optional(),
   lastLoginWithinDays: z.coerce.number().int().positive().optional(),
-  optedInOnly: z.coerce.boolean().optional()
+  optedInOnly: flag().optional()
 });
 
 const campaignSchema = z.object({
@@ -568,7 +569,7 @@ const maintenanceWindowSchema = z.object({
   message: z.string().min(3),
   startsAt: z.coerce.date(),
   endsAt: z.coerce.date(),
-  isActive: z.coerce.boolean().default(false),
+  isActive: flag().default(false),
   whitelist: z.unknown().optional()
 });
 

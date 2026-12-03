@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { flag } from "../../../../src/lib/domain/flag";
 
 const dayNames = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const categoryOrder = ["Early Years", "Primary", "Junior Secondary", "Senior Secondary"] as const;
@@ -23,8 +24,8 @@ const slotSchema = z.object({
   slotType: z.enum(["lesson", "free", "sports", "break", "lunch", "assembly", "closing"]).optional(),
   slot_type: z.enum(["lesson", "free", "sports", "break", "lunch", "assembly", "closing"]).optional(),
   notes: z.string().optional().nullable(),
-  isDoublePeriod: z.coerce.boolean().optional(),
-  is_double_period: z.coerce.boolean().optional()
+  isDoublePeriod: flag().optional(),
+  is_double_period: flag().optional()
 });
 
 const publishSchema = z.object({

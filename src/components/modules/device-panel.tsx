@@ -11,19 +11,9 @@ type Device = { online: boolean; queued: number; held: OutboxEntry[]; used: numb
 const mb = (bytes: number) => (bytes >= 1_073_741_824 ? `${Math.round((bytes / 1_073_741_824) * 10) / 10} GB` : bytes >= 1_048_576 ? `${Math.round((bytes / 1_048_576) * 10) / 10} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 /** Reads what only the device knows. Queued records are whatever a screen has set aside under an "offline:" key. */
-function read(): Device {
-  let queued = 0;
-  try {
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index) ?? "";
-      if (!key.startsWith("offline:")) continue;
-      const value = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
-      queued += Array.isArray(value) ? value.length : 1;
-    }
-  } catch {
-    // Storage can be blocked; a device that cannot say what it holds says nothing rather than zero.
-  }
-  return { online: navigator.onLine, queued, held: readOutbox(), used: null, quota: null, persisted: null, checked: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) };
+async function read(): Promise<Device> {
+  const held = await readOutbox().catch(() => [] as OutboxEntry[]);
+  return { online: navigator.onLine, queued: held.length, held, used: null, quota: null, persisted: null, checked: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) };
 }
 
 /** The mockup's four questions, answered by the device in front of the person: connection, what is waiting here, storage, and whether the browser will keep it. */
@@ -34,7 +24,7 @@ export function DevicePanel({ title, sub }: { title?: string; sub?: string }) {
   const [note, setNote] = useState<string | null>(null);
 
   const check = useCallback(async () => {
-    const next = read();
+    const next = await read();
     try {
       const estimate = await navigator.storage?.estimate?.();
       next.used = estimate?.usage ?? null;
@@ -82,7 +72,7 @@ export function DevicePanel({ title, sub }: { title?: string; sub?: string }) {
               const sent = await flushOutbox();
               await check();
               router.refresh();
-              setNote(!sent.sent ? (readOutbox().length ? "This device could not reach the school. What it holds is kept, and goes when the connection returns." : "Nothing was waiting on this device. The figures above were re-read from the school's record.") : [sent.applied ? `${sent.applied} reached the school's record` : null, sent.conflicts ? `${sent.conflicts} changed on the record since and wait for a school administrator to choose` : null, sent.refused.length ? `${sent.refused.length} refused — ${sent.refused[0]}` : null].filter(Boolean).join(" · "));
+              setNote(!sent.sent ? (sent.remaining ? "This device could not reach the school. What it holds is kept, and goes when the connection returns." : "Nothing was waiting on this device. The figures above were re-read from the school's record.") : [sent.applied ? `${sent.applied} reached the school's record` : null, sent.conflicts ? `${sent.conflicts} changed on the record since and wait for a school administrator to choose` : null, sent.refused.length ? `${sent.refused.length} refused — ${sent.refused[0]}` : null].filter(Boolean).join(" · "));
               setBusy(false);
             }}
             className="rounded-[9px] px-[14px] py-[8px] text-[11.5px] font-semibold text-white disabled:opacity-60"

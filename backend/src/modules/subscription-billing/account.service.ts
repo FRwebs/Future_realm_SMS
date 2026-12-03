@@ -11,6 +11,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { fullName } from "../student-records/records.shared";
 import { acceptDpa, dpaInForce } from "../../common/dpa";
 import { OWNERS, json, schoolOf, tierOf } from "./billing.shared";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * The account: the rare, consequential settings. The agreement the school holds with Future
@@ -40,8 +41,8 @@ const transferSchema = z.object({
 });
 
 const exportSchema = z.object({ datasets: z.array(z.string()).min(1, "Choose what to take."), password: z.string().min(1, "Enter your password to continue."), code: z.string().optional() });
-const closureSchema = z.object({ reason: z.string().trim().min(10, "Say why the school is closing its account."), confirm: z.coerce.boolean().refine((value) => value, "Confirm that you understand closure.") });
-const agreementSchema = z.object({ version: z.string().default("4.0"), understood: z.coerce.boolean().refine((value) => value, "Confirm that you have read the agreement.") });
+const closureSchema = z.object({ reason: z.string().trim().min(10, "Say why the school is closing its account."), confirm: flag().refine((value) => value, "Confirm that you understand closure.") });
+const agreementSchema = z.object({ version: z.string().default("4.0"), understood: flag().refine((value) => value, "Confirm that you have read the agreement.") });
 
 const csvRow = (cells: unknown[]) => cells.map((cell) => (cell === null || cell === undefined ? "" : /[",\n\r]/.test(String(cell)) ? `"${String(cell).replace(/"/g, '""')}"` : String(cell))).join(",");
 const iso = (date: Date | null | undefined) => (date ? date.toISOString().slice(0, 19).replace("T", " ") : "");
@@ -211,7 +212,7 @@ export class AccountService {
       }
       case "Payments": {
         const rows = await prisma.payment.findMany({ where: { schoolId }, include: { student: { select: { admissionNumber: true } } }, orderBy: { paidAt: "asc" } });
-        return { head: ["Admission number", "Reference", "Amount", "Method", "Status", "Paid", "Receipt"], rows: rows.map((r) => [r.student.admissionNumber, r.reference, r.amount.toString(), r.method, r.status, iso(r.paidAt), r.receiptNumber]) };
+        return { head: ["Admission number", "Reference", "Amount", "Method", "Status", "Paid", "Receipt"], rows: rows.map((r) => [r.student?.admissionNumber ?? "Applicant", r.reference, r.amount.toString(), r.method, r.status, iso(r.paidAt), r.receiptNumber]) };
       }
       case "Messages": {
         const rows = await prisma.notificationLog.findMany({ where: { schoolId }, orderBy: { sentAt: "asc" } });

@@ -7,11 +7,12 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import {
   type ArmRow, type Tally, add, addDays, armName, currentTerm, dayOf, emptyTally, focusDay, fullName, iso, lagosClock,
-  loadArms, loadPolicy, longDay, rate, shortDay, termCalendar, today, weekStart
+  closureOn, loadArms, loadPolicy, longDay, rate, shortDay, termCalendar, today, weekStart
 } from "./attendance.shared";
 import { buildLedger, entryFor, isBreach, teacherRecord } from "./ledger";
 import { CasesService } from "./cases.service";
 import { CorrectionsService } from "./corrections.service";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Compliance is about the adults, not the children: who marked, when, and who broke the school's
@@ -24,7 +25,7 @@ const reassignSchema = z.object({
   /** Everything these teachers currently take, moved together. */
   teachers: z.union([z.string(), z.array(z.string())]).optional().transform((value) => (value === undefined ? [] : Array.isArray(value) ? value : [value])),
   teacher: z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value[0] : value)),
-  tell: z.coerce.boolean().default(true)
+  tell: flag().default(true)
 });
 
 const median = (values: number[]) => {
@@ -56,7 +57,8 @@ export class ComplianceService {
     const clock = lagosClock(new Date()) ?? "00:00";
     const lastFive = calendar.days.slice(-5);
     const date = focus.date;
-    const cutoffPassed = !focus.today || clock > policy.markCutoff;
+    const closed = closureOn(term, date);
+    const cutoffPassed = !closed && (!focus.today || clock > policy.markCutoff);
 
     const byMaster = new Map<string, { id: string; name: string; dept: string | null; arms: ArmRow[] }>();
     for (const arm of arms) {
@@ -92,7 +94,7 @@ export class ComplianceService {
     /* the unit of work is an arm-day: who has not marked the day being looked at */
     const tracker = arms.map((arm) => {
       const entry = entryFor(ledger, arm.id, date);
-      const state = entry.state === "MISSING" ? "Not started" : entry.state === "DRAFT" ? "In progress" : "Marked";
+      const state = entry.state === "MISSING" ? (closed ? "School closed" : "Not started") : entry.state === "DRAFT" ? "In progress" : "Marked";
       return {
         id: arm.id, name: arm.name, roll: arm.roll, owner: arm.master ?? "Nobody named", ownerId: arm.masterId, role: arm.master ? "Form master" : "No form master",
         state, overdue: state !== "Marked" && cutoffPassed, started: entry.startedAt && state === "In progress" ? lagosClock(entry.startedAt) : null, markedAt: entry.markedAt,
@@ -106,10 +108,10 @@ export class ComplianceService {
     const middle = median(spans);
 
     return {
-      date: iso(date), label: longDay(date), today: focus.today, note: focus.note, cutoff: policy.markCutoff, term: { id: term.id, name: term.name },
+      date: iso(date), label: longDay(date), today: focus.today, note: focus.note, closed, cutoff: policy.markCutoff, term: { id: term.id, name: term.name },
       since: calendar.since ? iso(calendar.since) : null, schoolDays: calendar.days.length,
       kpis: {
-        unmarked: tracker.filter((row) => row.overdue).length, notYet: tracker.filter((row) => row.state !== "Marked" && !row.overdue).length,
+        unmarked: tracker.filter((row) => row.overdue).length, notYet: closed ? 0 : tracker.filter((row) => row.state !== "Marked" && !row.overdue).length,
         week: everyoneWeek.breached, weekTeachers: teachers.filter((teacher) => teacher.week > 0).length,
         term: termBreached, owed: termOwed, compliance: termOwed ? 100 - Math.round((termBreached / termOwed) * 100) : null,
         repeat: teachers.filter((teacher) => teacher.pattern === "Repeat").length, median: middle === null ? null : Math.round(middle), medianOf: spans.length

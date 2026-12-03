@@ -1,3 +1,4 @@
+import { absenceWords } from "@/lib/domain/score-total";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { broadsheetHref, deleteEntryDrawer, gridHref, previewHref, SR, sheetHref, submitDrawer } from "@/lib/modules/live/m5-forms";
@@ -125,7 +126,7 @@ export function gridPage(g: Grid): { content: TabContent & Crumb } {
     cols: "1fr",
     panels: [{
       type: "sheet", classId: g.arm.id, subjectId: g.subject.id, arm: g.arm.name, subject: g.subject.name, columns: g.columns, rows: g.rows.map((row) => ({ id: row.id, name: row.name, adm: row.adm, cells: row.cells, others: row.others })),
-      bands: g.bands.map((band) => ({ label: band.label, min: band.min })), passMark: g.passMark, whyNot: g.blocked, status: g.state,
+      bands: g.bands.map((band) => ({ label: band.label, min: band.min })), passMark: g.passMark, absence: g.absence, whyNot: g.blocked, status: g.state,
       frameworkLabel: g.pinned ? `Framework pinned to this sheet on ${when(g.frameworkAt)}` : "This sheet will be pinned to the framework in force when you first save it",
       saveEndpoint: `${SR}/enter/${g.arm.id}/${g.subject.id}/save`, previewHref: previewHref(g.arm.id, g.subject.id), backHref: "/score-entry-results/enter", remove: g.editable && g.state !== "Not started" ? deleteEntryDrawer(g) : undefined,
     }],
@@ -203,7 +204,7 @@ export function previewPage(g: Grid): { content: TabContent & Crumb } {
         facts: [
           ["Marks within their maxima", `Passed · nothing exceeds ${g.columns.map((column) => `${column.short} ${column.max}`).join(", ")}`],
           ["Blanks", blanks ? `${blanks} — they will have no total` : "None"],
-          ["Absences", "Worked out over what was sat, never scored zero"],
+          ["Absences", absenceWords(g.absence)],
           ["Framework", g.pinned ? `Pinned to this sheet on ${when(g.frameworkAt)}` : "Pinned when the first mark is saved"],
           ["Goes to", "The review queue · an Exam Officer"],
           ["After submission", "You cannot edit it — a change needs a correction request"],

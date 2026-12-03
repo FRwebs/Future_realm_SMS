@@ -1,3 +1,4 @@
+import { ReadOnlyFence } from "@/components/layout/read-only";
 import type { Metadata } from "next";
 
 import { AccessDenied } from "@/components/feedback/access-denied";
@@ -29,11 +30,11 @@ export default async function BuildAllocationPage() {
   const { classes, terms, catalogue } = await allocationBuilderData();
 
   return (
-    <AllocationBuilder
+    <ReadOnlyFence><AllocationBuilder
       backHref="/school-configuration/allocations"
       classes={classes}
       terms={terms}
       catalogue={catalogue}
-    />
+    /></ReadOnlyFence>
   );
 }

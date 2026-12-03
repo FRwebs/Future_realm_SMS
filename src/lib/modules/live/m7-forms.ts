@@ -36,6 +36,9 @@ export const checks = (label: string, options: string[], checked: string[], o: R
 export const toggle = (label: string, on: boolean, onLabel: string, offLabel: string, o: Record<string, unknown> = {}) => ({ label, kind: "toggle", on, onLabel, offLabel, ...o }) as FormField;
 export const fixed = (label: string, value: string, o: Record<string, unknown> = {}) => ({ label, kind: "static", value, ...o }) as FormField;
 
+/** The default on a new account: nothing is decided about this person, so their role's level applies. */
+const ROLE_FEES = "As their role has it";
+
 export const FEES = [
   "Cannot see fee information",
   "Can see paid or unpaid, never amounts",
@@ -78,7 +81,8 @@ export function templateTicks(template: string): string[] {
 
 /** What a module grants, from a person's or a template's grid. */
 function moduleTicks(modules: ModuleGrant[]): string[] {
-  return modules.flatMap((module) => ACTIONS.filter((action) => module.all[action]).map((action) => `${module.slug}|${action}`));
+  // Ticked where any tab has it, so a module held only in part is not drawn as closed — and unticking it closes every tab.
+  return modules.flatMap((module) => ACTIONS.filter((action) => module.any[action]).map((action) => `${module.slug}|${action}`));
 }
 
 const LEADERS = new Set(["Proprietor", "Principal"]);
@@ -117,7 +121,7 @@ export function permMapDrawer(target: { kind: "person"; person: PersonAccess } |
           lock: leader ? [] : ["Delete"],
         })),
         checked: moduleTicks(modules),
-        hint: `A module with no tick is absent from the navigation entirely — never shown greyed out. Deletion stays with leadership, so it is closed here. ${who} is changed only in what you tick.`,
+        hint: `A ticked box means at least one tab of the module has that action; clearing it takes it from every tab. A module with no tick is absent from the navigation entirely — never shown greyed out. Deletion stays with leadership, so it is closed here. ${who} is changed only in what you tick.`,
       } as FormField,
     ],
     submit: {
@@ -218,7 +222,7 @@ export function changeRoleDrawer(person: PersonAccess, overview: AccessOverview)
     select("Takes effect", ["Immediately", "Tomorrow", "Start of next term", "On a date"], { required: true, hint: "Immediately applies on their next screen — they are not signed out. A dated change waits for its day, and can be cancelled until then." }),
     text("Date it takes effect", { type: "date", value: "", optional: true, hint: "Only used for “On a date”" }),
     ...(person.above
-      ? [choice("They hold more than the template individually", ["Remove it with the old role", "Keep it and record why"], { span: 2, hint: "This was granted to this person, not to their role, so a role change does not decide it for you." })]
+      ? [choice("They hold more than the template individually", ["Remove it with the old role", "Keep it and record why"], { span: 2, hint: person.addedRoles?.length ? `Includes the added ${person.addedRoles.length === 1 ? "role" : "roles"} ${person.addedRoles.map((role) => role.name).join(", ")}. None of it goes unless you remove it.` : "This was granted to this person, not to their role, so a role change does not decide it for you." })]
       : []),
     choice("Their sensitive groups", person.sensitive.length ? [`Keep all ${person.sensitive.length}`, "Remove them with the old role"] : ["They hold none"], {
       span: 2,
@@ -276,7 +280,7 @@ export function scopeDrawer(person: PersonAccess): DrawerSpec {
       "Scope decides WHOSE records every permission applies to. A teacher is narrowed to their own subject-arms, or to their form class and subject-arms, by the server; anyone else sees the whole school. A scope that no module applies yet is not offered, so nothing here reads as protection it does not give.",
     fields: [
       select("Scope", withCurrent(SCOPES, person.scope), { value: person.scope, required: true, span: 2 }),
-      select("Fee amounts", withCurrent(FEES, person.fees), { value: person.fees, required: true, span: 2, hint: "Independent of scope — a teacher scoped to their own class still should not see what that family owes." }),
+      select("Fee amounts", withCurrent(FEES, person.ownFees ?? person.fees), { value: person.ownFees ?? person.fees, required: true, span: 2, hint: person.addedRoles?.length ? `Their own level. A role added on top can show them more: in force now, ${person.fees.toLowerCase()}.` : "Independent of scope — a teacher scoped to their own class still should not see what that family owes." }),
       select("Can approve", withCurrent(APPROVES, person.approve), { value: person.approve, span: 2 }),
       select("Historic data", ["This term only", "This session", "Every session since they joined", "All history"], { value: "This session" }),
       text("Scope ends", { type: "date", value: person.scopeEnds ?? "", optional: true, hint: "Leave blank for “when I change it”" }),
@@ -299,7 +303,7 @@ export function applyTemplateDrawer(overview: AccessOverview, o: { userIds?: str
     commitLabel: "Apply it",
     commitDone: "Template applied",
     commitDoneBody: "Their access matches the template exactly from their next screen. Sensitive groups are untouched — those are granted person by person.",
-    reviewNote: "Everything they hold individually on top of the template is removed, so they are exactly what the template says.",
+    reviewNote: "Everything they hold individually on top of the template is removed — single grants and refusals, added roles and a fee level of their own — so they are exactly what the template says.",
     fields: [
       select("Template", templates, { value: o.role && templates.includes(o.role) ? o.role : templates[0], required: true, span: 2 }),
       area("Why", { span: 2, optional: true, placeholder: "Reset after recertification…" }),
@@ -358,7 +362,9 @@ export function recertifyDrawer(overview: AccessOverview, o: { userIds?: string[
     sub: "Confirm every access in the school for this term as it stands.",
     facts: [
       ["People", String(o.count ?? people.length), "Everyone who can sign in"],
-      ["Above their role template", String(above), "Each is listed below for a decision"],
+      ["Above their role template", String(above), above ? "Each is listed below for a decision" : undefined],
+      // Anybody with a role added on top is named, whether or not it gives them an extra action.
+      ...people.filter((person) => (person.above > 0 || person.addedRoles?.length) && (!o.userIds || o.userIds.includes(person.userId))).slice(0, 25).map((person) => [person.name, person.addedRoles?.length ? `Added: ${person.addedRoles.join(", ")}` : `${person.above} extra ${person.above === 1 ? "action" : "actions"}`, `${person.role} · ${person.above} above the template · fees: ${person.fees.toLowerCase()}`] as [string, string, string]),
       ["Never activated or dormant", String(risky), "Holding routing they have never read"],
       ["Last recertified", day(last?.at), last ? `By ${last.by} · ${last.people} people` : "Not yet done"],
       ["Due", day(overview.recertification.dueOn), "A term after the last one"],
@@ -540,7 +546,7 @@ export function customRoleDrawer(overview: AccessOverview, from?: string): Drawe
         groupAll: "All departments",
         hint: "Optional — but a role nobody is on changes nothing.",
       } as FormField,
-      choice("For the people you mapped", ["Replace what they hold with this role", "Add this role on top of what they hold"], { span: 2, value: "Add this role on top of what they hold", hint: "Replace also clears whatever was granted to them individually; their own role template stays." }),
+      choice("For the people you mapped", ["Replace what they hold with this role", "Add this role on top of what they hold"], { span: 2, value: "Add this role on top of what they hold", hint: "Replace also clears whatever was granted to them individually and any other role added on top; their own role template stays." }),
       toggle("Tell the people you mapped", true, "Told in-app what changed", "Silent change", { span: 2 }),
     ],
     submit: {
@@ -584,16 +590,47 @@ export function editRoleDrawer(grid: { id: string; name: string; purpose: string
   };
 }
 
-/** Delete a custom role nobody is on. */
+/** Delete a custom role; one with people on it is taken off them too, with the reason on each of their records. */
 export function deleteRoleDrawer(grid: { id: string; name: string; people: number }): DrawerSpec {
+  const people = `${grid.people} ${grid.people === 1 ? "person" : "people"}`;
+  if (!grid.people) {
+    return {
+      mode: "view",
+      kicker: "Roles",
+      title: `Delete the ${grid.name} role`,
+      sub: "Nobody is on it. It disappears from the role picker.",
+      tone: "neutral",
+      facts: [["Role", grid.name], ["People on it", "0"]],
+      remove: { endpoint: `${API}/access/roles/${grid.id}`, noun: "role", warn: "It cannot be brought back; make it again if you need it." },
+    };
+  }
   return {
-    mode: "view",
+    mode: "commit",
     kicker: "Roles",
     title: `Delete the ${grid.name} role`,
-    sub: grid.people ? `${grid.people} ${grid.people === 1 ? "person is" : "people are"} on it. Move them to another role first.` : "Nobody is on it. It disappears from the role picker.",
-    tone: grid.people ? "attention" : "neutral",
+    sub: `${people} ${grid.people === 1 ? "is" : "are"} on it. Deleting it takes it off them at once; their own role stays.`,
+    tone: "attention",
     facts: [["Role", grid.name], ["People on it", String(grid.people)]],
-    ...(grid.people ? {} : { remove: { endpoint: `${API}/access/roles/${grid.id}`, noun: "role", warn: "It cannot be brought back; make it again if you need it." } }),
+    commitLabel: `Delete and take it off ${people}`,
+    commitDone: "Role deleted",
+    commitDoneBody: "Whatever only this role gave them is gone from their next screen.",
+    submit: { endpoint: `${API}/access/roles/${grid.id}/delete`, method: "POST", body: { takeOff: true }, reasonKey: "reason", reasonRequired: true, reasonLabel: "Why it is being taken off them" },
+  };
+}
+
+/** One added role off one person. */
+export function removeAddedRoleDrawer(person: { userId: string; name: string }, role: { roleId: string; name: string; sight: string; actions: number; beyond: number }): DrawerSpec {
+  const first = person.name.split(" ")[0];
+  return {
+    mode: "commit",
+    kicker: `Permissions · ${person.name}`,
+    title: `Take ${role.name} off ${person.name}`,
+    sub: `${first} keeps their own role. What only ${role.name} gave them closes from their next screen.`,
+    facts: [["Role", role.name], ["Actions it gives", String(role.actions), `${role.beyond} beyond their own role`], ["Fee amounts it gives", role.sight]],
+    commitLabel: "Take the role off",
+    commitDone: "Role taken off",
+    commitDoneBody: "It is recorded on their account with your reason.",
+    submit: { endpoint: `${API}/access/people/${person.userId}/roles/${role.roleId}/remove`, method: "POST", reasonKey: "reason", reasonRequired: true, reasonLabel: "Why it is being taken off" },
   };
 }
 
@@ -605,8 +642,8 @@ export function addPeopleToRoleDrawer(role: string, people: Array<{ userId: stri
     title: `Put people on ${role}`,
     commitLabel: "Move them",
     commitDone: "People moved",
-    commitDoneBody: `They are on ${role} from their next screen. Anything granted to them individually is removed so they are exactly what the role says; protected records are untouched.`,
-    reviewNote: "Extra access held individually is removed with the old role.",
+    commitDoneBody: `They are on ${role} from their next screen. Anything granted to them individually, and any other role added on top, is removed so they are exactly what the role says; protected records are untouched.`,
+    reviewNote: "Extra access held individually, and added roles, are removed with the old role.",
     fields: [
       {
         label: "Who",
@@ -741,23 +778,22 @@ export function inviteDrawer(rows: Array<Pick<DirectoryRow, "userId" | "name" | 
     sub: "A new link is issued and the old one stops working immediately.",
     commitLabel: only ? "Issue the link" : `Issue ${rows.length} links`,
     commitDone: "Activation link issued",
-    commitDoneBody: "It is below. Send it by the channel that suits them — it works once.",
-    reviewNote: "Only the newest link can be used. Nothing is sent from here: you hand each link to the person it is for.",
+    commitDoneBody: "It works once, and the one before it no longer does.",
+    reviewNote: "Only the newest link can be used. It is emailed to the person; it is shown to you only where no email service is connected.",
     fields: [
       ...(only
         ? [
             fixed("Staff member", only.name, { hint: `${only.role} · never signed in · ${only.accountDays} days since the account was made` }),
-            fixed("Goes to", [only.phone, only.email].filter(Boolean).join(" and ") || "Their account", { hint: "You send it — SMS and email are not sent from here" }),
+            fixed("Goes to", only.email || "Their account", { hint: "By email, to them alone" }),
           ]
         : [fixed("Who", o.selection ? "The people you ticked" : `${rows.length} staff members`, { span: 2, hint: rows.slice(0, 4).map((row) => row.name).join(", ") + (rows.length > 4 ? ` and ${rows.length - 4} more` : "") })]),
-      select("Link valid for", ["1 day", "3 days", "7 days", "14 days"], { value: "7 days", required: true }),
+      fixed("Link valid for", "72 hours · 24 for the Proprietor and Principal"),
     ],
     submit: {
       endpoint: `${API}/staff/invite`,
       method: "POST",
       ...(o.selection ? {} : { body: { userIds: rows.map((row) => row.userId) } }),
-      map: { "Link valid for": "days" },
-      encode: { "Link valid for": { "1 day": "1", "3 days": "3", "7 days": "7", "14 days": "14" } },
+      map: {},
     },
   };
 }
@@ -922,7 +958,7 @@ export function addStaffDrawer(o: {
     sub: "Who they are, what they hold, and what they can open from the first sign-in.",
     commitLabel: "Create staff member",
     commitDone: "Staff member created",
-    commitDoneBody: "Their access is live exactly as you set it. No password is ever set here — they choose their own from the activation link below, which you hand to them.",
+    commitDoneBody: "Their access is live exactly as you set it. No password is ever set here — they choose their own from the activation link, which is emailed to them.",
     reviewNote: "Their role and the access you defined decide what they can see and do from the first sign-in. Nothing is written until you create the account.",
     page: {
       reviewDesc: "The person, their role, their assignment and their access — all of it, before the account exists.",
@@ -933,7 +969,7 @@ export function addStaffDrawer(o: {
         ["The role decides the shape", "Teaching roles are asked for subjects; others are not"],
         ["Access is explicit", "The role seeds it; you confirm every module"],
         ["Nothing is silent", "Every grant is logged against your name"],
-        ["The link", "Shown to you once created — you hand it over, and it can be resent from their record"],
+        ["The link", "Emailed to them, never to you where email is connected, and resendable from their record"],
       ],
       footNote: "Nothing is written until you create the account. The activation link is issued at that moment, not before.",
       back: { label: "Back to the directory", href: "/staff-access/directory" },
@@ -1045,7 +1081,7 @@ export function addStaffDrawer(o: {
             hint: "Tick a module above and its tabs appear here, already set the way the role’s template sets them — then adjust any tick. A tab with no View tick is absent from that module for them.",
           } as FormField,
           select("Data scope", SCOPES, { required: true, span: 2, hint: "Scope is the strongest control here. A teacher scoped to their own arms cannot be shown another arm’s results." }),
-          select("Fee amounts", FEES, { value: FEES[0], required: true, hint: "The single most common mistake in a school system is showing a class teacher what a family owes." }),
+          select("Fee amounts", [ROLE_FEES, ...FEES], { value: ROLE_FEES, required: true, hint: "The single most common mistake in a school system is showing a class teacher what a family owes." }),
           select("Can approve", APPROVES, { required: true, hint: "Nobody can approve their own submission, whatever is set here." }),
           o.groups.length
             ? checks("Sensitive groups", o.groups, [], { span: 2, hint: "Every reveal is written to the audit log with their name. Granted individually, never inherited from a role." })
@@ -1061,8 +1097,8 @@ export function addStaffDrawer(o: {
         hint: "The person, the role, the assignment and the access — all of it, before the account exists.",
         fields: [
           fixed("What happens when you create this", "The account exists, the access is live, and an activation link is issued", { span: 2, hint: "Until they use that link they cannot sign in, and anything routed to their role waits unread — which is why the link is resendable from their record." }),
-          fixed("The link", "Shown to you once created — nothing is sent to their phone or email from here", { span: 2, hint: "You hand it to them by whichever channel suits." }),
-          select("Link valid for", ["1 day", "3 days", "7 days", "14 days"], { value: "7 days", required: true }),
+          fixed("The link", "Emailed to them", { span: 2, hint: "It is shown to you only where the school has no email service connected." }),
+          fixed("Link valid for", "72 hours · 24 for the Proprietor and Principal"),
           toggle("Announce them to the staff directory", true, "Existing staff are told who joined and in what role", "No announcement", { span: 2 }),
         ],
       },
@@ -1105,7 +1141,6 @@ export function addStaffDrawer(o: {
         "Can export data to Excel or PDF": "exports",
         "Require two-step sign-in": "twoStep",
         "Access ends": "accessEnds",
-        "Link valid for": "validFor",
         "Announce them to the staff directory": "announce",
       },
       encode: {
@@ -1114,6 +1149,7 @@ export function addStaffDrawer(o: {
         "Subjects taught": pair(o.subjects.map((item) => ({ value: item.id, label: item.label }))),
         "Class arms": pair(o.arms.map((item) => ({ value: item.id, label: item.label }))),
         "Form master of": { "Not a form master": "", ...pair(o.arms.map((item) => ({ value: item.id, label: item.label }))) },
+        "Fee amounts": { [ROLE_FEES]: "" },
       },
     },
   };

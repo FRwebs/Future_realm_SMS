@@ -7,6 +7,7 @@ import { canAssignRole, canManageRole, getStaffTypeForRole, isAcademicRole, isPl
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { RolesManagementService } from "../roles-management/roles-management.service";
+import { flag } from "../../../../src/lib/domain/flag";
 
 const optionalText = z.string().trim().optional().or(z.literal(""));
 const optionalEmail = z.string().trim().email().optional().or(z.literal(""));
@@ -59,7 +60,7 @@ const staffPayloadSchema = z.object({
   nextOfKinAddress: optionalText,
   role: z.nativeEnum(UserRole).default("TEACHER"),
   primaryRole: z.nativeEnum(UserRole).optional(),
-  canLogin: z.coerce.boolean().default(true),
+  canLogin: flag().default(true),
   password: z.string().min(8).optional().or(z.literal("")),
   notes: optionalText,
 });

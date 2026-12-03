@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { PanelView } from "@/components/modules/panel-renderer";
 import { isNamesake, namesakesOf } from "@/lib/domain/namesakes";
-import { hasTooManyDecimals, scoreTotal, type ScoreCell } from "@/lib/domain/score-total";
+import { absenceWords, hasTooManyDecimals, scoreTotal, type AbsenceRule, type ScoreCell } from "@/lib/domain/score-total";
 import type { DrawerSpec, KpiCard, PanelAction, PanelTone, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { sendJson } from "@/lib/modules/submit";
 import { readDevicePreferences } from "@/lib/preferences";
@@ -44,6 +44,8 @@ export type TeacherSheetProps = {
   remove?: DrawerSpec;
   frameworkLabel: string;
   passMark: number;
+  /** What an absent mark does this term. */
+  absence?: AbsenceRule;
   openDrawer?: (spec: DrawerSpec) => void;
 };
 
@@ -92,16 +94,16 @@ export function TeacherSheet(props: TeacherSheetProps) {
           if (Number.isNaN(number) || number > column.max || hasTooManyDecimals(value)) { bad += 1; parsed[column.key] = null; return; }
           parsed[column.key] = number;
         });
-        // The one rule the server uses: an absence is worked out over what was sat, a blank keeps the row out of the ranking.
-        const sum = scoreTotal(columns, parsed);
+        // The one rule the server uses, with the school's own choice of what an absence does; a blank keeps the row out of the ranking.
+        const sum = scoreTotal(columns, parsed, props.absence);
         const total = sum.total ?? 0;
         const blank = sum.blank - bad;
         const abs = sum.absent;
         const complete = blank === 0 && bad === 0;
         const state = bad ? "Out of range" : blank === columns.length ? "Blank" : blank ? "Part entered" : abs ? "Absent" : "Scored";
-        return { row, total, blank, abs, bad, complete, ranked: complete && sum.total !== null, grade: complete && sum.total !== null ? gradeOf(bands, total) : null, state };
+        return { row, total, blank, abs, bad, complete, ranked: complete && sum.total !== null, grade: complete && sum.total !== null ? gradeOf(bands, total) : null, state: complete && sum.held ? sum.held : state, held: complete ? sum.held : null };
       }),
-    [bands, cells, columns, rows],
+    [bands, cells, columns, props.absence, rows],
   );
 
   // Two children can share a name: the admission number is always shown and a namesake is flagged, so a mark is never entered against the wrong one.
@@ -193,7 +195,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
     k("Entered", String(stats.complete), stats.complete === stats.roll ? "Every child has a mark" : blankOnly && !stats.blankRows ? `${blankOnly} need correcting` : `${stats.roll - stats.complete} still to enter`, stats.complete === stats.roll ? "positive" : "attention", `of ${stats.roll}`),
     k("Class average", stats.avg === null ? "—" : String(stats.avg), "Recomputes as you type", undefined, stats.ranked ? `/ ${maxTotal}` : undefined),
     k("Blank rows", String(stats.blankRows), "Blank is not zero", stats.blankRows ? "attention" : "neutral"),
-    k("Absent", String(stats.abs), "Worked out over what was sat", stats.abs ? "withheld" : "neutral", stats.abs === 1 ? "mark" : "marks"),
+    k("Absent", String(stats.abs), absenceWords(props.absence), stats.abs ? "withheld" : "neutral", stats.abs === 1 ? "mark" : "marks"),
     k("Out of range", String(stats.bad), stats.bad ? "Above the column maximum" : "Every mark is within its maximum", stats.bad ? "negative" : "positive"),
   ];
 
@@ -220,7 +222,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
         ),
       });
     });
-    out.push(entry.complete ? { kind: "text", text: String(entry.total), mono: true, strong: true } : { kind: "text", text: "—", tone: "neutral" });
+    out.push(entry.held ? { kind: "text", text: entry.held, tone: "neutral" } : entry.complete ? { kind: "text", text: String(entry.total), mono: true, strong: true } : { kind: "text", text: "—", tone: "neutral" });
     out.push(entry.complete && entry.grade ? { kind: "pill", label: entry.grade, tone: gradeTone(entry.grade) } : { kind: "text", text: "—", tone: "neutral" });
     out.push({ kind: "pill", label: entry.state, tone: entry.state === "Out of range" ? "negative" : entry.state === "Scored" ? "positive" : entry.state === "Absent" ? "withheld" : "attention" });
     return { keywords: `${row.name} ${row.adm} roll ${row.roll} state:${entry.state} grade:${entry.grade ?? "none"}|`, cells: out };
@@ -289,7 +291,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
                     <p className="mt-[1px] text-[12.5px] font-medium" style={{ color: entry.state === "Absent" ? "#6B4E9E" : entry.state === "Out of range" ? "#B23B3B" : "#5C6B62" }}>{identity(row)} · {entry.state}</p>
                   </div>
                   <div className="flex flex-none items-center gap-[8px]">
-                    <span className="text-[20px] font-black leading-none tabular-nums" style={{ color: entry.complete ? "#0D2315" : "#B8C4BD" }}>{entry.complete ? entry.total : "—"}</span>
+                    <span className="text-[20px] font-black leading-none tabular-nums" style={{ color: entry.complete ? "#0D2315" : "#B8C4BD" }}>{entry.held ? "—" : entry.complete ? entry.total : "—"}</span>
                     {entry.complete && entry.grade ? <span className="rounded-full px-[9px] py-[2px] text-[12px] font-extrabold" style={{ background: toneOf(gradeTone(entry.grade)).bg, color: toneOf(gradeTone(entry.grade)).fg }}>{entry.grade}</span> : null}
                   </div>
                 </div>

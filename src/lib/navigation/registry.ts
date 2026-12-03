@@ -993,6 +993,8 @@ export function canAccessPathWithPermissions(
 ) {
   if (isOwnAccountPath(path)) return isSchoolStaffRole(role);
   if (isStudentQuestionsPath(path)) return isSchoolStaffRole(role);
+  // Who may read a safeguarding concern is decided by who holds it, not by a module's tick boxes; the page itself shows nothing else.
+  if (path === "/student-records/safeguarding") return isSchoolStaffRole(role);
 
   const items = getNavigationItemsForPath(path);
   if (!items.length) return false;

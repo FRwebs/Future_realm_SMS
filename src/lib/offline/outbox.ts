@@ -1,3 +1,5 @@
+import { outboxStore } from "@/lib/offline/store";
+
 /**
  * Work captured on this device while it had no connection.
  *
@@ -17,12 +19,13 @@ export type OutboxEntry = {
   subjectId?: string;
   studentId?: string;
   capturedAt: string;
+  /** The order it was written in on this device. */
+  seq: number;
   label: string;
   deviceLabel?: string;
   body: Record<string, unknown>;
 };
 
-export const OUTBOX_KEYS = { ATTENDANCE: "offline:attendance", SCORE_ENTRY: "offline:scores", OBSERVATION: "offline:observations" } as const;
 export const OUTBOX_KINDS = ["ATTENDANCE", "SCORE_ENTRY", "OBSERVATION"] as const;
 export const REPLAY_ENDPOINT = "/api/v1/sync/replay";
 
@@ -49,52 +52,91 @@ export function noConnection(error: unknown): boolean {
   return error instanceof TypeError;
 }
 
-function read(kind: OutboxEntry["kind"]): OutboxEntry[] {
+const store = () => outboxStore<OutboxEntry>();
+
+/** Told whenever what this device holds changes — in this tab, another tab, or by the service worker sending it. */
+const CHANGED = "fr:outbox";
+const CHANNEL = "fr-outbox";
+
+function announce() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(CHANGED));
   try {
-    const parsed = JSON.parse(localStorage.getItem(OUTBOX_KEYS[kind]) ?? "[]") as unknown;
-    return Array.isArray(parsed) ? (parsed as OutboxEntry[]) : [];
+    const channel = new BroadcastChannel(CHANNEL);
+    channel.postMessage("changed");
+    channel.close();
   } catch {
-    return [];
+    /* no channel in this browser: other tabs notice on their next look */
   }
 }
 
-function write(kind: OutboxEntry["kind"], entries: OutboxEntry[]) {
+/** Calls back now-and-whenever the held work may have changed. Returns how to stop listening. */
+export function onOutboxChange(listener: () => void): () => void {
+  window.addEventListener(CHANGED, listener);
+  window.addEventListener("online", listener);
+  window.addEventListener("offline", listener);
+  let channel: BroadcastChannel | null = null;
   try {
-    if (entries.length) localStorage.setItem(OUTBOX_KEYS[kind], JSON.stringify(entries));
-    else localStorage.removeItem(OUTBOX_KEYS[kind]);
+    channel = new BroadcastChannel(CHANNEL);
+    channel.onmessage = listener;
   } catch {
-    /* storage full or blocked: the caller has already been told it was not kept */
+    channel = null;
   }
+  return () => {
+    window.removeEventListener(CHANGED, listener);
+    window.removeEventListener("online", listener);
+    window.removeEventListener("offline", listener);
+    channel?.close();
+  };
 }
 
-export function readOutbox(): OutboxEntry[] {
-  return OUTBOX_KINDS.flatMap((kind) => read(kind));
-}
-
-/** How many of one kind this device is holding — for a figure that names what is waiting. */
-export function outboxCount(kind: OutboxEntry["kind"]): number {
-  return read(kind).length;
+export function readOutbox(): Promise<OutboxEntry[]> {
+  return store().all();
 }
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
 
+let last = 0;
+const sequence = () => (last = Math.max(Date.now(), last + 1));
+
+function csrf() {
+  return typeof document === "undefined" ? "" : document.cookie.split("; ").find((item) => item.startsWith("fr_csrf="))?.split("=")[1] ?? "";
+}
+
+/**
+ * Asks the browser to send what is held as soon as there is a connection, whether or not the app is still open, and to keep this
+ * site's storage rather than clear it for room. Both are asked at the moment there is something to lose. Neither is guaranteed:
+ * where background sending is not offered, the work goes the next time the app is open with a connection.
+ */
+async function protect() {
+  try {
+    void globalThis.navigator?.storage?.persist?.().catch(() => undefined);
+    const registration = (await globalThis.navigator?.serviceWorker?.getRegistration?.()) as (ServiceWorkerRegistration & { sync?: { register(tag: string): Promise<void> } }) | undefined;
+    await registration?.sync?.register("fr-outbox");
+  } catch {
+    /* declined: the page still sends it when it next can */
+  }
+}
+
 /** Hold a write. A register for the same arm and day replaces the one held before it — the later marks are the intended ones. */
-export function enqueue(target: NonNullable<ReturnType<typeof offlineTarget>>, body: Record<string, unknown>, label: string): OutboxEntry | null {
-  const entry: OutboxEntry = { clientId: newId(), ...target, capturedAt: new Date().toISOString(), label, body };
-  const held = read(target.kind).filter((other) => !(target.kind === "ATTENDANCE" && other.classId === target.classId && other.body.date === body.date));
-  write(target.kind, [...held, entry]);
-  return read(target.kind).some((other) => other.clientId === entry.clientId) ? entry : null;
+export async function enqueue(target: NonNullable<ReturnType<typeof offlineTarget>>, body: Record<string, unknown>, label: string): Promise<OutboxEntry | null> {
+  const entry: OutboxEntry = { clientId: newId(), seq: sequence(), ...target, capturedAt: new Date().toISOString(), label, body };
+  const held = store();
+  const replaced = target.kind === "ATTENDANCE" ? (await held.all()).filter((other) => other.kind === "ATTENDANCE" && other.classId === target.classId && other.body.date === body.date).map((other) => other.clientId) : [];
+  if (!(await held.put(entry))) return null;
+  // The earlier register goes only once the later one is safely written.
+  if (replaced.length) await held.remove(replaced);
+  await held.remember("csrf", csrf());
+  announce();
+  void protect();
+  return entry;
 }
 
 export type FlushResult = { sent: number; applied: number; conflicts: number; refused: string[]; remaining: number };
 
-function csrf() {
-  return document.cookie.split("; ").find((item) => item.startsWith("fr_csrf="))?.split("=")[1] ?? "";
-}
-
 /** Send everything held. What the server answered for is removed; what it could not be asked stays for next time. */
 export async function flushOutbox(): Promise<FlushResult> {
-  const held = readOutbox();
+  const held = await readOutbox();
   const result: FlushResult = { sent: 0, applied: 0, conflicts: 0, refused: [], remaining: held.length };
   if (!held.length || (typeof navigator !== "undefined" && navigator.onLine === false)) return result;
   for (let at = 0; at < held.length; at += 50) {
@@ -108,8 +150,7 @@ export async function flushOutbox(): Promise<FlushResult> {
     } catch {
       break;
     }
-    const done = new Set(answers.map((answer) => answer.clientId));
-    for (const kind of OUTBOX_KINDS) write(kind, read(kind).filter((entry) => !done.has(entry.clientId)));
+    await store().remove(answers.map((answer) => answer.clientId));
     for (const answer of answers) {
       result.sent += 1;
       if (answer.state === "APPLIED") result.applied += 1;
@@ -117,6 +158,7 @@ export async function flushOutbox(): Promise<FlushResult> {
       else result.refused.push(answer.message);
     }
   }
-  result.remaining = readOutbox().length;
+  result.remaining = (await readOutbox()).length;
+  if (result.sent) announce();
   return result;
 }

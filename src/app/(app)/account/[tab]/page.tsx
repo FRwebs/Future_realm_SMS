@@ -9,7 +9,7 @@ import { PanelRows } from "@/components/modules/panel-renderer";
 import { TabBar } from "@/components/modules/tab-bar";
 import { LOCALES } from "@/i18n/locales";
 import { getUiText } from "@/i18n/ui-text";
-import { accountContentFor, accountTabs, roleLabelOf, type AccountWords, type MyProfile } from "@/lib/modules/account";
+import { accountContentFor, accountTabs, roleLabelOf, type AccountWords, type MyAccess, type MyActivity, type MyProfile } from "@/lib/modules/account";
 import { getServerSession } from "@/lib/auth/session";
 import { apiGet } from "@/lib/api/server";
 
@@ -55,7 +55,10 @@ export default async function AccountTabPage({ params }: PageProps) {
     save: t("saveLanguage"),
   };
 
-  const all = accountContentFor(session, schoolName, profile, words);
+  // Read only where it is shown, and left saying "not available" where it cannot be — never filled with an example.
+  const access = tab.slug === "security" ? await apiGet<MyAccess>("/api/v1/profile/me/access").catch(() => null) : null;
+  const activity = tab.slug === "my-activity" ? await apiGet<MyActivity>("/api/v1/profile/me/activity").catch(() => null) : null;
+  const all = accountContentFor(session, schoolName, profile, words, { access, activity });
   const content = all[tab.slug];
 
   return (

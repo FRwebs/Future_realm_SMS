@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PanelRows } from "@/components/modules/panel-renderer";
 import { broadsheetPage, enterTab, gridPage, previewPage } from "@/lib/modules/live/m5-enter";
 import { decideCorrectionDrawer, decisionDrawer, requestCorrectionDrawer, submitDrawer } from "@/lib/modules/live/m5-forms";
+import { decisionKind } from "../../backend/src/modules/score-results/review.service";
 import { armResultPage, resultsTab, studentResultPage } from "@/lib/modules/live/m5-results";
 import { armReviewPage, reviewTab, sheetPage } from "@/lib/modules/live/m5-review";
 import type { ArmBroadsheet, ArmReview, Chooser, Column, Correction, CorrectionOptions, Grid, ResultsOverview, ReviewOverview, SheetPage, StudentPage } from "@/lib/modules/live/m5-types";
@@ -111,11 +112,19 @@ describe("M5 deciding a sheet", () => {
     expect(html).toContain("You entered this sheet, so you cannot approve it");
   });
 
-  it("makes a decline and a rework carry a reason the teacher will read", () => {
+  it("makes a void and a rework carry a reason the teacher will read", () => {
     const page = sheet();
-    expect(decisionDrawer(page, "decline").submit?.reasonRequired).toBe(true);
+    expect(decisionDrawer(page, "void").submit?.reasonRequired).toBe(true);
     expect(decisionDrawer(page, "rework").submit?.reasonRequired).toBe(true);
     expect(decisionDrawer(page, "approve").submit?.reasonRequired).toBeUndefined();
+  });
+
+  it("only removes marks when voiding is asked for by name", () => {
+    for (const word of ["return", "rework", "Send back for rework", "decline", "Decline", "reject"]) expect(decisionKind(word)).toBe("rework");
+    expect(decisionKind("approve")).toBe("approve");
+    expect(decisionKind("void")).toBe("void");
+    expect(decisionKind("ok")).toBeNull();
+    expect(decisionDrawer(sheet(), "void").commitLabel).toContain("remove");
   });
 
   it("states the consequence of approving, including how long it can be taken back", () => {

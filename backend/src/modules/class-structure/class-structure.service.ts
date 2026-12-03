@@ -6,6 +6,7 @@ import { armName } from "../attendance-management/attendance.shared";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * The structure of a school's teaching, read the way the Class & Timetable module
@@ -77,7 +78,7 @@ const addClassSchema = z.object({
   arms: z.string().trim().optional().or(z.literal("")),
   capacity: z.coerce.number().int().min(1).max(200).optional(),
   copyFromLevelId: z.string().optional().or(z.literal("")),
-  visibleToParents: z.coerce.boolean().optional()
+  visibleToParents: flag().optional()
 });
 
 const addArmSchema = z.object({
@@ -87,7 +88,7 @@ const addArmSchema = z.object({
   formMasterId: z.string().optional().or(z.literal("")),
   room: z.string().trim().max(80).optional().or(z.literal("")),
   stream: z.string().trim().optional().or(z.literal("")),
-  open: z.coerce.boolean().optional()
+  open: flag().optional()
 });
 
 const updateArmSchema = addArmSchema.omit({ levelId: true }).partial().extend({
@@ -113,7 +114,7 @@ const updateMappingSchema = z.object({
   teacherId: z.string().optional().nullable(),
   assistantTeacherId: z.string().optional().nullable(),
   periodsPerWeek: z.coerce.number().int().min(0).max(40).optional(),
-  countsToAverage: z.coerce.boolean().optional(),
+  countsToAverage: flag().optional(),
   overCeilingReason: z.string().trim().optional(),
   reason: z.string().trim().optional()
 });
@@ -132,12 +133,12 @@ const addSubjectSchema = z.object({
   category: z.string().trim().min(1),
   levelIds: z.array(z.string()).min(1, "Offer it to at least one class."),
   teacherId: z.string().optional().or(z.literal("")),
-  countsToAverage: z.coerce.boolean().optional(),
+  countsToAverage: flag().optional(),
   periodsPerWeek: z.coerce.number().int().min(1).max(40).optional(),
   /** The choice group the subject belongs to, as the school words it. "None" or empty means it is not part of a choice. */
   choiceGroup: z.string().trim().max(80).optional().or(z.literal("")),
   /** False holds the subject in the catalogue without offering it to any arm until registration opens. */
-  registrationOpen: z.coerce.boolean().optional()
+  registrationOpen: flag().optional()
 });
 
 /**
@@ -457,7 +458,7 @@ export class ClassStructureService {
   }
 
   async updateClass(session: SessionPayload, levelId: string, body: unknown) {
-    const parsed = addClassSchema.partial().extend({ reason: z.string().optional(), isActive: z.coerce.boolean().optional() }).parse(body);
+    const parsed = addClassSchema.partial().extend({ reason: z.string().optional(), isActive: flag().optional() }).parse(body);
     const level = await prisma.classLevel.findFirst({ where: { id: levelId, schoolId: session.schoolId } });
     if (!level) throw new NotFoundException("Class not found.");
     if (parsed.name && parsed.name.toLowerCase() !== level.name.toLowerCase()) {

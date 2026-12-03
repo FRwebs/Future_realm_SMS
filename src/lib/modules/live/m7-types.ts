@@ -75,6 +75,7 @@ export type Person = {
   accountDays: number;
   above: number;
   aboveWhere: string[];
+  addedRoles?: string[];
   below: number;
   isYou: boolean;
   /** A role change dated for later: the role it goes to, and the day it takes effect. */
@@ -140,6 +141,11 @@ export type PersonAccess = {
   sensitive: string[];
   above: number;
   aboveKeys: string[];
+  /** Of `above`, how many were granted to this person one by one; the rest come with the roles added on top. */
+  individual?: number;
+  addedRoles?: Array<{ roleId: string; name: string; since: string; by: string | null; sight: string; actions: number; beyond: number }>;
+  /** The person's own fee level, before added roles — what the scope form changes. `fees` is what is in force. */
+  ownFees?: string;
   below: number;
   modules: ModuleGrant[];
   changes: Array<{ id: string; label: string; detail: string }>;
@@ -261,6 +267,9 @@ export type PaySlip = {
   taxable: number;
   paye: number;
   pension: number;
+  pensionBase?: number;
+  pensionable?: string[];
+  employerPension?: number;
   nhf: number;
   deductions: number;
   net: number;

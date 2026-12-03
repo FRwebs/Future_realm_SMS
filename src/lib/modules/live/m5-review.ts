@@ -113,7 +113,7 @@ export function armReviewPage(a: ArmReview): { content: TabContent & Crumb } {
   return {
     content: {
       crumb: { label: "Back to all arms", href: "/score-entry-results/review" },
-      title: `${a.arm.name} · score review`, desc: `${plural(a.subjects.length, "sheet")}, ${plural(a.roll, "child", "children")}. Approve, decline or send back.`,
+      title: `${a.arm.name} · score review`, desc: `${plural(a.subjects.length, "sheet")}, ${plural(a.roll, "child", "children")}. Approve, or send back for rework.`,
       primary: a.ready.length ? { label: `Approve the ${a.ready.length} ready`, icon: CHECK, drawer: readyDrawer } : { label: k.approved === k.sheets && k.sheets ? "Everything here is approved" : "Nothing is ready to approve", icon: CHECK },
       launchers: [{ label: "Preview the broadsheet", href: `/score-entry-results/enter/${a.arm.id}/broadsheet` }, { label: "Open the results", href: `/score-entry-results/results/${a.arm.id}` }],
       rows: [
@@ -134,7 +134,7 @@ export function armReviewPage(a: ArmReview): { content: TabContent & Crumb } {
         {
           cols: "1fr",
           panels: [{
-            type: "table", title: "By subject", tag: plural(a.subjects.length, "sheet"), tagTone: "neutral", sub: "Every sheet for this arm. Approve it, decline it, or send it back for rework.", meta: `${a.subjects.length} subjects · ${a.roll} children each`, search: "Find a subject or a teacher",
+            type: "table", title: "By subject", tag: plural(a.subjects.length, "sheet"), tagTone: "neutral", sub: "Every sheet for this arm. Approve it, or send it back for rework.", meta: `${a.subjects.length} subjects · ${a.roll} children each`, search: "Find a subject or a teacher",
             filters: [{ label: "State", value: "All", options: ["All", "Approved", "Submitted", "Returned", "In progress", "Not started", "Unassigned"], column: 3 }, { label: "Flags", value: "All", options: ["All", "Flagged", "Clean"], match: { Flagged: "flag:Flagged", Clean: "flag:Clean" } }],
             head: ["Subject", "Teacher", "Entered", "State", "Avg", "Flags", ""], noun: "sheet", nounPlural: "sheets", per: 12, noRowOpen: true,
             rows: a.subjects.map((subject) => ({
@@ -168,7 +168,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
   const decided = s.state === "Approved";
   const approve = decisionDrawer(s, "approve");
   const rework = decisionDrawer(s, "rework");
-  const decline = decisionDrawer(s, "decline");
+  const voiding = decisionDrawer(s, "void");
   const maxTotal = s.columns.reduce((total, column) => total + column.max, 0);
   const notifyTeacher = owner?.id ? notify([{ id: owner.id, name: owner.name }], { title: `Notify ${owner.name}`, who: owner.name, what: `That ${s.subject.name} ${s.arm.name} is still with them`, message: `${s.subject.name} · ${s.arm.name} is still with you. Please complete it so report cards are not held up.` }, school) : undefined;
 
@@ -264,7 +264,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
       crumb: { label: `Back to ${s.arm.name}`, href: armReviewHref(s.arm.id) },
       title: `${s.subject.name} · ${s.arm.name}`, desc: `Every child in ${s.arm.name}, component by component. State: ${s.state}.`, primary,
       launchers: [
-        ...(s.canDecide ? [{ label: "Send back for rework", drawer: rework }, { label: "Decline this subject", drawer: decline }] : []),
+        ...(s.canDecide ? [{ label: "Send back for rework", drawer: rework }, { label: "Void this sheet", drawer: voiding }] : []),
         ...(s.state !== "Approved" && s.state !== "Submitted" ? [{ label: "Enter or correct scores", href: gridHref(s.arm.id, s.subject.id) }] : []),
         { label: "Export this sheet", href: `${sheetHref(s.arm.id, s.subject.id)}/export` },
       ],

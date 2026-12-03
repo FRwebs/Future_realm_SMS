@@ -9,6 +9,7 @@ import { CurriculumCatalogueService, termNumber } from "../../curriculum-catalog
 import { armName, fullName } from "../../fee-management/fees.shared";
 import { TeacherWorkspaceService } from "../workspace.service";
 import { ASSESSMENTS, PLACEHOLDER, countWritten, letterhead, RESOURCE_KINDS, STATUS_OPTIONS, focusWeek, groupsOf, isLive, isShortWeek, lines, noteState, rangeLabel, statusOf, termsOf, uiKind, type Group, type Term } from "./shared";
+import { flag } from "../../../../../src/lib/domain/flag";
 
 const REVISION_DEFAULT = [
   { topic: "Revision", subtopics: ["The term in review", "Past questions, timed"], assessment: "Quiz" },
@@ -328,7 +329,7 @@ export class TeacherSchemeService {
   /* ───────────────────────── the catalogue ───────────────────────── */
 
   async applyCatalogue(session: SessionPayload, subjectId: string, body: unknown) {
-    const input = z.object({ entryId: z.string().min(1, "Choose an outline."), replace: z.coerce.boolean().default(false), termId: z.string().optional() }).parse(body);
+    const input = z.object({ entryId: z.string().min(1, "Choose an outline."), replace: flag().default(false), termId: z.string().optional() }).parse(body);
     const { terms, groups } = await this.ctx(session);
     const group = this.editable(groups.find((entry) => entry.subjectId === subjectId));
     const term = this.pickTerm(terms, input.termId);

@@ -6,6 +6,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { PROCESS_FLOWS, isFlowId, type FlowId, type FlowStageData } from "../../../../src/lib/modules/staff-flows";
 import { store } from "./staff-access.shared";
+import { flag } from "../../../../src/lib/domain/flag";
 
 const stageSchema = z.object({
   name: z.string().trim().min(1, "Name the stage."),
@@ -16,7 +17,7 @@ const stageSchema = z.object({
   silence: z.string().min(1),
   notify: z.array(z.string()).default(["Nobody"]),
   reason: z.string().trim().optional(),
-  tell: z.coerce.boolean().optional()
+  tell: flag().optional()
 });
 
 /**

@@ -50,11 +50,11 @@ export function complianceTab(c: Compliance, options: Options): TabContent {
     owner: arm.owner,
     role: arm.role,
     state: arm.state,
-    age: arm.state === "Marked" ? (arm.markedAt ?? "Marked") : arm.state === "In progress" ? (arm.started ? `Started ${arm.started}` : "In progress") : arm.overdue ? (c.today ? `Past the ${c.cutoff} cutoff` : "Never marked") : "Inside the cutoff",
+    age: arm.state === "School closed" ? "None due" : arm.state === "Marked" ? (arm.markedAt ?? "Marked") : arm.state === "In progress" ? (arm.started ? `Started ${arm.started}` : "In progress") : arm.overdue ? (c.today ? `Past the ${c.cutoff} cutoff` : "Never marked") : "Inside the cutoff",
     overdue: arm.overdue,
     href: markHref(arm.id, c.date),
-    count: arm.state === "Marked" ? 0 : 1,
-    act: arm.state === "Marked" ? "Open" : "Mark it",
+    count: arm.state === "Marked" || arm.state === "School closed" ? 0 : 1,
+    act: arm.state === "Marked" || arm.state === "School closed" ? "Open" : "Mark it",
   }));
 
   const maxMissing = Math.max(1, ...c.missing.map((entry) => entry.days));
@@ -68,6 +68,7 @@ export function complianceTab(c: Compliance, options: Options): TabContent {
       { label: "Attendance trends", href: "/attendance/log" },
     ],
     rows: [
+      ...(c.closed ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "progress" as const, icon: WARN, title: `School closed — ${c.closed}`, body: "No register is due today and no breach is counted." }] }] : []),
       ...(c.note ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "progress" as const, icon: WARN, title: "Showing an earlier day", body: c.note }] }] : []),
       ...(c.unassigned.length ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "attention" as const, icon: WARN, title: `${plural(c.unassigned.length, "arm")} ${c.unassigned.length === 1 ? "has" : "have"} no form master`, body: `${c.unassigned.slice(0, 8).join(", ")}${c.unassigned.length > 8 ? "…" : ""}. A rule nobody owns cannot be breached by anyone — name someone.`, acts: [{ label: "Name a form master", drawer: reassignDrawer(options, options.arms.filter((arm) => c.unassigned.includes(arm.name))) }] }] }] : []),
       {

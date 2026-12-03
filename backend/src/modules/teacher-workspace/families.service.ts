@@ -11,6 +11,7 @@ import { deliveryOf, guardianPortal, notifyGuardian } from "../guardian-manageme
 import { submissionTypes } from "../guardian-management/submission-intake";
 import { daysSince } from "../student-records/records.shared";
 import { TeacherWorkspaceService } from "./workspace.service";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Guardians, as a form master holds them: a number to call, and what the families of their class have sent in. Contact details only —
@@ -176,7 +177,7 @@ export class TeacherFamiliesService {
   }
 
   private async decideCollection(session: SessionPayload, row: { id: string; schoolId: string; guardianId: string; studentId: string | null; detail: string; state: string; payload: Prisma.JsonValue; ownerUserId: string | null }, body: Record<string, unknown>) {
-    const input = z.object({ decision: z.string().min(1), note: z.string().trim().optional(), tell: z.coerce.boolean().default(true) }).parse(body);
+    const input = z.object({ decision: z.string().min(1), note: z.string().trim().optional(), tell: flag().default(true) }).parse(body);
     if (row.state === "RESOLVED" || row.state === "DECLINED") throw new BadRequestException("That has already been decided.");
     const accepted = /accept/i.test(input.decision);
     if (!accepted && (input.note ?? "").length < 4) throw new BadRequestException("Say why it is declined — the family is told.");

@@ -1,3 +1,4 @@
+import { ReadOnlyFence } from "@/components/layout/read-only";
 import { notFound } from "next/navigation";
 
 import { AccessDenied } from "@/components/feedback/access-denied";
@@ -231,7 +232,7 @@ export async function AddStaffView() {
   const spec = addStaffFor(directory, context);
   return (
     <ModuleWorkspace eyebrow={EYEBROW} title={spec.title} description={spec.sub ?? ""} rows={[]} back={spec.page?.back}>
-      <CreateWizard spec={spec} />
+      <ReadOnlyFence><CreateWizard spec={spec} /></ReadOnlyFence>
     </ModuleWorkspace>
   );
 }

@@ -10,6 +10,7 @@ import { attendanceRate as attendanceRateOf, countedDays, daysHere, tallyMarks }
 import { formatNigeriaClassName } from "../../../../src/lib/school-options";
 import { loadPolicy } from "../attendance-management/attendance.shared";
 import { formatCurrency } from "../../../../src/lib/utils/formatters";
+import { payerOf } from "../../common/admission-money";
 
 type DashboardCacheEntry<T> = {
   expiresAt: number;
@@ -331,7 +332,7 @@ export class DashboardService {
         ? recentPayments.map((payment) => ({
             id: payment.id,
             reference: payment.reference,
-            studentName: studentName(payment.student),
+            studentName: studentName(payerOf(payment)),
             amount: Number(payment.amount),
             status: payment.status,
             paidAt: payment.paidAt?.toISOString()

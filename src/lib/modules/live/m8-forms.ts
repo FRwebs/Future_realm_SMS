@@ -418,11 +418,12 @@ export function addApplicationDrawer(o: AdmissionOptions): DrawerSpec {
       select("How they found us", ["Website", "Walk-in", "Referral", "Agent", "Sibling already here", "Advertisement"]),
       select("Sibling already in the school", ["No", "Yes — one", "Yes — two or more"], { hint: "Decides the sibling discount on conversion." }),
       toggle("Send the application form now", true, "Noted as sent to the guardian", "I will send it later", { span: 2 }),
+      text("If this is a different child, why", { span: 2, optional: true, hint: "Only needed if you are told this child looks to be here already — a twin or a namesake, for example." }),
     ],
     submit: {
       endpoint: `${SR}/admissions`,
       method: "POST",
-      map: { "Child's full name": "name", Gender: "gender", "Date of birth": "dob", "Applying for": "applyingFor", "Entry term": "entryTerm", "Previous school": "previousSchool", "Guardian full name": "guardianName", "Relation to the child": "relation", "Mobile number": "phone", Email: "email", "Second contact name": "secondName", "Second contact number": "secondPhone", "Home address": "address", "How they found us": "source", "Sibling already in the school": "sibling", "Send the application form now": "sendForm" },
+      map: { "Child's full name": "name", Gender: "gender", "Date of birth": "dob", "Applying for": "applyingFor", "Entry term": "entryTerm", "Previous school": "previousSchool", "Guardian full name": "guardianName", "Relation to the child": "relation", "Mobile number": "phone", Email: "email", "Second contact name": "secondName", "Second contact number": "secondPhone", "Home address": "address", "How they found us": "source", "Sibling already in the school": "sibling", "Send the application form now": "sendForm", "If this is a different child, why": "differentChild" },
     },
   };
 }
@@ -482,6 +483,8 @@ export function addSessionDrawer(o: AdmissionOptions): DrawerSpec {
 }
 
 /** The next real step the workflow wants for this application, with only the questions that step asks. */
+const ADMISSION_METHODS: Record<string, string> = { Cash: "CASH", "Bank transfer": "BANK_TRANSFER", POS: "POS", Cheque: "CHEQUE" };
+
 export function advanceDrawer(a: Applicant, arms: Array<{ name: string }>): DrawerSpec | null {
   if (!a.next) return null;
   const base = { mode: "form" as const, kicker: `${a.name} · ${a.ref}`, title: a.next.label, commitDone: "Application moved on", commitDoneBody: "The family has been told what happens next.", reviewNote: "A stage cannot be skipped. Each step is recorded with your name." };
@@ -492,7 +495,7 @@ export function advanceDrawer(a: Applicant, arms: Array<{ name: string }>): Draw
     case "review":
       return { ...base, sub: "Say what you found. Whoever opens the application next reads exactly this.", commitLabel: "Record the review", fields: [area("Review notes", { span: 2, required: true, placeholder: "Documents seen, anything missing, any concern." })], submit: post({ "Review notes": "note" }) };
     case "fee":
-      return { ...base, sub: "An application whose fee is neither verified nor waived has not really entered the pipeline.", commitLabel: "Record the fee", fields: [choice("The application fee", ["Verified", "Waived"], { span: 2, value: "Verified" }), text("Amount paid", { unit: "₦", value: "0" }), text("Reference", { placeholder: "Bank or teller reference" }), area("Note", { span: 2, optional: true })], submit: post({ "The application fee": "waived", "Amount paid": "amount", Reference: "reference", Note: "note" }, { "The application fee": { Verified: "false", Waived: "true" } }) };
+      return { ...base, sub: "Money received is receipted in Fees at once. Waiving is for the bursar or a leader, with a reason.", commitLabel: "Record the fee", fields: [choice("The application fee", ["Verified", "Waived"], { span: 2, value: "Verified" }), text("Amount paid", { unit: "₦", value: "0" }), choice("How it was paid", Object.keys(ADMISSION_METHODS), { value: "Cash" }), text("Reference", { placeholder: "Bank, teller or receipt reference", hint: "Needed when money was paid" }), area("Note", { span: 2, optional: true, hint: "Required to waive — say why" })], submit: post({ "The application fee": "waived", "Amount paid": "amount", "How it was paid": "method", Reference: "reference", Note: "note" }, { "The application fee": { Verified: "false", Waived: "true" }, "How it was paid": ADMISSION_METHODS }) };
     case "schedule":
       return { ...base, sub: "Book the entrance assessment. The family is told the date and where to go.", commitLabel: "Book the seat", fields: [text("Date", { type: "date", required: true }), text("Start time", { value: "09:00", required: true }), text("Venue", { value: "Main hall" }), area("Note", { span: 2, optional: true })], submit: post({ Date: "date", "Start time": "time", Venue: "venue", Note: "note" }) };
     case "result":
@@ -506,7 +509,7 @@ export function advanceDrawer(a: Applicant, arms: Array<{ name: string }>): Draw
     case "accept":
       return { ...base, sub: "Record the family's answer to the offer.", commitLabel: "Record the answer", fields: [choice("The family has", ["Accepted", "Declined"], { span: 2, value: "Accepted" }), area("Note", { span: 2, optional: true })], submit: post({ "The family has": "answer", Note: "note" }, { "The family has": { Accepted: "accept", Declined: "decline" } }) };
     case "clear":
-      return { ...base, sub: "Confirm the deposit before the child can be enrolled.", commitLabel: "Clear the deposit", fields: [choice("The deposit", ["Verified", "Waived"], { span: 2, value: "Verified" }), text("Amount", { unit: "₦", value: "0" }), text("Reference", { placeholder: "Bank or teller reference" }), area("Note", { span: 2, optional: true })], submit: post({ "The deposit": "waived", Amount: "amount", Reference: "reference", Note: "note" }, { "The deposit": { Verified: "false", Waived: "true" } }) };
+      return { ...base, sub: "A deposit paid is receipted in Fees and credited to the child's first bill. Waiving is for the bursar or a leader, with a reason.", commitLabel: "Clear the deposit", fields: [choice("The deposit", ["Verified", "Waived"], { span: 2, value: "Verified" }), text("Amount", { unit: "₦", value: "0" }), choice("How it was paid", Object.keys(ADMISSION_METHODS), { value: "Cash" }), text("Reference", { placeholder: "Bank, teller or receipt reference", hint: "Needed when money was paid" }), area("Note", { span: 2, optional: true, hint: "Required to waive — say why" })], submit: post({ "The deposit": "waived", Amount: "amount", "How it was paid": "method", Reference: "reference", Note: "note" }, { "The deposit": { Verified: "false", Waived: "true" }, "How it was paid": ADMISSION_METHODS }) };
     case "enrol":
       return { ...base, sub: "This creates the student record and the guardian, and puts the child in an arm.", commitLabel: "Convert to a student record", commitDone: "Student enrolled", commitDoneBody: "They are on the registry and in their arm. The application is closed as Enrolled.", fields: [select("Place them in", arms.map((arm) => arm.name), { required: true, span: 2 }), select("Guardian's relation", ["Mother", "Father", "Parent", "Guardian", "Sponsor"]), text("Admission number", { optional: true, hint: "Leave blank to generate the next one." })], submit: post({ "Place them in": "className", "Guardian's relation": "relation", "Admission number": "admission" }) };
     default:

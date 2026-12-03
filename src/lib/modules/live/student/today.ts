@@ -1,9 +1,6 @@
 import { attendanceRate, tallyMarks } from "@/lib/domain/attendance-rate";
 import type { CalEvent, Message } from "@/lib/modules/live/student/shared";
-import {
-  askDrawer, attTone, daysBetween, dDow, dFull, dLong, dShort, dueText, greeting, handInDrawer, loadAskable, loadAssignments, loadAttendance, loadCalendar, loadCards, loadMe, loadMessages,
-  loadSubjects, loadTimetable, MON3, monday, num, pctText, workPill, addDays, dayOf, orNone
-} from "@/lib/modules/live/student/shared";
+import { askDrawer, attTone, daysBetween, dDow, dFull, dLong, dShort, dueText, greeting, handInDrawer, loadAskable, loadAssignments, loadAttendance, loadCalendar, loadCards, loadMe, loadMessages, loadSubjects, loadTimetable, MON3, monday, num, pctText, workPill, addDays, dayOf, orNone, mark } from "@/lib/modules/live/student/shared";
 import type { StudentContent } from "@/lib/modules/live/student/shared";
 import type { ListItem, PanelTone } from "@/lib/modules/panels";
 import { row } from "@/lib/modules/panels";
@@ -98,7 +95,7 @@ export async function todayPage(): Promise<StudentContent> {
           { label: "Attendance this term", value: pctText(pct), tone: attTone(pct), href: "/portals/student/attendance", icon: "calendar" },
           { label: "Due by Friday", value: String(week.length), tone: late.length ? "negative" : week.length ? "attention" : "positive", href: "/portals/student/assignments", icon: "check" },
           { label: first ? `${first.name} average` : "First CA average", value: caAvg === null ? "Pending" : `${num(Math.round(caAvg * 10) / 10)} / ${first!.max}`, tone: "progress", href: "/portals/student/results", icon: "bars" },
-          { label: "Last report card", value: card ? num(card.average) : "—", tone: card ? "positive" : "neutral", href: "/portals/student/results?tab=Progress+over+time", icon: "trophy" },
+          { label: "Last report card", value: card ? mark(card.average) : "—", tone: card ? "positive" : "neutral", href: "/portals/student/results?tab=Progress+over+time", icon: "trophy" },
         ],
       }]),
       row("minmax(0,1.25fr) minmax(0,1fr)", [

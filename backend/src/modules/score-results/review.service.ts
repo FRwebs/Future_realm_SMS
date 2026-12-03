@@ -11,6 +11,7 @@ import { type SubjectView, armAverage, loadAll, loadArm, loadStaffNames, student
 import { FLAG_OUTCOMES, type FlagOutcome } from "./scores.shared";
 import { reopenResultSheets, syncResultSheets } from "./sync";
 import { timeAt, dayAt } from "../../../../src/lib/school-clock";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Review is the administrator's first question: which arms are done, and who is holding the rest up.
@@ -18,7 +19,15 @@ import { timeAt, dayAt } from "../../../../src/lib/school-clock";
  * approving something you cannot see is not an approval — and never by the person who typed it.
  */
 
-const decideSchema = z.object({ decision: z.string().min(1), reason: z.string().trim().optional(), tell: z.coerce.boolean().default(true) });
+/** What a decision asks for. Removing marks is only ever asked for by name. */
+export function decisionKind(decision: string): "approve" | "rework" | "void" | null {
+  const word = decision.trim().toLowerCase();
+  if (/^approve/.test(word)) return "approve";
+  if (/^void/.test(word)) return "void";
+  return /(rework|return|send|decline|reject)/.test(word) ? "rework" : null;
+}
+
+const decideSchema = z.object({ decision: z.string().min(1), reason: z.string().trim().optional(), tell: flag().default(true) });
 const bulkSchema = z.object({
   sheets: z.union([z.string(), z.array(z.string())]).optional().transform((value) => (value === undefined ? [] : Array.isArray(value) ? value : [value])),
   arms: z.union([z.string(), z.array(z.string())]).optional().transform((value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]))
@@ -223,9 +232,12 @@ export class ReviewService {
     const subject = arm.subjects.find((entry) => entry.subjectId === subjectId);
     if (!subject?.sheet) throw new NotFoundException("That sheet has not been started, so there is nothing to decide.");
     if (subject.state !== "Submitted") throw new BadRequestException(`That sheet is ${subject.state.toLowerCase()}, not waiting for a decision.`);
-    const kind = /approve/i.test(input.decision) ? "approve" : /rework|send/i.test(input.decision) ? "rework" : "decline";
+    // Only the word "void" removes marks. Every other way of not approving — return, rework, send back, decline — keeps them all,
+    // and a word that is none of these is refused rather than guessed at.
+    const kind = decisionKind(input.decision);
+    if (!kind) throw new BadRequestException("Say what to do with the sheet: approve it, or send it back for rework.");
     if (kind === "approve" && this.enteredBy(session, subject)) throw new BadRequestException("You entered or submitted this sheet, so you cannot approve it. Route it to someone else — the rule is enforced at the moment of approval, not afterwards.");
-    if (kind !== "approve" && (input.reason ?? "").length < 8) throw new BadRequestException(kind === "decline" ? "Say exactly what is wrong — the teacher reads it word for word and has nothing else to go on." : "Name what has to change — the teacher works from this and nothing else.");
+    if (kind !== "approve" && (input.reason ?? "").length < 8) throw new BadRequestException(kind === "void" ? "Say why the whole sheet is being removed — it is recorded with the marks." : "Name what has to change — the teacher works from this and nothing else.");
     if (kind === "approve" && subject.openFlags) throw new BadRequestException(`${subject.openFlags} verification ${subject.openFlags === 1 ? "flag has" : "flags have"} no outcome recorded. Record what was found for each before approving.`);
     if (kind === "approve") {
       const gaps = unscored(subject.rows);
@@ -247,11 +259,13 @@ export class ReviewService {
       if (input.tell && subject.teacherId) await notifyStaff(session.schoolId, session.userId, [subject.teacherId], { title: "Score review · sheet returned", body: `${subject.name} · ${arm.room.name} was sent back: ${input.reason}`, channels: ["In-app inbox", "Email"], urgency: "Firm", link: `/score-entry-results/enter/${classId}/${subjectId}` });
       return { state: "Returned", fields: [["Sheet", `${subject.name} · ${arm.room.name}`], ["Back with", subject.teacher ?? "its teacher"], ["What they were told", input.reason ?? ""]] };
     }
-    const removed = await prisma.scoreEntry.deleteMany({ where: { schoolId: session.schoolId, subjectId, student: { currentClassId: classId }, resultSheet: { termId: term.id } } });
-    await prisma.scoreSheet.delete({ where: { id: sheet.id } });
-    await this.audit(session, AuditAction.REJECT, sheet.id, { summary: `Score sheet declined and voided · ${subject.name} · ${arm.room.name}`, reason: input.reason ?? "", removed: removed.count });
-    if (input.tell && subject.teacherId) await notifyStaff(session.schoolId, session.userId, [subject.teacherId], { title: "Score review · sheet declined", body: `${subject.name} · ${arm.room.name} was declined and voided: ${input.reason}. It must be entered again from scratch.`, channels: ["In-app inbox", "Email"], urgency: "Firm", link: `/score-entry-results/enter/${classId}/${subjectId}` });
-    return { state: "Not started", fields: [["Sheet", `${subject.name} · ${arm.room.name}`], ["Scores voided", String(removed.count)], ["Now", "Not started — the teacher enters it again"]] };
+    // Voiding is the one action that takes marks off the sheet. Each one is written into the audit record first, so nothing is lost.
+    const where = { schoolId: session.schoolId, subjectId, student: { currentClassId: classId }, resultSheet: { termId: term.id } };
+    const voided = await prisma.scoreEntry.findMany({ where, select: { studentId: true, assessmentComponentId: true, score: true, maxScore: true, enteredById: true } });
+    await this.audit(session, AuditAction.REJECT, sheet.id, { summary: `Score sheet voided · ${subject.name} · ${arm.room.name}`, reason: input.reason ?? "", removed: voided.length, marks: voided, absences: sheet.absences ?? {} });
+    await prisma.$transaction([prisma.scoreEntry.deleteMany({ where }), prisma.scoreSheet.delete({ where: { id: sheet.id } })]);
+    if (input.tell && subject.teacherId) await notifyStaff(session.schoolId, session.userId, [subject.teacherId], { title: "Score review · sheet voided", body: `${subject.name} · ${arm.room.name} was voided: ${input.reason}. It has to be entered again.`, channels: ["In-app inbox", "Email"], urgency: "Firm", link: `/score-entry-results/enter/${classId}/${subjectId}` });
+    return { state: "Not started", fields: [["Sheet", `${subject.name} · ${arm.room.name}`], ["Marks removed", `${voided.length} · a copy is kept in the audit log`], ["Now", "Not started — the teacher enters it again"]] };
   }
 
   async reverse(session: SessionPayload, classId: string, subjectId: string, body: unknown) {

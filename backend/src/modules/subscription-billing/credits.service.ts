@@ -9,6 +9,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { CHANNEL_RATES, TIERS, discountFor, gatewayMode, json, nextInvoiceNo, num, quote, round2, schoolOf, taxRate, tierOf, currentTerm } from "./billing.shared";
 import { plansFeatures } from "../plans-features/plans-features.service";
 import { PaymentsService } from "./payments.service";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Credits: what is left on the two channels that cost money, and how to put more on. Email and
@@ -20,13 +21,13 @@ const topUpSchema = z.object({
   quantity: z.string().default("10,000"),
   custom: z.string().optional(),
   payBy: z.string().default("Card · now"),
-  auto: z.coerce.boolean().default(false),
+  auto: flag().default(false),
   warnAt: z.string().optional(),
   warnWho: z.string().optional(),
   email: z.string().optional()
 });
 
-const settingsSchema = z.object({ auto: z.coerce.boolean().default(false), channel: z.string().default("SMS"), quantity: z.string().default("10,000"), warnAt: z.string().default("2,000 credits"), warnWho: z.string().default("The Bursar") });
+const settingsSchema = z.object({ auto: flag().default(false), channel: z.string().default("SMS"), quantity: z.string().default("10,000"), warnAt: z.string().default("2,000 credits"), warnWho: z.string().default("The Bursar") });
 
 /** The first figure in a label such as "10,000 · ₦36,860 · 3% off" — never every digit in it. */
 const number = (value: string | undefined) => Number(((value ?? "").match(/\d[\d,]*/)?.[0] ?? "").replace(/,/g, "")) || 0;

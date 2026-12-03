@@ -594,24 +594,21 @@ export class StudentWorkspaceService {
     const { student } = await this.context(session);
     const sheets = await prisma.resultSheet.findMany({
       where: { schoolId: session.schoolId, studentId: student.id, status: "PUBLISHED", publishedAt: { not: null } },
-      include: { term: { include: { academicSession: true } }, classRoom: { select: { name: true, arm: true } }, scoreEntries: { where: { isDraft: false }, include: { subject: true, assessmentComponent: true } } },
+      include: { term: { include: { academicSession: true } }, classRoom: { select: { name: true, arm: true } }, scoreEntries: { where: { isDraft: false }, include: { subject: true, assessmentComponent: true }, orderBy: { assessmentComponent: { order: "asc" } } } },
       orderBy: { publishedAt: "desc" }
     });
     const sizes = await Promise.all(sheets.map((sheet) => prisma.resultSheet.count({ where: { schoolId: session.schoolId, classId: sheet.classId, termId: sheet.termId, status: "PUBLISHED" } })));
     /*
-     * The card the school actually published, where it has published one.
+     * The card the school issued, where it has issued one.
      *
-     * A result sheet holds the marks; the report card holds what the school signed off on top of
-     * them — the conduct and skill ratings the form master gave, who wrote each remark, and the
-     * grade's own wording. A student was being shown the marks alone, so the half of their report
-     * card that is not a number was missing from their copy while their parent could read it. This
-     * is the same snapshot the parent portal reads, so the two can never disagree.
+     * It is the record: marks under their own components, positions, class size, remarks and ratings, exactly as the school signed them
+     * off and as a correction last revised them. The student reads that and nothing worked out beside it — the same snapshot the parent
+     * portal, the school's screen and the printed copy read. The raw marks are used only for a term published before cards were kept.
      */
     const published = await prisma.reportCard.findMany({
       where: { schoolId: session.schoolId, studentId: student.id, status: { in: ["PUBLISHED", "LOCKED"] }, publishedAt: { not: null }, withheldAt: null },
-      select: { termId: true, data: true },
+      select: { termId: true, data: true, revision: true },
     });
-    const cardFor = (termId: string) => readCard(published.find((row) => row.termId === termId)?.data ?? null);
     const attendance = await Promise.all(sheets.map((sheet) => prisma.studentAttendance.groupBy({ by: ["status"], where: { schoolId: session.schoolId, studentId: student.id, termId: sheet.termId, subjectId: null }, _count: { _all: true } })));
     /* each subject's total for every child in the same class and term, so a position and a class average can be read honestly */
     const peers = await Promise.all(sheets.map((sheet) => prisma.scoreEntry.groupBy({
@@ -629,17 +626,25 @@ export class StudentWorkspaceService {
         const tally = tallyCounts(attendance[index]!.map((row) => ({ status: row.status, count: row._count._all })));
         const days = countedDays(tally);
         const present = daysHere(tally, lateCounts);
-        const card = cardFor(sheet.termId);
+        const issued = published.find((row) => row.termId === sheet.termId);
+        const card = readCard(issued?.data ?? null);
+        // A first-release card kept no components, class size or school days, so there is nothing of it to read beyond the marks.
+        if (card?.subjects.length && (issued!.data as { version?: number }).version === 2) {
+          return {
+            id: sheet.id, term: sheet.term.name, session: sheet.term.academicSession.name, arm: card.arm ? `${card.className} ${card.arm}`.trim() : card.className || armName(sheet.classRoom.name, sheet.classRoom.arm),
+            average: card.average, grade: card.grade ?? "", position: card.position, size: card.outOf, revision: issued!.revision,
+            published: sheet.publishedAt!.toISOString().slice(0, 10), teacherComment: card.classTeacherRemark, principalComment: card.principalRemark, attendance: { present: card.attendance.present, days: card.attendance.days },
+            traits: card.traits, formMaster: card.formMaster, teacherBy: card.classTeacherBy, principalBy: card.principalBy, gradeRemark: card.gradeRemark,
+            subjects: card.subjects.map((subject) => ({
+              id: subject.subject, name: subject.subject, total: subject.total, grade: subject.grade ?? "—", position: subject.pos, of: subject.outOf, classAverage: subject.classAvg,
+              parts: subject.components.map((component) => ({ code: component.short || component.name, name: component.name, max: component.max, score: component.score }))
+            }))
+          };
+        }
         return {
           id: sheet.id, term: sheet.term.name, session: sheet.term.academicSession.name, arm: armName(sheet.classRoom.name, sheet.classRoom.arm), average: Number(sheet.averageScore), grade: sheet.grade ?? "", position: sheet.position ?? null, size: sizes[index] ?? 0,
           published: sheet.publishedAt!.toISOString().slice(0, 10), teacherComment: sheet.teacherComment ?? "", principalComment: sheet.principalComment ?? "", attendance: { present, days },
-          /** What the form master rated beyond the marks. Empty where the school published a card without them, or published none at all. */
-          traits: card?.traits ?? [],
-          /** Who wrote each remark, and what the grade itself was said to mean — all from the published card. */
-          formMaster: card?.formMaster ?? null,
-          teacherBy: card?.classTeacherBy ?? null,
-          principalBy: card?.principalBy ?? null,
-          gradeRemark: card?.gradeRemark ?? null,
+          revision: issued?.revision ?? 1, traits: card?.traits ?? [], formMaster: card?.formMaster ?? null, teacherBy: card?.classTeacherBy ?? null, principalBy: card?.principalBy ?? null, gradeRemark: card?.gradeRemark ?? null,
           subjects: [...bySubject.values()].map((subject) => {
             const total = subject.parts.reduce((sum, part) => sum + part.score, 0);
             const field = peers[index]!.filter((row) => row.subjectId === subject.id).map((row) => row._sum.score ?? 0);

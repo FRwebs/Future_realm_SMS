@@ -12,7 +12,7 @@ import { formatDay } from "@/lib/date-format";
 
 type ComposeInfo = {
   arms: Array<{ id: string; name: string; roll: number }>;
-  families: Array<{ id: string; name: string; phone: string; email: string; children: string[]; arms: string[]; canSms: boolean; canEmail: boolean; canWhatsApp: boolean; portal: string; language: string }>;
+  families: Array<{ id: string; name: string; phone: string; email: string; children: string[]; arms: string[]; canSms: boolean; canEmail: boolean; canWhatsApp: boolean; portal: string; language: string; consented?: boolean }>;
   wallet: { sms: number; whatsapp: number }; whatsappOffered: boolean;
   threshold: number | null;
   sender: string;

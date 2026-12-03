@@ -83,13 +83,13 @@ export function readableError(raw: string | undefined): string {
  */
 const LABELS = { ATTENDANCE: "A register", SCORE_ENTRY: "Scores", OBSERVATION: "An observation" } as const;
 
-function heldOffline(endpoint: string, method: string, payload: unknown, cause: unknown): boolean {
+async function heldOffline(endpoint: string, method: string, payload: unknown, cause: unknown): Promise<boolean> {
   if (!noConnection(cause)) return false;
   const target = offlineTarget(endpoint, method);
   if (!target || !payload || typeof payload !== "object") return false;
   // Holding work on the device is the person's choice (Preferences); declined, an offline write is refused so nothing is left behind.
   if (!readDevicePreferences().keepOffline) return false;
-  return Boolean(enqueue(target, payload as Record<string, unknown>, LABELS[target.kind]));
+  return Boolean(await enqueue(target, payload as Record<string, unknown>, LABELS[target.kind]));
 }
 
 const NO_CONNECTION = "There is no connection, and this needs one. Nothing was saved.";
@@ -113,7 +113,7 @@ export async function sendJson(
       body: JSON.stringify(payload),
     });
   } catch (cause) {
-    if (heldOffline(endpoint, method, payload, cause)) return { queued: true };
+    if (await heldOffline(endpoint, method, payload, cause)) return { queued: true };
     throw noConnection(cause) ? new Error(offlineTarget(endpoint, method) && !readDevicePreferences().keepOffline ? NOT_KEPT_OFFLINE : NO_CONNECTION) : cause;
   }
 
@@ -139,7 +139,7 @@ export async function sendJsonForData<T>(endpoint: string, method: string, paylo
       body: JSON.stringify(payload),
     });
   } catch (cause) {
-    if (heldOffline(endpoint, method, payload, cause)) {
+    if (await heldOffline(endpoint, method, payload, cause)) {
       return { queued: true, fields: [["Held on", "This device"], ["Goes to the school", "By itself, the next time this device is online"], ["Until then", "The school's record does not have it yet"]], note: "Open the Sync tab to see what this device is holding, or to send it now." } as T;
     }
     throw noConnection(cause) ? new Error(NO_CONNECTION) : cause;

@@ -6,6 +6,8 @@ import {
   ABSENT, type Band, type CellValue, type Column, type Flag, type FlagOutcome, type SectionName, armName, flagsFor, fullName, gradeOf, liveFramework, loadBands, mean, rank, ratingOf, readFramework,
   round1, round2, totalOf, CREDIT_MARK
 } from "./scores.shared";
+import { absenceRuleFor } from "../../common/absence-rule";
+import type { AbsenceRule } from "../../../../src/lib/domain/score-total";
 
 /**
  * One arm, read once: its children, the subjects it offers and who teaches each, every sheet and what
@@ -23,6 +25,9 @@ export type RowView = {
   adm: string;
   cells: Record<string, CellValue>;
   total: number | null;
+  /** The total before rounding, for averages. */
+  exact?: number | null;
+  held?: "Withheld" | "Not assessed" | null;
   blank: number;
   absent: number;
   complete: boolean;
@@ -73,6 +78,8 @@ export type ArmData = {
   passMark: number;
   scheme: string;
   termId: string;
+  /** What an absent mark does this term. */
+  absence?: AbsenceRule;
 };
 
 export type Term = { id: string; name: string };
@@ -124,6 +131,7 @@ export async function loadArm(schoolId: string, term: Term, classId: string, sha
   ]);
   const names = shared?.names ?? (await loadStaffNames(schoolId, classSubjects.flatMap((entry) => [entry.teacherId ?? "", entry.assistantTeacherId ?? ""])));
   const sheetOf = new Map(sheets.map((sheet) => [sheet.subjectId, sheet]));
+  const absence = await absenceRuleFor(schoolId, term.id);
   const armEntries = entryMap.get(classId) ?? new Map<string, Map<string, Entry[]>>();
   const roster = students.map((student) => ({ id: student.id, name: fullName(student), adm: student.admissionNumber }));
 
@@ -149,12 +157,12 @@ export async function loadArm(schoolId: string, term: Term, classId: string, sha
           }
         }
         for (const key of absences[student.id] ?? []) if (key in cells) cells[key] = ABSENT;
-        const sum = totalOf(columns, cells);
+        const sum = totalOf(columns, cells, absence);
         // One rule for a row with a blank: it has no total, no grade and no standing, and is left out of every figure that totals or ranks.
         // What was typed so far stays in `cells`; it is not a result.
         const total = isRanked(sum) ? sum.total : null;
         const band = gradeOf(bandInfo.bands, total);
-        return { id: student.id, name: student.name, adm: student.adm, cells, total, blank: sum.blank, absent: sum.absent, complete: sum.complete, grade: band?.label ?? null, rating: ratingOf(total, bandInfo.bands, entry.passMark), pos: null, standing: "—" };
+        return { id: student.id, name: student.name, adm: student.adm, cells, total, exact: total === null ? null : sum.exact, held: sum.complete ? sum.held : null, blank: sum.blank, absent: sum.absent, complete: sum.complete, grade: band?.label ?? null, rating: ratingOf(total, bandInfo.bands, entry.passMark), pos: null, standing: "—" };
       });
       // Ranked, and counted in the class statistics: children whose row is complete and has a total. A half-entered row is neither.
       const scoredRows = rows.filter(isRanked);
@@ -191,7 +199,7 @@ export async function loadArm(schoolId: string, term: Term, classId: string, sha
     subject.openFlags = subject.flags.filter((flag) => flag.blocking && !subject.outcomes[flag.key]).length;
   }
 
-  return { room: { id: room.id, name: armName(room), classTeacherId: room.classTeacherId, section, levelId: room.classLevel.id, levelName: room.classLevel.name }, students: roster, subjects, bands: bandInfo.bands, passMark: bandInfo.passMark, scheme: bandInfo.scheme, termId: term.id };
+  return { room: { id: room.id, name: armName(room), classTeacherId: room.classTeacherId, section, levelId: room.classLevel.id, levelName: room.classLevel.name }, students: roster, subjects, bands: bandInfo.bands, passMark: bandInfo.passMark, scheme: bandInfo.scheme, termId: term.id, absence };
 }
 
 /* ───────────────────────── a child's result across the arm ───────────────────────── */
@@ -224,22 +232,61 @@ export function studentResults(arm: ArmData, approvedOnly = true): StudentResult
   const expected = counted.length;
   const out: StudentResult[] = arm.students.map((student) => {
     const totals: number[] = [];
+    // The average is taken over the unrounded totals and rounded once; the printed total is still the sum of the printed lines.
+    const exacts: number[] = [];
     const blockedBy: string[] = [];
     for (const subject of counted) {
       const row = subject.rows.find((entry) => entry.id === student.id);
       const approved = subject.state === "Approved";
-      if (row?.total !== null && row?.total !== undefined && (!approvedOnly || approved)) totals.push(row.total);
+      if (row?.total !== null && row?.total !== undefined && (!approvedOnly || approved)) {
+        totals.push(row.total);
+        exacts.push(row.exact ?? row.total);
+      }
       if (!approved) blockedBy.push(`${subject.name} · ${subject.state === "Unassigned" ? "no teacher" : subject.state.toLowerCase()}`);
-      else if (!row || row.total === null) blockedBy.push(`${subject.name} · no score for this child`);
+      else if (row?.held === "Not assessed") continue; // sat none of it: left out of the average, and nothing waits for it
+      else if (!row || row.total === null) blockedBy.push(`${subject.name} · ${row?.held === "Withheld" ? "withheld until a make-up" : "no score for this child"}`);
     }
-    const average = mean(totals);
-    return { id: student.id, name: student.name, adm: student.adm, average: average === null ? null : round2(average), scored: totals.length, expected, grade: gradeOf(arm.bands, average)?.label ?? null, pos: null, blockedBy, ready: expected > 0 && blockedBy.length === 0, total: round2(totals.reduce((sum, value) => sum + value, 0)) };
+    const average = mean(exacts);
+    return { id: student.id, name: student.name, adm: student.adm, average: average === null ? null : round2(average), scored: totals.length, expected, grade: gradeOf(arm.bands, average === null ? null : round2(average))?.label ?? null, pos: null, blockedBy, ready: expected > 0 && blockedBy.length === 0, total: round2(totals.reduce((sum, value) => sum + value, 0)) };
   });
   // A position is only given to a child whose results are complete: a child still waiting on a sheet is out of the ranking, never placed on part of their marks.
   // A screen that says plainly it is showing work in progress (approvedOnly false) ranks everyone who has an average.
   const ranks = rank(out.filter((entry) => entry.average !== null && (!approvedOnly || entry.ready)).map((entry) => ({ id: entry.id, value: entry.average as number })));
   for (const entry of out) entry.pos = ranks.get(entry.id) ?? null;
   return out;
+}
+
+/** The arm as it would stand with one mark changed, worked out by the sheet's own rules. Nothing is written. */
+export function withMark(arm: ArmData, subjectId: string, studentId: string, columnKey: string, value: CellValue): ArmData {
+  return {
+    ...arm,
+    subjects: arm.subjects.map((subject) => {
+      if (subject.subjectId !== subjectId) return subject;
+      const rows = subject.rows.map((row) => {
+        if (row.id !== studentId) return { ...row };
+        const cells = { ...row.cells, [columnKey]: value };
+        const sum = totalOf(subject.columns, cells, arm.absence);
+        const total = isRanked(sum) ? sum.total : null;
+        return { ...row, cells, total, exact: total === null ? null : sum.exact, held: sum.complete ? sum.held : null, blank: sum.blank, absent: sum.absent, complete: sum.complete, grade: gradeOf(arm.bands, total)?.label ?? null };
+      });
+      const scored = rows.filter(isRanked);
+      const ranks = rank(scored.map((row) => ({ id: row.id, value: row.total as number })));
+      for (const row of rows) row.pos = ranks.get(row.id) ?? null;
+      const average = mean(scored.map((row) => row.total as number));
+      return { ...subject, rows, scored: scored.length, mean: average === null ? null : round1(average) };
+    })
+  };
+}
+
+/** One child's places in an arm: the overall position their card prints, and the position in each subject. */
+export function placesOf(arm: ArmData, studentId: string) {
+  const results = studentResults(arm, true);
+  const subjects = new Map<string, { pos: number | null; outOf: number; classAvg: number | null }>();
+  for (const subject of arm.subjects) {
+    const approved = subject.state === "Approved";
+    subjects.set(subject.name, { pos: approved ? subject.rows.find((row) => row.id === studentId)?.pos ?? null : null, outOf: subject.scored, classAvg: approved ? subject.mean : null });
+  }
+  return { position: results.find((entry) => entry.id === studentId)?.pos ?? null, outOf: results.filter((entry) => entry.pos !== null).length, subjects };
 }
 
 /** The arm's average: the mean of its children's approved averages. Every screen that shows an arm average reads this one. */

@@ -157,8 +157,8 @@ export class PaymentsService {
       if (typeof meta.tierKey === "string" && meta.tierKey in TIERS) {
         await db.schoolSubscription.upsert({ where: { schoolId }, update: { tier: meta.tierKey, pendingTier: null, pendingFrom: null, switchReason: null }, create: { schoolId, tier: meta.tierKey } });
       }
-      // A school made read-only when its trial ended is switched back on by paying.
-      await db.school.updateMany({ where: { id: schoolId, status: "GRACE_PERIOD", statusReason: { startsWith: "Trial ended" } }, data: { status: "ACTIVE", statusReason: null, lifecycleNote: "Paid — editing restored" } });
+      // A school made read-only — its trial ended, or its subscription lapsed — is switched back on by paying for the term.
+      await db.school.updateMany({ where: { id: schoolId, status: "GRACE_PERIOD" }, data: { status: "ACTIVE", statusReason: null, lifecycleNote: "Paid — editing restored" } });
       return `${meta.termLabel ?? "The term"} is paid for`;
     }
     return null;

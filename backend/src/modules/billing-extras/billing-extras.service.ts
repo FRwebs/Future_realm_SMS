@@ -10,6 +10,7 @@ import { PaymentsService } from "../subscription-billing/payments.service";
 import { platformPolicy } from "../platform-policy/policy.service";
 import { renderTrigger, type TriggerKey } from "../platform-policy/triggers";
 import { CHANNEL_RATES, TIERS, gatewayMode, json, nextInvoiceNo, quote, round2, schoolOf, taxRate, tierOf } from "../subscription-billing/billing.shared";
+import { flag } from "../../../../src/lib/domain/flag";
 
 const DAY = 86_400_000;
 const OWNER_ROLES = ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] as const;
@@ -423,7 +424,7 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
   }
 
   async decideRates(session: SessionPayload, body: unknown) {
-    const input = z.object({ approve: z.coerce.boolean(), reason: z.string().trim().min(5, "Say why — it goes in the audit log.") }).parse(body);
+    const input = z.object({ approve: flag(), reason: z.string().trim().min(5, "Say why — it goes in the audit log.") }).parse(body);
     const p = (await platformPolicy.get()).pricing;
     if (!p.pending) throw new BadRequestException("Nothing is waiting for a decision.");
     const me = await prisma.user.findFirst({ where: { OR: [{ id: session.userId }, { email: session.email }] }, select: { firstName: true, lastName: true } });

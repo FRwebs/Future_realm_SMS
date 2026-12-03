@@ -110,7 +110,7 @@ export class SheetsService {
       state: subject.state, columns: subject.columns, pinned: subject.pinned, frameworkAt: framework ? iso(framework) : null,
       rows: subject.rows.map((row) => ({ id: row.id, name: row.name, adm: row.adm, cells: row.cells, others: others.get(row.id) ?? null, total: row.total, grade: row.grade, pos: row.pos, rating: row.rating, standing: row.standing, blank: row.blank, absent: row.absent, complete: row.complete })),
       stats: { scored: subject.scored, roll: subject.roll, mean: subject.mean, high: subject.high, low: subject.low, passed: subject.passed, failed: subject.failed, armMean: armAverage(arm), blanks: subject.rows.filter((row) => !row.complete).length, absences: subject.rows.reduce((total, row) => total + row.absent, 0) },
-      bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark })), passMark: subject.passMark,
+      bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark })), passMark: subject.passMark, absence: arm.absence,
       blocked, editable: !blocked, mine: subject.teacherId === session.userId, enteredBy: names.map((user) => fullName(user)), othersEntered: names.filter((user) => user.id !== session.userId).map((user) => fullName(user)),
       submittedAt: subject.sheet?.submittedAt?.toISOString() ?? null, returned: subject.state === "Returned" ? { note: subject.sheet?.decisionNote ?? "", at: subject.sheet?.returnedAt?.toISOString() ?? null, by: returnedBy ? fullName(returnedBy) : null, byRole: returnedBy ? String(returnedBy.role).replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()) : null } : null,
       windows, flags: subject.flags

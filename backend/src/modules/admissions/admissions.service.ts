@@ -15,6 +15,10 @@ import {
   StudentRecordView
 } from "../../../../src/lib/domain/types";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
+import { flag } from "../../../../src/lib/domain/flag";
+import { moveAdmissionMoney, recordAdmissionPayment } from "../../common/admission-money";
+import { billNewArrivals } from "../../common/fee-billing";
+
 import {
   formatNigeriaClassName,
   getNigeriaClassLookupNames,
@@ -64,8 +68,14 @@ const paymentVerificationSchema = z.object({
   amount: z.coerce.number().min(0).default(0),
   reference: z.string().optional().or(z.literal("")),
   waived: booleanField.optional().default(false),
+  method: z.enum(["CASH", "BANK_TRANSFER", "POS", "CHEQUE", "ONLINE"]).default("CASH"),
   note: z.string().optional().or(z.literal(""))
 });
+
+/** A waiver is a decision not to take money, so it is recorded with its reason — never as the by-product of a form. */
+function assertWaiverReason(parsed: { waived: boolean; note?: string }) {
+  if (parsed.waived && (parsed.note ?? "").trim().length < 5) throw new BadRequestException("Say why it is being waived — the reason is kept on the application.");
+}
 
 const screeningScheduleSchema = z.object({
   interviewerId: z.string().optional().or(z.literal("")),
@@ -116,7 +126,7 @@ const registerAdmissionSchema = z.object({
 
 const commentSchema = z.object({
   body: z.string().min(3),
-  isInternal: z.coerce.boolean().optional().default(true)
+  isInternal: flag().optional().default(true)
 });
 
 const configSchema = z.object({
@@ -797,8 +807,11 @@ export class AdmissionsService {
     if (finalStatuses.includes(application.status)) {
       throw new BadRequestException("Application fee cannot be changed after a final status.");
     }
+    assertWaiverReason(parsed);
     const status: AdmissionPaymentStatus = parsed.waived ? "WAIVED" : "VERIFIED";
     const note = parsed.waived ? `Application fee waived. ${parsed.note}` : `Application fee verified. ${parsed.reference}`;
+    // Money received is a receipted payment in Fees from the moment it is taken.
+    if (!parsed.waived) await recordAdmissionPayment({ schoolId, applicationId, purpose: "APPLICATION_FEE", amount: parsed.amount, method: parsed.method, reference: parsed.reference ?? "", actorId, note: parsed.note });
 
     await prisma.admissionPaymentLink.create({
       data: {
@@ -969,6 +982,8 @@ export class AdmissionsService {
     if (!parsed.waived && parsed.amount <= 0 && !isFeeCleared(application)) {
       throw new BadRequestException("Financial clearance requires payment verification or an approved waiver.");
     }
+    assertWaiverReason(parsed);
+    if (!parsed.waived) await recordAdmissionPayment({ schoolId, applicationId, purpose: "DEPOSIT", amount: parsed.amount, method: parsed.method, reference: parsed.reference ?? "", actorId, note: parsed.note });
     await prisma.$transaction(async (tx) => {
       await tx.admissionPaymentLink.create({
         data: {
@@ -1097,6 +1112,11 @@ export class AdmissionsService {
       });
       return created;
     });
+
+    // The money paid while they were an applicant is theirs now.
+    await moveAdmissionMoney(schoolId, applicationId, student.id, actorId);
+    // Billed on the class's published structure at once; the deposit just moved is credited against it.
+    await billNewArrivals({ schoolId, userId: actorId as string }, [student.id]);
 
     await this.notify(schoolId, application, "Enrollment complete", `Student record ${student.admissionNumber} has been created.`);
     return {

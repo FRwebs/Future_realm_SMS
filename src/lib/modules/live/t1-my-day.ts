@@ -20,6 +20,8 @@ type DayView = {
   weekday: string;
   clock: string;
   schoolDay: boolean;
+  /** What the calendar says closed the school today. */
+  closed?: string | null;
   cutoff: string;
   week: number;
   weeks: number;
@@ -89,7 +91,9 @@ function todayTab(d: DayView, me: TeacherWorkspaceView, permissions: string[]): 
   const first = d.queue[0];
 
   const cards: KpiCard[] = [];
-  if (d.registers.length) {
+  if (d.registers.length && d.closed) {
+    cards.push({ label: "Registers to mark", value: "None", unit: `School closed — ${d.closed}`, tone: "positive", link: "Open the registers", href: "/attendance/mark" });
+  } else if (d.registers.length) {
     cards.push({
       label: "Registers to mark", value: String(open.length), unit: `of ${d.registers.length}`,
       tone: open.length && d.schoolDay ? "negative" : "positive",
@@ -185,7 +189,7 @@ function todayTab(d: DayView, me: TeacherWorkspaceView, permissions: string[]): 
         type: "table", title: early ? "Today’s sessions" : "Today", sub: "In order. What is happening now and what is next are marked.",
         meta: d.schoolDay ? `${d.periods.length} period${d.periods.length === 1 ? "" : "s"}${nextPeriod ? ` · next is ${nextPeriod.what.split(" · ")[0]}` : ""}` : "Not a school day",
         noun: "period", nounPlural: "periods", head: ["Time", "What", "Where", "Note"], rows: periodRows, noRowOpen: true,
-        empty: d.schoolDay ? "No period is timetabled for you today." : "Today is not a school day in this term.",
+        empty: d.schoolDay ? "No period is timetabled for you today." : d.closed ? `School closed — ${d.closed}. Nothing is due today.` : "Today is not a school day in this term.",
       },
     ]),
     row("1fr 1fr", [

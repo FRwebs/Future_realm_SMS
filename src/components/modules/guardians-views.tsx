@@ -1,3 +1,4 @@
+import { ReadOnlyFence } from "@/components/layout/read-only";
 import { notFound } from "next/navigation";
 
 import { AccessDenied } from "@/components/feedback/access-denied";
@@ -31,7 +32,7 @@ export async function AddGuardianView() {
   const spec = addGuardianDrawer(await loadGuardianOptions());
   return (
     <ModuleWorkspace eyebrow="Parents & Guardians" title={spec.title} description={spec.sub ?? ""} rows={[]} back={spec.page?.back}>
-      <CreateWizard spec={spec} />
+      <ReadOnlyFence><CreateWizard spec={spec} /></ReadOnlyFence>
     </ModuleWorkspace>
   );
 }

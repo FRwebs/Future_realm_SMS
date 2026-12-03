@@ -18,6 +18,10 @@ import {
 import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { accountState, fullName, store, templateName } from "./staff-access.shared";
+import { flag } from "../../../../src/lib/domain/flag";
+import { feeSightOf, FEE_CHOICE, ownSight, sightLabel, TEMPLATE_FEES, widestSight } from "../../../../src/lib/domain/fee-sight";
+import { isOwnRole } from "../../common/added-roles";
+import { addedRoleSights, feeSightFor } from "../../common/fee-sight";
 
 /**
  * Who can reach what — read from the permission keys themselves.
@@ -51,18 +55,11 @@ const ROLE_FOR_TEMPLATE: Record<string, UserRole> = {
   "ICT Officer": UserRole.ICT_CBT_ADMIN
 };
 
-const FEE_DEFAULT: Record<string, string> = {
-  Proprietor: "Full amounts",
-  Principal: "Full amounts",
-  Bursar: "Full amounts",
-  Registrar: "Status only",
-  "Head of Department": "Status only",
-  "Form Master": "Status only"
-};
-
 export type AccessProfile = {
   scope?: string;
   fees?: string;
+  /** The fee level was chosen for this person on purpose, so it holds even where it is narrower than their role's. */
+  feesSet?: boolean;
   approve?: string;
   scopeEnds?: string;
   twoStep?: boolean;
@@ -139,7 +136,7 @@ const changeRoleSchema = z.object({
   effective: z.string().optional(),
   effectiveDate: z.string().optional().or(z.literal("")),
   reason: z.string().trim().min(3, "Say why the role is changing."),
-  tell: z.coerce.boolean().optional()
+  tell: flag().optional()
 });
 
 const sensitiveSchema = z.object({
@@ -148,13 +145,13 @@ const sensitiveSchema = z.object({
   covers: z.array(z.string()).min(1, "Tick at least one record type."),
   roles: z.array(z.string()).default([]),
   holders: z.array(z.string()).default([]),
-  typedReason: z.coerce.boolean().default(true),
-  password: z.coerce.boolean().default(true),
+  typedReason: flag().default(true),
+  password: flag().default(true),
   notify: z.string().default("Nobody — the log is enough"),
   approval: z.string().default("The Proprietor’s approval"),
   expiry: z.string().default("At the end of each session"),
   review: z.string().default("Term · at recertification"),
-  tellHolders: z.coerce.boolean().default(true)
+  tellHolders: flag().default(true)
 });
 
 const customRoleSchema = z.object({
@@ -166,10 +163,10 @@ const customRoleSchema = z.object({
   scope: z.string().default("Only their own subject-arms"),
   fees: z.string().default("Cannot see fee information"),
   approve: z.string().default("Nothing"),
-  teaching: z.coerce.boolean().default(false),
+  teaching: flag().default(false),
   people: z.array(z.string()).default([]),
   mode: z.string().default("Add this role on top of what they hold"),
-  tell: z.coerce.boolean().default(true)
+  tell: flag().default(true)
 });
 
 const delegationSchema = z.object({
@@ -264,18 +261,43 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     return users.filter((user) => isSchoolStaffRole(user.role));
   }
 
-  /** Everything the grid needs to know about one person's keys. */
+  /** The custom (or second built-in) roles somebody is on beside their own, with what each gives beyond the template. */
+  private async addedRolesOf(schoolId: string, userId: string, userRole: UserRole, template: Set<string>) {
+    const assignments = await prisma.userRoleAssignment.findMany({
+      where: { schoolId, userId, role: { deletedAt: null } },
+      include: { role: { include: { rolePermissions: { include: { permission: true } } } }, assignedBy: { select: { firstName: true, lastName: true } } },
+      orderBy: { createdAt: "asc" }
+    });
+    const added = assignments.filter((item) => !isOwnRole(item.role, userRole));
+    const sights = await addedRoleSights(schoolId, added.map((item) => item.role));
+    return added.map((item, index) => {
+      const keys = item.role.rolePermissions.map((row) => row.permission.key).filter((key) => gridKeySet.has(key));
+      return { roleId: item.roleId, name: item.role.name, since: item.createdAt.toISOString(), by: fullName(item.assignedBy) || null, sight: sights[index]!, actions: keys.length, beyond: keys.filter((key) => !template.has(key)).length };
+    });
+  }
+
+  /**
+   * Everything the grid needs to know about one person's keys. `template` is what their role alone gives; `base` adds the roles on
+   * top of it, which is what individual grants and refusals are written against. "Above" and "below" are both measured from the template.
+   */
   private async keysFor(user: { id: string; role: UserRole }, schoolId: string) {
-    const base = await this.roles.basePermissionSet(user.id, schoolId, user.role);
-    const overrides = await prisma.userPermissionOverride.findMany({ where: { schoolId, userId: user.id }, include: { permission: true } });
+    const [template, base] = await Promise.all([
+      this.roles.basePermissionSet(user.id, schoolId, user.role, { added: false }),
+      this.roles.basePermissionSet(user.id, schoolId, user.role)
+    ]);
+    const [overrides, added] = await Promise.all([
+      prisma.userPermissionOverride.findMany({ where: { schoolId, userId: user.id }, include: { permission: true } }),
+      this.addedRolesOf(schoolId, user.id, user.role, template)
+    ]);
     const effective = new Set(base);
     for (const override of overrides) {
       if (override.type === "GRANT") effective.add(override.permission.key);
       if (override.type === "REVOKE") effective.delete(override.permission.key);
     }
-    const above = Array.from(effective).filter((key) => gridKeySet.has(key) && !base.has(key));
-    const below = Array.from(base).filter((key) => gridKeySet.has(key) && !effective.has(key));
-    return { base, effective, above, below, overrides };
+    const above = Array.from(effective).filter((key) => gridKeySet.has(key) && !template.has(key));
+    const below = Array.from(template).filter((key) => gridKeySet.has(key) && !effective.has(key));
+    const individual = above.filter((key) => !base.has(key));
+    return { template, base, effective, above, below, individual, added, overrides };
   }
 
   private grantsOf(keys: Set<string>, module: SchoolModule) {
@@ -298,7 +320,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     return {
       ...stored,
       scope: stored.scope ?? info?.dataScope ?? "Only what they have been assigned",
-      fees: stored.fees ?? (template ? FEE_DEFAULT[template] ?? "None" : "None"),
+      fees: stored.fees ?? (template ? TEMPLATE_FEES[template] ?? "None" : "None"),
       approve: stored.approve ?? info?.canApprove ?? "Nothing"
     };
   }
@@ -329,11 +351,11 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     type Person = {
       userId: string; staffId: string | null; name: string; department: string; role: string; roleCode: UserRole; hasTemplate: boolean;
       reach: number; moduleSlugs: string[]; tabs: number; scope: string; fees: string; approve: string; sensitive: string[]; account: string; accountDays: number;
-      above: number; aboveWhere: string[]; below: number; isYou: boolean; scheduled: { to: string; due: string } | null;
+      above: number; aboveWhere: string[]; addedRoles: string[]; below: number; isYou: boolean; scheduled: { to: string; due: string } | null;
     };
     const people: Person[] = [];
     for (const user of users) {
-      const { effective, above, below } = await this.keysFor(user, schoolId);
+      const { effective, above, below, added } = await this.keysFor(user, schoolId);
       const profile = await this.profileOf(schoolId, user.id, user.role);
       const grants = schoolModules.map((module) => this.grantsOf(effective, module));
       const reach = grants.filter((grant) => grant.level > 0).length;
@@ -353,13 +375,14 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
         moduleSlugs: schoolModules.filter((_, index) => grants[index].level > 0).map((module) => module.slug),
         tabs: grants.reduce((sum, grant) => sum + grant.viewTabs, 0),
         scope: profile.scope,
-        fees: profile.fees,
+        fees: sightLabel(isOwnerRole(user.role) ? "amounts" : widestSight(ownSight(template, profile), ...added.map((role) => role.sight))),
         approve: profile.approve,
         sensitive: held,
         account: state.state,
         accountDays: state.days,
         above: above.length,
         aboveWhere: aboveModules,
+        addedRoles: added.map((role) => role.name),
         below: below.length,
         isYou: user.id === session.userId,
         scheduled: scheduled.get(user.id) ?? null
@@ -439,14 +462,15 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     });
     if (!found) throw new NotFoundException("That person is not on this school's staff.");
 
-    const { base, effective, above, below } = await this.keysFor(found, schoolId);
+    const { template: templateKeys, effective, above, below, individual, added } = await this.keysFor(found, schoolId);
     const profile = await this.profileOf(schoolId, found.id, found.role);
+    const sight = await feeSightFor({ userId: found.id, schoolId, role: found.role });
     const groups = await this.sensitiveGroups(schoolId);
     const state = accountState(found);
     const template = roleTemplateFor(found.role as never);
     const modules = schoolModules.map((module) => {
       const grant = this.grantsOf(effective, module);
-      const baseGrant = this.grantsOf(base, module);
+      const baseGrant = this.grantsOf(templateKeys, module);
       return {
         code: module.code,
         slug: module.slug,
@@ -489,13 +513,17 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       lastLoginAt: found.lastLoginAt?.toISOString() ?? null,
       mfa: found.mfaEnabled,
       scope: profile.scope,
-      fees: profile.fees,
+      // What is in force, and — for the form that changes it — the person's own level before anything added on top.
+      fees: sightLabel(sight),
+      ownFees: this.ownFeeWords(template, profile),
       approve: profile.approve,
       accessEnds: profile.accessEnds ?? null,
       scopeEnds: profile.scopeEnds ?? null,
       sensitive: groups.filter((group) => group.holders.includes(found.id)).map((group) => group.name),
       above: above.length,
       aboveKeys: above,
+      individual: individual.length,
+      addedRoles: added.map((role) => ({ ...role, sight: sightLabel(role.sight) })),
       below: below.length,
       modules,
       changes: audit.map((entry) => {
@@ -524,6 +552,16 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  private ownFeeWords(template: string | null, profile: AccessProfile): string {
+    const sight = ownSight(template, profile);
+    return profile.fees && feeSightOf(profile.fees) === sight ? profile.fees : FEE_CHOICE[sight];
+  }
+
+  /** Nobody who is sent no amounts may open them to somebody else. */
+  async assertMayGiveFees(session: SessionPayload, fees: string | undefined) {
+    if (feeSightOf(fees) === "amounts" && (await feeSightFor(session)) !== "amounts") throw new ForbiddenException("You cannot give sight of fee amounts you do not have yourself.");
+  }
+
   /** The keys the actor may hand on: nobody gives away what they do not hold. */
   private async assertCanUse(session: SessionPayload, keys: string[]) {
     if (isPlatformRole(session.role as never) || isOwnerRole(session.role as never)) return;
@@ -547,7 +585,8 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
         const grant = this.grantsOf(current, module);
         for (const action of ACTIONS) {
           const wanted = input.ticks.includes(`${module.slug}|${action}`);
-          const shown = grant.all[action];
+          // The box is ticked where any tab has the action, so clearing it takes it from every tab, however partly it was held.
+          const shown = grant.any[action];
           if (wanted === shown) continue;
           for (const tab of module.tabs) {
             const key = schoolPermissionKey(module.slug, tab.slug, action);
@@ -764,17 +803,22 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     if (!user) throw new NotFoundException("That person is not on this school's staff.");
     await this.assertCanManage(session, user);
     const current = await this.profileOf(session.schoolId, user.id, user.role);
+    const stored = (await store(session.schoolId, "access-profiles").get<AccessProfile>(user.id))?.data;
+    const template = roleTemplateFor(user.role as never);
+    // Saving the level they already have decides nothing; a different one is a decision about this person.
+    const feesChanged = Boolean(input.fees) && feeSightOf(input.fees) !== ownSight(template, stored);
+    if (feesChanged) await this.assertMayGiveFees(session, input.fees);
     const next = {
-      ...(await store(session.schoolId, "access-profiles").get<AccessProfile>(user.id))?.data,
+      ...stored,
       ...(input.scope ? { scope: input.scope } : {}),
-      ...(input.fees ? { fees: input.fees } : {}),
+      ...(input.fees ? { fees: input.fees, feesSet: Boolean(stored?.feesSet) || feesChanged } : {}),
       ...(input.approve ? { approve: input.approve } : {}),
       ...(input.scopeEnds !== undefined ? { scopeEnds: input.scopeEnds } : {}),
       ...(input.historic ? { historic: input.historic } : {})
     };
     await store(session.schoolId, "access-profiles").put(user.id, fullName(user), next);
     await this.audit(session, AuditAction.UPDATE, "AccessProfile", user.id, {
-      summary: `Data scope · ${current.scope} → ${next.scope ?? current.scope}`,
+      summary: `Data scope · ${current.scope} → ${next.scope ?? current.scope}${feesChanged ? ` · fee amounts now "${input.fees}"` : ""}`,
       reason: input.reason
     });
     return { userId: user.id };
@@ -814,8 +858,12 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       return { userId: user.id, role: input.role, scheduled: due.toISOString() };
     }
 
+    const removing = input.individual === "Remove it with the old role";
+    let removed: string[] = [];
     if (target) {
       await prisma.user.update({ where: { id: user.id }, data: { role: target } });
+      // The system role that mirrored the old job goes with the job, whatever else is kept.
+      await prisma.userRoleAssignment.deleteMany({ where: { schoolId, userId: user.id, role: { isSystem: true, systemRole: user.role } } });
     } else if (customRole) {
       const already = await prisma.userRoleAssignment.findFirst({ where: { schoolId, userId: user.id, roleId: customRole.id } });
       if (!already) {
@@ -823,14 +871,17 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    if (input.individual === "Remove it with the old role") {
+    if (removing) {
       await prisma.userPermissionOverride.deleteMany({ where: { schoolId, userId: user.id } });
+      removed = await this.takeOffAdded(schoolId, user.id, target ?? user.role, customRole ? [customRole.id] : []);
     }
     // The words on the form that mean "as the new role has it" are never saved as a person's access. They clear what the old role left
     // on the person, so the new template is what applies; only a real choice is stored.
-    const { scope: _oldScope, approve: _oldApprove, ...otherProfile } = profileBefore;
+    const { scope: _oldScope, approve: _oldApprove, fees: oldFees, feesSet: oldFeesSet, ...otherProfile } = profileBefore;
     void _oldScope;
     void _oldApprove;
+    // A new job brings its own fee level; a role added on top leaves the person's own as it was.
+    if (!target) Object.assign(otherProfile, { ...(oldFees ? { fees: oldFees } : {}), ...(oldFeesSet ? { feesSet: true } : {}) });
     await store(schoolId, "access-profiles").put(user.id, fullName(user), { ...otherProfile, ...(chosenScope ? { scope: chosenScope } : {}), ...(chosenApprove ? { approve: chosenApprove } : {}) });
     if (input.sensitive === "Remove them with the old role") {
       for (const group of await this.sensitiveGroups(schoolId)) {
@@ -843,6 +894,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     // The entry names the person and says what changed — the role, and the scope and approval rights where they were set — as it was and now.
     const was: Record<string, string> = { Role: before };
     const now: Record<string, string> = { Role: input.role };
+    if (removed.length) { was["Added roles"] = removed.join(", "); now["Added roles"] = "Taken off"; }
     if (chosenScope) { was["Data scope"] = String(profileBefore.scope ?? "The old role's"); now["Data scope"] = chosenScope; }
     if (chosenApprove) { was["Approval rights"] = String(profileBefore.approve ?? "The old role's"); now["Approval rights"] = chosenApprove; }
     await this.audit(
@@ -861,24 +913,62 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     return { userId: user.id, role: input.role };
   }
 
-  /** Put several people back exactly on their template: every individual grant and refusal goes. */
+  /** Take every role added on top off somebody (bar the ones named), and say which. */
+  private async takeOffAdded(schoolId: string, userId: string, userRole: UserRole, keep: string[] = []): Promise<string[]> {
+    const assignments = await prisma.userRoleAssignment.findMany({ where: { schoolId, userId }, include: { role: { select: { name: true, isSystem: true, systemRole: true } } } });
+    const going = assignments.filter((item) => !isOwnRole(item.role, userRole) && !keep.includes(item.roleId));
+    if (going.length) await prisma.userRoleAssignment.deleteMany({ where: { id: { in: going.map((item) => item.id) } } });
+    this.roles.invalidatePermissionCache(userId, schoolId);
+    return going.map((item) => item.role.name);
+  }
+
+  /** Take one added role off one person, with a reason. Their next request is already without it. */
+  async removeAddedRole(session: SessionPayload, userId: string, roleId: string, body: unknown) {
+    const input = z.object({ reason: z.string().trim().min(3, "Say why it is being taken off.") }).parse(body);
+    const schoolId = session.schoolId;
+    const user = await prisma.user.findFirst({ where: { id: userId, schoolId, deletedAt: null } });
+    if (!user) throw new NotFoundException("That person is not on this school's staff.");
+    await this.assertCanManage(session, user);
+    const held = await prisma.userRoleAssignment.findFirst({ where: { schoolId, userId, roleId }, include: { role: { select: { name: true, isSystem: true, systemRole: true } } } });
+    if (!held || isOwnRole(held.role, user.role)) throw new NotFoundException("That role is not added on top of their own.");
+    await prisma.userRoleAssignment.delete({ where: { id: held.id } });
+    this.roles.invalidatePermissionCache(userId, schoolId);
+    await this.audit(session, AuditAction.UPDATE, "StaffRoleAssignment", userId, { name: fullName(user), summary: `Added role taken off · ${held.role.name}`, reason: input.reason }, { old: { "Added role": held.role.name }, new: { "Added role": "Taken off" } });
+    return { userId, roleId };
+  }
+
+  /** Put several people back exactly on their template: every individual grant, refusal, added role and fee level of their own goes. */
   async applyTemplate(session: SessionPayload, body: unknown) {
     const input = z.object({ userIds: z.array(z.string()).min(1, "Tick at least one person."), role: z.string().optional(), reason: z.string().optional() }).parse(body);
-    let reset = 0;
+    const schoolId = session.schoolId;
+    let individual = 0;
+    const rolesRemoved: string[] = [];
     for (const userId of input.userIds) {
-      const user = await prisma.user.findFirst({ where: { id: userId, schoolId: session.schoolId, deletedAt: null } });
+      const user = await prisma.user.findFirst({ where: { id: userId, schoolId, deletedAt: null } });
       if (!user) continue;
       await this.assertCanManage(session, user);
+      const overrides = await prisma.userPermissionOverride.count({ where: { schoolId, userId } });
+      const held = await this.addedRolesOf(schoolId, userId, user.role, new Set());
       if (input.role && input.role !== templateName(user.role)) {
-        await this.changeRole(session, userId, { role: input.role, individual: "Remove it with the old role", reason: input.reason ?? "Applied a role template", tell: false });
+        await this.changeRole(session, userId, { role: input.role, individual: "Remove it with the old role", reason: input.reason || "Applied a role template", tell: false });
+        rolesRemoved.push(...held.filter((role) => role.name !== input.role).map((role) => role.name));
       } else {
-        const removed = await prisma.userPermissionOverride.deleteMany({ where: { schoolId: session.schoolId, userId } });
-        reset += removed.count;
-        this.roles.invalidatePermissionCache(userId, session.schoolId);
+        await prisma.userPermissionOverride.deleteMany({ where: { schoolId, userId } });
+        const removed = await this.takeOffAdded(schoolId, userId, user.role);
+        rolesRemoved.push(...removed);
+        const profile = (await store(schoolId, "access-profiles").get<AccessProfile>(userId))?.data;
+        if (profile) {
+          const { fees: _fees, feesSet: _set, ...rest } = profile;
+          void _fees;
+          void _set;
+          await store(schoolId, "access-profiles").put(userId, fullName(user), rest);
+        }
+        await this.audit(session, AuditAction.UPDATE, "StaffRoleAssignment", userId, { name: fullName(user), summary: `Put back on the ${templateName(user.role)} template${removed.length ? ` · took off ${removed.join(", ")}` : ""}`, reason: input.reason });
       }
+      individual += overrides;
     }
-    await this.audit(session, AuditAction.UPDATE, "AccessGrant", input.userIds[0], { summary: `Template applied to ${input.userIds.length} ${input.userIds.length === 1 ? "person" : "people"}`, reason: input.reason });
-    return { people: input.userIds.length, individualRemoved: reset };
+    await this.audit(session, AuditAction.UPDATE, "AccessGrant", input.userIds[0], { summary: `Template applied to ${input.userIds.length} ${input.userIds.length === 1 ? "person" : "people"} · ${individual} individual, ${rolesRemoved.length} added ${rolesRemoved.length === 1 ? "role" : "roles"} removed`, reason: input.reason });
+    return { people: input.userIds.length, individualRemoved: individual, rolesRemoved: rolesRemoved.length };
   }
 
   /** Copy one module's actions from one person to others — scope, fees and sensitive groups stay their own. */
@@ -923,6 +1013,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     }
     if (!keys.size) throw new BadRequestException("A role that grants nothing is not a role. Tick at least one action.");
     await this.assertCanUse(session, Array.from(keys));
+    await this.assertMayGiveFees(session, input.fees);
     const permissions = await prisma.permission.findMany({ where: { key: { in: Array.from(keys) } } });
     const role = await prisma.role.create({
       data: {
@@ -934,14 +1025,18 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
         rolePermissions: { create: permissions.map((permission) => ({ permissionId: permission.id })) }
       }
     });
-    await store(schoolId, "role-profiles").put(role.id, role.name, { scope: input.scope, fees: input.fees, approve: input.approve, teaching: input.teaching, purpose: input.purpose, startedFrom: input.startFrom });
+    // Filed by id on both counts: a deleted role's entry keeps its place, and a new role may take its name.
+    await store(schoolId, "role-profiles").put(role.id, role.id, { scope: input.scope, fees: input.fees, approve: input.approve, teaching: input.teaching, purpose: input.purpose, startedFrom: input.startFrom });
     let mapped = 0;
     for (const userId of input.people) {
       const user = await prisma.user.findFirst({ where: { id: userId, schoolId, deletedAt: null } });
       if (!user) continue;
       await this.assertCanManage(session, user);
       await prisma.userRoleAssignment.create({ data: { schoolId, userId, roleId: role.id, assignedById: session.userId } });
-      if (input.mode.startsWith("Replace")) await prisma.userPermissionOverride.deleteMany({ where: { schoolId, userId } });
+      if (input.mode.startsWith("Replace")) {
+        await prisma.userPermissionOverride.deleteMany({ where: { schoolId, userId } });
+        await this.takeOffAdded(schoolId, userId, user.role, [role.id]);
+      }
       this.roles.invalidatePermissionCache(userId, schoolId);
       mapped += 1;
     }
@@ -971,10 +1066,12 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     if (input.name && input.name.toLowerCase() !== role.name.toLowerCase() && (await prisma.role.findFirst({ where: { schoolId, deletedAt: null, id: { not: role.id }, name: { equals: input.name, mode: "insensitive" } } }))) {
       throw new BadRequestException(`There is already a role called ${input.name}.`);
     }
+    const before = (await store(schoolId, "role-profiles").get<{ fees?: string }>(role.id))?.data?.fees;
+    if (feeSightOf(input.fees) !== feeSightOf(before)) await this.assertMayGiveFees(session, input.fees);
     const name = input.name ?? role.name;
     await prisma.role.update({ where: { id: role.id }, data: { name, ...(input.purpose ? { description: input.purpose } : {}) } });
     const existing = (await store(schoolId, "role-profiles").get<Record<string, unknown>>(role.id))?.data ?? {};
-    await store(schoolId, "role-profiles").put(role.id, name, {
+    await store(schoolId, "role-profiles").put(role.id, role.id, {
       ...existing,
       ...(input.scope ? { scope: input.scope } : {}),
       ...(input.fees ? { fees: input.fees } : {}),
@@ -986,13 +1083,27 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     return { id: role.id, name };
   }
 
-  async deleteRole(session: SessionPayload, roleId: string) {
-    const role = await prisma.role.findFirst({ where: { id: roleId, schoolId: session.schoolId, deletedAt: null, isSystem: false }, include: { _count: { select: { userRoles: true } } } });
+  /** Delete a custom role. One with people on it goes only where the school says to take it off them, and why. */
+  async deleteRole(session: SessionPayload, roleId: string, body?: unknown) {
+    const input = z.object({ takeOff: flag().default(false), reason: z.string().trim().optional() }).parse(body ?? {});
+    const schoolId = session.schoolId;
+    const role = await prisma.role.findFirst({ where: { id: roleId, schoolId, deletedAt: null, isSystem: false } });
     if (!role) throw new NotFoundException("That custom role does not exist.");
-    if (role._count.userRoles) throw new BadRequestException(`${role._count.userRoles} ${role._count.userRoles === 1 ? "person is" : "people are"} on ${role.name}. Move them first.`);
-    await prisma.role.update({ where: { id: roleId }, data: { deletedAt: new Date() } });
-    await this.audit(session, AuditAction.DELETE, "Role", roleId, { summary: `Role deleted · ${role.name}` });
-    return { id: roleId };
+    const holders = await prisma.userRoleAssignment.findMany({ where: { schoolId, roleId }, include: { user: true } });
+    const living = holders.filter((item) => !item.user.deletedAt);
+    if (living.length && !input.takeOff) throw new BadRequestException(`${living.length} ${living.length === 1 ? "person is" : "people are"} on ${role.name}. Move them first, or delete it and take it off them.`);
+    if (living.length && (input.reason?.length ?? 0) < 3) throw new BadRequestException("Say why it is being taken off them.");
+    for (const item of living) await this.assertCanManage(session, item.user);
+    await prisma.$transaction([
+      prisma.userRoleAssignment.deleteMany({ where: { schoolId, roleId } }),
+      prisma.role.update({ where: { id: roleId }, data: { deletedAt: new Date() } })
+    ]);
+    this.roles.invalidatePermissionCache();
+    for (const item of living) {
+      await this.audit(session, AuditAction.UPDATE, "StaffRoleAssignment", item.userId, { name: fullName(item.user), summary: `Added role taken off · ${role.name} (the role was deleted)`, reason: input.reason });
+    }
+    await this.audit(session, AuditAction.DELETE, "Role", roleId, { summary: `Role deleted · ${role.name}${living.length ? ` · taken off ${living.length}` : ""}`, reason: input.reason });
+    return { id: roleId, takenOff: living.length };
   }
 
   /* ───────────────────────── sensitive groups ───────────────────────── */

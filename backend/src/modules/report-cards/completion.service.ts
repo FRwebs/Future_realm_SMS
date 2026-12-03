@@ -16,6 +16,7 @@ import { armState, cardReference, childCards, loadPolicy, owingStudents, sumStat
 import { CardService } from "./card.service";
 import { RemarksService } from "./remarks.service";
 import { notifyStudents, type StudentNotice } from "../student-portal/student-notify";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Completion answers "which arms can I send out" — a card is generated for a child but published for an
@@ -27,7 +28,7 @@ const scopeSchema = z.object({
   arms: z.union([z.string(), z.array(z.string())]).optional().transform((value) => (value === undefined ? [] : Array.isArray(value) ? value : [value])),
   level: z.string().optional(),
   students: z.union([z.string(), z.array(z.string())]).optional().transform((value) => (value === undefined ? [] : Array.isArray(value) ? value : [value])),
-  everything: z.coerce.boolean().default(false)
+  everything: flag().default(false)
 });
 
 const sendSchema = scopeSchema.extend({

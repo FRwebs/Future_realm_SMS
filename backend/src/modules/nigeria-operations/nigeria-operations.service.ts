@@ -21,6 +21,7 @@ import type {
   TrainingProgramView
 } from "../../../../src/lib/domain/types";
 import { formatNigeriaClassName, getNigeriaClassOptions } from "../../../../src/lib/school-options";
+import { flag } from "../../../../src/lib/domain/flag";
 
 const adminRoles = ["SUPER_ADMIN", "SCHOOL_OWNER", "PRINCIPAL", "ADMIN_OFFICER"] as const;
 const trainingAdminRoles = ["SUPER_ADMIN", "SCHOOL_OWNER", "PRINCIPAL", "ADMIN_OFFICER"] as const;
@@ -86,7 +87,7 @@ const trainingSchema = z.object({
   provider: z.string().max(180).optional(),
   location: z.string().max(220).optional(),
   meetingLink: z.string().url().optional().or(z.literal("")),
-  mandatory: z.coerce.boolean().default(false)
+  mandatory: flag().default(false)
 });
 
 const participantSchema = z.object({

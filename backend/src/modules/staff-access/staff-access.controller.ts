@@ -223,6 +223,20 @@ export class StaffAccessController {
     return this.access.ok(this.access.updateRole(session, roleId, body), "Role saved.");
   }
 
+  @Post("access/roles/:roleId/delete")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("staff-access.permissions.delete")
+  deleteRoleFromHolders(@CurrentSession() session: SessionPayload, @Param("roleId") roleId: string, @Body() body: Record<string, unknown>) {
+    return this.access.ok(this.access.deleteRole(session, roleId, body), "Role deleted.");
+  }
+
+  @Post("access/people/:userId/roles/:roleId/remove")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("staff-access.permissions.edit")
+  removeAddedRole(@CurrentSession() session: SessionPayload, @Param("userId") userId: string, @Param("roleId") roleId: string, @Body() body: Record<string, unknown>) {
+    return this.access.ok(this.access.removeAddedRole(session, userId, roleId, body), "Role taken off.");
+  }
+
   @Delete("access/roles/:roleId")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.permissions.delete")

@@ -39,13 +39,15 @@ export type AttendanceData = {
 export type CalEvent = { id: string; date: string; end: string; title: string; cat: string; time: string; where: string; note: string };
 export type Message = { id: string; cat: "From teachers" | "School" | "Sent"; from: string; fromId: string; role: string; title: string; body: string[]; at: string; read: boolean; to: string };
 export type Card = {
-  id: string; term: string; session: string; arm: string; average: number; grade: string; position: number | null; size: number; published: string; teacherComment: string; principalComment: string;
+  id: string; term: string; session: string; arm: string; average: number | null; grade: string; position: number | null; size: number; published: string; teacherComment: string; principalComment: string;
+  /** 1 is the card as first issued; a correction after publishing adds one. */
+  revision?: number;
   attendance: { present: number; days: number };
   /** What the form master rated beyond the marks, from the card the school published. Empty where it published none. */
   traits: Array<{ title: string; items: Array<{ label: string; value: string }> }>;
   /** Who wrote each remark, and what the grade was said to mean — the published card's own words. */
   formMaster: string | null; teacherBy: string | null; principalBy: string | null; gradeRemark: string | null;
-  subjects: Array<{ id: string; name: string; total: number; grade: string; position: number | null; of: number; classAverage: number | null; parts: Array<{ code: string; name: string; max: number; score: number }> }>;
+  subjects: Array<{ id: string; name: string; total: number | null; grade: string; position: number | null; of: number; classAverage: number | null; parts: Array<{ code: string; name: string; max: number; score: number | "ABS" | null }> }>;
 };
 export type Askable = { formMasterReads?: boolean; people: Array<{ id: string; name: string; role: string }> };
 
@@ -78,6 +80,14 @@ export const dFull = (iso: string) => `${WEEKDAYS[dayOf(iso).getUTCDay()]} ${dSh
 export const monday = (iso: string) => addDays(iso, -((dayOf(iso).getUTCDay() + 6) % 7));
 export const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
 export const num = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
+/** A mark as it stands on a card: a figure, an absence, or nothing entered. */
+export const mark = (value: number | "ABS" | null | undefined) => (value === "ABS" ? "ABS" : value === null || value === undefined ? "—" : num(value));
+/** Every component any subject on a card carries, in the order first met — so each mark is drawn under its own column. */
+export const cardColumns = (card: { subjects: Array<{ parts: Array<{ name: string; max: number }> }> }) => {
+  const columns = new Map<string, { name: string; max: number }>();
+  for (const subject of card.subjects) for (const part of subject.parts) if (!columns.has(part.name)) columns.set(part.name, part);
+  return [...columns.values()];
+};
 export const pctText = (value: number | null) => (value === null ? "—" : `${Math.round(value * 10) / 10}%`);
 export const attTone = (pct: number | null): PanelTone => (pct === null ? "neutral" : pct >= 92 ? "positive" : pct >= 85 ? "attention" : "negative");
 

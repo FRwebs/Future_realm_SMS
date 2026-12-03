@@ -67,7 +67,7 @@ export const liveModuleCodes = Object.keys(liveModules);
  * "this did not load" is less useful than real data and far more useful than
  * plausible fiction.
  */
-function couldNotLoad(reason: string): TabContent {
+function couldNotLoad(reason: string, awaitService = false): TabContent {
   return {
     rows: [
       {
@@ -77,6 +77,7 @@ function couldNotLoad(reason: string): TabContent {
             type: "note",
             tone: "attention",
             title: "This page could not be loaded",
+            awaitService,
             body: `${reason} Nothing here has been replaced with example figures — try again, and if it keeps failing, raise it in Sync & Support.`,
           },
         ],
@@ -107,6 +108,7 @@ export async function getLiveTabContent(
       couldNotLoad("This tab has no data to read for your school yet.")
     );
   } catch (error) {
-    return couldNotLoad(error instanceof Error ? error.message : "The request failed.");
+    // Matched by name rather than imported: this file's tests stand in for the API module with only what they use.
+    return couldNotLoad(error instanceof Error ? error.message : "The request failed.", error instanceof Error && error.name === "ServiceNotAnswering");
   }
 }

@@ -2,6 +2,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { armName, currentTerm } from "../attendance-management/attendance.shared";
 import { loadAll, studentResults } from "../score-results/arm";
 import { CREDIT_MARK, round1 } from "../score-results/scores.shared";
+import { payerOf } from "../../common/admission-money";
 
 /**
  * Everything the school can take out of its own records, as rows.
@@ -156,8 +157,8 @@ export const DATASETS: Dataset[] = [
   } },
   { code: "attendance", columns: ["Date", "Arm", "Student", "Admission no", "Mark", "Reason"], name: "Attendance · every mark", count: (schoolId) => prisma.studentAttendance.count({ where: { schoolId } }), run: attendanceRegister },
   { code: "payments", columns: ["Reference", "Receipt", "Student", "Admission no", "Amount", "Method", "State", "Paid", "Reversed"], name: "Payments and receipts", count: (schoolId) => prisma.payment.count({ where: { schoolId } }), run: async (schoolId) => {
-    const rows = await prisma.payment.findMany({ where: { schoolId }, take: LIMIT, orderBy: { paidAt: "desc" }, select: { reference: true, receiptNumber: true, amount: true, method: true, status: true, paidAt: true, isReversed: true, student: { select: { firstName: true, lastName: true, admissionNumber: true } } } });
-    return { head: ["Reference", "Receipt", "Student", "Admission no", "Amount", "Method", "State", "Paid", "Reversed"], rows: rows.map((row) => [row.reference, row.receiptNumber ?? "", full(row.student), row.student.admissionNumber, num(row.amount), String(row.method), String(row.status), day(row.paidAt), row.isReversed ? "Yes" : "No"]) };
+    const rows = await prisma.payment.findMany({ where: { schoolId }, take: LIMIT, orderBy: { paidAt: "desc" }, select: { metadata: true, reference: true, receiptNumber: true, amount: true, method: true, status: true, paidAt: true, isReversed: true, student: { select: { firstName: true, lastName: true, admissionNumber: true } } } });
+    return { head: ["Reference", "Receipt", "Student", "Admission no", "Amount", "Method", "State", "Paid", "Reversed"], rows: rows.map((row) => ({ ...row, student: payerOf(row) })).map((row) => [row.reference, row.receiptNumber ?? "", full(row.student), row.student.admissionNumber, num(row.amount), String(row.method), String(row.status), day(row.paidAt), row.isReversed ? "Yes" : "No"]) };
   } },
   { code: "guardians", columns: ["Guardian", "Phone", "Child", "Consents on file", "Recorded"], name: "Guardians and consents", count: (schoolId) => prisma.guardian.count({ where: { schoolId } }), run: consentCoverage },
   { code: "staff", columns: ["Staff no", "Name", "Role", "Department", "Employment", "Qualification", "Employed on", "Phone", "Email"], name: "Staff and permissions", count: (schoolId) => prisma.staffProfile.count({ where: { schoolId } }), run: staffList },

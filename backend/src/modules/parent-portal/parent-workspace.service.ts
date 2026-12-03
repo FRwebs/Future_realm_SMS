@@ -25,6 +25,8 @@ import { isScoreReleased, schoolsShowingScoresEarly } from "../../common/score-r
 import { linkSchool, schoolOffers } from "./school-links";
 import { clockIn, todayIn } from "./school-time";
 import { componentsOfSection } from "../score-results/scores.shared";
+import { flag } from "../../../../src/lib/domain/flag";
+import { closedDays } from "../../common/school-calendar";
 
 /**
  * What a parent's own workspace reads.
@@ -705,13 +707,15 @@ export class ParentWorkspaceService {
     // Only the terms this family actually has marks in, newest last.
     const termsWithMarks = terms.filter((term) => marks.some((mark) => mark.termId === term.id));
 
+    // What each child's own school has closed on the day it is there.
+    const closures = new Map(await Promise.all(mine.map(async (student) => [student.id, await closedDays(student.schoolId, dayOf(at(student.id).today), dayOf(at(student.id).today))] as const)));
     const perChild = mine.map((student) => {
       const theirs = marks.filter((mark) => mark.studentId === student.id);
       // "Today" is the day it is at this child's own school.
       const todayMark = theirs.find((mark) => isoDay(mark.date) === at(student.id).today) ?? null;
       // A weekend, a holiday or a break has no register: a family sees "No school today", not "Not marked".
       const currentTerm = terms.find((term) => term.schoolId === student.schoolId && term.isCurrent) ?? null;
-      const schoolDay = currentTerm ? isSchoolDay(currentTerm, dayOf(at(student.id).today)) : true;
+      const schoolDay = currentTerm ? isSchoolDay({ ...currentTerm, closed: closures.get(student.id) }, dayOf(at(student.id).today)) : true;
       // A child's terms are their own school's: two schools do not share a calendar, so one child's list never shows the other's terms.
       const byTerm = termsWithMarks.filter((term) => term.schoolId === student.schoolId).map((term) => {
         const days = theirs.filter((mark) => mark.termId === term.id);
@@ -1207,7 +1211,7 @@ export class ParentWorkspaceService {
     const input = z.object({
       child: z.string().min(1, "Choose which child this is about."),
       detail: z.string().trim().min(10, "Say what is worrying you, in your own words."),
-      urgent: z.coerce.boolean().default(false),
+      urgent: flag().default(false),
     }).parse(body);
     const { children, siteAt, guardian } = await this.context(session);
     const child = children.find((student) => student.id === input.child);
@@ -1229,7 +1233,7 @@ export class ParentWorkspaceService {
           schoolId: child.schoolId, userId, channel: "IN_APP",
           title: input.urgent ? "URGENT · a parent has raised a safeguarding concern" : "A parent has raised a safeguarding concern",
           body: `${child.firstName} ${child.lastName} · from ${guardian.firstName} ${guardian.lastName}. Open Student Records › Safeguarding to read it.`,
-          status: "QUEUED", sentAt: new Date(),
+          status: "QUEUED", sentAt: new Date(), metadata: { link: "/student-records/safeguarding", ...(input.urgent ? { urgency: "Urgent" } : {}) },
         },
       });
     }
@@ -1353,7 +1357,7 @@ export class ParentWorkspaceService {
             const held = card.withheldAt ? { since: isoDay(card.withheldAt), reason: card.withheldReason ?? "" } : null;
             const data = held ? null : readCard(card.data);
             return {
-              id: card.id, term: card.term.name, session: card.term.academicSession.name, published: isoDay(card.publishedAt!), reference: card.reference ?? null, held,
+              id: card.id, term: card.term.name, session: card.term.academicSession.name, published: isoDay(card.publishedAt!), reference: card.reference ?? null, revision: card.revision, held,
               card: data
                 ? {
                     arm: data.arm ? `${data.className} ${data.arm}`.trim() : data.className, formMaster: data.formMaster, average: data.average, grade: data.grade, gradeRemark: data.gradeRemark,

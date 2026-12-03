@@ -5,6 +5,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { TIERS, type TierKey } from "../subscription-billing/billing.shared";
 import { tierForPlan, applyDueTierSwitches } from "./plan-sync";
 import { switchedOffModules } from "./availability";
+import { READ_ONLY_REASONS, readOnlyKind } from "../../../../src/lib/domain/read-only";
 
 const DAY = 86_400_000;
 /** Who a platform announcement is for: the people who run the school, not every teacher and bursar. */
@@ -67,13 +68,7 @@ export class PlatformSyncService implements OnModuleInit, OnModuleDestroy {
     ]);
     if (!school) throw new NotFoundException("School not found.");
 
-    const trialOver = school.status === "GRACE_PERIOD" && school.billingStatus === "TRIAL";
-    const maintenance = Boolean(settings?.maintenanceMode);
-    const reason = maintenance
-      ? "FutureRealm is in maintenance, so every school can read but not change records until it ends."
-      : trialOver
-        ? "Your free trial has ended, so the school is read-only. Choose a plan in Subscription & Billing to switch editing back on."
-        : null;
+    const kind = readOnlyKind(school, Boolean(settings?.maintenanceMode));
 
     // Showing an announcement is what makes "Seen" in the Back Office true.
     const visible = announcements.filter((row) => reaches(asTarget(row.target), school) && !row.views[0]?.dismissedAt);
@@ -84,7 +79,7 @@ export class PlatformSyncService implements OnModuleInit, OnModuleDestroy {
     return {
       school: { name: school.name, plan: school.plan, tier: TIERS[tier]?.name ?? tier, status: school.status, billingStatus: school.billingStatus, trialEndsAt: school.trialEndsAt?.toISOString() ?? null },
       pendingSwitch: subscription?.pendingTier ? { to: TIERS[subscription.pendingTier as TierKey]?.name ?? subscription.pendingTier, from: subscription.pendingFrom?.toISOString() ?? null } : null,
-      readOnly: reason ? { reason, kind: maintenance ? "maintenance" : "trial" } : null,
+      readOnly: kind ? { reason: READ_ONLY_REASONS[kind], kind } : null,
       platformMessage: settings?.platformAnnouncement?.trim() || null,
       windows: windows.map((window) => ({ id: window.id, title: window.title, message: window.message, startsAt: window.startsAt.toISOString(), endsAt: window.endsAt.toISOString(), active: window.isActive && window.startsAt <= now && window.endsAt > now })),
       announcements: visible.map((row) => ({ id: row.id, title: row.title, body: row.body, type: row.type, publishedAt: (row.publishedAt ?? row.scheduledAt)?.toISOString() ?? null })),

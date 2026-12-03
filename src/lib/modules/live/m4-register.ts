@@ -78,7 +78,7 @@ export function registerTab(o: Overview, options: Options): TabContent {
 
   const cards: KpiCard[] = [
     { label: "Attendance", value: pct(d.rate), unit: `of ${d.accounted} marked`, tone: rateTone(d.rate, o.policy) },
-    { label: "Registers in", value: String(d.marked), unit: `of ${d.arms} arms`, tone: pastCutoff.length ? "attention" : "positive", link: pastCutoff.length ? `See the ${pastCutoff.length}` : undefined, href: pastCutoff.length ? "/attendance/compliance" : undefined },
+    { label: "Registers in", value: o.closed ? "None due" : String(d.marked), unit: o.closed ? undefined : `of ${d.arms} arms`, tone: pastCutoff.length ? "attention" : "positive", link: pastCutoff.length ? `See the ${pastCutoff.length}` : undefined, href: pastCutoff.length ? "/attendance/compliance" : undefined },
     { label: "Absent", value: String(d.absent), tone: d.absent ? "attention" : "positive" },
     { label: "Late", value: String(d.late), tone: d.late ? "attention" : "positive" },
     { label: "Chronic absence cases", value: String(o.chronic), tone: o.chronic ? "negative" : "positive", link: o.chronic ? "Open the cases" : undefined, href: o.chronic ? "/attendance/log" : undefined },
@@ -98,7 +98,7 @@ export function registerTab(o: Overview, options: Options): TabContent {
         arm.state === "Marked" ? text(String(arm.absent), { mono: true, tone: arm.absent > 1 ? "negative" : undefined, strong: arm.absent > 1 }) : text("—"),
         arm.state === "Marked" ? text(pct(arm.rate), { strong: true, tone: rateTone(arm.rate, o.policy) }) : text("—"),
         pill(arm.state, tone(arm.state)),
-        { kind: "action" as const, label: arm.state === "Marked" ? "Open" : arm.state === "In progress" ? "Continue" : "Mark", href: arm.state === "Marked" ? dayHref(arm.id, o.date) : markHref(arm.id, o.date) },
+        { kind: "action" as const, label: arm.state === "Marked" || arm.state === "School closed" ? "Open" : arm.state === "In progress" ? "Continue" : "Mark", href: arm.state === "Marked" || arm.state === "School closed" ? dayHref(arm.id, o.date) : markHref(arm.id, o.date) },
       ],
     }));
 
@@ -129,6 +129,7 @@ export function registerTab(o: Overview, options: Options): TabContent {
   }));
 
   const rows: PanelRow[] = [];
+  if (o.closed) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: `School closed — ${o.closed}`, body: "No register is due today and none counts as missing." }] });
   if (o.note) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: "Showing an earlier day", body: o.note }] });
   if (o.unassigned.length) {
     rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(o.unassigned.length, "arm")} ${o.unassigned.length === 1 ? "has" : "have"} no form master`, body: `${o.unassigned.slice(0, 6).join(", ")}${o.unassigned.length > 6 ? "…" : ""}. Nobody owns these registers, so nobody is held to account for them.`, acts: [{ label: "Name a form master", drawer: reassignDrawer(options, options.arms.filter((arm) => o.unassigned.includes(arm.name))) }] }] });
@@ -140,8 +141,8 @@ export function registerTab(o: Overview, options: Options): TabContent {
       {
         type: "table",
         title: o.today ? "Every arm, today" : "Every arm on this day",
-        tag: unmarked.length ? `${unmarked.length} unmarked` : "All marked",
-        tagTone: unmarked.length ? "attention" : "positive",
+        tag: o.closed ? "School closed" : unmarked.length ? `${unmarked.length} unmarked` : "All marked",
+        tagTone: !o.closed && unmarked.length ? "attention" : "positive",
         sub: "Rate counts present and late. An unmarked arm is unknown, not 0%.",
         meta: `${d.arms} arms · ${d.roll.toLocaleString()} children${o.since ? ` · registers counted from ${LONG_DATE(o.since)}` : ""}`,
         search: "Find an arm, a form master or a class",
@@ -256,7 +257,9 @@ export function dayPage(d: Day, options: Options, correction: CorrectionOptions)
 
   const rows: PanelRow[] = [];
   rows.push(dayStrip(d.days.map((entry) => entry.date), d.date, (iso) => dayHref(d.arm.id, iso), "Pick another day", Object.fromEntries(d.days.map((entry) => [entry.date, entry.state === "MISSING" ? "No register" : entry.state === "DRAFT" ? "Draft" : "Marked"]))));
-  if (!d.taken) {
+  if (!d.taken && d.closed) {
+    rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: `School closed — ${d.closed}`, body: `No register was due for ${d.arm.name}, and this day is not counted for or against anybody.` }] });
+  } else if (!d.taken) {
     rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: `No register was taken for ${d.arm.name} on this day`, body: "That day is unknown, not present. Nothing below is a mark anyone gave.", acts: [{ label: "Mark it now", href: markHref(d.arm.id, d.date) }] }] });
   } else if (c.unexplained) {
     rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(c.unexplained, "absence")} on this day ${c.unexplained === 1 ? "has" : "have"} no reason`, body: "The school's policy asks for a reason on an absence. Until one is recorded the day counts against the child with nothing to explain it, and a guardian who asks is told nothing.", acts: [{ label: "Record the reasons", drawer: reasonFor() }, { label: "Ask the guardians", href: "/parents-guardians/submissions" }] }] });

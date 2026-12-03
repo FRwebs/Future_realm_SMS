@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OUTBOX_KEYS, enqueue, flushOutbox, noConnection, offlineTarget, outboxCount, readOutbox } from "../../src/lib/offline/outbox";
+import { enqueue, flushOutbox, noConnection, offlineTarget, readOutbox } from "../../src/lib/offline/outbox";
+
+const countOf = async (kind: string) => (await readOutbox()).filter((entry) => entry.kind === kind).length;
 
 /** No browser in this runner: the three globals the outbox reads, as a plain in-memory device. */
 function device() {
@@ -29,16 +31,16 @@ describe("what a device may hold", () => {
     expect(offlineTarget("/api/v1/teacher-workspace/observations/summary", "POST")).toBeNull();
   });
 
-  it("holds an observation of its own, counted apart from registers and scores", () => {
+  it("holds an observation of its own, counted apart from registers and scores", async () => {
     device();
-    enqueue({ kind: "OBSERVATION", studentId: "st7" }, { areas: { Literacy: "Secure" }, note: "Counted six shells aloud and recounted them unprompted." }, "An observation");
-    enqueue({ kind: "OBSERVATION", studentId: "st8" }, { areas: { Mathematics: "Emerging" }, note: "Sorted the bricks by colour before building with them." }, "An observation");
-    enqueue({ kind: "ATTENDANCE", classId: "c1" }, { date: "2026-10-19", entries: [] }, "A register");
-    expect(outboxCount("OBSERVATION")).toBe(2);
-    expect(outboxCount("SCORE_ENTRY")).toBe(0);
-    expect(readOutbox()).toHaveLength(3);
+    await enqueue({ kind: "OBSERVATION", studentId: "st7" }, { areas: { Literacy: "Secure" }, note: "Counted six shells aloud and recounted them unprompted." }, "An observation");
+    await enqueue({ kind: "OBSERVATION", studentId: "st8" }, { areas: { Mathematics: "Emerging" }, note: "Sorted the bricks by colour before building with them." }, "An observation");
+    await enqueue({ kind: "ATTENDANCE", classId: "c1" }, { date: "2026-10-19", entries: [] }, "A register");
+    expect(await countOf("OBSERVATION")).toBe(2);
+    expect(await countOf("SCORE_ENTRY")).toBe(0);
+    expect(await readOutbox()).toHaveLength(3);
     // each child's own record, never one row shared between them
-    expect(new Set(readOutbox().filter((entry) => entry.kind === "OBSERVATION").map((entry) => entry.studentId)).size).toBe(2);
+    expect(new Set((await readOutbox()).filter((entry) => entry.kind === "OBSERVATION").map((entry) => entry.studentId)).size).toBe(2);
   });
 
   it("tells a missing connection from a server that said no", () => {
@@ -51,32 +53,49 @@ describe("what a device may hold", () => {
 describe("the outbox", () => {
   beforeEach(() => device());
 
-  it("keeps only the latest register for an arm and a day", () => {
+  it("keeps only the latest register for an arm and a day", async () => {
     const target = { kind: "ATTENDANCE" as const, classId: "c1" };
-    enqueue(target, { date: "2026-10-19", entries: [{ studentId: "a", status: "ABSENT" }] }, "A register");
-    enqueue(target, { date: "2026-10-19", entries: [{ studentId: "a", status: "PRESENT" }] }, "A register");
-    enqueue(target, { date: "2026-10-20", entries: [] }, "A register");
-    expect(readOutbox()).toHaveLength(2);
-    expect(JSON.stringify(readOutbox())).not.toContain("ABSENT");
+    await enqueue(target, { date: "2026-10-19", entries: [{ studentId: "a", status: "ABSENT" }] }, "A register");
+    await enqueue(target, { date: "2026-10-19", entries: [{ studentId: "a", status: "PRESENT" }] }, "A register");
+    await enqueue(target, { date: "2026-10-20", entries: [] }, "A register");
+    expect(await readOutbox()).toHaveLength(2);
+    expect(JSON.stringify(await readOutbox())).not.toContain("ABSENT");
   });
 
-  it("keeps every score save, in order — each carries only the cells that changed", () => {
+  it("keeps every score save, in order — each carries only the cells that changed", async () => {
     const target = { kind: "SCORE_ENTRY" as const, classId: "c1", subjectId: "s9" };
-    enqueue(target, { rows: [{ studentId: "a", cells: { ca1: "8" } }] }, "Scores");
-    enqueue(target, { rows: [{ studentId: "b", cells: { ca1: "9" } }] }, "Scores");
-    expect(JSON.parse(localStorage.getItem(OUTBOX_KEYS.SCORE_ENTRY) ?? "[]")).toHaveLength(2);
+    await enqueue(target, { rows: [{ studentId: "a", cells: { ca1: "8" } }] }, "Scores");
+    await enqueue(target, { rows: [{ studentId: "b", cells: { ca1: "9" } }] }, "Scores");
+    expect((await readOutbox()).map((entry) => (entry.body.rows as Array<{ studentId: string }>)[0]!.studentId)).toEqual(["a", "b"]);
   });
 
   it("removes what the school answered for, and keeps what it could not be asked", async () => {
-    enqueue({ kind: "ATTENDANCE", classId: "c1" }, { date: "2026-10-19", entries: [] }, "A register");
-    const [held] = readOutbox();
+    await enqueue({ kind: "ATTENDANCE", classId: "c1" }, { date: "2026-10-19", entries: [] }, "A register");
+    const [held] = await readOutbox();
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, data: [{ clientId: held.clientId, state: "CONFLICT", message: "differs" }] }), { status: 200 })));
     const result = await flushOutbox();
     expect(result).toMatchObject({ sent: 1, conflicts: 1, remaining: 0 });
 
-    enqueue({ kind: "ATTENDANCE", classId: "c2" }, { date: "2026-10-19", entries: [] }, "A register");
+    await enqueue({ kind: "ATTENDANCE", classId: "c2" }, { date: "2026-10-19", entries: [] }, "A register");
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     expect(await flushOutbox()).toMatchObject({ sent: 0, remaining: 1 });
-    expect(readOutbox()).toHaveLength(1);
+    expect(await readOutbox()).toHaveLength(1);
+  });
+
+  it("moves work held by the first outbox across rather than losing it", async () => {
+    localStorage.setItem("offline:attendance", JSON.stringify([{ clientId: "old-entry-1", kind: "ATTENDANCE", classId: "c9", capturedAt: "2026-11-01T08:00:00Z", label: "A register", body: { date: "2026-11-01" } }]));
+    await enqueue({ kind: "SCORE_ENTRY", classId: "c1", subjectId: "s9" }, { rows: [] }, "Scores");
+    expect((await readOutbox()).map((entry) => entry.kind)).toEqual(["ATTENDANCE", "SCORE_ENTRY"]);
+    expect(localStorage.getItem("offline:attendance")).toBeNull();
+  });
+
+  it("asks the browser to keep its storage and to send in the background the moment something is held", async () => {
+    const persist = vi.fn(async () => true);
+    const register = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { onLine: false, storage: { persist }, serviceWorker: { getRegistration: async () => ({ sync: { register } }) } });
+    await enqueue({ kind: "ATTENDANCE", classId: "c1" }, { date: "2026-10-19" }, "A register");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(persist).toHaveBeenCalled();
+    expect(register).toHaveBeenCalledWith("fr-outbox");
   });
 });

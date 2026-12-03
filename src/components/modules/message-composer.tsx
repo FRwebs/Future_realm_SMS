@@ -22,7 +22,7 @@ type MessageValues = z.infer<typeof messageSchema>;
  * cannot reach and why, what each family will actually read (their own name, their own child), and what it costs the school — a long SMS
  * is more than one credit. The server works all of it out again when the message is sent; this is only the same sum, shown early.
  */
-export type ComposerFamily = { id: string; name: string; phone: string; email: string; children: string[]; arms: string[]; canSms: boolean; canEmail: boolean; canWhatsApp?: boolean; portal: string; language: string };
+export type ComposerFamily = { id: string; name: string; phone: string; email: string; children: string[]; arms: string[]; canSms: boolean; canEmail: boolean; canWhatsApp?: boolean; portal: string; language: string; consented?: boolean };
 export type ComposerDraft = { id: string; body: string; channel: string; audience: string; families: string[]; acknowledge: boolean; savedAt: string };
 export type ComposerProps = {
   arms: string[]; families: ComposerFamily[]; wallet: number; whatsappWallet?: number; whatsappOffered?: boolean; threshold: number | null; sender: string; smsNaira: number; drafts: ComposerDraft[];
@@ -66,7 +66,8 @@ export function MessageComposer({ arms, families, wallet, whatsappWallet = 0, wh
   const chosen = useMemo(() => (audience === "all" ? families : families.filter((family) => picked.includes(family.id))), [audience, families, picked]);
   const plan = useMemo(() => chosen.map((family) => {
     const text = mergeBody(body, { Guardian: family.name, Child: joinNames(family.children) || "your child", Class: joinNames(family.arms) || "your child’s class" });
-    const reach = reachOf(channel, family);
+    // No agreement to be written to, no message — left out before the count and the cost, as the server will.
+    const reach = family.consented === false ? ({ ok: false, reason: "Has not agreed to notifications" } as const) : reachOf(channel, family);
     return { family, text, reachable: reach.ok, reason: reach.ok ? null : reach.reason, segments: channel === "SMS" && reach.ok ? smsSegments(text) : channel === "WHATSAPP" && reach.ok ? 1 : 0 };
   }), [chosen, body, channel]);
   const reach = plan.filter((row) => row.reachable).length;

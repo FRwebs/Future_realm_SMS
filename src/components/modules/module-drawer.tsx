@@ -1,5 +1,6 @@
 "use client";
 
+import { readOnlyView, useReadOnly, writes } from "@/components/layout/read-only";
 import { ArrowLeft, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -105,9 +106,12 @@ export function ModuleDrawer({
   // A record opened to be read can be taken into editing: the drawer is swapped
   // for its `edit` spec rather than stacking a second one on top of it.
   const [swapped, setSwapped] = useState<{ from: DrawerSpec; to: DrawerSpec } | null>(null);
+  const reason = useReadOnly();
 
   if (!spec || !mounted) return null;
-  const active = swapped && swapped.from === spec ? swapped.to : spec;
+  const chosen = swapped && swapped.from === spec ? swapped.to : spec;
+  // A school that may not write is never handed a form to fill in.
+  const active = chosen.load || chosen.doc ? chosen : readOnlyView(chosen, reason);
   // A document can hand the person on to another — the next child's card, the form that sends it —
   // and it does so by replacing itself, so one overlay is ever open at a time.
   const swap = (next: DrawerSpec) => setSwapped({ from: spec, to: next });
@@ -122,7 +126,7 @@ export function ModuleDrawer({
       key={`${spec.title}:${active === spec ? "read" : "edit"}`}
       spec={active}
       onClose={onClose}
-      onEdit={spec.edit && active === spec ? () => setSwapped({ from: spec, to: spec.edit as DrawerSpec }) : undefined}
+      onEdit={spec.edit && chosen === spec && !(reason && writes({ drawer: spec.edit })) ? () => setSwapped({ from: spec, to: spec.edit as DrawerSpec }) : undefined}
     />
   );
 }
@@ -147,9 +151,10 @@ function LazyDrawer({ spec, onClose, onSwap }: { spec: DrawerSpec; onClose: () =
       ? { spec: null, error: record.error.message || "That record could not be read." }
       : null;
   const base: DrawerSpec = ready?.spec ?? { ...spec, load: undefined, mode: spec.mode ?? "view", readOnly: true, sub: ready?.error ?? "Reading the record…", readOnlyNote: ready?.error ? ready.error : "Reading the record…", facts: [] };
-  const shown = editing && base.edit ? base.edit : base;
+  const reason = useReadOnly();
+  const shown = readOnlyView(editing && base.edit ? base.edit : base, reason);
   if (shown.doc) return <DocumentModal key={`${spec.title}:doc`} spec={shown} onClose={onClose} onSwap={onSwap} />;
-  return <DrawerPanel key={`${spec.title}:${ready?.spec ? "loaded" : "wait"}:${editing ? "edit" : "read"}`} spec={shown} onClose={onClose} onEdit={base.edit && !editing ? () => setEditing(true) : undefined} />;
+  return <DrawerPanel key={`${spec.title}:${ready?.spec ? "loaded" : "wait"}:${editing ? "edit" : "read"}`} spec={shown} onClose={onClose} onEdit={base.edit && !editing && !(reason && writes({ drawer: base.edit })) ? () => setEditing(true) : undefined} />;
 }
 
 type ConfirmKind = "save" | "discard" | "delete";

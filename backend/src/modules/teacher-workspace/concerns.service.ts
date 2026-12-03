@@ -44,9 +44,9 @@ export class TeacherConcernsService {
     return student;
   }
 
-  private async notify(schoolId: string, userIds: string[], title: string, body: string) {
+  private async notify(schoolId: string, userIds: string[], title: string, body: string, link?: string) {
     if (!userIds.length) return;
-    await prisma.notificationLog.createMany({ data: userIds.map((userId) => ({ schoolId, userId, channel: "IN_APP" as const, title, body, status: "QUEUED", sentAt: new Date() })) });
+    await prisma.notificationLog.createMany({ data: userIds.map((userId) => ({ schoolId, userId, channel: "IN_APP" as const, title, body, status: "QUEUED", sentAt: new Date(), ...(link ? { metadata: { link } } : {}) })) });
   }
 
   async incident(session: SessionPayload, body: unknown) {
@@ -67,7 +67,7 @@ export class TeacherConcernsService {
     const leads = leadIds.map((id) => ({ id }));
     const row = await prisma.safeguardingConcern.create({ data: { schoolId: session.schoolId, studentId: student.id, raisedById: session.userId, summary: input.summary, urgent: input.urgent, leadId: leads[0]?.id ?? null } });
     // The notification names nobody and says nothing of what was seen — only that there is something to read.
-    await this.notify(session.schoolId, leads.map((lead) => lead.id), input.urgent ? "An urgent safeguarding concern has been raised" : "A safeguarding concern has been raised", "Open Student Records → Changes to read it. It is visible to you alone.");
+    await this.notify(session.schoolId, leads.map((lead) => lead.id), input.urgent ? "An urgent safeguarding concern has been raised" : "A safeguarding concern has been raised", "Open Student Records › Safeguarding to read it. It is visible to you alone.", "/student-records/safeguarding");
     // A separate audit stream: this action is recorded under its own entity, never against the child's ordinary record.
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.CREATE, entityType: "SafeguardingConcern", entityId: row.id, metadata: { summary: "A safeguarding concern was raised", urgent: input.urgent } } });
     return { id: row.id, told: leads.length };

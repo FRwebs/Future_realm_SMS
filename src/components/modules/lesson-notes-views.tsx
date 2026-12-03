@@ -1,3 +1,4 @@
+import { ReadOnlyFence } from "@/components/layout/read-only";
 import { notFound } from "next/navigation";
 
 import { AccessDenied } from "@/components/feedback/access-denied";
@@ -44,7 +45,7 @@ export async function CatalogueImportView() {
   if (!access.ok) return access.denied;
   return (
     <ModuleWorkspace eyebrow="Lesson Notes" title="Import a curriculum" description="Load your own subject outlines from Excel. Teachers start their schemes of work from them." rows={[]} back={{ label: "Back to Coverage", href: "/lesson-notes/coverage" }}>
-      <CatalogueImport base="/api/v1/curriculum-catalogue" templateHref="/api/v1/curriculum-catalogue/template" who="Teachers at your school see what you load beside the platform’s outlines." />
+      <ReadOnlyFence><CatalogueImport base="/api/v1/curriculum-catalogue" templateHref="/api/v1/curriculum-catalogue/template" who="Teachers at your school see what you load beside the platform’s outlines." /></ReadOnlyFence>
     </ModuleWorkspace>
   );
 }

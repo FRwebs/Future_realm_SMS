@@ -11,6 +11,8 @@ type Component = { name: string; short: string; max: number; score: number | "AB
 type Subject = { name: string; teacher: string | null; components: Component[]; total: number | null; grade: string | null; remark: string; pos: number | null; outOf: number; classAvg: number | null };
 type Card = {
   id: string; term: string; session: string; published: string; reference: string | null; held: { since: string; reason: string } | null;
+  /** 1 is the card as first issued; a correction after publishing adds one. */
+  revision?: number;
   card: null | {
     arm: string; formMaster: string | null; average: number | null; grade: string | null; gradeRemark: string | null; position: number | null; outOf: number;
     attendance: { days: number; present: number; absent: number; pct: number | null }; scheme: string; frameworkNote: string;
@@ -85,11 +87,14 @@ function explainDrawer(kid: Kid, card: Card, subject: Subject, scheme: string): 
   };
 }
 
+/** Said beside a card's date, where a correction has revised it since it was first issued. */
+const revised = (card: Card) => ((card.revision ?? 1) > 1 ? ` · revision ${card.revision}` : "");
+
 function cardDrawer(kid: Kid, card: Card): DrawerSpec {
   const data = card.card;
   return {
     kicker: kid.first, title: `${card.term} ${card.session} report card`, mode: "view", readOnly: true,
-    sub: `Published ${dLong(card.published)}${card.reference ? ` · ${card.reference}` : ""}`,
+    sub: `Published ${dLong(card.published)}${card.reference ? ` · ${card.reference}` : ""}${revised(card)}`,
     facts: card.held
       ? [["Held by the school", card.held.reason || "The school has not given a reason", `Since ${dLong(card.held.since)}`, "withheld"] as PanelFact]
       : data
@@ -281,7 +286,8 @@ function childResults(kid: Kid, data: Results, school: string, query: Record<str
 
   const card = latest.card!;
   const { best } = bestAndLowest(card);
-  const names = card.subjects[0]?.components ?? [];
+  // Every component any subject carries, so each mark is drawn under its own column.
+  const names = [...new Map(card.subjects.flatMap((subject) => subject.components.map((part) => [part.short, part] as const))).values()];
   rows.push(
     row("1fr", [{
       type: "kpi", bare: true, per: 4,
@@ -293,7 +299,7 @@ function childResults(kid: Kid, data: Results, school: string, query: Record<str
       ],
     }]),
     row("1fr", [{
-      type: "table", title: `${latest.term} ${latest.session} report card`, sub: `Published ${dLong(latest.published)}. Tap any subject to see how its score was reached.`,
+      type: "table", title: `${latest.term} ${latest.session} report card`, sub: `Published ${dLong(latest.published)}${revised(latest)}. Tap any subject to see how its score was reached.`,
       noun: "subject", nounPlural: "subjects", dense: true, per: 0,
       head: ["Subject", ...names.map((part) => (part.max ? `${part.short} · ${part.max}` : part.short)), "Total", "Grade", ...(card.subjects.some((subject) => subject.pos) ? ["Position"] : [])],
       rows: card.subjects.map((subject): TableRow => ({

@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { armDisplayName, ClassStructureService } from "./class-structure.service";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * The actions that touch many records at once, and the one page that reads a single
@@ -37,7 +38,7 @@ const bulkArmsSchema = z
 
 const bulkClassesSchema = z.object({
   levelIds: z.array(z.string()).min(1, "Tick at least one class."),
-  addArm: z.coerce.boolean().optional(),
+  addArm: flag().optional(),
   capacity: z.coerce.number().int().min(1).max(200).optional().or(z.literal("")),
   reason: z.string().trim().optional()
 });
@@ -62,7 +63,7 @@ const allocateBulkSchema = z.object({
   from: z.string().min(1, "Choose who is being moved."),
   destinationIds: z.array(z.string()).min(1, "Choose at least one destination arm."),
   basis: z.enum(["By gender", "Alphabetical", "By prior performance"]).default("By gender"),
-  allowOver: z.coerce.boolean().default(false),
+  allowOver: flag().default(false),
   confirm: z.string().trim().optional(),
   reason: z.string().trim().optional()
 });

@@ -8,6 +8,7 @@ import { KPI_SET_DEFAULTS, isAutomaticSource, kpiSetFor, type KpiDefinition, typ
 import { FlowsService } from "./flows.service";
 import { StaffAccessService } from "./staff-access.service";
 import { fullName, store, templateName } from "./staff-access.shared";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Appraisal: a KPI set per kind of role, published to the people on it, completed by them,
@@ -26,8 +27,8 @@ const kpiSchema = z.object({
   weight: z.coerce.number().min(0).max(100),
   target: z.string().trim().min(1, "Give it a target."),
   scale: z.string().optional(),
-  runningFigure: z.coerce.boolean().optional(),
-  countsToPay: z.coerce.boolean().optional(),
+  runningFigure: flag().optional(),
+  countsToPay: flag().optional(),
   ifMissing: z.string().optional()
 });
 
@@ -198,7 +199,7 @@ export class AppraisalService {
         sets: z.array(z.string()).min(1, "Choose who the cycle goes to."),
         deadline: z.string().min(1, "Give the staff a deadline."),
         note: z.string().optional(),
-        tell: z.coerce.boolean().default(true)
+        tell: flag().default(true)
       })
       .parse(body);
     const schoolId = session.schoolId;

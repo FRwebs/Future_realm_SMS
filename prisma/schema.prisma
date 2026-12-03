@@ -1807,6 +1807,7 @@ model AdmissionApplication {
   comments              AdmissionComment[]
   history               AdmissionStatusHistory[]
   paymentLinks          AdmissionPaymentLink[]
+  payments              Payment[]
   conversionLog         EnrollmentConversionLog?
   status                ApplicationStatus        @default(SUBMITTED)
   notes                 String?
@@ -3366,7 +3367,9 @@ model InvoiceItem {
 model Payment {
   id                    String                    @id @default(cuid())
   schoolId              String
-  studentId             String
+  /// Empty while the money is an applicant's: it follows the child when they are enrolled.
+  studentId             String?
+  admissionApplicationId String?
   invoiceId             String?
   recordedById          String?
   reversedById          String?
@@ -3387,7 +3390,8 @@ model Payment {
   paidAt                DateTime?
   metadata              Json?
   school                School                    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  student               Student                   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student               Student?                  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  admissionApplication  AdmissionApplication?     @relation(fields: [admissionApplicationId], references: [id], onDelete: SetNull)
   invoice               Invoice?                  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   recordedBy            User?                     @relation("PaymentRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
   reversedBy            User?                     @relation("PaymentReversedBy", fields: [reversedById], references: [id], onDelete: SetNull)
@@ -3403,6 +3407,7 @@ model Payment {
   @@unique([schoolId, paymentNumber])
   @@unique([schoolId, gatewayReference])
   @@index([schoolId, studentId, status])
+  @@index([schoolId, admissionApplicationId])
   @@index([schoolId, paidAt])
   @@index([schoolId, gateway, gatewayStatus])
 }

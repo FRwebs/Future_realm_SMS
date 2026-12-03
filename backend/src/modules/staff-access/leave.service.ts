@@ -10,6 +10,7 @@ import { notifyStaff, today } from "../attendance-management/attendance.shared";
 import { FlowsService } from "./flows.service";
 import { fullName, store, templateName } from "./staff-access.shared";
 import { formatDay } from "../../common/date-format";
+import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Leave is a sequence, not a form: a request, the people who decide it in order, the cover that
@@ -31,10 +32,10 @@ const typeSchema = z.object({
   threshold: z.preprocess((value) => (value === "" || value === null || value === undefined ? null : value), z.coerce.number().min(0).nullable()),
   notice: z.string().default("14 days"),
   restricted: z.array(z.string()).default([]),
-  coverRequired: z.coerce.boolean().default(true),
-  halfDays: z.coerce.boolean().default(false),
-  statutory: z.coerce.boolean().default(true),
-  visible: z.coerce.boolean().default(true),
+  coverRequired: flag().default(true),
+  halfDays: flag().default(false),
+  statutory: flag().default(true),
+  visible: flag().default(true),
   who: z.string().default("All staff"),
   from: z.string().default("From day one")
 });
@@ -325,7 +326,7 @@ export class LeaveService {
         days: z.coerce.number().positive("Give the working days."),
         why: z.string().trim().min(5, "Say why it was not requested first — an auditor reads this."),
         cover: z.string().default("Covered internally"),
-        deduct: z.coerce.boolean().default(true)
+        deduct: flag().default(true)
       })
       .parse(body);
     const profile = await prisma.staffProfile.findFirst({ where: { id: input.staff, schoolId: session.schoolId }, include: { user: true } });

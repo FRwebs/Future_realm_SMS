@@ -22,7 +22,8 @@ export async function studentRecordsLiveTab(tabSlug: string): Promise<TabContent
   if (tabSlug === "changes") {
     const [data, registry, concerns] = await Promise.all([loadChanges(), loadRegistry().catch(() => null), safeguardingRows()]);
     const content = changesTab(data, registry);
-    return concerns.length ? { ...content, rows: [...content.rows, ...concerns] } : content;
+    // A concern waiting on someone comes before the record's housekeeping: it must not sit below a list nobody scrolls to the end of.
+    return concerns.length ? { ...content, rows: [...concerns, ...content.rows] } : content;
   }
   return undefined;
 }

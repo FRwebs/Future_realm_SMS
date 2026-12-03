@@ -95,7 +95,7 @@ export function PlatformNotices({ sync, operational = true, inline = false }: { 
     // When a teacher's phone is hiding every notice here, the strip's own padding goes with them.
     <div className={cn("grid gap-2 max-md:[&:not(:has([data-notice]:not([data-quiet])))]:hidden", inline ? "mb-3" : "px-4 pt-3 md:px-6")}>
       {readOnly && !shut("read-only") ? (
-        <Notice tone="warning" icon={AlertTriangle} title={readOnly.kind === "maintenance" ? "FutureRealm is in maintenance — read only" : "Read-only until you choose a plan"} onClose={() => close("read-only")}>
+        <Notice tone="warning" icon={AlertTriangle} title={readOnly.kind === "maintenance" ? "FutureRealm is in maintenance — read only" : readOnly.kind === "lapsed" ? "Read-only until the payment is made" : "Read-only until you choose a plan"} onClose={() => close("read-only")}>
           {readOnly.reason}
         </Notice>
       ) : null}

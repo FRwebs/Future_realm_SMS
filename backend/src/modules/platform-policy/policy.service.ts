@@ -7,6 +7,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { setPricingSnapshot } from "./pricing-snapshot";
 import { setPlatformIdentity } from "../../../../src/lib/platform-identity";
 import { DEFAULT_POLICY, mergePolicy, policyPatchSchema, roundAmount, type Policy } from "./policy.shared";
+import { flag } from "../../../../src/lib/domain/flag";
 
 let cache: { at: number; policy: Policy } | null = null;
 const TTL_MS = 30_000;
@@ -88,7 +89,7 @@ export class PolicyService implements OnApplicationBootstrap {
 
   /** Switch platform notices on or off, with the reason on the record. The school's state still moves; only the message is held back. */
   async setTriggers(session: SessionPayload, payload: unknown) {
-    const input = z.object({ keys: z.preprocess((v) => (typeof v === "string" && v.startsWith("[") ? JSON.parse(v) : v), z.array(z.string()).min(1, "Choose at least one notice.")), enabled: z.coerce.boolean(), reason: z.string().trim().min(5, "Say why — the reason goes in the audit log.") }).parse(payload);
+    const input = z.object({ keys: z.preprocess((v) => (typeof v === "string" && v.startsWith("[") ? JSON.parse(v) : v), z.array(z.string()).min(1, "Choose at least one notice.")), enabled: flag(), reason: z.string().trim().min(5, "Say why — the reason goes in the audit log.") }).parse(payload);
     const row = await prisma.platformSetting.findFirst({ orderBy: { createdAt: "asc" } });
     if (!row) throw new BadRequestException("The platform settings record does not exist yet.");
     const policy = await this.get();

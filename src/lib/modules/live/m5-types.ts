@@ -40,6 +40,7 @@ export type Chooser = {
 
 export type Grid = {
   term: Term;
+  absence?: import("@/lib/domain/score-total").AbsenceRule;
   arm: { id: string; name: string; section: string | null; level: string };
   subject: { id: string; name: string; code: string; category: string; teacher: string | null; teacherId: string | null; passMark: number };
   state: State;
@@ -212,7 +213,7 @@ export type Correction = {
   decidedBy: string | null;
   decidedAt: string | null;
   note: string | null;
-  effect: { avgBefore: number | null; avgAfter: number | null; posBefore: number | null; posAfter: number | null } | null;
+  effect: { avgBefore: number | null; avgAfter: number | null; posBefore: number | null; posAfter: number | null; /** Other children whose places move, and so whose issued cards are revised. */ moved?: Array<{ student: string; name: string; changes: string[] }> } | null;
   revision: number | null;
   steps: number;
   nextStep: number | null;

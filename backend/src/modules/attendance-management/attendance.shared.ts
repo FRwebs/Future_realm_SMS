@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { activeCovers } from "../../common/teaching-scope";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { withClosures } from "../../common/school-calendar";
 import { attendanceRate } from "../../../../src/lib/domain/attendance-rate";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
@@ -20,7 +21,7 @@ export const MARKS: Mark[] = ["PRESENT", "ABSENT", "LATE", "EXCUSED"];
 export const MARK_LABEL: Record<Mark, string> = { PRESENT: "Present", ABSENT: "Absent", LATE: "Late", EXCUSED: "Excused" };
 export const markOf = (label: string): Mark | null => MARKS.find((mark) => MARK_LABEL[mark].toLowerCase() === label.trim().toLowerCase() || mark === label.trim().toUpperCase()) ?? null;
 
-export const REASONS = ["Illness", "Medical appointment", "Family bereavement", "Travel", "Transport failure", "Suspended", "Religious observance", "No reason given", "Other — described below"];
+export { REASONS } from "../../../../src/lib/domain/attendance-reason";
 export const CORRECTION_REASONS = ["Marked in error", "Child arrived after the register was taken", "Guardian explanation accepted", "Register taken by the wrong teacher", "School closed that day", "Other — described below"];
 export const CASE_OUTCOMES = ["Guardian met and a plan agreed", "Medical — excused", "Transferred or withdrawn", "Improved — back above the threshold", "Referred to welfare", "Referred to the Principal", "Other — described"];
 
@@ -106,13 +107,17 @@ export function lagosClock(instant: Date | null | undefined): string | null {
   return instant.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Lagos" });
 }
 
-export type TermLike = { id: string; name: string; startDate: Date; endDate: Date; breakStart: Date | null; breakEnd: Date | null; schoolDays: string[] };
+/** `closed` is the calendar's closures by day, with what closed it — see common/school-calendar. */
+export type TermLike = { id: string; name: string; startDate: Date; endDate: Date; breakStart: Date | null; breakEnd: Date | null; schoolDays: string[]; closed?: Record<string, string> };
+
+/** Why the school is closed on a day, where the calendar says it is. */
+export const closureOn = (term: TermLike, day: Date): string | null => term.closed?.[iso(day)] ?? null;
 
 export function isSchoolDay(term: TermLike, day: Date): boolean {
   if (day < dayOf(term.startDate) || day > dayOf(term.endDate)) return false;
   if (!term.schoolDays.includes(DOW[day.getUTCDay()])) return false;
   if (term.breakStart && term.breakEnd && day >= dayOf(term.breakStart) && day <= dayOf(term.breakEnd)) return false;
-  return true;
+  return !closureOn(term, day);
 }
 
 export function schoolDaysBetween(term: TermLike, from: Date, to: Date): Date[] {
@@ -128,34 +133,34 @@ export function weekStart(day: Date): Date {
 }
 
 export async function currentTerm(schoolId: string) {
-  return prisma.term.findFirst({ where: { schoolId, isCurrent: true }, include: { academicSession: { select: { name: true } } } });
+  return withClosures(schoolId, await prisma.term.findFirst({ where: { schoolId, isCurrent: true }, include: { academicSession: { select: { name: true } } } }));
 }
 
 /**
- * The days the school is held to account for. Registers are counted from the first one this term
- * actually has, and only on days somebody kept one: a school day on which no arm took a register
- * at all is a day nothing was recorded for (a closure nobody entered, a system not yet in use),
- * and holding every form master to it would call the whole school non-compliant for a hole in
- * the records. The one exception is today, once the cutoff has passed — then the missing
- * registers are real. Everything else is simply not on record, and the pages say so.
+ * The days the school is held to account for: every day the school sits — closures, holidays and breaks excepted — from the first
+ * register this term actually has, up to yesterday, and today once its register is in or the cutoff has passed. A school day with
+ * no register is a missing one. Before the first register there is nothing to hold anybody to: the system was not yet in use.
  */
 export async function termCalendar(schoolId: string, term: TermLike, now = today(), cutoff?: string) {
   const kept = await prisma.attendanceRegister.groupBy({ by: ["date"], where: { schoolId, termId: term.id, status: "SUBMITTED" }, _count: { _all: true } });
   const keptDays = new Set(kept.map((row) => iso(dayOf(row.date))));
-  const first = kept.length ? kept.map((row) => dayOf(row.date)).sort((a, b) => a.getTime() - b.getTime())[0] : null;
-  const from = first ?? dayOf(term.startDate);
+  const first = kept.length ? kept.map((row) => dayOf(row.date)).sort((a, b) => a.getTime() - b.getTime())[0]! : null;
+  const from = first ?? now;
   const to = now < dayOf(term.endDate) ? now : dayOf(term.endDate);
   const clock = lagosClock(new Date()) ?? "00:00";
   const todayCounts = cutoff !== undefined && clock > cutoff;
   const days = from <= to
-    ? schoolDaysBetween(term, from, to).filter((day) => keptDays.has(iso(day)) || (todayCounts && day.getTime() === now.getTime()))
+    ? schoolDaysBetween(term, from, to).filter((day) => day.getTime() < now.getTime() || keptDays.has(iso(day)) || todayCounts)
     : [];
-  return { from, to, days, since: first, kept: keptDays };
+  return { from: first ?? dayOf(term.startDate), to, days, since: first, kept: keptDays };
 }
 
 /** Which day to show when no one has asked for one: today if the school sits, else the latest day with registers. */
 export async function focusDay(schoolId: string, term: TermLike, now = today()) {
   if (isSchoolDay(term, now)) return { date: now, today: true, note: null as string | null };
+  // A day the calendar closes is still the day being looked at: the page says the school is closed, and owes nobody a register.
+  const closed = closureOn(term, now);
+  if (closed) return { date: now, today: true, note: null as string | null };
   const latest = await prisma.attendanceRegister.findFirst({ where: { schoolId, termId: term.id, status: "SUBMITTED", date: { lte: now } }, orderBy: { date: "desc" }, select: { date: true } });
   const date = latest ? dayOf(latest.date) : (schoolDaysBetween(term, dayOf(term.startDate), now < dayOf(term.endDate) ? now : dayOf(term.endDate)).pop() ?? now);
   const reason = now > dayOf(term.endDate) ? `${term.name} ended on ${longDay(dayOf(term.endDate))}` : now < dayOf(term.startDate) ? `${term.name} has not started` : "the school does not sit today";

@@ -2,7 +2,8 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { iso, isSchoolDay, lagosClock, longDay, loadPolicy, today } from "../attendance-management/attendance.shared";
+import { withClosures } from "../../common/school-calendar";
+import { closureOn, iso, isSchoolDay, lagosClock, longDay, loadPolicy, today } from "../attendance-management/attendance.shared";
 import { loadAll, loadStaffNames } from "../score-results/arm";
 import { armName, fullName } from "../fee-management/fees.shared";
 import { TeacherStudentQuestionsService } from "./student-questions.service";
@@ -47,7 +48,7 @@ export class MyDayService {
     const date = today(now);
     const clock = lagosClock(now) ?? "00:00";
     const policy = await loadPolicy(schoolId);
-    const term = await prisma.term.findUniqueOrThrow({ where: { id: me.term.id } });
+    const term = await withClosures(schoolId, await prisma.term.findUniqueOrThrow({ where: { id: me.term.id } }));
     const schoolDay = isSchoolDay(term, date);
     const dow = new Date(date).getUTCDay();
 
@@ -202,7 +203,7 @@ export class MyDayService {
     queue.sort((a, b) => a.rank - b.rank);
 
     return {
-      date: iso(date), label: longDay(date), weekday: DOW_NAMES[dow], clock, schoolDay, cutoff: policy.markCutoff,
+      date: iso(date), label: longDay(date), weekday: DOW_NAMES[dow], clock, schoolDay, closed: closureOn(term, date), cutoff: policy.markCutoff,
       week: me.term.week, weeks: me.term.weeks, termName: `${me.term.name} ${me.term.session}`,
       registers, sheets, returned: sheets.filter((sheet) => sheet.returned).map((sheet) => ({ ...sheet.returned!, label: `${sheet.subject} · ${sheet.arm}`, classId: sheet.classId, subjectId: sheet.subjectId, at: sheet.returned!.at?.toISOString() ?? null })),
       closes: closes?.toISOString() ?? null, remarks, periods, queue,

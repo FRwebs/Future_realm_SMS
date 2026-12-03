@@ -1,18 +1,19 @@
-import { Controller, ForbiddenException, Get, Param, Res, UseGuards } from "@nestjs/common";
+import { Controller, ForbiddenException, Get, Param, Query, Res, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { isExamComponentCode } from "../../../../src/lib/domain/grading";
-import { buildReportCardPdf } from "../../../../src/lib/pdf/report-card";
+import { cardPaperOf } from "../../../../src/lib/domain/card-paper";
+import { renderDocumentPdf } from "../../../../src/lib/pdf/document";
 import { formatNigeriaClassName } from "../../../../src/lib/school-options";
 import { CurrentSession } from "../../auth/current-session.decorator";
 import { RolesGuard } from "../../auth/roles.guard";
 import { Roles } from "../../auth/roles.decorator";
 import { SessionGuard } from "../../auth/session.guard";
 import { assertGuardianMaySee } from "../parent-portal/guardian-policy";
+import { CardService } from "../report-cards/card.service";
 
 const broadsheetExportRoles = [
   "SUPER_ADMIN",
@@ -49,6 +50,8 @@ const reportCardRoles = [
 @Controller("v1/reports")
 @UseGuards(SessionGuard, RolesGuard)
 export class ReportsController {
+  constructor(private readonly cards: CardService) {}
+
   @Get("broadsheet/:broadsheetId/pdf")
   @Roles(...broadsheetExportRoles)
   async broadsheetPdf(@CurrentSession() session: SessionPayload, @Param("broadsheetId") broadsheetId: string, @Res() response: Response) {
@@ -108,125 +111,37 @@ export class ReportsController {
     response.send(html);
   }
 
+  /**
+   * The printable report card. It is drawn from the same description as the school's own screen and print run (lib/domain/card-paper),
+   * from the card as issued — never worked out again here from raw marks.
+   */
   @Get("report-card/:studentId")
   @Roles(...reportCardRoles)
   async reportCard(
     @CurrentSession() session: SessionPayload,
     @Param("studentId") studentId: string,
-    @Res() response: Response
+    @Res() response: Response,
+    @Query("term") term?: string
   ) {
+    const family = session.role === "STUDENT" || session.role === "PARENT";
     if (session.role === "PARENT") await assertGuardianMaySee(session.schoolId, "Report cards");
-    const student = await prisma.student.findFirstOrThrow({
+    const student = await prisma.student.findFirst({
       where: {
         id: studentId,
         schoolId: session.schoolId,
         ...(session.role === "STUDENT" ? { userId: session.userId } : {}),
-        ...(session.role === "PARENT"
-          ? { guardians: { some: { guardian: { schoolId: session.schoolId, userId: session.userId } } } }
-          : {})
+        ...(session.role === "PARENT" ? { guardians: { some: { guardian: { schoolId: session.schoolId, userId: session.userId } } } } : {})
       },
-      include: {
-        currentClass: true,
-        resultSheets: {
-          ...(session.role === "STUDENT" || session.role === "PARENT"
-            ? { where: { status: "PUBLISHED" as const, publishedAt: { not: null } } }
-            : {}),
-          orderBy: { publishedAt: "desc" },
-          include: {
-            term: { include: { academicSession: true } },
-            scoreEntries: {
-              include: {
-                subject: true,
-                assessmentComponent: true
-              }
-            }
-          }
-        },
-        attendance: {
-          select: {
-            status: true
-          }
-        },
-        invoices: {
-          select: {
-            balance: true
-          }
-        },
-        guardians: {
-          include: {
-            guardian: true
-          }
-        }
-      }
+      select: { id: true, firstName: true, lastName: true }
     });
+    if (!student) throw new ForbiddenException(session.role === "STUDENT" ? "Students can only download their own report card." : "That child is not on this account.");
 
-    if (session.role === "STUDENT" && student.userId !== session.userId) {
-      throw new ForbiddenException("Students can only download their own report card.");
-    }
-
-    const latestSheet = student.resultSheets[0];
-    if ((session.role === "STUDENT" || session.role === "PARENT") && (!latestSheet?.publishedAt || latestSheet.status !== "PUBLISHED")) {
-      throw new ForbiddenException("Report card is available only after result publication.");
-    }
-    const gradeMap = new Map<string, { subject: string; ca: number; exam: number; total: number; grade: string }>();
-
-    latestSheet?.scoreEntries.forEach((entry) => {
-      const key = entry.subjectId;
-      const existing = gradeMap.get(key) ?? {
-        subject: entry.subject.name,
-        ca: 0,
-        exam: 0,
-        total: 0,
-        grade: latestSheet.grade ?? "N/A"
-      };
-      if (isExamComponentCode(entry.assessmentComponent.code)) existing.exam += entry.score;
-      else existing.ca += entry.score;
-      existing.total = existing.ca + existing.exam;
-      gradeMap.set(key, existing);
-    });
-
-    const bytes = await buildReportCardPdf({
-      schoolName: "FutureRealm SMS School",
-      student: {
-        id: student.id,
-        admissionNumber: student.admissionNumber,
-        fullName: `${student.firstName} ${student.lastName}`,
-        className: student.currentClass
-          ? formatNigeriaClassName(student.currentClass.arm ? `${student.currentClass.name} - ${student.currentClass.arm}` : student.currentClass.name)
-          : "Unassigned",
-        guardianName: student.guardians[0]?.guardian.firstName ?? "No guardian",
-        status: student.status,
-        attendanceRate:
-          student.attendance.length === 0
-            ? 0
-            : (student.attendance.filter((item) => item.status !== "ABSENT").length /
-                student.attendance.length) *
-              100,
-        averageScore: Number(latestSheet?.averageScore ?? 0),
-        outstandingBalance: student.invoices.reduce((sum, invoice) => sum + Number(invoice.balance), 0)
-      },
-      sessionLabel: latestSheet?.term.academicSession.name ?? "Current Session",
-      termLabel: latestSheet?.term.name ?? "Current Term",
-      grades: Array.from(gradeMap.entries()).map(([key, value]) => ({
-        id: key,
-        studentId: student.id,
-        studentName: `${student.firstName} ${student.lastName}`,
-        className: student.currentClass
-          ? formatNigeriaClassName(student.currentClass.arm ? `${student.currentClass.name} - ${student.currentClass.arm}` : student.currentClass.name)
-          : "Unassigned",
-        subject: value.subject,
-        continuousAssessment: value.ca,
-        exam: value.exam,
-        total: value.total,
-        grade: value.grade
-      }))
-    });
+    // A family is handed only what was issued to it; the school may also print the draft of a card, stamped as one.
+    const view = family ? await this.cards.issued(session.schoolId, studentId, term) : await this.cards.view(session, studentId, term);
+    const bytes = await renderDocumentPdf(cardPaperOf(view));
 
     response.setHeader("Content-Type", "application/pdf");
-    response.setHeader(
-      "Content-Disposition",
-      `inline; filename="${student.firstName}_${student.lastName}_report_card.pdf"`
-    );
+    response.setHeader("Content-Disposition", `inline; filename="${`${student.firstName}_${student.lastName}`.replace(/[^A-Za-z0-9_-]+/g, "_")}_report_card.pdf"`);
     response.end(Buffer.from(bytes));
   }
 

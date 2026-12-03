@@ -7,6 +7,8 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { notifyGuardian } from "../guardian-management/guardians.shared";
 import { daysSince } from "../student-records/records.shared";
+import { flag } from "../../../../src/lib/domain/flag";
+
 import {
   CASE_OUTCOMES, type Policy, type Tally, type TermLike, add, armName, currentTerm, dayOf, emptyTally, fullName, iso, longDay, loadPolicy, rate, shortDay, termCalendar, today
 } from "./attendance.shared";
@@ -26,7 +28,7 @@ const decideSchema = z.object({
   decision: z.string().min(1),
   dates: z.union([z.string(), z.array(z.string())]).optional().transform((value) => (value === undefined ? [] : Array.isArray(value) ? value : [value])),
   note: z.string().trim().optional(),
-  tell: z.coerce.boolean().default(true)
+  tell: flag().default(true)
 });
 
 const flagOf = (value: number | null, policy: Policy) => (value === null ? "No record" : value < policy.chronic ? "Chronic" : value < policy.watch ? "Falling" : value < policy.target ? "Watch" : "No concern");

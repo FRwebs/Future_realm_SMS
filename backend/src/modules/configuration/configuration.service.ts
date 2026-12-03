@@ -7,8 +7,11 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { policyDefinition, validatePolicyValues } from "../../../../src/lib/modules/school-policies";
 import { changeOf, reasonOf } from "../../common/audit-diff";
+import { ModuleRef } from "@nestjs/core";
+import { FrameworkChangesService } from "../academics/framework-changes.service";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { sectionColumnKey } from "../score-results/scores.shared";
+import { flag } from "../../../../src/lib/domain/flag";
 
 const SECTION_NAME: Record<string, string> = { CRECHE: "Crèche", PRE_NURSERY: "Pre-nursery", NURSERY: "Nursery", KINDERGARTEN: "Kindergarten", PRIMARY: "Primary", JUNIOR_SECONDARY: "Junior Secondary", SENIOR_SECONDARY: "Senior Secondary" };
 
@@ -72,7 +75,7 @@ const genericSchema = z.object({
   description: z.string().trim().optional().or(z.literal("")),
   status: z.enum(["ACTIVE", "INACTIVE", "ARCHIVED"]).default("ACTIVE"),
   displayOrder: z.coerce.number().int().min(0).default(0),
-  isDefault: z.coerce.boolean().default(false),
+  isDefault: flag().default(false),
   data: z.unknown().optional()
 });
 
@@ -85,7 +88,7 @@ const sessionSchema = z.object({
   startDate: z.string().min(4),
   endDate: z.string().min(4),
   order: z.coerce.number().int().min(1).default(1),
-  isCurrent: z.coerce.boolean().default(false),
+  isCurrent: flag().default(false),
   breakStart: z.string().optional().or(z.literal("")),
   breakEnd: z.string().optional().or(z.literal("")),
   // The form says "Mon"; the column holds "MON". Either is accepted.
@@ -93,7 +96,7 @@ const sessionSchema = z.object({
     .array(z.string().transform((value) => value.trim().toUpperCase().slice(0, 3)).pipe(z.enum(WEEKDAYS)))
     .min(1, "Pick at least one school day.")
     .optional(),
-  activateOnOpen: z.coerce.boolean().optional()
+  activateOnOpen: flag().optional()
 });
 
 /** A date the form may leave blank: blank clears it, absent leaves it alone. */
@@ -161,7 +164,7 @@ const schoolSchema = z.object({
   ministryApprovalNumber: z.string().trim().max(80).optional().or(z.literal("")),
   regulatingAuthority: z.string().trim().max(120).optional().or(z.literal("")),
   approvalExpiresAt: z.string().optional().or(z.literal("")),
-  showMottoUnderLogo: z.coerce.boolean().optional(),
+  showMottoUnderLogo: flag().optional(),
   brandingAppliesTo: stringList,
   logoUrl: z.string().trim().max(100000).optional().or(z.literal("")),
   signatureUrl: z.string().trim().max(100000).optional().or(z.literal("")),
@@ -188,7 +191,7 @@ const classLevelSchema = z.object({
   section: z.nativeEnum(SchoolCategory).default(SchoolCategory.PRIMARY),
   schoolSection: z.nativeEnum(SchoolSection).optional().nullable(),
   order: z.coerce.number().int().min(0).default(0),
-  isActive: z.coerce.boolean().default(true)
+  isActive: flag().default(true)
 });
 
 const calendarSchema = z.object({
@@ -201,8 +204,8 @@ const calendarSchema = z.object({
   location: z.string().trim().max(160).optional().or(z.literal("")),
   startTime: z.string().trim().max(10).optional().or(z.literal("")),
   endTime: z.string().trim().max(10).optional().or(z.literal("")),
-  allDay: z.coerce.boolean().optional(),
-  schoolClosed: z.coerce.boolean().optional(),
+  allDay: flag().optional(),
+  schoolClosed: flag().optional(),
   visibleTo: stringList,
   reminder: z.string().trim().max(60).optional().or(z.literal("")),
   secondReminder: z.string().trim().max(60).optional().or(z.literal("")),
@@ -216,8 +219,8 @@ const assessmentWindowSchema = z.object({
   closesAt: z.string().min(4, "When does it close?"),
   releaseAt: z.string().min(4, "When does the result reach a guardian?"),
   appliesTo: z.string().trim().max(80).optional(),
-  remindTeachers: z.coerce.boolean().optional(),
-  allowLateEntry: z.coerce.boolean().optional(),
+  remindTeachers: flag().optional(),
+  allowLateEntry: flag().optional(),
   // A blank box means "leave the component as it is", not "make it zero".
   maxScore: z.preprocess((value) => (value === "" ? undefined : value), z.coerce.number().positive().max(1000).optional()),
   weight: z.preprocess((value) => (value === "" ? undefined : value), z.coerce.number().min(0).max(100).optional()),
@@ -229,8 +232,8 @@ const subjectSchema = z.object({
   code: z.string().trim().min(1),
   departmentId: z.string().optional().or(z.literal("")),
   section: z.nativeEnum(SchoolSection).optional().nullable(),
-  isCore: z.coerce.boolean().default(false),
-  isOptional: z.coerce.boolean().default(false),
+  isCore: flag().default(false),
+  isOptional: flag().default(false),
   trackSpecific: z.string().optional().or(z.literal("")),
   status: z.string().default("ACTIVE")
 });
@@ -266,7 +269,12 @@ function asJson(value: unknown): Prisma.InputJsonValue | undefined {
 
 @Injectable()
 export class ConfigurationService {
-  constructor(private readonly rolesManagementService: RolesManagementService) {}
+  constructor(private readonly rolesManagementService: RolesManagementService, private readonly moduleRef: ModuleRef) {}
+
+  /** Curriculum changes approved for "next term" take effect the moment another term becomes the current one — before anyone enters a mark in it. */
+  private async applyFrameworkChanges(schoolId: string) {
+    await this.moduleRef.get(FrameworkChangesService, { strict: false }).applyDue(schoolId);
+  }
 
   async ok<T>(dataPromise: Promise<T>, message?: string) {
     return { ok: true, success: true, ...(message ? { message } : {}), data: await dataPromise };
@@ -366,6 +374,7 @@ export class ConfigurationService {
       prisma.academicSession.updateMany({ where: { schoolId }, data: { isCurrent: false } }),
       prisma.academicSession.update({ where: { id: due.academicSessionId }, data: { isCurrent: true } })
     ]);
+    await this.applyFrameworkChanges(schoolId);
   }
 
   private async sessionsTerms(session: SessionPayload) {
@@ -829,6 +838,7 @@ export class ConfigurationService {
       }
     });
     await this.audit(session, AuditAction.CREATE, "Term", created.id, { name: created.name });
+    if (parsed.isCurrent) await this.applyFrameworkChanges(session.schoolId);
     return created;
   }
 
@@ -860,6 +870,7 @@ export class ConfigurationService {
         }
       });
       await this.audit(session, AuditAction.UPDATE, "Term", id, this.about(updated.name, body), changeOf(term, updated));
+      if (makeCurrent) await this.applyFrameworkChanges(session.schoolId);
       return updated;
     }
     const academicSession = await prisma.academicSession.findFirst({ where: { id, schoolId: session.schoolId } });
@@ -898,6 +909,7 @@ export class ConfigurationService {
       change: "made the active term",
       reason: reasonOf(body)
     }, { old: { isCurrent: false }, new: { isCurrent: true } });
+    await this.applyFrameworkChanges(session.schoolId);
     return { id: term.id };
   }
 

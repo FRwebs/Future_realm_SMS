@@ -39,6 +39,10 @@ export class ApiRequestError extends Error {
 /** Whether a failed read was a refusal rather than a fault — the caller may choose to live without it. */
 export const isRefusal = (error: unknown) => error instanceof ApiRequestError && (error.status === 403 || error.status === 404);
 
+/** The API never answered, as opposed to answering with a refusal or a fault. A page that fails this way may try again by itself. */
+export const NOT_ANSWERING = "ServiceNotAnswering";
+const notAnswering = (message: string) => Object.assign(new Error(message), { name: NOT_ANSWERING });
+
 export interface ApiEnvelope<T> {
   ok?: boolean;
   success?: boolean;
@@ -56,6 +60,10 @@ export interface ApiEnvelope<T> {
 /** `PERF_LOG=1` prints every server-side call to the API with how long it took, so a slow page can be traced to the call that made it slow. */
 const perfLog = process.env.PERF_LOG === "1";
 
+/** What a service that is waking or restarting answers with, and how long a read waits before each further try. */
+const STARTING_UP = new Set([502, 503, 504]);
+const RETRY_WAITS_MS = [600, 1800];
+
 const cachedApiEnvelopeRequest = cache(
   async <T>(baseUrl: string, path: string, cookieHeader: string, authorization: string) => {
   const directData = await resolveDirectApiGet<T>(path);
@@ -67,15 +75,32 @@ const cachedApiEnvelopeRequest = cache(
   }
 
   const startedAt = perfLog ? performance.now() : 0;
-  const response = await fetch(`${baseUrl}${path}`, {
-    method: "GET",
-    cache: "no-store",
-    headers: {
-      Accept: "application/json",
-      Cookie: cookieHeader,
-      ...(authorization ? { Authorization: authorization } : {}),
+  // A service that has been left idle answers its first requests with a 502 (or 503/504) while it starts, and one that is restarting does the
+  // same. A read changes nothing, so it is asked again — a moment later each time — before the page is told it failed.
+  let response: Response | null = null;
+  let lastFault = "";
+  for (let attempt = 0; attempt <= RETRY_WAITS_MS.length; attempt += 1) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, RETRY_WAITS_MS[attempt - 1]));
+    try {
+      response = await fetch(`${baseUrl}${path}`, {
+        method: "GET",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+          Cookie: cookieHeader,
+          ...(authorization ? { Authorization: authorization } : {}),
+        }
+      });
+    } catch (cause) {
+      response = null;
+      lastFault = cause instanceof Error ? cause.message : "no answer";
+      continue;
     }
-  });
+    if (!STARTING_UP.has(response.status)) break;
+    lastFault = `status ${response.status}`;
+    if (attempt < RETRY_WAITS_MS.length) response = null;
+  }
+  if (!response) throw notAnswering(`The service did not answer for ${path} (${lastFault}). It may be starting up.`);
 
   // Every answer says whether who-people-are has changed since the last one; what the web server remembers about people is believed accordingly.
   noteCtx(response.headers.get(CTX_HEADER));
@@ -85,6 +110,7 @@ const cachedApiEnvelopeRequest = cache(
   try {
     body = await response.json();
   } catch {
+    if (STARTING_UP.has(response.status)) throw notAnswering(`The service is not answering yet (status ${response.status}) for ${path}. It may be starting up.`);
     throw new Error(`Failed to parse JSON response from ${path} (status ${response.status})`);
   }
 

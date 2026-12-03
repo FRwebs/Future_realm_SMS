@@ -17,6 +17,7 @@ import {
   text,
   type DrawerSpec,
   type FormField,
+  type PanelRow,
   type ListItem,
   type PanelFact,
   type PanelTone,
@@ -2096,6 +2097,76 @@ function bandDrawer(scheme: GradingScheme | undefined, band: GradingBand | null,
   };
 }
 
+/** Whether this term's scoring rules are locked, and what has been asked for from next term. */
+type Framework = {
+  locked: { marks: number; term: string } | null;
+  items: Array<{ id: string; summary: string; reason: string; status: "PENDING" | "APPROVED" | "DECLINED" | "APPLIED" | "FAILED"; term: string; requestedBy: string; requestedAt: string; decidedBy: string | null; note: string | null; failure: string | null; canDecide: boolean }>;
+};
+
+const NEXT_TERM = "Apply from next term";
+const WHY = "Why the change is needed";
+
+/**
+ * A change to maximums, weights or bands while the term holds marks: the same form, saying plainly that nothing moves this term, and
+ * asking for the reason the approver will read. The server files it for approval instead of refusing it.
+ */
+function forNextTerm<T extends DrawerSpec>(spec: T, framework: Framework | null): T {
+  if (!framework?.locked || !spec.submit) return spec;
+  const { term, marks } = framework.locked;
+  return {
+    ...spec,
+    sub: `${term} already holds ${marks.toLocaleString("en-NG")} ${marks === 1 ? "mark" : "marks"}, so nothing changes this term. What you save is sent for approval and applies from next term.`,
+    commitLabel: "Send for approval", commitDone: "Sent for approval", commitDoneBody: `A leader approves it, and it takes effect when the term after ${term} becomes current.`,
+    fields: [...(spec.fields ?? []), { kind: "toggle" as const, label: NEXT_TERM, on: true, onLabel: "Ask for next term", offLabel: "Try to change it now" }, { kind: "area" as const, label: WHY, required: true, span: 2 as const }],
+    submit: { ...spec.submit, map: { ...(spec.submit.map ?? {}), [NEXT_TERM]: "forNextTerm", [WHY]: "reason" } },
+  };
+}
+
+type AbsenceView = { term: string | null; current: { rule: string; limit: number; words: string }; next: { term: string; words: string } | null };
+
+const ABSENCE_CHOICES = { "Work it out over what was sat": "prorate", "Count only the marks obtained": "marks-only", "Withhold the total until a make-up": "withhold" } as const;
+
+/** The school's own rule for an absent mark. */
+function absenceDrawer(view: AbsenceView): DrawerSpec {
+  const now = Object.entries(ABSENCE_CHOICES).find(([, rule]) => rule === view.current.rule)?.[0] ?? "Work it out over what was sat";
+  return {
+    mode: "form", kicker: "Curriculum", title: "What an absent mark does",
+    sub: `In force: ${view.current.words}. A change starts with ${view.term ?? "the current term"} only while it holds no marks; otherwise with the next term.`,
+    commitLabel: "Save the rule", commitDone: "Absence rule saved", commitDoneBody: "The grids, results and report cards follow it from the term it applies to.",
+    fields: [
+      { kind: "choice", label: "When a child is absent for an assessment", value: now, options: Object.keys(ABSENCE_CHOICES), span: 2 },
+      { kind: "text", label: "Most that may be missed when working it out (%)", value: String(view.current.limit), span: 2, hint: "Only for working it out over what was sat: miss more than this share of the marks and the total is withheld instead." },
+      { kind: "area", label: "Why", required: true, span: 2 },
+    ],
+    submit: { endpoint: "/api/v1/academics/absence-rule", method: "PUT" as never, map: { "When a child is absent for an assessment": "rule", "Most that may be missed when working it out (%)": "limit", Why: "reason" }, encode: { "When a child is absent for an assessment": ABSENCE_CHOICES } },
+  };
+}
+
+/** What has been asked for from next term, and where each stands. */
+function nextTermRows(framework: Framework | null): PanelRow[] {
+  if (!framework?.items.length) return [];
+  const STATE = { PENDING: ["Waiting for approval", "attention"], APPROVED: ["Approved · applies next term", "progress"], APPLIED: ["Applied", "positive"], DECLINED: ["Declined", "neutral"], FAILED: ["Could not be applied", "negative"] } as const;
+  const decide = (item: Framework["items"][number]): DrawerSpec => ({
+    mode: "decide", kicker: "Curriculum change", title: item.summary, sub: `Asked during ${item.term}. Approving changes nothing this term.`,
+    facts: [["Asked by", item.requestedBy, item.requestedAt.slice(0, 10)], ["Why", item.reason, ""]],
+    fields: [{ kind: "choice", label: "Decision", value: "Approve for next term", options: ["Approve for next term", "Decline"] }, { kind: "area", label: "Note", span: 2, hint: "Required if you decline — the person who asked is told why." }],
+    commitLabel: "Record the decision", commitDone: "Decision recorded", commitDoneBody: "The person who asked has been told.",
+    submit: { endpoint: `/api/v1/academics/framework-changes/${item.id}/decide`, method: "POST", map: { Decision: "decision", Note: "note" } },
+  });
+  const waiting = framework.items.filter((item) => item.status === "PENDING").length;
+  return [{ cols: "1fr", panels: [{
+    type: "table", title: "Changes for next term", tag: waiting ? `${waiting} waiting` : "None waiting", tagTone: waiting ? "attention" : "positive",
+    sub: "Asked while this term holds marks. Approved by a leader, applied when the next term becomes current.", noun: "change", nounPlural: "changes", head: ["Change", "Why", "Asked by", "State", ""], per: 8, noRowOpen: true,
+    rows: framework.items.map((item): TableRow => ({
+      cells: [
+        { kind: "text", text: item.summary, strong: true }, { kind: "text", text: item.failure ?? item.note ?? item.reason }, { kind: "text", text: item.requestedBy },
+        { kind: "pill", label: STATE[item.status][0], tone: STATE[item.status][1] },
+        item.canDecide ? { kind: "action", label: "Decide", drawer: decide(item) } : { kind: "text", text: item.decidedBy ?? "" },
+      ],
+    })),
+  }] }];
+}
+
 /** A class level's enum name as the school writes it: JSS_1 -> JSS 1. */
 function levelLabel(value: string): string {
   // PRIMARY_4 is "Primary 4" and JSS_1 is "JSS 1": the acronyms stay capitals,
@@ -2331,6 +2402,7 @@ function curriculumTab(
   components: SectionComponent[],
   built: CurriculumRecord[],
   library: LibraryView | null,
+  absence: AbsenceView | null = null,
 ): TabContent {
   const scheme = schemes.find((item) => item.isActive) ?? schemes[0];
   const bands = (scheme?.bands ?? []).slice().sort((a, b) => a.order - b.order);
@@ -2440,8 +2512,8 @@ function curriculumTab(
       ],
       [
         "Absent handling",
-        "Not configured here",
-        "Score Entry & Results decides what an absent mark does to an average",
+        absence?.current.words ?? "Not available",
+        absence?.next ? `From ${absence.next.term}: ${absence.next.words}` : "Applied on the score grid, results and report cards",
       ],
       [
         "Grading",
@@ -2477,6 +2549,7 @@ function curriculumTab(
     launchers: [
       { label: "Preview the framework in force", drawer: previewDrawer },
       { label: "Open the one in force", href: "/school-configuration/curriculum/in-force" },
+      ...(absence ? [{ label: "What an absent mark does", drawer: absenceDrawer(absence) }] : []),
     ],
     rows: [
       {
@@ -2707,6 +2780,7 @@ export function curriculumDetailContent(
   schemes: GradingScheme[],
   components: SectionComponent[],
   departments: DepartmentRecord[],
+  framework: Framework | null = null,
 ): TabContent {
   const scheme = schemes.find((item) => item.isActive) ?? schemes[0];
   const bands = (scheme?.bands ?? []).slice().sort((a, b) => a.order - b.order);
@@ -2901,8 +2975,8 @@ export function curriculumDetailContent(
                   head: ["Component", "Max", "Weight", "Aggregation", "Edit"],
                   nounPlural: "components",
                   acts: [
-                    { label: "Edit the whole set", drawer: componentSetDrawer(name, list) },
-                    { label: "Add a component", drawer: componentDrawer(null, subjectSectionOptions, total, sectionLabel(name)) },
+                    { label: "Edit the whole set", drawer: forNextTerm(componentSetDrawer(name, list), framework) },
+                    { label: "Add a component", drawer: forNextTerm(componentDrawer(null, subjectSectionOptions, total, sectionLabel(name)), framework) },
                   ],
                   rows: list.map((component) => ({
                     cells: [
@@ -2910,7 +2984,7 @@ export function curriculumDetailContent(
                       text(round1(component.maxScore), { mono: true }),
                       text(`${round1(component.weight)}%`, { mono: true }),
                       text("Sum across term"),
-                      { kind: "action" as const, label: "Edit", drawer: componentDrawer(component, subjectSectionOptions, total) },
+                      { kind: "action" as const, label: "Edit", drawer: forNextTerm(componentDrawer(component, subjectSectionOptions, total), framework) },
                     ],
                     keywords: `${component.name} ${component.code ?? ""}`,
                   })),
@@ -2943,7 +3017,7 @@ export function curriculumDetailContent(
                 meta: `${bands.length} bands · ${scheme?.name ?? ""}`,
                 head: ["Grade", "Range", "Label", "Points", "Edit"],
                 nounPlural: "bands",
-                acts: [{ label: "Add a band", drawer: bandDrawer(scheme, null, bands.length) }],
+                acts: [{ label: "Add a band", drawer: forNextTerm(bandDrawer(scheme, null, bands.length), framework) }],
                 rows: bands.map((band) => ({
                   cells: [
                     text(band.label, { strong: true }),
@@ -2953,7 +3027,7 @@ export function curriculumDetailContent(
                     {
                       kind: "action" as const,
                       label: "Edit",
-                      drawer: bandDrawer(scheme, band, bands.length),
+                      drawer: forNextTerm(bandDrawer(scheme, band, bands.length), framework),
                     },
                   ],
                   keywords: `${band.label} ${band.remark ?? ""}`,
@@ -2977,7 +3051,7 @@ export function curriculumDetailContent(
             title: "Components, maximums and weights cannot change for a term already scored",
             body: sectionsOffTotal.length
               ? `${sectionsOffTotal.length} section(s) do not total 100, so the framework cannot be locked for the term until they do.`
-              : "Scores exist against this framework. Changing a weight now would silently restate results a parent has already received, so a change takes effect from the next term.",
+              : framework?.locked ? `${framework.locked.term} holds marks. Make the change in the form as usual: it goes to a leader for approval and takes effect from next term.` : "Once a term holds marks, a change is asked for, approved by a leader, and takes effect from the next term.",
           },
           {
             type: "note",
@@ -3056,6 +3130,7 @@ export async function curriculumDetail(id: string): Promise<TabContent | null> {
     })),
   ]);
 
+  const framework = await apiGet<Framework>("/api/v1/academics/framework-changes").catch(() => null);
   const content = curriculumDetailContent(
     school.record,
     subjects?.records ?? [],
@@ -3063,9 +3138,11 @@ export async function curriculumDetail(id: string): Promise<TabContent | null> {
     schemes ?? [],
     components ?? [],
     departments?.records ?? [],
+    framework,
   );
 
-  if (id === "in-force") return content;
+  // What has been asked for from next term sits above the rules it would change.
+  if (id === "in-force") return { ...content, rows: [...nextTermRows(framework), ...content.rows] };
 
   // A built curriculum is a record of its own; its name and state replace the
   // live heading, while the layers below still describe what is in force.
@@ -4120,7 +4197,9 @@ export async function schoolConfigurationLiveTab(
       () => ({ records: [] as CurriculumRecord[] }),
     );
     const library = await apiGet(`${CONFIG}/library`, observe<LibraryView>(localContracts["src/lib/modules/live/m2-school-configuration.ts#938f97bf"])).catch(() => null);
-    return curriculumTab(
+    const framework = await apiGet<Framework>("/api/v1/academics/framework-changes").catch(() => null);
+    const absence = await apiGet<AbsenceView>("/api/v1/academics/absence-rule").catch(() => null);
+    const content = curriculumTab(
       school.record,
       subjects?.records ?? [],
       levels?.records ?? [],
@@ -4128,7 +4207,9 @@ export async function schoolConfigurationLiveTab(
       components ?? [],
       built?.records ?? [],
       library ?? null,
+      absence,
     );
+    return { ...content, rows: [...nextTermRows(framework), ...content.rows] };
   }
 
   if (tabSlug === "policies") {

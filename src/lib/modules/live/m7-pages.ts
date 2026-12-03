@@ -22,6 +22,7 @@ import {
   deleteRoleDrawer,
   editRoleDrawer,
   recertifyDrawer,
+  removeAddedRoleDrawer,
 } from "@/lib/modules/live/m7-forms";
 import { personHref, againstTemplate } from "@/lib/modules/live/m7-permissions";
 import { loadPayPerson, loadPayroll, paymentsSection } from "@/lib/modules/live/m7-payroll";
@@ -102,6 +103,23 @@ export const recordTabs = (id: string) => SECTIONS.map((section) => ({ href: `/s
 
 export type StaffRecordPage = { content: TabContent; tabs: Array<{ href: string; label: string }>; name: string };
 
+/** Every role somebody is on beside their own, each with the way to take it off. */
+export function addedRolesPanel(person: PersonAccess, canTakeOff: boolean): Panel {
+  const roles = person.addedRoles ?? [];
+  return {
+    type: "list",
+    title: "Roles added on top",
+    sub: "Held beside their own role until taken off.",
+    tag: String(roles.length),
+    items: roles.map((role) => ({
+      label: role.name,
+      sub: `Added ${dayLong(role.since)}${role.by ? ` by ${role.by}` : ""} · ${plural(role.actions, "action")}, ${role.beyond} beyond their own role · fee amounts: ${role.sight.toLowerCase()}`,
+      tone: "attention" as PanelTone,
+      ...(canTakeOff && person.canEdit ? { drawer: removeAddedRoleDrawer(person, role), viewLabel: "Take off" } : {}),
+    })),
+  };
+}
+
 /**
  * What the People list's side panel says about one person, as the top of their record: what needs deciding about them, the role they
  * are on and what it opens, what they have done this term. Read from the same places the tabs read, so it cannot disagree with them.
@@ -132,7 +150,7 @@ export function overviewRows(
     note = {
       tone: "attention",
       title: "Extra access to review",
-      body: `${first} holds ${plural(person.above, "action")} beyond the ${person.role} role${person.aboveKeys.length ? ` — ${person.aboveKeys.slice(0, 2).map((key) => key.replace(/\./g, " · ")).join("; ")}` : ""}.`,
+      body: `${first} holds ${plural(person.above, "action")} beyond the ${person.role} role${person.aboveKeys.length ? ` — ${person.aboveKeys.slice(0, 2).map((key) => key.replace(/\./g, " · ")).join("; ")}` : ""}. ${aboveFrom(person)}.`,
       acts: [
         { label: "Keep for this term", drawer: recertifyDrawer(overview, { userIds: [person.userId], title: `Keep ${person.name}’s access for this term` }) },
         { label: "Remove it", drawer: applyTemplateDrawer(overview, { userIds: [person.userId], names: person.name, role: person.role }) },
@@ -182,6 +200,9 @@ export function overviewRows(
       ],
     });
   }
+
+  // Below the role, which is what these are added to.
+  if (person?.addedRoles?.length) rows.push({ cols: "1fr", panels: [addedRolesPanel(person, !o.isYou)] });
 
   const term: PanelFact[] = [];
   if (activity?.registers) term.push(["Registers", `${activity.registers.marked} of ${activity.registers.of} marked`, undefined, activity.registers.marked < activity.registers.of ? "attention" : ""]);
@@ -420,7 +441,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
     ["Last sign-in", record.lastLoginAt ? `${dayLong(record.lastLoginAt)} · ${lastSeen(record)}` : "Never"],
     ["Two-step sign-in", record.mfa ? "Required and on" : "Not on", record.mfa ? undefined : "Password only"],
     ["Open sessions", String(record.sessions.length)],
-    ["Above their template", access.above ? `${access.above} ${access.above === 1 ? "action" : "actions"}` : "No", access.above ? "Granted to them individually" : "Exactly what the template gives"],
+    ["Above their template", access.above ? `${access.above} ${access.above === 1 ? "action" : "actions"}` : "No", access.above ? aboveFrom(access) : "Exactly what the template gives"],
   ];
   const sessions: ListItem[] = record.sessions.map((item) => ({
     label: item.device,
@@ -443,6 +464,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
       primary: { label: "Open the access map", href: personHref(record.userId) },
       rows: [
         { cols: "1fr", panels: [{ type: "kpi", title: "What they can reach", sub: `${access.role} · read from the permission engine`, per: 6, cards }] },
+        ...(access.addedRoles?.length ? [{ cols: "1fr", panels: [addedRolesPanel(access, true)] }] : []),
         {
           cols: "1.5fr 1fr",
           panels: [
@@ -490,6 +512,13 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
 }
 
 /* ───────────────────────── a person's access map ───────────────────────── */
+
+/** Where what is above the template came from, said as it is. */
+function aboveFrom(person: PersonAccess): string {
+  const roles = person.addedRoles?.filter((role) => role.beyond > 0).map((role) => role.name) ?? [];
+  const single = person.individual ?? person.above;
+  return [roles.length ? `From the added ${roles.length === 1 ? "role" : "roles"} ${roles.join(", ")}` : "", single ? `${single} granted to them individually` : ""].filter(Boolean).join(" · ") || "Granted to them individually";
+}
 
 export function moduleGridTable(person: PersonAccess, o: { limit?: number; editable?: boolean } = {}) {
   const person_ = person;
@@ -573,7 +602,7 @@ export async function personPage(userId: string): Promise<PersonPage | null> {
                 type: "note" as const,
                 tone: "attention" as PanelTone,
                 title: `${first} holds ${person.above} ${person.above === 1 ? "action" : "actions"} above the ${person.role} template`,
-                body: `${person.aboveKeys.slice(0, 3).map((key) => key.replace(/\./g, " · ")).join("; ")}${person.aboveKeys.length > 3 ? `; and ${person.aboveKeys.length - 3} more` : ""}. These were granted to ${first} personally, so a role change would not remove them.`,
+                body: `${person.aboveKeys.slice(0, 3).map((key) => key.replace(/\./g, " · ")).join("; ")}${person.aboveKeys.length > 3 ? `; and ${person.aboveKeys.length - 3} more` : ""}. ${aboveFrom(person)}. A role change keeps it unless you choose to remove it.`,
                 acts: [{ label: "Apply the template", drawer: applyTemplateDrawer(overview, { userIds: [person.userId], names: person.name, role: person.role }) }],
               },
             ],
@@ -595,6 +624,7 @@ export async function personPage(userId: string): Promise<PersonPage | null> {
       rows: [
         { cols: "1fr", panels: [{ type: "kpi", title: "Access in force", sub: `${person.role} · ${againstTemplate({ above: person.above, below: person.below }).toLowerCase()}`, per: 6, cards }] },
         ...notices,
+        ...(person.addedRoles?.length ? [{ cols: "1fr", panels: [addedRolesPanel(person, true)] }] : []),
         { cols: "1fr", panels: [moduleGridTable(person)] },
         {
           cols: "1fr 1fr",
@@ -656,7 +686,7 @@ export async function modulePage(userId: string, slug: string): Promise<{ conten
     id: tab.slug,
     cells: [text(tab.label, { strong: true }), ...ACTIONS.map<TableCellKind>((action) => ({ kind: "mark", ok: tab.a[action] })), text(plainWords(tab.a))],
   }));
-  const withoutModule = person.modules.filter((item) => item.slug !== slug && item.level > 0).flatMap((item) => ACTIONS.filter((action) => item.all[action]).map((action) => `${item.slug}|${action}`));
+  const withoutModule = person.modules.filter((item) => item.slug !== slug && item.level > 0).flatMap((item) => ACTIONS.filter((action) => item.any[action]).map((action) => `${item.slug}|${action}`));
   const remove: DrawerSpec = {
     mode: "commit",
     kicker: `Permissions · ${person.name}`,

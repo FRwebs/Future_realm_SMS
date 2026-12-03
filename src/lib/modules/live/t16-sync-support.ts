@@ -23,7 +23,8 @@ const CHAT = "M4 5.5h16v10.5H9l-5 4zM8 9.5h8M8 12.8h5";
 const DOC = "M6.5 3.5h8L18.5 8v12.5h-12zM14.5 3.5V8h4M9 12.5h6M9 16h4";
 
 const ago = (minutes: number | null) => (minutes === null ? "—" : minutes < 1 ? "Just now" : minutes < 60 ? `${minutes} min ago` : minutes < 1440 ? `${Math.round(minutes / 60)} h ago` : `${Math.round(minutes / 1440)} d ago`);
-const since = (iso: string | null) => (iso ? ago(Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000))) : "Never");
+/** `never` is what to say where there is no moment — nothing has had to be queued is not the same as a sync that failed. */
+const since = (iso: string | null, never = "Never") => (iso ? ago(Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000))) : never);
 
 export async function teacherSyncSupportTab(tabSlug: string, me: TeacherWorkspaceView): Promise<TabContent | null | undefined> {
   if (tabSlug === "sync") return syncTab(await apiGet("/api/v1/sync/overview", observe<SyncOverview>(localContracts["src/lib/modules/live/t16-sync-support.ts#9dc3cf0a"])), me);
@@ -41,8 +42,8 @@ function syncTab(o: SyncOverview, me: TeacherWorkspaceView): TabContent {
     row("1fr", [{
       type: "kpi", sub: "Your work, on this device and on the school’s record.", per: 4,
       cards: [
-        { label: "Waiting to send", value: String(o.pending), unit: o.pending === 1 ? "item" : "items", tone: o.pending ? "offline" : "positive" },
-        { label: "Last successful sync", value: since(o.lastSyncedAt), tone: o.lastSyncedAt ? "positive" : "neutral" },
+        { label: "Waiting to send", value: String(o.pending), unit: "on this device", tone: o.pending ? "offline" : "positive", device: "ALL" },
+        { label: "Last queued work received", value: since(o.lastSyncedAt, "None needed yet"), tone: o.lastSyncedAt ? "positive" : "neutral" },
         { label: "Your last change on record", value: since(o.lastWriteMineAt), tone: "neutral" },
         { label: "Needs your attention", value: String(conflicts), tone: conflicts ? "attention" : "positive" },
       ],
@@ -64,8 +65,8 @@ function syncTab(o: SyncOverview, me: TeacherWorkspaceView): TabContent {
   // The phone: what is waiting and when it last got through, the queue itself, this phone's own figures folded shut, and the promise about conflicts.
   const phone: PanelRow[] = [
     phoneOnly({ type: "kpi", bare: true, cards: [
-      { label: "Waiting to send", value: String(o.pending), unit: o.pending === 1 ? "item" : "items", tone: o.pending ? "offline" : "positive" },
-      { label: "Last successful sync", value: since(o.lastSyncedAt), tone: o.lastSyncedAt ? "positive" : "neutral" },
+      { label: "Waiting to send", value: String(o.pending), unit: "on this device", tone: o.pending ? "offline" : "positive", device: "ALL" },
+      { label: "Last queued work received", value: since(o.lastSyncedAt, "None needed yet"), tone: o.lastSyncedAt ? "positive" : "neutral" },
     ] }),
     phoneOnly({
       type: "list", title: "Waiting to send", sub: "In the order they will send. Each is written to this phone first.", empty: "Nothing is waiting. What you save goes straight to the school.",

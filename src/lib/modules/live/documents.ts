@@ -1,3 +1,4 @@
+import { cardPaperOf } from "@/lib/domain/card-paper";
 import { naira } from "@/lib/modules/live/m10-forms";
 import type { InvoiceDoc } from "@/lib/modules/live/m11-types";
 import type { ReceiptDoc, StructureDetail } from "@/lib/modules/live/m10-types";
@@ -32,75 +33,8 @@ const day = (iso: string | null | undefined) => (iso ? formatDay(new Date(iso), 
 
 /* ───────────────────────── the report card ───────────────────────── */
 
-const CARD_STATE: Record<CardView["state"], PanelTone> = { Published: "positive", Revised: "attention", Withheld: "withheld", Draft: "neutral" };
-
-/** The card as a family holds it. An unpublished card is stamped so it can never be handed out by mistake. */
-export function cardPaper(view: CardView): DocumentSpec {
-  const card = view.card;
-  const components = card.subjects[0]?.components ?? [];
-  const scored = card.subjects.filter((subject) => subject.total !== null);
-  return {
-    heading: "Report card preview",
-    state: { label: view.state, tone: CARD_STATE[view.state] },
-    meta: `${card.studentName} · ${card.arm} · ${card.term} ${card.session}`,
-    letterhead: { name: view.school.name, place: view.school.place, contact: view.school.contact },
-    kicker: "TERMINAL REPORT",
-    title: `${card.term} · ${card.session}`,
-    ref: `Card ref ${view.reference}${view.revision > 1 ? ` · revision ${view.revision}` : ""}`,
-    stamp: view.state === "Draft" ? { text: "DRAFT", tone: "attention" } : view.state === "Withheld" ? { text: "WITHHELD", tone: "withheld" } : undefined,
-    idents: [
-      ["Student", card.studentName],
-      ["Admission no", card.admissionNumber],
-      ["Class / arm", card.arm],
-      ["Form master", card.formMaster ?? "Not named"],
-      ["Date of birth", card.dob ? day(card.dob) : "—"],
-      ["Gender", card.gender],
-      ["Days present", card.attendance.days ? `${card.attendance.present} of ${card.attendance.days}` : "Not marked"],
-      ["Attendance", card.attendance.pct === null ? "Not marked" : `${card.attendance.pct}%`],
-    ],
-    tables: [
-      {
-        heads: [
-          { label: "Subject", align: "left" },
-          ...components.map((component) => ({ label: `${component.short || component.name} /${component.max}`, align: "center" as const })),
-          { label: "Total", align: "center" },
-          { label: "Grade", align: "center" },
-          { label: "Pos", align: "center" },
-          { label: "Class avg", align: "center" },
-          { label: "Remark", align: "left" },
-          ...(card.subjects.some((subject) => subject.comment) ? [{ label: "Teacher’s comment", align: "left" as const }] : []),
-        ],
-        rows: card.subjects.map((subject) => [
-          subject.subject,
-          ...components.map((component) => {
-            const hit = subject.components.find((entry) => entry.name === component.name);
-            return hit ? String(hit.score === null ? "—" : hit.score === "ABS" ? "ABS" : hit.score) : "—";
-          }),
-          { text: subject.total === null ? "—" : String(subject.total), bold: true },
-          { text: subject.grade ?? "—", bold: true, tone: subject.total === null ? "negative" : subject.total >= 50 ? "positive" : "negative" },
-          subject.pos ? `${subject.pos}/${subject.outOf}` : "—",
-          subject.classAvg === null ? "—" : String(subject.classAvg),
-          { text: subject.total === null ? "Awaiting the score sheet" : subject.remark || "—" },
-          ...(card.subjects.some((entry) => entry.comment) ? [subject.comment ?? "—"] : []),
-        ]),
-      },
-    ],
-    totals: [
-      { label: "Subjects", sub: `${card.passed} at pass mark or above`, value: `${scored.length} of ${card.subjects.length}`, },
-      { label: "Total scored", sub: `Out of ${scored.length * 100}`, value: String(card.total), },
-      { label: "Average", sub: card.gradeRemark ?? undefined, value: card.average === null ? "—" : String(card.average), tone: "positive" },
-      { label: "Position", sub: `In a class of ${card.outOf}`, value: card.position ? String(card.position) : "—", },
-      { label: "Grade", value: card.grade ?? "—", },
-    ],
-    groups: card.traits.map((group) => ({ title: group.title, items: group.items.map((item): [string, string] => [item.label, item.value]) })),
-    blocks: [
-      { label: "Form master’s remark", body: card.classTeacherRemark || "Not yet written.", by: card.classTeacherBy ? `${card.classTeacherBy} · Form master` : undefined },
-      { label: "Principal’s remark", body: card.principalRemark || "Not yet written.", by: card.principalBy ? `${card.principalBy} · Principal` : undefined },
-    ],
-    footNote: `${card.resumption ? `Next term begins ${day(card.resumption)}. ` : "The date the next term begins has not been set. "}${card.frameworkNote} ${card.traits.length ? "" : "No character record was entered for this term. "}This card is invalid without the school stamp. A dash is a component nobody entered; ABS is an absence — excluded, never scored zero.`,
-    footRef: `${view.published ? `Issued ${day(view.published)}` : "Issued on publication"}\n${view.school.name}`,
-  };
-}
+/** The card as a family holds it (see lib/domain/card-paper), with dates written the way this person reads them. */
+export const cardPaper = (view: CardView): DocumentSpec => cardPaperOf(view, day);
 
 /* ───────────────────────── a receipt ───────────────────────── */
 

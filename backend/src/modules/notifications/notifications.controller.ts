@@ -18,7 +18,7 @@ const DESTINATIONS: Array<[RegExp, string]> = [
   [/asked the office/i, "/approvals-workflow/queue"],
   [/teacher is absent/i, "/my-employment/my-assignments"],
   [/given cover/i, "/my-employment/my-assignments"],
-  [/safeguarding concern has been raised|urgent safeguarding/i, "/student-records/changes"],
+  [/raised a safeguarding concern|safeguarding concern has been raised|urgent safeguarding/i, "/student-records/safeguarding"],
   [/self-assessment is ready/i, "/staff-access/appraisal"],
   [/certificate was (verified|not accepted)/i, "/training/certificates"],
   [/remarks submitted/i, "/report-cards/completion"],

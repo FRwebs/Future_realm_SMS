@@ -15,6 +15,8 @@ import { ClassStructureService } from "../class-structure/class-structure.servic
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { AccessService } from "./access.service";
 import { accountState, daysSince, fullName, monthYear, roleTitle, store, templateName, type AccountState } from "./staff-access.shared";
+import { flag } from "../../../../src/lib/domain/flag";
+import { linkHours, mailAccessLink, maskedEmail } from "../../common/access-link";
 
 /**
  * The staff directory, the record behind each name, and the three things that happen to a
@@ -82,12 +84,11 @@ const onboardSchema = z.object({
   approve: z.string().optional(),
   sensitive: z.array(z.string()).default([]),
   messaging: z.array(z.string()).default([]),
-  exports: z.coerce.boolean().default(false),
-  twoStep: z.coerce.boolean().default(false),
+  exports: flag().default(false),
+  twoStep: flag().default(false),
   accessEnds: z.string().optional(),
   channels: z.array(z.string()).default([]),
-  validFor: z.string().default("7 days"),
-  announce: z.coerce.boolean().default(true)
+  announce: flag().default(true)
 });
 
 const assignmentSchema = z.object({
@@ -109,7 +110,7 @@ const offboardSchema = z.object({
   note: z.string().optional(),
   formMasters: z.record(z.string(), z.string()).default({}),
   subjects: z.record(z.string(), z.string()).default({}),
-  revokeDelegations: z.coerce.boolean().default(true),
+  revokeDelegations: flag().default(true),
   confirm: z.string().optional()
 });
 
@@ -408,25 +409,31 @@ export class StaffAccessService {
 
   /* ───────────────────────── invitations ───────────────────────── */
 
-  private async issueLink(userId: string, schoolId: string, days: number) {
+  private async issueLink(userId: string, schoolId: string, hours: number) {
     const token = randomBytes(32).toString("base64url");
     await prisma.passwordResetToken.updateMany({ where: { userId, consumedAt: null, expiresAt: { gt: new Date() } }, data: { consumedAt: new Date() } });
     await prisma.passwordResetToken.create({
-      data: { userId, schoolId, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + days * 86_400_000) }
+      data: { userId, schoolId, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + hours * 3_600_000) }
     });
     return `/reset-password?token=${token}`;
   }
 
   async invite(session: SessionPayload, body: unknown) {
-    const input = z.object({ userIds: z.array(z.string()).min(1, "Choose who to send it to."), days: z.coerce.number().int().min(1).max(30).default(7) }).parse(body);
+    const input = z.object({ userIds: z.array(z.string()).min(1, "Choose who to send it to.") }).parse(body);
     const out: Array<{ userId: string; name: string; link: string; phone: string | null; email: string }> = [];
+    const emailed: string[] = [];
     for (const userId of input.userIds) {
       const user = await prisma.user.findFirst({ where: { id: userId, schoolId: session.schoolId, deletedAt: null } });
       if (!user) continue;
-      out.push({ userId, name: fullName(user), link: await this.issueLink(user.id, session.schoolId, input.days), phone: user.phone, email: user.email });
+      const hours = linkHours(user.role);
+      const link = await this.issueLink(user.id, session.schoolId, hours);
+      // Sent to the person where it can be; the sender never sees it.
+      if (await mailAccessLink(user, link, hours, "welcome")) emailed.push(`${fullName(user)} (${maskedEmail(user.email)})`);
+      else out.push({ userId, name: fullName(user), link, phone: user.phone, email: user.email });
     }
-    await this.audit(session, AuditAction.RESET_PASSWORD, "User", input.userIds[0], { summary: `Activation ${out.length === 1 ? "link" : "links"} issued to ${out.length}`, validForDays: input.days });
-    return { links: out };
+    const count = out.length + emailed.length;
+    await this.audit(session, AuditAction.RESET_PASSWORD, "User", input.userIds[0], { summary: `Activation ${count === 1 ? "link" : "links"} issued to ${count} · ${emailed.length} emailed to the person, ${out.length} handed to the sender` });
+    return { links: out, ...(emailed.length ? { note: `Emailed to ${emailed.join(", ")}. Only they can use it.` } : {}) };
   }
 
   /* ───────────────────────── onboarding ───────────────────────── */
@@ -446,6 +453,7 @@ export class StaffAccessService {
     if (!isPlatformRole(session.role as never) && !canAssignRole(session.role as never, role as never)) {
       throw new ForbiddenException(`You cannot create a ${input.role}: it is equal to or above your own authority.`);
     }
+    await this.access.assertMayGiveFees(session, input.fees);
     const email = input.email.toLowerCase();
     if (await prisma.user.findUnique({ where: { email } })) throw new BadRequestException("A person with that email already has an account.");
 
@@ -536,7 +544,8 @@ export class StaffAccessService {
     }
     await store(schoolId, "access-profiles").put(created.user.id, fullName(created.user), {
       scope: input.scope,
-      fees: input.fees,
+      // Only a level actually chosen is a decision about this person; left to the role, nothing is stored.
+      ...(input.fees ? { fees: input.fees, feesSet: true } : {}),
       approve: input.approve,
       twoStep: input.twoStep,
       exports: input.exports,
@@ -549,8 +558,9 @@ export class StaffAccessService {
       if (found) await store(schoolId, "sensitive-groups").put(found.code ?? found.id, found.name, { ...found.data, holders: Array.from(new Set([...(found.data.holders ?? []), created.user.id])) });
     }
 
-    const days = Number.parseInt(input.validFor, 10) || 7;
-    const link = await this.issueLink(created.user.id, schoolId, days);
+    const hours = linkHours(created.user.role);
+    const link = await this.issueLink(created.user.id, schoolId, hours);
+    const emailed = await mailAccessLink(created.user, link, hours, "welcome");
     if (input.announce) {
       await prisma.announcement.create({
         data: { schoolId, createdById: session.userId, channel: "IN_APP", audience: "Teachers and staff", title: `${fullName(created.user)} has joined`, body: `${fullName(created.user)} joins as ${input.role}${department ? ` in ${department.name}` : ""}.` }
@@ -558,7 +568,10 @@ export class StaffAccessService {
     }
     this.roles.invalidatePermissionCache(created.user.id, schoolId);
     await this.audit(session, AuditAction.CREATE, "StaffProfile", created.staff.id, { summary: `Staff member created · ${input.role}`, employeeNo, warnings: warnings.length });
-    return { id: created.staff.id, userId: created.user.id, name: fullName(created.user), employeeNo, link, warnings };
+    return {
+      id: created.staff.id, userId: created.user.id, name: fullName(created.user), employeeNo, warnings,
+      ...(emailed ? { note: `The activation link was emailed to ${maskedEmail(created.user.email)}. It works once, for ${hours} hours.` } : { link })
+    };
   }
 
   private async nextEmployeeNo(schoolId: string): Promise<string> {
@@ -608,7 +621,7 @@ export class StaffAccessService {
         userIds: z.array(z.string()).min(1, "Tick at least one person."),
         reason: z.string().min(1, "Say why."),
         routed: z.string().optional(),
-        lift: z.coerce.boolean().optional()
+        lift: flag().optional()
       })
       .parse(body);
     const profiles = await prisma.staffProfile.findMany({ where: { schoolId: session.schoolId, userId: { in: input.userIds }, user: { deletedAt: null } }, select: { id: true } });
@@ -635,7 +648,7 @@ export class StaffAccessService {
         until: z.string().optional(),
         liftOn: z.string().optional(),
         note: z.string().optional(),
-        lift: z.coerce.boolean().optional()
+        lift: flag().optional()
       })
       .parse(body);
     const profile = await this.profileOrThrow(session.schoolId, staffId);

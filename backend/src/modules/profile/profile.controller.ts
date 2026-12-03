@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
-import type { Response } from "express";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, UseGuards, Req } from "@nestjs/common";
+import type { Request, Response } from "express";
 import { ApiTags } from "@nestjs/swagger";
 
 import {
@@ -42,6 +42,22 @@ export class ProfileController {
       return profile;
     });
     return this.profileService.ok(saved, "Profile updated.");
+  }
+
+  @Get("profile/me/access")
+  myAccess(@CurrentSession() session: SessionPayload, @Req() request: Request & { sessionTokenHash?: string }) {
+    return this.profileService.ok(this.profileService.myAccess(session, request.sessionTokenHash));
+  }
+
+  @Post("profile/me/sessions/:id/revoke")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  endMySession(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Req() request: Request & { sessionTokenHash?: string }) {
+    return this.profileService.ok(this.profileService.endMySession(session, id, request.sessionTokenHash), "Signed out.");
+  }
+
+  @Get("profile/me/activity")
+  myActivity(@CurrentSession() session: SessionPayload) {
+    return this.profileService.ok(this.profileService.myActivity(session));
   }
 
   @Patch("profile/me/password")

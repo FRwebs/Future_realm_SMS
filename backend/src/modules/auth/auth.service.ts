@@ -15,6 +15,7 @@ import { isPlatformRole } from "../../../../src/lib/auth/role-architecture";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { teamAccess } from "../team-access/team-access.service";
 import { SessionUser } from "../../../../src/lib/domain/types";
+import { mailAccessLink } from "../../common/access-link";
 
 export interface LoginContext {
   ipAddress?: string;
@@ -360,6 +361,8 @@ export class AuthService {
       }
     });
 
+    // Self-service: the link goes to the address on the account.
+    await mailAccessLink(user, `/reset-password?token=${token}`, PASSWORD_RESET_TTL_MINUTES / 60, "reset");
     return { resetUrl: `/reset-password?token=${token}` };
   }
 

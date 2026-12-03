@@ -213,7 +213,7 @@ export function collectionsTab(data: Collections): TabContent {
   };
 }
 
-/** A form master sees whether a family has paid — never what they owe. */
+/** Somebody who sees paid-or-not, such as a form master or the registry — never what a family owes. */
 export function formClassTab(data: FormClass): TabContent {
   const rows: TableRow[] = data.rows.map((row) => ({
     id: row.id,
@@ -221,10 +221,10 @@ export function formClassTab(data: FormClass): TabContent {
   }));
   return {
     title: `Collections · ${data.className}`,
-    desc: "Fee status for your own form class — never amounts.",
+    desc: "Fee status — never amounts.",
     rows: [
-      { cols: "1fr", panels: [{ type: "note", tone: "offline", icon: "M7 10.5V8a5 5 0 0 1 10 0v2.5M5.5 10.5h13v9h-13z", title: "Amounts are not shown to a form master", body: "You can see whether a family is paid, part-paid or outstanding — enough to know who to be gentle with, and who to send to the Bursar." }] },
-      { cols: "1fr", panels: [{ type: "table", title: "Fee status · your form class", sub: "Status only.", meta: `${plural(data.rows.length, "student")} · ${data.outstanding} outstanding`, search: "Find a student", noun: "student", nounPlural: "students", head: ["Student", "Status", "Primary guardian", "Action"], rows, per: 12, emptyTitle: "No form class", emptyBody: "You are not named as a form master for any class." }] },
+      { cols: "1fr", panels: [{ type: "note", tone: "offline", icon: "M7 10.5V8a5 5 0 0 1 10 0v2.5M5.5 10.5h13v9h-13z", title: "Amounts are not shown to you", body: "You can see whether a family is paid, part-paid or outstanding — enough to know who to be gentle with, and who to send to the Bursar." }] },
+      { cols: "1fr", panels: [{ type: "table", title: `Fee status · ${data.className}`, sub: "Status only.", meta: `${plural(data.rows.length, "student")} · ${data.outstanding} outstanding`, search: "Find a student", noun: "student", nounPlural: "students", head: ["Student", "Status", "Primary guardian", "Action"], rows, per: 12, emptyTitle: "Nobody to show", emptyBody: "No form class of yours has students on it." }] },
     ],
   };
 }

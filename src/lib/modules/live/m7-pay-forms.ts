@@ -94,7 +94,7 @@ export function bandDrawer(band?: BandDetail["band"]): DrawerSpec {
       ],
       hint: "A flat rate is naira a month; a percentage is of the rung the person is on. Attached to the band, so two people doing the same job draw the same allowances — and anything above 40% of gross is usually pay wearing a different name.",
     } as FormField,
-    text("Employer pension", { value: String(band?.employerPension ?? 10), unit: "%", hint: "An employer cost, never part of pay — counted in the cost of the band, not on the payslip" }),
+    text("Employer pension", { value: String(band?.employerPension ?? 10), unit: "%", hint: "Worked on basic, housing, transport and any pensionable allowance. An employer cost on top of pay, shown on the payslip" }),
     text("Next review of this band", { type: "date", value: band?.nextReview ? band.nextReview.slice(0, 10) : "", hint: "A band with no review date drifts behind the market silently" }),
     toggle("Open to new staff", band?.isOpen ?? true, "In the band picker", "Closed · existing staff stay on it", { span: 2 }),
   ];

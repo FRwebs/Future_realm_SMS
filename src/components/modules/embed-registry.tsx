@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadOnlyFence } from "@/components/layout/read-only";
 import dynamic from "next/dynamic";
 
 import type { DrawerSpec } from "@/lib/modules/panels";
@@ -38,6 +39,9 @@ const registry: Record<string, React.ComponentType<never>> = {
   "message-composer": dynamic(() => import("@/components/modules/message-composer").then((loaded) => loaded.MessageComposer as React.ComponentType<never>)) as React.ComponentType<never>,
 };
 
+/* The embedded surfaces that write through their own controls: fenced off while the school may not write. */
+const EDITORS = new Set(["teacher-sheet", "training-checkout", "message-composer", "scheme-workspace", "add-subject", "note-document", "student-working"]);
+
 export function EmbeddedPanel({ component, props, openDrawer }: { component: string; props: Record<string, unknown>; openDrawer?: (spec: DrawerSpec) => void }) {
   const Component = registry[component] as React.ComponentType<Record<string, unknown>> | undefined;
   if (!Component) {
@@ -48,5 +52,6 @@ export function EmbeddedPanel({ component, props, openDrawer }: { component: str
       </section>
     );
   }
-  return <Component {...props} openDrawer={openDrawer} />;
+  const drawn = <Component {...props} openDrawer={openDrawer} />;
+  return EDITORS.has(component) ? <ReadOnlyFence>{drawn}</ReadOnlyFence> : drawn;
 }

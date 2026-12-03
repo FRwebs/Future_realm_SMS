@@ -8,6 +8,8 @@ import { toMoney } from "../../../../src/lib/domain/finance";
 import { SMS_NAIRA } from "../communications/family-dispatch.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { currentTerm, num } from "./fees.shared";
+import { flag } from "../../../../src/lib/domain/flag";
+import { applyAdmissionCredit } from "../../common/admission-money";
 
 /**
  * Structures: what each group of classes is charged, item by item, and the adjustment rules that
@@ -31,14 +33,14 @@ const createSchema = z.object({
   classes: z.array(z.string()).default([]),
   items: z.array(lineSchema).default([]),
   from: z.string().optional(),
-  draft: z.coerce.boolean().default(true)
+  draft: flag().default(true)
 });
 
 const itemsSchema = z.object({
   items: z.array(lineSchema).min(1, "A structure charges at least one item."),
   takesEffect: z.string().default("The next invoice run"),
   reason: z.string().optional(),
-  tell: z.coerce.boolean().default(true)
+  tell: flag().default(true)
 });
 
 const ruleSchema = z.object({
@@ -50,7 +52,7 @@ const ruleSchema = z.object({
   stacks: z.string().default("No · the largest applies"),
   until: z.string().default("I remove it"),
   endDate: z.string().optional(),
-  visible: z.coerce.boolean().default(true)
+  visible: flag().default(true)
 });
 
 const LABEL_COMPONENT: Array<[RegExp, FeeComponentType]> = [
@@ -236,8 +238,10 @@ export class StructuresService {
     const rules = await this.rules(schoolId).list<z.infer<typeof ruleSchema>>();
     const levels = await prisma.classLevel.findMany({ where: { schoolId, isActive: true }, orderBy: { order: "asc" }, select: { id: true, name: true } });
     const term = structure.termId ? await prisma.term.findUnique({ where: { id: structure.termId }, include: { academicSession: true } }) : null;
+    const waiting = await this.unbilled(schoolId, structure);
     return {
       ...this.mapStructure(structure, students),
+      unbilled: { count: waiting.length, names: waiting.slice(0, 6).map((student) => `${student.firstName} ${student.lastName}`) },
       items: itemRows,
       levels: perLevel,
       allLevels: levels,
@@ -376,7 +380,7 @@ export class StructuresService {
   }
 
   async mapLevels(session: SessionPayload, id: string, body: unknown) {
-    const input = z.object({ classes: z.array(z.string()).min(1, "Choose the classes."), from: z.string().optional(), tell: z.coerce.boolean().optional() }).parse(body);
+    const input = z.object({ classes: z.array(z.string()).min(1, "Choose the classes."), from: z.string().optional(), tell: flag().optional() }).parse(body);
     const structure = await this.structureOrThrow(session.schoolId, id);
     const result = await this.mapLevelsInternal(session.schoolId, id, structure.kind, input.classes, stateOf(structure) !== "Draft");
     if (input.classes.includes("All classes")) await prisma.feeStructure.update({ where: { id }, data: { allClasses: true } });
@@ -411,7 +415,7 @@ export class StructuresService {
         forTerm: z.string().optional(),
         raise: z.coerce.number().min(0).max(100).default(0),
         copy: z.array(z.string()).default(["Fee items", "Class mapping"]),
-        draft: z.coerce.boolean().default(true)
+        draft: flag().default(true)
       })
       .parse(body);
     const schoolId = session.schoolId;
@@ -455,7 +459,7 @@ export class StructuresService {
         round: z.string().default("The nearest ₦1,000"),
         effective: z.string().optional(),
         reason: z.string().trim().min(5, "Say why — it is usually quoted to the parent body."),
-        notify: z.coerce.boolean().optional()
+        notify: flag().optional()
       })
       .parse(body);
     const schoolId = session.schoolId;
@@ -601,23 +605,14 @@ export class StructuresService {
     };
   }
 
-  async publish(session: SessionPayload, id: string, body: unknown) {
-    const input = z.object({ applyRules: z.coerce.boolean().default(true), notify: z.array(z.string()).default(["In-app"]), dueOn: z.string().optional() }).parse(body);
+  /**
+   * Bills each of the students given who has no invoice on this structure yet — the one way an invoice is raised from a structure, whether
+   * at publication or when a child arrives after it.
+   */
+  private async raiseInvoices(session: SessionPayload, structure: StructureRow, students: Awaited<ReturnType<StructuresService["studentsFor"]>>, input: { termId: string | null; dueOn: Date; applyRules: boolean; notify: string[] }) {
     const schoolId = session.schoolId;
-    const structure = await this.structureOrThrow(schoolId, id);
-    if (stateOf(structure) === "Archived") throw new ForbiddenException("An archived structure cannot be published.");
-    const preview = await this.preview(session, id);
-    if (!preview.mapped && structure.kind !== "Concession") throw new BadRequestException("Map at least one class to this structure first — publishing bills the classes mapped to it.");
-    // The same answer the review step gave: a publish whose SMS the school cannot pay for does not start, rather than billing and then holding the messages.
-    const expected = await this.notifyPlan(schoolId, structure, input.notify);
-    if (expected.sms) {
-      const wallet = await prisma.notificationWallet.findUnique({ where: { schoolId } });
-      if ((wallet?.smsBalance ?? 0) < expected.sms) throw new BadRequestException(`Telling the families by SMS needs ${expected.sms} credits and the school has ${wallet?.smsBalance ?? 0}. Untick SMS to tell them in-app and by email only, or ask the office to top up.`);
-    }
-    await this.takeClasses(id, structure.kind);
-    const term = structure.termId ? await prisma.term.findUnique({ where: { id: structure.termId } }) : await currentTerm(schoolId);
-    const dueOn = input.dueOn ? new Date(input.dueOn) : structure.dueDate ?? new Date(Date.now() + 14 * 86_400_000);
-    const students = await this.studentsFor(schoolId, structure);
+    const id = structure.id;
+    const dueOn = input.dueOn;
     const existing = new Set((await prisma.invoice.findMany({ where: { schoolId, feeStructureId: id, status: { not: "VOID" } }, select: { studentId: true } })).map((invoice) => invoice.studentId));
     const lines = structure.items.filter((item) => item.isActive && item.itemType === "Mandatory");
     const subtotal = toMoney(lines.reduce((sum, item) => sum + num(item.amount), 0));
@@ -664,7 +659,7 @@ export class StructuresService {
           studentId: student.id,
           classId: student.currentClassId,
           academicSessionId: student.currentSessionId,
-          termId: term?.id ?? null,
+          termId: input.termId,
           feeStructureId: id,
           createdById: session.userId,
           invoiceNumber: number,
@@ -679,6 +674,7 @@ export class StructuresService {
           items: { create: lines.map((item) => ({ description: item.label, amount: item.amount, quantity: 1 })) }
         }
       });
+      await applyAdmissionCredit(schoolId, invoice.id);
       for (const line of applied) {
         await prisma.invoiceAdjustment.create({ data: { schoolId, invoiceId: invoice.id, appliedById: session.userId, approvedById: session.userId, type: "DISCOUNT", valueType: line.percentage ? "PERCENTAGE" : "FIXED", value: line.value, amount: line.amount, reason: `${line.name} · applied automatically at publication` } });
       }
@@ -694,8 +690,60 @@ export class StructuresService {
         if (rows.length) await prisma.notificationLog.createMany({ data: rows });
       }
     }
+    return { created, discounted, notified, rulesApplied: rules.length };
+  }
+
+  /**
+   * A child placed in a class after its structure was published is billed on it at once: every published structure for the term running
+   * that charges the child's class, and that has not billed them already. Safe to call for anyone, any number of times.
+   */
+  async billArrivals(session: SessionPayload, studentIds: string[]) {
+    const schoolId = session.schoolId;
+    const term = await currentTerm(schoolId);
+    const wanted = new Set(studentIds);
+    if (!term || !wanted.size) return [] as Array<{ structure: string; invoices: number }>;
+    const structures = await prisma.feeStructure.findMany({ where: { schoolId, deletedAt: null, listState: "PUBLISHED", OR: [{ termId: term.id }, { termId: null }] }, include: { items: true, levels: { include: { classLevel: true } }, classRoom: { include: { classLevel: true } } } });
+    const out: Array<{ structure: string; invoices: number }> = [];
+    for (const structure of structures) {
+      const arrivals = (await this.studentsFor(schoolId, structure)).filter((student) => wanted.has(student.id));
+      if (!arrivals.length) continue;
+      // The structure's own due date, unless it has already passed — a new child is not billed overdue.
+      const dueOn = structure.dueDate && structure.dueDate > new Date() ? structure.dueDate : new Date(Date.now() + 14 * 86_400_000);
+      const { created } = await this.raiseInvoices(session, structure, arrivals, { termId: structure.termId ?? term.id, dueOn, applyRules: true, notify: ["In-app"] });
+      if (!created) continue;
+      await this.audit(session, AuditAction.CREATE, "Invoice", structure.id, { summary: `Billed on arrival · ${structure.name} · ${created} ${created === 1 ? "invoice" : "invoices"}` });
+      out.push({ structure: structure.name, invoices: created });
+    }
+    return out;
+  }
+
+  /** The children in a published structure's classes who have no invoice on it. */
+  private async unbilled(schoolId: string, structure: StructureRow) {
+    if (stateOf(structure) !== "Published") return [];
+    const billed = new Set((await prisma.invoice.findMany({ where: { schoolId, feeStructureId: structure.id, status: { not: "VOID" } }, select: { studentId: true } })).map((invoice) => invoice.studentId));
+    return (await this.studentsFor(schoolId, structure)).filter((student) => !billed.has(student.id));
+  }
+
+  async publish(session: SessionPayload, id: string, body: unknown) {
+    const input = z.object({ applyRules: flag().default(true), notify: z.array(z.string()).default(["In-app"]), dueOn: z.string().optional() }).parse(body);
+    const schoolId = session.schoolId;
+    const structure = await this.structureOrThrow(schoolId, id);
+    if (stateOf(structure) === "Archived") throw new ForbiddenException("An archived structure cannot be published.");
+    const preview = await this.preview(session, id);
+    if (!preview.mapped && structure.kind !== "Concession") throw new BadRequestException("Map at least one class to this structure first — publishing bills the classes mapped to it.");
+    // The same answer the review step gave: a publish whose SMS the school cannot pay for does not start, rather than billing and then holding the messages.
+    const expected = await this.notifyPlan(schoolId, structure, input.notify);
+    if (expected.sms) {
+      const wallet = await prisma.notificationWallet.findUnique({ where: { schoolId } });
+      if ((wallet?.smsBalance ?? 0) < expected.sms) throw new BadRequestException(`Telling the families by SMS needs ${expected.sms} credits and the school has ${wallet?.smsBalance ?? 0}. Untick SMS to tell them in-app and by email only, or ask the office to top up.`);
+    }
+    await this.takeClasses(id, structure.kind);
+    const term = structure.termId ? await prisma.term.findUnique({ where: { id: structure.termId } }) : await currentTerm(schoolId);
+    const dueOn = input.dueOn ? new Date(input.dueOn) : structure.dueDate ?? new Date(Date.now() + 14 * 86_400_000);
+    const students = await this.studentsFor(schoolId, structure);
+    const { created, discounted, notified, rulesApplied } = await this.raiseInvoices(session, structure, students, { termId: term?.id ?? null, dueOn, applyRules: input.applyRules, notify: input.notify });
     await prisma.feeStructure.update({ where: { id }, data: { listState: "PUBLISHED", isActive: true, termId: structure.termId ?? term?.id ?? null, academicSessionId: structure.academicSessionId ?? term?.academicSessionId ?? null } });
-    await this.audit(session, AuditAction.CREATE, "Invoice", id, { summary: `Fee structure published · ${structure.name} · ${created} invoices`, rules: rules.length });
+    await this.audit(session, AuditAction.CREATE, "Invoice", id, { summary: `Fee structure published · ${structure.name} · ${created} invoices`, rules: rulesApplied });
     return { invoices: created, discounted, families: notified.size, byHand: (await this.rules(schoolId).list<z.infer<typeof ruleSchema>>()).filter((rule) => !(rule.data.appliesTo.startsWith("Second child") || rule.data.appliesTo === "Every family")).map((rule) => rule.name) };
   }
 }

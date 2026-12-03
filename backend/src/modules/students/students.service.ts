@@ -7,6 +7,8 @@ import { checkContacts, emailText, phoneText } from "../../common/contact-check"
 import { prisma } from "../../../../src/lib/db/prisma";
 import { attendanceRate as attendanceRateOf, emptyAttendanceTally, tallyCounts, tallyMarks, type AttendanceTally } from "../../../../src/lib/domain/attendance-rate";
 import { loadPolicy } from "../attendance-management/attendance.shared";
+import { billNewArrivals } from "../../common/fee-billing";
+
 import {
   StudentBehaviorLogView,
   StudentProfileView,
@@ -413,6 +415,8 @@ export class StudentsService {
         }
       }
     });
+
+    await billNewArrivals({ schoolId, userId: undefined as unknown as string }, [student.id]);
 
     return {
       id: student.id,

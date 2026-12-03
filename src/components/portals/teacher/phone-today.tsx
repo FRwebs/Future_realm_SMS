@@ -9,7 +9,7 @@ import { PhoneSyncChip } from "@/components/layout/phone-teacher-bar";
 import { BlockHead, DARK, Pill, RAISED, RowsCard, type Row } from "@/components/modules/phone-teacher-panels";
 import type { PanelTone } from "@/lib/modules/panels";
 import { toneOf } from "@/lib/modules/tones";
-import { readOutbox } from "@/lib/offline/outbox";
+import { useDeviceSync } from "@/lib/offline/use-held";
 import { cn } from "@/lib/utils/cn";
 
 export type TodayProps = {
@@ -49,14 +49,7 @@ export function PhoneToday({ greeting, dateline, deck, nextLine, tiles, returned
   const router = useRouter();
   const [card, setCard] = useState(0);
   const touch = useRef<number | null>(null);
-  const [queued, setQueued] = useState(0);
-  useEffect(() => {
-    const read = () => setQueued(readOutbox().length);
-    read();
-    window.addEventListener("fr:outbox-flush", read);
-    window.addEventListener("storage", read);
-    return () => { window.removeEventListener("fr:outbox-flush", read); window.removeEventListener("storage", read); };
-  }, []);
+  const { queued } = useDeviceSync();
 
   const current = deck[Math.min(card, Math.max(0, deck.length - 1))];
   // Which way the deck last moved, so the new card slides in from that side. The first draw does not move.
@@ -265,7 +258,7 @@ export function PhoneToday({ greeting, dateline, deck, nextLine, tiles, returned
         <p className="mt-[6px] text-pretty text-[13px] leading-[1.45] text-[#5F6E65]">Never behind a menu — the pill at the top is always live.</p>
         {lastSync ? (
           <div className="mt-[12px] border-t pt-[12px]" style={{ borderColor: "#EDF3EF" }}>
-            <p className="text-[12.5px] font-semibold text-[#5C6B62]">Last successful sync</p>
+            <p className="text-[12.5px] font-semibold text-[#5C6B62]">Last queued work received</p>
             <p className="mt-[2px] text-[14px] font-extrabold text-[#0D2315]">{lastSync}</p>
           </div>
         ) : null}

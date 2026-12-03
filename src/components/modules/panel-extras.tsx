@@ -62,6 +62,13 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
   const router = useRouter();
   const original = useMemo(() => panel.rows.map((row) => row.cells.map((cell) => cell.value)), [panel.rows]);
   const [values, setValues] = useState<string[][]>(() => original.map((row) => [...row]));
+  // Rows added, removed or changed on the record (a new allowance) show at once; what is being typed is left alone until then.
+  const saved = JSON.stringify(original);
+  const [seen, setSeen] = useState(saved);
+  if (seen !== saved) {
+    setSeen(saved);
+    setValues(original.map((row) => [...row]));
+  }
   const [draft, setDraft] = useState<string[]>(() => (panel.draft?.cells ?? []).map((cell) => cell.value));
   const [state, setState] = useState<{ kind: "idle" | "saving" | "saved" | "failed"; text?: string }>({ kind: "idle" });
   const [removing, setRemoving] = useState<number | null>(null);

@@ -43,6 +43,15 @@ describe("waking the API that sleeps when idle", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("asks again when told to, however recently it answered", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(answer(true));
+    vi.stubGlobal("fetch", fetchMock);
+    const { wakeApi } = await fresh();
+    await wakeApi();
+    await wakeApi({ fresh: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("does not trust an answer that is not the API's own", async () => {
     // A proxy's error page can come back 200: only { ok: true } from the health door counts.
     const fetchMock = vi.fn().mockResolvedValueOnce(answer(true, { ok: false })).mockResolvedValueOnce(answer(true));

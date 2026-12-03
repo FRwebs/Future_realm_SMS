@@ -10,6 +10,7 @@ import { Clock, MessageCircle } from "lucide-react";
 import { ModuleDrawer } from "@/components/modules/lazy-drawer";
 import { PanelRowsWithDrawer } from "@/components/modules/panel-renderer";
 import { useHasPhoneBar, usePhoneKind } from "@/components/layout/phone-shell";
+import { useBlocked } from "@/components/layout/read-only";
 import { deskTrim, tightFor } from "@/lib/ui/tight-copy";
 import { useUiText } from "@/hooks/use-ui-text";
 import type { DrawerSpec, PanelAction, PanelRow, PanelTone } from "@/lib/modules/panels";
@@ -33,6 +34,7 @@ function MobileFab({ act, openDrawer }: { act: PanelAction; openDrawer: (spec: D
   // The button has a lane of its own between the page and the bottom bar, so it never sits over a row's own button; until that lane has
   // been found it floats over the page as before.
   const [lane, setLane] = useState<HTMLElement | null>(null);
+  const reason = useBlocked()(act);
   useEffect(() => { setLane(document.getElementById("phone-fab-lane")); }, []);
   const className =
     "pointer-events-auto flex h-[56px] max-w-full items-center gap-[10px] rounded-[18px] pl-[8px] pr-[20px] text-[14.5px] font-extrabold text-white active:scale-[0.97] transition-transform";
@@ -47,6 +49,8 @@ function MobileFab({ act, openDrawer }: { act: PanelAction; openDrawer: (spec: D
       <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{act.phoneLabel ?? act.label}</span>
     </>
   );
+  // Nothing floats for a school that may not write: the banner above the page already says why.
+  if (reason) return null;
   const button = act.href ? (
     act.download
       ? <a href={act.href} download className={className} style={style}>{body}</a>
@@ -81,6 +85,7 @@ function HeaderAction({
       ? "gap-[7px] bg-white px-[15px] py-[8px] text-[11.5px] text-[#0D2315] shadow-[0_9px_20px_-11px_rgba(0,0,0,0.65)] hover:-translate-y-px hover:bg-[#EAF3EE]"
       : "gap-[6px] border border-white/18 bg-white/10 px-[12px] py-[7px] text-[11px] text-white hover:bg-white/20",
   );
+  const reason = useBlocked()(act);
   const body = (
     <>
       <svg
@@ -99,6 +104,15 @@ function HeaderAction({
       <span>{act.label}</span>
     </>
   );
+
+  // A school that may not write: the action stays where it was, disabled, saying why.
+  if (reason) {
+    return (
+      <button type="button" disabled title={reason} className={cn(className, "cursor-not-allowed opacity-60")}>
+        {body}
+      </button>
+    );
+  }
 
   if (act.href) {
     // A route that answers with a file is a plain link; the client router cannot open one.

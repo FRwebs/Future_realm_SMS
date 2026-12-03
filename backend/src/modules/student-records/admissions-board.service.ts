@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { ApplicationStatus, AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { checkContacts, emailText, phoneText } from "../../common/contact-check";
@@ -9,6 +9,8 @@ import { AdmissionsService } from "../admissions/admissions.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { daysSince, fullName, genderLabel, nextAdmissionNumber } from "./records.shared";
 import { formatDay } from "../../common/date-format";
+import { flag } from "../../../../src/lib/domain/flag";
+import { likelyDuplicates } from "../../common/likely-duplicate";
 
 /**
  * The admissions board: every applicant, where they are, and what moves them on. The pipeline is
@@ -83,14 +85,17 @@ const createSchema = z.object({
   address: z.string().optional(),
   source: z.string().default("Website"),
   sibling: z.string().default("No"),
-  sendForm: z.coerce.boolean().default(true)
+  sendForm: flag().default(true),
+  /** Said when somebody knows the likely match is a different child. */
+  differentChild: z.string().trim().optional()
 });
 
 const stepSchema = z.object({
   step: z.string(),
   note: z.string().optional(),
   reference: z.string().optional(),
-  waived: z.coerce.boolean().default(false),
+  waived: flag().default(false),
+  method: z.string().optional(),
   amount: z.coerce.number().default(0),
   date: z.string().optional(),
   time: z.string().optional(),
@@ -108,6 +113,8 @@ const stepSchema = z.object({
   admission: z.string().optional(),
   documents: z.string().optional()
 });
+
+const MAY_WAIVE = new Set(["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL", "HEAD_TEACHER", "BURSAR", "ACCOUNTANT"]);
 
 function splitName(name: string) {
   const [first, ...rest] = name.trim().split(/\s+/);
@@ -348,6 +355,10 @@ export class AdmissionsBoardService {
     const dob = new Date(input.dob);
     if (Number.isNaN(dob.getTime())) throw new BadRequestException("That is not a date of birth.");
     const level = input.applyingFor.trim();
+    const matches = await likelyDuplicates(session.schoolId, { firstName: first, lastName: last, dob: input.dob, phone: input.phone });
+    if (matches.length && (input.differentChild?.length ?? 0) < 3) {
+      throw new BadRequestException(`This child looks to be here already: ${matches.slice(0, 3).join("; ")}. Open that record instead. If this really is a different child, say why under “If this is a different child, why” and create it again.`);
+    }
     const created = await this.admissions.createApplication(session.schoolId, session.userId, {
       firstName: first,
       lastName: last,
@@ -363,6 +374,10 @@ export class AdmissionsBoardService {
       dateOfBirth: input.dob,
       draft: true
     });
+    if (matches.length) {
+      await prisma.admissionApplication.update({ where: { id: created.id }, data: { duplicateFlag: true, duplicateReason: `Looks like ${matches.slice(0, 3).join("; ")}. Continued as a different child: ${input.differentChild}` } });
+      await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: "CREATE", entityType: "AdmissionApplication", entityId: created.id, metadata: { summary: `Application added despite a likely match · ${matches[0]}`, reason: input.differentChild } } });
+    }
     await prisma.admissionComment.create({ data: { schoolId: session.schoolId, applicationId: created.id, authorId: session.userId, body: `Found us through: ${input.source}. Sibling already in the school: ${input.sibling}. ${input.sendForm ? "Application form sent to the guardian." : "Form not yet sent."}`, isInternal: true } });
     return { id: created.id, ref: created.applicationNo };
   }
@@ -377,6 +392,8 @@ export class AdmissionsBoardService {
     if (!expected) throw new BadRequestException("This application is closed. Reopen it first.");
     if (expected.step !== input.step) throw new BadRequestException(`The next step for this application is “${expected.label}”, not that one.`);
 
+    // Waiving school money is for the bursary and the school's leaders, whoever else may move an application along.
+    if (input.waived && (input.step === "fee" || input.step === "clear") && !MAY_WAIVE.has(session.role)) throw new ForbiddenException("A fee or deposit is waived by the bursar or a school leader. Record what was paid, or ask one of them to waive it.");
     switch (input.step) {
       case "submit":
         await this.admissions.submitApplication(schoolId, actor, id);
@@ -385,7 +402,7 @@ export class AdmissionsBoardService {
         await this.admissions.reviewAdmission(schoolId, actor, "", id, { notes: input.note || "Reviewed — complete enough to proceed." });
         break;
       case "fee":
-        await this.admissions.verifyApplicationFee(schoolId, actor, id, { amount: input.amount, reference: input.reference || "", waived: input.waived, note: input.note || "" });
+        await this.admissions.verifyApplicationFee(schoolId, actor, id, { amount: input.amount, reference: input.reference || "", waived: input.waived, method: input.method, note: input.note || "" });
         break;
       case "schedule": {
         if (!input.date) throw new BadRequestException("Choose the date of the screening.");
@@ -410,7 +427,7 @@ export class AdmissionsBoardService {
         else await this.admissions.acceptOffer(schoolId, id, { note: input.note || "" });
         break;
       case "clear":
-        await this.admissions.markFinanciallyCleared(schoolId, actor, id, { amount: input.amount, reference: input.reference || "", waived: input.waived, note: input.note || "Deposit received." });
+        await this.admissions.markFinanciallyCleared(schoolId, actor, id, { amount: input.amount, reference: input.reference || "", waived: input.waived, method: input.method, note: input.waived ? input.note || "" : input.note || "Deposit received." });
         break;
       case "enrol": {
         const className = input.className || (await this.defaultClass(schoolId, id));
@@ -465,7 +482,7 @@ export class AdmissionsBoardService {
 
   /** Issue offers or close applications for everyone ticked, saying who could not be moved and why. */
   async bulk(session: SessionPayload, body: unknown) {
-    const input = z.object({ action: z.enum(["offer", "decline"]), applicants: z.array(z.string()).min(1, "Tick who it is for."), expiryDays: z.coerce.number().optional(), conditions: z.string().optional(), by: z.string().optional(), reason: z.string().optional(), words: z.string().optional(), letter: z.coerce.boolean().optional() }).parse(body);
+    const input = z.object({ action: z.enum(["offer", "decline"]), applicants: z.array(z.string()).min(1, "Tick who it is for."), expiryDays: z.coerce.number().optional(), conditions: z.string().optional(), by: z.string().optional(), reason: z.string().optional(), words: z.string().optional(), letter: flag().optional() }).parse(body);
     const rows = await prisma.admissionApplication.findMany({ where: { schoolId: session.schoolId, id: { in: input.applicants } }, select: { id: true, status: true, firstName: true, lastName: true } });
     let done = 0;
     const skipped: string[] = [];
@@ -483,7 +500,7 @@ export class AdmissionsBoardService {
   }
 
   async decline(session: SessionPayload, id: string, body: unknown) {
-    const input = z.object({ by: z.string().default("The school"), reason: z.string().min(1, "Give the reason."), words: z.string().optional(), waitlist: z.coerce.boolean().default(false), letter: z.coerce.boolean().default(true) }).parse(body);
+    const input = z.object({ by: z.string().default("The school"), reason: z.string().min(1, "Give the reason."), words: z.string().optional(), waitlist: flag().default(false), letter: flag().default(true) }).parse(body);
     const schoolId = session.schoolId;
     const row = await prisma.admissionApplication.findFirst({ where: { id, schoolId } });
     if (!row) throw new NotFoundException("That application does not exist.");

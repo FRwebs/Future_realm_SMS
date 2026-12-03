@@ -22,6 +22,8 @@ import {
   type StudentState
 } from "./records.shared";
 import { birthDateProblem } from "../../../../src/lib/domain/birth-date";
+import { flag } from "../../../../src/lib/domain/flag";
+import { billNewArrivals } from "../../common/fee-billing";
 
 /**
  * The registry: the authoritative list of every child, folded with what the rest of the school
@@ -303,6 +305,8 @@ export class RegistryService {
       return student;
     });
     await this.audit(session, AuditAction.CREATE, "Student", created.id, { summary: `Student enrolled · ${admission} · ${armName(picked)}`, boarding: input.boarding });
+    // A class whose fee structure is already published bills the new child now, not at the next publication.
+    await billNewArrivals(session, [created.id]);
     return { id: created.id, adm: admission, arm: armName(picked), name: fullName(created), boardingNote: input.boarding === "Boarding" ? "Boarding is allocated in the hostel once a room is chosen — the child is enrolled as a day student until then." : null };
   }
 
@@ -313,7 +317,7 @@ export class RegistryService {
   }
 
   async move(session: SessionPayload, body: unknown) {
-    const input = z.object({ students: z.array(z.string()).min(1, "Choose who is moving."), arm: z.string().min(1, "Choose the arm they move to."), reason: z.string().trim().min(5, "Say why — it is kept on every record."), tell: z.coerce.boolean().default(true) }).parse(body);
+    const input = z.object({ students: z.array(z.string()).min(1, "Choose who is moving."), arm: z.string().min(1, "Choose the arm they move to."), reason: z.string().trim().min(5, "Say why — it is kept on every record."), tell: flag().default(true) }).parse(body);
     const schoolId = session.schoolId;
     const rooms = await prisma.classRoom.findMany({ where: { schoolId }, include: { _count: { select: { students: true } } } });
     const target = rooms.find((room) => room.id === input.arm || armName(room) === input.arm);
@@ -321,6 +325,7 @@ export class RegistryService {
     if (target._count.students + input.students.length > target.capacity) throw new BadRequestException(`${armName(target)} has ${Math.max(0, target.capacity - target._count.students)} seats — ${input.students.length} are moving.`);
     const moved = await prisma.student.updateMany({ where: { schoolId, id: { in: input.students } }, data: { currentClassId: target.id } });
     await this.audit(session, AuditAction.UPDATE, "Student", target.id, { summary: `${moved.count} students moved to ${armName(target)}`, reason: input.reason });
+    await billNewArrivals(session, input.students);
     return { moved: moved.count, arm: armName(target) };
   }
 

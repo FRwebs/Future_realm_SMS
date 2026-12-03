@@ -1,3 +1,4 @@
+import { ReadOnlyFence } from "@/components/layout/read-only";
 import { notFound } from "next/navigation";
 
 import { AccessDenied } from "@/components/feedback/access-denied";
@@ -122,6 +123,6 @@ export async function ScoreImportView({ classId, subjectId }: { classId: string;
   if (!access.ok) return access.denied;
   const back = `/score-entry-results/enter/${classId}/${subjectId}`;
   return (
-    <ModuleWorkspace eyebrow="Score Entry & Results" title="Import scores from Excel" description="Download the template, fill it in, check what would change, then import it as a draft." rows={[]} back={{ label: "Back to the sheet", href: back }} body={<ScoreImport classId={classId} subjectId={subjectId} back={back} />} />
+    <ModuleWorkspace eyebrow="Score Entry & Results" title="Import scores from Excel" description="Download the template, fill it in, check what would change, then import it as a draft." rows={[]} back={{ label: "Back to the sheet", href: back }} body={<ReadOnlyFence><ScoreImport classId={classId} subjectId={subjectId} back={back} /></ReadOnlyFence>} />
   );
 }

@@ -1,3 +1,4 @@
+import { ReadOnlyFence } from "@/components/layout/read-only";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -33,5 +34,5 @@ export default async function TimetableBuildPage({ params }: PageProps) {
 
   const running = list.versions.find((version) => version.state === "RUNNING");
 
-  return <TimetableBuilder detail={detail} runningId={running && running.id !== id ? running.id : null} />;
+  return <ReadOnlyFence><TimetableBuilder detail={detail} runningId={running && running.id !== id ? running.id : null} /></ReadOnlyFence>;
 }

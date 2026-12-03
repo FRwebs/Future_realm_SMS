@@ -4,7 +4,6 @@ import { vi } from "vitest";
 
 import { PanelRows } from "@/components/modules/panel-renderer";
 import { row, type Panel } from "@/lib/modules/panels";
-import { OUTBOX_KEYS } from "@/lib/offline/outbox";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -23,7 +22,7 @@ vi.mock("next/navigation", () => ({
 
 const held = (count: number) =>
   window.localStorage.setItem(
-    OUTBOX_KEYS.OBSERVATION,
+    "offline:observations",
     JSON.stringify(Array.from({ length: count }, (_, index) => ({ clientId: `c${index}`, kind: "OBSERVATION", studentId: `st${index}`, capturedAt: new Date().toISOString(), label: "An observation", body: {} }))),
   );
 

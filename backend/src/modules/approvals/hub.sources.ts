@@ -171,6 +171,7 @@ export async function contextOf(schoolId: string, item: Item): Promise<Context> 
       downstream: [
         ["Reached a family?", row.reachedParent ? "Yes" : "No", row.reachedParent ? "Approving issues a revised report card beside the original and tells the family why" : "No card has been published, so no revision notice is needed"],
         ["If approved", `${subject} ${row.componentName} becomes ${to}`, "The arm's totals and positions are recomputed"],
+        ...((row.effect as { moved?: Array<{ name: string; changes: string[] }> } | null)?.moved ?? []).map((entry): [string, string, string] => ["Card also revised", entry.name, entry.changes.join(" · ")]),
         ["If declined", "The mark stays as it is", "The requester is told why"],
       ],
       evidence: [["Evidence", text(row.evidence, "None attached"), row.evidence ? undefined : "A correction with nothing behind it is worth a question"], ["Subject class average", target?.mean === null || target?.mean === undefined ? "—" : String(target.mean)]],

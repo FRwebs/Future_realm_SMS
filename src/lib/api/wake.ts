@@ -56,11 +56,14 @@ function remembered(): boolean {
   }
 }
 
-/** Ask until the API answers. Safe to call from anywhere, any number of times: there is one asking at a time. */
-export function wakeApi(): Promise<ApiState> {
+/**
+ * Ask until the API answers. Safe to call from anywhere, any number of times: there is one asking at a time. `fresh` asks even if it
+ * answered a moment ago — for a caller that has just seen it fail.
+ */
+export function wakeApi(options: { fresh?: boolean } = {}): Promise<ApiState> {
   if (typeof window === "undefined") return Promise.resolve("ready");
   if (running) return running;
-  if (remembered()) {
+  if (!options.fresh && remembered()) {
     set("ready");
     return Promise.resolve("ready");
   }

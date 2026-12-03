@@ -7,6 +7,11 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { getInvoiceStatus, toMoney } from "../../../../src/lib/domain/finance";
 import { FinanceService } from "../finance/finance.service";
+import { flag } from "../../../../src/lib/domain/flag";
+import { payerOf } from "../../common/admission-money";
+import { feeSightFor } from "../../common/fee-sight";
+import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
+
 import {
   PAYMENT_MODE,
   armName,
@@ -26,6 +31,8 @@ import {
  */
 
 const OWNERS = new Set(["SCHOOL_OWNER", "PROPRIETOR", "SUPER_ADMIN"]);
+/** Teaching posts see paid-or-not for the arm they answer for and no further. */
+const TEACHING_TEMPLATES = new Set(["Form Master", "Subject Teacher", "Teaching Assistant", "Cover / Substitute"]);
 const MODE_FOR: Record<string, "CASH" | "TRANSFER" | "POS" | "CHEQUE" | "USSD" | "BANK_TRANSFER"> = {
   "Bank transfer": "BANK_TRANSFER",
   "Cash at the bursary": "CASH",
@@ -53,7 +60,7 @@ const paymentSchema = z.object({
   reference: z.string().trim().min(3, "A bank or teller reference is how a family disputes a payment — give it."),
   payer: z.string().optional(),
   note: z.string().optional(),
-  issueReceipt: z.coerce.boolean().default(true),
+  issueReceipt: flag().default(true),
   sendBy: z.array(z.string()).default([])
 });
 
@@ -64,7 +71,7 @@ const reminderSchema = z.object({
   include: z.array(z.string()).default([]),
   message: z.string().trim().min(10, "Say what the family should read."),
   followUp: z.string().optional(),
-  printed: z.coerce.boolean().default(true),
+  printed: flag().default(true),
   families: z.array(z.string()).optional()
 });
 
@@ -78,7 +85,7 @@ const planSchema = z.object({
   missed: z.string().optional(),
   approvedBy: z.string().optional(),
   reason: z.string().trim().min(5, "Say why, and on what conditions."),
-  send: z.coerce.boolean().default(true)
+  send: flag().default(true)
 });
 
 const meetingSchema = z.object({
@@ -88,7 +95,7 @@ const meetingSchema = z.object({
   where: z.string().default("At the school · bursary"),
   purpose: z.string().default("Agree a payment plan"),
   message: z.string().optional(),
-  pause: z.coerce.boolean().default(true),
+  pause: flag().default(true),
   sendBy: z.array(z.string()).default([]),
   families: z.array(z.string()).optional()
 });
@@ -102,7 +109,7 @@ const adjustSchema = z.object({
   duration: z.string().default("This term only"),
   reason: z.string().trim().min(5, "The reason is kept on the family's record and on every fee report."),
   approvedBy: z.string().optional(),
-  send: z.coerce.boolean().default(true)
+  send: flag().default(true)
 });
 
 const writeOffSchema = z.object({
@@ -110,7 +117,7 @@ const writeOffSchema = z.object({
   whole: z.string().default("The whole balance"),
   reason: z.string().min(1),
   evidence: z.string().trim().min(10, "Evidence and reasoning are shown at every audit — give them."),
-  tell: z.coerce.boolean().default(false)
+  tell: flag().default(false)
 });
 
 @Injectable()
@@ -149,7 +156,7 @@ export class CollectionsService {
     const over90 = open.filter((family) => family.days > 90);
     const discounts = await prisma.invoice.aggregate({ where: { schoolId, status: { not: "VOID" } }, _sum: { discount: true } });
 
-    const rows = payments.slice(0, 30).map((payment) => this.mapPayment(payment));
+    const rows = payments.slice(0, 30).map((payment) => this.mapPayment({ ...payment, student: payerOf(payment) }));
     const since = new Date(Date.now() - 2 * 86_400_000);
     const lastTwoDays = payments.filter((payment) => (payment.paidAt ?? new Date(0)) >= since).reduce((sum, payment) => sum + num(payment.amount), 0);
 
@@ -280,9 +287,17 @@ export class CollectionsService {
 
   /* ───────────────────────── a form master's view ───────────────────────── */
 
-  /** Status only, for the form class they answer for — never an amount. */
+  /**
+   * Paid or not, never an amount: for the form class they answer for, or — for office roles that see status across the school, such as
+   * the registry — every arm. Also says how much of the fees this person may see, so the screen asks the server rather than guess.
+   */
   async formClass(session: SessionPayload) {
-    const rooms = await prisma.classRoom.findMany({ where: { schoolId: session.schoolId, classTeacherId: session.userId, deletedAt: null }, include: { students: { where: { status: "ACTIVE" }, include: { guardians: { include: { guardian: true } }, invoices: { where: { status: { not: "VOID" } }, select: { total: true, balance: true } } } } } });
+    const sight = await feeSightFor(session);
+    const include = { students: { where: { status: "ACTIVE" as const }, include: { guardians: { include: { guardian: true } }, invoices: { where: { status: { not: "VOID" as const } }, select: { total: true, balance: true } } } } };
+    let rooms = await prisma.classRoom.findMany({ where: { schoolId: session.schoolId, classTeacherId: session.userId, deletedAt: null }, include });
+    // Only for somebody who is going to be shown status: whoever sees amounts has the ledger itself, and this stays cheap for them.
+    const wholeSchool = !rooms.length && sight === "status" && !TEACHING_TEMPLATES.has(roleTemplateFor(session.role as never) ?? "");
+    if (wholeSchool) rooms = await prisma.classRoom.findMany({ where: { schoolId: session.schoolId, deletedAt: null }, include, orderBy: { name: "asc" } });
     const students = rooms.flatMap((room) => room.students);
     const rows = students.map((student) => {
       const total = student.invoices.reduce((sum, invoice) => sum + num(invoice.total), 0);
@@ -296,7 +311,7 @@ export class CollectionsService {
         guardian: guardian ? `${guardian.firstName} ${guardian.lastName}` : "Nobody on record"
       };
     });
-    return { className: rooms.map(armName).join(", ") || "No form class", rows, outstanding: rows.filter((row) => row.status === "Outstanding" || row.status === "Part paid").length };
+    return { sight, className: wholeSchool ? "The whole school" : rooms.map(armName).join(", ") || "No form class", rows, outstanding: rows.filter((row) => row.status === "Outstanding" || row.status === "Part paid").length };
   }
 
   /* ───────────────────────── one family ───────────────────────── */
@@ -337,7 +352,7 @@ export class CollectionsService {
     return {
       family: { ...this.mapFamily(family), email: family.email, guardianId: family.guardianId },
       children,
-      receipts: payments.map((payment) => this.mapPayment(payment)),
+      receipts: payments.map((payment) => this.mapPayment({ ...payment, student: payerOf(payment) })),
       contacts: family.contacts.map((contact) => ({ id: contact.id, kind: contact.kind, channel: contact.channel, summary: contact.summary, at: contact.at.toISOString(), meetingAt: contact.meetingAt?.toISOString() ?? null })),
       plans: plans.map((plan) => ({ id: plan.id, number: plan.planNumber, status: String(plan.status), total: num(plan.totalAmount), balance: num(plan.balance), notes: plan.notes, items: plan.items.map((item) => ({ id: item.id, dueOn: item.dueOn.toISOString(), amount: num(item.amount), paid: num(item.paidAmount), status: String(item.status) })) })),
       adjustments: adjustments.map((item) => ({ id: item.id, type: String(item.type), amount: num(item.amount), reason: item.reason, at: item.createdAt.toISOString() })),
@@ -660,15 +675,16 @@ export class CollectionsService {
       rest -= applied;
       return { label: item.description, billed: line, previously, applied, balance: line - previously - applied };
     });
-    const guardian = payment.student.guardians.find((link) => link.isPrimary)?.guardian ?? payment.student.guardians[0]?.guardian;
+    const student = payerOf(payment);
+    const guardian = student.guardians.find((link) => link.isPrimary)?.guardian ?? student.guardians[0]?.guardian;
     return {
       id: payment.id,
       ref: payment.receipts[0]?.receiptNumber ?? payment.receiptNumber ?? payment.paymentNumber ?? payment.reference,
       issued: payment.receipts[0]?.issuedAt?.toISOString() ?? null,
-      payer: guardian ? `${guardian.firstName} ${guardian.lastName}` : `Guardian of ${fullName(payment.student)}`,
-      student: fullName(payment.student),
-      adm: payment.student.admissionNumber,
-      arm: armName(payment.student.currentClass),
+      payer: guardian ? `${guardian.firstName} ${guardian.lastName}` : `Guardian of ${fullName(student)}`,
+      student: fullName(student),
+      adm: student.admissionNumber,
+      arm: armName(student.currentClass),
       mode: PAYMENT_MODE[String(payment.method)] ?? String(payment.method),
       bankRef: payment.schoolBankReference ?? payment.reference,
       date: payment.paidAt?.toISOString() ?? null,
