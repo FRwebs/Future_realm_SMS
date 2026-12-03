@@ -12,6 +12,7 @@ import { FLAG_OUTCOMES, type FlagOutcome } from "./scores.shared";
 import { reopenResultSheets, syncResultSheets } from "./sync";
 import { timeAt, dayAt } from "../../../../src/lib/school-clock";
 import { flag } from "../../../../src/lib/domain/flag";
+import { assertMayDecideOwn, standingException } from "../../common/self-approval";
 
 /**
  * Review is the administrator's first question: which arms are done, and who is holding the rest up.
@@ -48,6 +49,10 @@ const describeGaps = (names: string[]) => {
   return `${names.length} ${names.length === 1 ? "child has" : "children have"} marks missing or part-entered: ${shown}.`;
 };
 
+/** Is there anybody else at the school who could approve a score sheet? */
+const otherSheetApprover = async (schoolId: string, personId: string) =>
+  (await prisma.user.count({ where: { schoolId, isActive: true, deletedAt: null, id: { not: personId }, role: { in: ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS", "EXAM_OFFICER", "EXAMINATION_OFFICER"] } } })) > 0;
+
 @Injectable()
 export class ReviewService {
   constructor(private readonly access: Access) {}
@@ -63,7 +68,7 @@ export class ReviewService {
   }
 
   private enteredBy(session: SessionPayload, subject: SubjectView) {
-    return Boolean(subject.sheet && (subject.sheet.enteredByIds.includes(session.userId) || subject.sheet.submittedById === session.userId));
+    return Boolean(subject.sheet && (subject.sheet.submittedById === session.userId || (subject.markedByIds ?? subject.sheet.enteredByIds).includes(session.userId)));
   }
 
   /* ───────────────────────── the school ───────────────────────── */
@@ -193,6 +198,7 @@ export class ReviewService {
     const reversible = subject.state === "Approved" && decidedAt ? Date.now() - decidedAt.getTime() < REVERSIBLE_HOURS * 3_600_000 : false;
     const published = await prisma.resultSheet.count({ where: { schoolId: session.schoolId, student: { currentClassId: classId }, termId: term.id, status: "PUBLISHED", scoreEntries: { some: { subjectId } } } });
     const mine = this.enteredBy(session, subject);
+    const mayOwn = mine && !(await otherSheetApprover(session.schoolId, session.userId)) && Boolean(await standingException(session.schoolId));
     const distribution = arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark, count: subject.rows.filter((row) => row.grade === band.label).length }));
     // Everything that has happened to this sheet, oldest first: each submission, return (with the comment), approval and reversal, and how many marks each save changed.
     const events = sheet ? await prisma.auditLog.findMany({ where: { schoolId: session.schoolId, entityType: "ScoreSheet", entityId: sheet.id }, orderBy: { createdAt: "asc" }, take: 60, select: { createdAt: true, actorId: true, metadata: true } }) : [];
@@ -215,7 +221,7 @@ export class ReviewService {
       flags: subject.flags.map((flag) => ({ ...flag, outcome: subject.outcomes[flag.key] ?? null })), outcomes: FLAG_OUTCOMES, openFlags: subject.openFlags,
       decision: { submittedAt: sheet?.submittedAt?.toISOString() ?? null, submittedBy: sheet?.submittedById ? people.get(sheet.submittedById) ?? null : null, decidedAt: decidedAt?.toISOString() ?? null, decidedBy: sheet?.decidedById ? people.get(sheet.decidedById) ?? null : null, note: sheet?.decisionNote ?? null, returnedAt: sheet?.returnedAt?.toISOString() ?? null },
       enteredBy: (sheet?.enteredByIds ?? []).map((id) => people.get(id)).filter(Boolean), corrections: { all: corrections.length, open: corrections.filter((entry) => entry.status === "AWAITING" || entry.status === "IN_REVIEW").length, changedSince },
-      mine, canDecide: subject.state === "Submitted" && !mine, reversible, reverseUntil: decidedAt ? new Date(decidedAt.getTime() + REVERSIBLE_HOURS * 3_600_000).toISOString() : null, published: published > 0,
+      mine, canDecide: subject.state === "Submitted" && (!mine || mayOwn), canReturn: subject.state === "Submitted", reversible, reverseUntil: decidedAt ? new Date(decidedAt.getTime() + REVERSIBLE_HOURS * 3_600_000).toISOString() : null, published: published > 0,
       cardsWaiting: arm.students.length,
       history
     };
@@ -236,7 +242,8 @@ export class ReviewService {
     // and a word that is none of these is refused rather than guessed at.
     const kind = decisionKind(input.decision);
     if (!kind) throw new BadRequestException("Say what to do with the sheet: approve it, or send it back for rework.");
-    if (kind === "approve" && this.enteredBy(session, subject)) throw new BadRequestException("You entered or submitted this sheet, so you cannot approve it. Route it to someone else — the rule is enforced at the moment of approval, not afterwards.");
+    // Whoever's marks are on the sheet does not approve it — unless nobody else could, and the school has recorded that exception.
+    const own = kind === "approve" && this.enteredBy(session, subject) ? await assertMayDecideOwn(session.schoolId, await otherSheetApprover(session.schoolId, session.userId), "You entered or submitted this sheet") : null;
     if (kind !== "approve" && (input.reason ?? "").length < 8) throw new BadRequestException(kind === "void" ? "Say why the whole sheet is being removed — it is recorded with the marks." : "Name what has to change — the teacher works from this and nothing else.");
     if (kind === "approve" && subject.openFlags) throw new BadRequestException(`${subject.openFlags} verification ${subject.openFlags === 1 ? "flag has" : "flags have"} no outcome recorded. Record what was found for each before approving.`);
     if (kind === "approve") {
@@ -248,7 +255,7 @@ export class ReviewService {
     if (kind === "approve") {
       await prisma.scoreSheet.update({ where: { id: sheet.id }, data: { status: "APPROVED", decidedById: session.userId, decidedAt: stamp, decisionNote: input.reason ?? null } });
       const synced = await syncResultSheets(session.schoolId, term, classId, session.userId);
-      await this.audit(session, AuditAction.APPROVE, sheet.id, { summary: `Score sheet approved · ${subject.name} · ${arm.room.name}`, scored: subject.scored });
+      await this.audit(session, AuditAction.APPROVE, sheet.id, { summary: `Score sheet approved · ${subject.name} · ${arm.room.name}${own ? ` · ${own}` : ""}`, scored: subject.scored });
       if (input.tell && subject.teacherId) await notifyStaff(session.schoolId, session.userId, [subject.teacherId], { title: "Score review · sheet approved", body: `${subject.name} · ${arm.room.name} is approved. Its ${subject.scored} scores are final.`, channels: ["In-app inbox"], link: `/score-entry-results/enter/${classId}/${subjectId}` });
       return { state: "Approved", classReady: synced.ready, fields: [["Sheet", `${subject.name} · ${arm.room.name}`], ["Scores now final", String(subject.scored)], ["Every sheet in the arm approved", synced.ready ? "Yes — its report cards can be generated" : "Not yet"], ["Reversible until", (() => { const until = new Date(stamp.getTime() + REVERSIBLE_HOURS * 3_600_000); return `${dayAt(until)} ${timeAt(until)}`; })()]] };
     }

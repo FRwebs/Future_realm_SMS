@@ -2,6 +2,7 @@
 
 import { PortalProvider } from "@/components/layout/portal-context";
 import { cn } from "@/lib/utils/cn";
+import { IdleSignOut } from "@/components/layout/idle-sign-out";
 import { OutboxSync } from "@/components/layout/outbox-sync";
 import { PageLoadBeacon } from "@/components/layout/page-load-beacon";
 import { useEffect, useState } from "react";
@@ -46,6 +47,8 @@ export function DashboardShell({
   parentChrome,
   phoneTabs,
   adminPhone,
+  homePath,
+  viewOnly,
   hiddenNavIds,
   platformSync,
   teacherRail,
@@ -73,6 +76,10 @@ export function DashboardShell({
   phoneTabs?: { items: TabBarItem[]; primaryIds: string[]; label: string; sections?: Array<{ title: string; ids: string[] }> } | null;
   /** True when this is an administrator's own portal, which has its own phone design. */
   adminPhone?: boolean;
+  /** Where a refused page sends this person, when their role's usual first page is not theirs: someone limited to a department or campus. */
+  homePath?: string;
+  /** Why this person may change nothing but their own account, when that is so. Forms and save buttons are withheld as in a read-only school. */
+  viewOnly?: string;
   hiddenNavIds?: string[];
   /** What the Back Office has decided for this school: read-only state, modules switched off, announcements, maintenance. */
   platformSync?: PlatformSyncView | null;
@@ -94,9 +101,11 @@ export function DashboardShell({
   useEffect(() => {
     if (!canOpenRoute && portalType === "school") {
       const notice = switchedOff ? `module-off&module=${encodeURIComponent(switchedOff.name)}&scope=${switchedOff.scope}` : "not-authorized";
-      router.replace(`${getDefaultPathForRole(session.role)}?notice=${notice}&from=${encodeURIComponent(pathname)}`);
+      // Their own first page, so a refusal never sends them to another refusal. Arriving at the usual landing page is not worth a notice.
+      const usual = getDefaultPathForRole(session.role);
+      router.replace((homePath ? (pathname === usual ? homePath : `${homePath}?notice=${notice}&from=${encodeURIComponent(pathname)}`) : `${usual}?notice=${notice}&from=${encodeURIComponent(pathname)}`) as never);
     }
-  }, [canOpenRoute, pathname, portalType, router, session.role, switchedOff]);
+  }, [canOpenRoute, homePath, pathname, portalType, router, session.role, switchedOff]);
 
   if (!canOpenRoute && portalType === "super_admin") {
     return (
@@ -125,7 +134,7 @@ export function DashboardShell({
 
   return (
     <PortalProvider value={portalType}>
-    <ReadOnlyProvider value={portalType === "school" ? platformSync?.readOnly?.reason ?? null : null}>
+    <ReadOnlyProvider value={portalType === "school" ? viewOnly ?? platformSync?.readOnly?.reason ?? null : null}>
     <PermissionProvider permissions={permissions}>
     <PhoneShellProvider value={Boolean(phoneTabs?.items.length)}>
     <PhoneKindProvider value={phoneTabs?.items.length ? (parentChrome ? "parent" : studentChrome ? "student" : adminPhone ? "admin" : teacherRail ? "teacher" : null) : null}>
@@ -232,6 +241,7 @@ export function DashboardShell({
             </div>
           ) : null}
           <OutboxSync />
+          {portalType !== "super_admin" ? <IdleSignOut /> : null}
           <PageLoadBeacon />
           <main
             // A phone's page can be taller than its window with nothing in it to tab to; the page itself takes focus so a keyboard can scroll it.

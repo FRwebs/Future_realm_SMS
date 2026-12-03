@@ -247,6 +247,9 @@ export function transferDrawer(a: Account): DrawerSpec {
   };
 }
 
+/** A dataset as the form lists it: its name, then how many rows it holds. The server reads the name. */
+const listed = (a: Account, name: string) => `${name} · ${(a.counts[name] ?? 0).toLocaleString("en-NG")} rows`;
+
 export function exportDrawer(a: Account): DrawerSpec {
   const total = Object.values(a.counts).reduce((sum, n) => sum + n, 0);
   return {
@@ -256,10 +259,10 @@ export function exportDrawer(a: Account): DrawerSpec {
     sub: "Re-authentication and a code, then notice to the Proprietor and Principal.",
     commitLabel: "Generate the export",
     commitDone: "Export generated",
-    commitDoneBody: "Open the export to download each dataset. It is logged, the leadership has been told, and it expires in 24 hours.",
-    reviewNote: "This export contains every student, guardian, score, payment and audit entry in the school. Available on every tier, in CSV that Excel opens — never PDF.",
+    commitDoneBody: "Open the export to download the workbook, each dataset, and the report cards. It is logged, the leadership has been told, and it expires in 24 hours.",
+    reviewNote: "This export holds every record the school keeps, including health, safeguarding and pay. Available on every tier: CSV files, one Excel workbook, and report cards as PDFs.",
     steps: [
-      { title: "Scope", hint: `${total.toLocaleString("en-NG")} rows across ${a.datasets.length} datasets.`, fields: [checks("Datasets", a.datasets.map((name) => `${name}`), a.datasets.map((name) => name), { span: 2, required: true, hint: "Each is a separate CSV file." })] },
+      { title: "Scope", hint: `${total.toLocaleString("en-NG")} rows across ${a.datasets.length} datasets.`, fields: [checks("Datasets", a.datasets.map((name) => listed(a, name)), a.datasets.map((name) => listed(a, name)), { span: 2, required: true, hint: "Each is a CSV file and a tab in the Excel workbook." })] },
       { title: "Re-authenticate", hint: "One compromised account must not extract every child's record.", fields: [text("Your password", { required: true, span: 2, type: "password", placeholder: "Enter your password to continue" }), ...(a.userMfa ? [text("Six-digit code", { required: true, placeholder: "000000", hint: "From your authenticator app, or a backup code." })] : [fixed("Two-factor", "Not set up on this account", { hint: "Turn on two-factor sign-in in your profile to require a code here too." })])] },
     ],
     submit: { endpoint: `${SB}/account/export`, method: "POST", map: { Datasets: "datasets", "Your password": "password", "Six-digit code": "code" } },

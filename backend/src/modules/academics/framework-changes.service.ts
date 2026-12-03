@@ -9,6 +9,7 @@ import { flag } from "../../../../src/lib/domain/flag";
 import { currentTerm, notifyStaff } from "../attendance-management/attendance.shared";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { AcademicsService, FrameworkLockedException } from "./academics.service";
+import { assertMayDecideOwn } from "../../common/self-approval";
 
 /**
  * Maximums, weights and grade bands are locked once a term holds marks (BRD: a mark means something only against the rules it was entered
@@ -149,14 +150,14 @@ export class FrameworkChangesService implements OnModuleInit, OnModuleDestroy {
     const row = await store.get<FrameworkChange>(id);
     if (!row) throw new NotFoundException("That change is not on this school's record.");
     if (row.data.status !== "PENDING") throw new BadRequestException("That change has already been decided.");
-    if (row.data.requestedById === session.userId && (await prisma.user.count({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: [...APPROVERS] } } }))) {
-      throw new BadRequestException("You asked for this change, so someone else must approve it.");
-    }
+    const own = row.data.requestedById === session.userId
+      ? await assertMayDecideOwn(session.schoolId, (await prisma.user.count({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: [...APPROVERS] } } })) > 0, "You asked for this change")
+      : null;
     const approve = /^approve/i.test(input.decision);
     if (!approve && (input.note ?? "").length < 4) throw new BadRequestException("Say why it is declined — the person who asked is told.");
     const next: FrameworkChange = { ...row.data, status: approve ? "APPROVED" : "DECLINED", decidedById: session.userId, decidedRole: session.role, decidedAt: new Date().toISOString(), note: input.note };
     await store.put(id, next.summary, next);
-    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: approve ? AuditAction.APPROVE : AuditAction.REJECT, entityType: "FrameworkChange", entityId: id, metadata: { summary: `Curriculum change ${approve ? "approved for next term" : "declined"} · ${next.summary}`, reason: input.note ?? next.reason } } });
+    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: approve ? AuditAction.APPROVE : AuditAction.REJECT, entityType: "FrameworkChange", entityId: id, metadata: { summary: `Curriculum change ${approve ? "approved for next term" : "declined"} · ${next.summary}${own ? ` · ${own}` : ""}`, reason: input.note ?? next.reason } } });
     if (row.data.requestedById !== session.userId) await notifyStaff(session.schoolId, session.userId, [row.data.requestedById], { title: `Curriculum change ${approve ? "approved" : "declined"}`, body: approve ? `${next.summary} takes effect from the term after ${next.termName}.` : `${next.summary} was declined: ${input.note}`, channels: ["In-app inbox"], link: PAGE });
     return { state: approve ? "Approved" : "Declined", fields: [["Change", next.summary], ["Takes effect", approve ? `From the term after ${next.termName}` : "Never — declined"]] };
   }

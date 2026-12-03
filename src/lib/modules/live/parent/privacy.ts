@@ -44,7 +44,7 @@ export async function privacyPage(): Promise<ParentContent> {
     const days = entry.copyWithinDays;
     const copy: DrawerSpec = {
       mode: "commit", tone: "progress", kicker: "Your children's data", title: "Ask for the records held about your children?",
-      sub: `${entry.school.name} prepares what it holds about ${entry.children.join(" and ") || "your children"} — results, attendance, fees and the rest — and sends it to you.${days ? ` It promises an answer within ${days} school ${days === 1 ? "day" : "days"}, and the date is shown on your request.` : ""}`,
+      sub: `${entry.school.name} prepares what it holds about ${entry.children.join(" and ") || "your children"} — results, attendance, fees and the rest — and sends it to you.${days ? ` The law gives it ${days} days to answer, and the date is shown on your request.` : ""}`,
       confirmTitle: "Send this request?",
       commitLabel: "Send the request", commitDone: "Request sent",
       commitDoneBody: "You can follow it, and the date it is due, under Requests.",

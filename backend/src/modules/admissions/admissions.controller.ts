@@ -255,7 +255,7 @@ export class AdmissionsController {
     assertParentOwnsAdmission(session, application);
     return {
       ok: true,
-      data: await this.admissionsService.acceptOffer(session.schoolId, applicationId, body)
+      data: await this.admissionsService.acceptOffer(session.schoolId, applicationId, body, session.userId)
     };
   }
 
@@ -272,7 +272,7 @@ export class AdmissionsController {
     assertParentOwnsAdmission(session, application);
     return {
       ok: true,
-      data: await this.admissionsService.declineOffer(session.schoolId, applicationId, body)
+      data: await this.admissionsService.declineOffer(session.schoolId, applicationId, body, session.userId)
     };
   }
 

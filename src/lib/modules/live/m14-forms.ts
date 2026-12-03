@@ -81,7 +81,7 @@ export function returnDrawer(r: ComplianceReturn): DrawerSpec {
       ["Format", r.format, "Produced as a file you can open in a spreadsheet"],
       ["Covers", r.covers],
       ["Source", "Live data at the moment you generate", "Never a cached figure"],
-      ["State", r.ready ? "Ready to generate" : "Blocked", r.blocker ?? "Everything it needs is on file"],
+      ["State", r.ready ? "Ready to generate" : "Blocked", r.blocker ?? "Anything not on record is said on the file"],
       ["Responsible", r.ownerRole ?? "Not named"],
       ["Kept", "Every generated return is archived", "With who generated it and when"],
     ],

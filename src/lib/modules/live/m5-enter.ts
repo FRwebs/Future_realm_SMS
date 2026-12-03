@@ -1,3 +1,4 @@
+import { toldApart } from "@/lib/domain/namesakes";
 import { absenceWords } from "@/lib/domain/score-total";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
@@ -119,6 +120,7 @@ export function gridPage(g: Grid): { content: TabContent & Crumb } {
   const rows: PanelRow[] = [];
   const entered = othersEnteredNote(g);
   if (entered) rows.push(entered);
+  if (g.ownEntryWarning && g.editable) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: "If you save a mark here, you will not be able to approve this sheet", body: "Somebody else will have to approve it. A mark of yours that the teacher later replaces no longer counts against you." }] });
   if (g.returned) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: "This sheet was sent back", body: `${g.returned.note || "No reason was recorded."} The scores already entered are kept — correct what was named and resubmit.` }] });
   const closed = g.windows.filter((window) => !window.open);
   if (closed.length) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: LOCK, title: `${closed.map((window) => window.component).join(", ")} ${closed.length === 1 ? "is" : "are"} closed to entry`, body: "The entry window for this component has ended and was not reopened. Marks already on the sheet stay; nothing in that column can change until the window is reopened in School Configuration." }] });
@@ -153,7 +155,8 @@ export function previewPage(g: Grid): { content: TabContent & Crumb } {
   const s = g.stats;
   const blanks = s.blanks;
   const unfinished = g.rows.filter((row) => !row.complete);
-  const whoIsMissing = unfinished.slice(0, 8).map((row) => `${row.name} (${row.blank >= g.columns.length ? "nothing entered" : `${g.columns.length - row.blank} of ${g.columns.length} entered`})`).join("; ") + (unfinished.length > 8 ? ` and ${unfinished.length - 8} more` : "");
+  const named = toldApart(g.rows);
+  const whoIsMissing = unfinished.slice(0, 8).map((row) => `${named(row)} (${row.blank >= g.columns.length ? "nothing entered" : `${g.columns.length - row.blank} of ${g.columns.length} entered`})`).join("; ") + (unfinished.length > 8 ? ` and ${unfinished.length - 8} more` : "");
   const ranked = g.rows.slice().sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
   const maxTotal = g.columns.reduce((sum, column) => sum + column.max, 0);
   const submit = submitDrawer(g);

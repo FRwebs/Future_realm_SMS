@@ -1,3 +1,4 @@
+import { toldApart } from "@/lib/domain/namesakes";
 import { area, choice, fixed, select } from "@/lib/modules/live/m7-forms";
 import { plural } from "@/lib/modules/live/m7-format";
 import type { Correction, CorrectionOptions, Grid, SheetPage } from "@/lib/modules/live/m5-types";
@@ -29,7 +30,8 @@ function decisionFacts(page: SheetPage): PanelFact[] {
   const s = page.stats;
   // Named before the decision, not after it is refused: the children whose rows are not finished, and how far each got.
   const unfinished = page.rows.filter((row) => row.blank > 0);
-  const who = unfinished.slice(0, 8).map((row) => `${row.name} (${row.blank >= page.columns.length ? "nothing entered" : `${page.columns.length - row.blank} of ${page.columns.length} entered`})`).join("; ") + (unfinished.length > 8 ? ` and ${unfinished.length - 8} more` : "");
+  const named = toldApart(page.rows);
+  const who = unfinished.slice(0, 8).map((row) => `${named(row)} (${row.blank >= page.columns.length ? "nothing entered" : `${page.columns.length - row.blank} of ${page.columns.length} entered`})`).join("; ") + (unfinished.length > 8 ? ` and ${unfinished.length - 8} more` : "");
   return [
     ["Sheet", `${page.subject.name} · ${page.arm.name}`, `${page.term.name} ${page.term.session}${page.frameworkAt ? ` · framework pinned ${when(page.frameworkAt)}` : ""}`],
     ["Teacher", page.teacher?.name ?? "No teacher mapped", page.decision.submittedBy ? `Submitted by ${page.decision.submittedBy}` : "Entered and submitted this sheet"],

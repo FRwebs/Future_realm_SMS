@@ -15,7 +15,7 @@ export const ReadOnlyProvider = ReadOnly.Provider;
 export const useReadOnly = () => useContext(ReadOnly);
 
 /* Pages whose whole purpose is to create something: reached by a link, so the link is not offered either. */
-const CREATE_PAGES = /\/(new|create|build)(\/|\?|$)/;
+const CREATE_PAGES = /\/(new|create|build|import)(\/|\?|$)/;
 
 /** Whether this action would try to change a record the school may not change just now. */
 export function writes(act: { drawer?: DrawerSpec; href?: string }): boolean {

@@ -8,6 +8,7 @@ import { Roles } from "../../auth/roles.decorator";
 import { RolesGuard } from "../../auth/roles.guard";
 import { SessionGuard } from "../../auth/session.guard";
 import { CommunicationCenterService } from "./communication-center.service";
+import { EmergencyBroadcastService } from "./emergency.service";
 
 /** Who may look at the school's own sends, and who may decide on one. */
 const readRoles = [
@@ -30,13 +31,28 @@ const approveRoles = ["SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] 
 @Controller("v1/communication-center")
 @UseGuards(SessionGuard, RolesGuard)
 export class CommunicationCenterController {
-  constructor(private readonly service: CommunicationCenterService) {}
+  constructor(private readonly service: CommunicationCenterService, private readonly emergency: EmergencyBroadcastService) {}
+
+  /** Every family, every channel. Without `confirm` it only counts. */
+  @Post("emergency")
+  @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
+  @Roles(...approveRoles)
+  broadcast(@CurrentSession() session: SessionPayload, @Body() body: unknown) {
+    return this.service.ok(this.emergency.broadcast(session, body), "Done.");
+  }
 
   /** The five audiences with a live count each — what Compose opens on. */
   @Get("audience")
   @Roles(...readRoles)
   audience(@CurrentSession() session: SessionPayload, @Query("to") to?: string) {
     return this.service.ok(this.service.audience(session, to));
+  }
+
+  /** Everybody who can be picked by name in Compose. */
+  @Get("recipients")
+  @Roles(...readRoles)
+  recipients(@CurrentSession() session: SessionPayload) {
+    return this.service.ok(this.service.recipients(session));
   }
 
   /** Everything the Sent tab paints: stats, campaigns and the failures. */

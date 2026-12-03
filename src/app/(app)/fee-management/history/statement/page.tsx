@@ -16,6 +16,10 @@ export const metadata: Metadata = { title: "Fee Management · Statement", descri
 type Statement = {
   rows: Array<{ receipt: string; student: string; adm: string; arm: string; section: string; amount: number; mode: string; reference: string; by: string; date: string; invoice: string }>;
   outstanding: Array<{ family: string; owing: number; days: number }>;
+  /** For one family: who was found, the choices where the words fit several, and every family to pick from. */
+  family?: string | null;
+  matches?: Array<{ id: string; name: string; children: string }>;
+  families?: Array<{ id: string; name: string; children: string }>;
 };
 
 const SCOPES = ["The whole school", "A section", "A class", "An arm", "One family"];
@@ -55,7 +59,8 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
 
       <form method="get" className="grid gap-[12px] rounded-[14px] border border-[#DEE8E2] bg-white p-[18px] sm:grid-cols-2">
         <label className={label}>Scope<select name="scope" defaultValue={scope} className={field}>{SCOPES.map((item) => <option key={item}>{item}</option>)}</select></label>
-        <label className={label}>Which one<input name="which" defaultValue={query.which ?? ""} placeholder="A section, class, arm or family name" className={field} /><span className="text-[10px] font-normal text-[#6B7A71]">Not needed for the whole school.</span></label>
+        <label className={label}>Which one<input name="which" list={data?.families ? "families" : undefined} defaultValue={query.which ?? ""} placeholder={scope === "One family" ? "A guardian or child's name" : "A section, class, arm or family"} className={field} /><span className="text-[10px] font-normal text-[#6B7A71]">{scope === "One family" ? "Type a guardian, a child or an admission number." : "Not needed for the whole school."}</span></label>
+        {data?.families ? <datalist id="families">{data.families.map((item) => <option key={item.id} value={item.name}>{item.children}</option>)}</datalist> : null}
         <label className={label}>Period<select name="period" defaultValue={period} className={field}>{PERIODS.map((item) => <option key={item}>{item}</option>)}</select></label>
         <div className="grid grid-cols-2 gap-[10px]">
           <label className={label}>From<input type="date" name="from" defaultValue={query.from ?? ""} className={field} /></label>
@@ -67,12 +72,25 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
         </div>
       </form>
 
-      {data ? (
+      {data?.matches?.length ? (
+        <section className="rounded-[14px] border border-[#DEE8E2] bg-white px-[18px] py-[14px]">
+          <h2 className="text-[12.5px] font-semibold">More than one family fits — pick one</h2>
+          <ul className="mt-[8px] grid gap-[6px]">
+            {data.matches.map((item) => {
+              const next = new URLSearchParams(params);
+              next.set("which", item.id);
+              return <li key={item.id}><Link href={`/fee-management/history/statement?${next.toString()}` as Route} className="text-[11.5px] font-semibold text-[#12796A] hover:underline">{item.name}</Link><span className="ml-2 text-[10.5px] text-[#6B7A71]">{item.children}</span></li>;
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {data && !data.matches?.length ? (
         <section className="rounded-[14px] border border-[#DEE8E2] bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDF3EF] px-[18px] py-[14px]">
             <div>
-              <h2 className="text-[12.5px] font-semibold">{scope}{query.which ? ` · ${query.which}` : ""} · {period.toLowerCase()}</h2>
-              <p className="mt-[3px] text-[10.5px] text-[#6B7A71]">{plural(data.rows.length, "payment")} · {naira(total)} received{data.outstanding.length ? ` · ${data.outstanding.length === 1 ? "1 family still owes" : `${data.outstanding.length} families still owe`} ${naira(data.outstanding.reduce((sum, row) => sum + row.owing, 0))}` : ""}</p>
+              <h2 className="text-[12.5px] font-semibold">{scope}{data.family ? ` · ${data.family}` : query.which ? ` · ${query.which}` : ""} · {period.toLowerCase()}</h2>
+              <p className="mt-[3px] text-[10.5px] text-[#6B7A71]">{plural(data.rows.length, "payment")} · {naira(total)} received{data.outstanding.length ? scope === "One family" ? ` · still owed: ${data.outstanding.map((row) => `${row.family} ${naira(row.owing)}`).join(", ")}` : ` · ${data.outstanding.length === 1 ? "1 family still owes" : `${data.outstanding.length} families still owe`} ${naira(data.outstanding.reduce((sum, row) => sum + row.owing, 0))}` : ""}</p>
             </div>
             <a href={csv} className="rounded-[9px] bg-[#0D2315] px-[14px] py-[8px] text-[11.5px] font-semibold text-white">Download as a spreadsheet</a>
           </div>
@@ -103,7 +121,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
             <p className="px-[18px] py-[28px] text-center text-[11.5px] text-[#6B7A71]">No payment falls inside that scope and period.</p>
           )}
         </section>
-      ) : (
+      ) : data ? null : (
         <p className="rounded-[14px] border border-[#F3D2D2] bg-[#FDF2F2] px-[18px] py-[14px] text-[11.5px] font-semibold text-[#A32B2B]">That statement could not be read. Check the scope and the dates.</p>
       )}
     </div>

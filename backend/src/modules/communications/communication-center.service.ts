@@ -38,6 +38,8 @@ const composeSchema = z.object({
   requireConsent: z.preprocess((value) => (typeof value === "string" ? !["false", "0", "off", "no", ""].includes(value.trim().toLowerCase()) : value), z.boolean()).default(true),
   // A send to named members of staff alone (the "Message them" on a form master's card), instead of every member of staff.
   staffIds: z.array(z.string().min(1)).max(50).optional(),
+  // People picked by name: "g:<guardian id>" or "s:<staff user id>". When given, they are the whole audience.
+  people: z.preprocess((value) => (value === undefined || value === "" ? undefined : Array.isArray(value) ? value : [value]), z.array(z.string().regex(/^[gs]:.+/)).max(200).optional()),
   channel: z.nativeEnum(NotificationChannel).default(NotificationChannel.SMS),
   body: z.string().trim().min(8, "A message needs something in it."),
   scheduledAt: z.string().datetime().optional(),
@@ -379,8 +381,89 @@ export class CommunicationCenterService {
    * written straight away so the Sent tab shows real per-recipient outcomes
    * rather than a count nobody can audit.
    */
+  /** Everybody a message can be addressed to by name: guardians (with their children) and staff, in one list. */
+  async recipients(session: SessionPayload) {
+    const [families, staff] = await Promise.all([
+      this.dispatcher.families(session.schoolId),
+      prisma.user.findMany({ where: { schoolId: session.schoolId, deletedAt: null, accountStatus: "ACTIVE", staffProfile: { isNot: null } }, select: { id: true, firstName: true, lastName: true, jobTitle: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] })
+    ]);
+    return {
+      people: [
+        ...families.map((family) => ({ value: `g:${family.id}`, label: family.name, sub: family.children.length ? `Guardian of ${family.children.join(", ")}` : "Guardian", group: "Guardians" })),
+        ...staff.map((person) => ({ value: `s:${person.id}`, label: `${person.firstName} ${person.lastName}`.trim(), sub: person.jobTitle ?? "Staff", group: "Staff" }))
+      ]
+    };
+  }
+
+  /** The send to people picked by name: who they are, who can be reached, and what it costs. */
+  private async planNamed(session: SessionPayload, parsed: z.infer<typeof composeSchema>) {
+    const guardianIds = parsed.people!.filter((entry) => entry.startsWith("g:")).map((entry) => entry.slice(2));
+    const staffIds = parsed.people!.filter((entry) => entry.startsWith("s:")).map((entry) => entry.slice(2));
+    if (parsed.audience === "One person" && parsed.people!.length !== 1) throw new BadRequestException("Choose one person, or use Selected people.");
+    if (parsed.channel === NotificationChannel.PUSH) throw new BadRequestException("A send goes by SMS, email, WhatsApp or in-app.");
+    const channel = parsed.channel as Channel;
+    const families = guardianIds.length ? await this.dispatcher.families(session.schoolId, guardianIds) : [];
+    if (families.length !== new Set(guardianIds).size) throw new BadRequestException("One of those families can no longer be written to. Choose again.");
+    const family = families.length ? this.dispatcher.plan(channel, parsed.body, families, parsed.name, { requireConsent: parsed.requireConsent }) : null;
+    const staff = staffIds.length ? await this.dispatcher.planStaff(session.schoolId, channel, parsed.body, staffIds) : null;
+    return {
+      guardianIds, staffIds,
+      reach: (family?.reach ?? 0) + (staff?.reach ?? 0),
+      credits: (family?.credits ?? 0) + (staff?.credits ?? 0),
+      left: (family?.rows.filter((row) => !row.reachable).map((row) => `${row.name} (${row.reason})`) ?? []),
+      leftStaff: staff?.left ?? 0,
+      names: family?.rows.filter((row) => row.reachable).map((row) => row.name) ?? [],
+      staffCount: staff?.reach ?? 0
+    };
+  }
+
+  private async composeNamed(session: SessionPayload, parsed: z.infer<typeof composeSchema>) {
+    const plan = await this.planNamed(session, parsed);
+    if (!plan.reach) throw new BadRequestException(plan.left.length ? `Nobody chosen can be reached: ${plan.left.slice(0, 3).join("; ")}.` : "Nobody chosen can be reached on this channel.");
+    const threshold = await this.threshold(session.schoolId);
+    const needsApproval = plan.reach > threshold;
+    const campaign = await prisma.messageCampaign.create({
+      data: {
+        schoolId: session.schoolId, name: parsed.name, channel: parsed.channel,
+        audienceLabel: plan.names.length === 1 && !plan.staffCount ? plan.names[0]! : `${plan.reach} chosen people`,
+        audience: { key: "Selected people", consent: parsed.requireConsent, guardianIds: plan.guardianIds, staffIds: plan.staffIds } as Prisma.InputJsonObject,
+        body: parsed.body, status: needsApproval ? MessageCampaignStatus.AWAITING_APPROVAL : MessageCampaignStatus.DRAFT,
+        thresholdAt: Number.isFinite(threshold) ? threshold : null, recipientCount: plan.reach, createdById: session.userId
+      }
+    });
+    let credits = 0;
+    if (!needsApproval) {
+      try {
+        if (plan.guardianIds.length) credits += (await this.dispatcher.dispatch(campaign.id)).credits;
+        if (plan.staffIds.length) credits += (await this.dispatcher.dispatchStaff(campaign.id)).credits;
+      } catch (error) {
+        await prisma.messageCampaign.delete({ where: { id: campaign.id } });
+        throw error;
+      }
+    }
+    return { id: campaign.id, status: needsApproval ? campaign.status : MessageCampaignStatus.SENT, reach: plan.reach, unreachable: plan.left.length + plan.leftStaff, noConsent: 0, credits, threshold: Number.isFinite(threshold) ? threshold : null, needsApproval };
+  }
+
+  private async previewNamed(session: SessionPayload, parsed: z.infer<typeof composeSchema>) {
+    const plan = await this.planNamed(session, parsed);
+    const whatsapp = parsed.channel === NotificationChannel.WHATSAPP;
+    const wallet = await prisma.notificationWallet.findUnique({ where: { schoolId: session.schoolId } });
+    const balance = (whatsapp ? wallet?.whatsappBalance : wallet?.smsBalance) ?? 0;
+    const naira = Math.round(plan.credits * (parsed.channel === NotificationChannel.SMS ? SMS_NAIRA : whatsapp ? WHATSAPP_NAIRA : 0) * 100) / 100;
+    const enough = !plan.credits || balance >= plan.credits;
+    const who = [...plan.names, ...(plan.staffCount ? [`${plan.staffCount} staff`] : [])];
+    const facts: Array<[string, string, string]> = [
+      ["Goes to", who.slice(0, 8).join(", ") + (who.length > 8 ? ` and ${who.length - 8} more` : "") || "Nobody", `${plan.reach} ${plan.reach === 1 ? "person" : "people"}`],
+      ...(plan.left.length ? ([["Left out", plan.left.slice(0, 4).join("; "), ""]] as Array<[string, string, string]>) : []),
+      ["Credits", plan.credits ? String(plan.credits) : "None", ""],
+      ["Cost", `₦${naira.toLocaleString("en-NG", { minimumFractionDigits: 2 })}`, ""],
+    ];
+    return { facts, canSend: enough && plan.reach > 0, channel: parsed.channel, reach: plan.reach, credits: plan.credits, naira, balanceBefore: balance, balanceAfter: enough ? balance - plan.credits : balance, needsApproval: plan.reach > (await this.threshold(session.schoolId)), note: enough ? "Nothing has been sent or charged yet." : `This needs ${plan.credits} credits and the school has ${balance}.` };
+  }
+
   async compose(session: SessionPayload, payload: unknown, to?: string) {
     const parsed = composeSchema.parse(payload);
+    if (parsed.people?.length) return this.composeNamed(session, parsed);
     // The picker lives above the form and travels in the URL, so the audience
     // arrives on the query rather than as a field somebody retypes.
     const audienceKey = parsed.audience ?? to ?? "Guardians";
@@ -401,7 +484,7 @@ export class CommunicationCenterService {
     }
 
     if (audienceKey === "One person" || audienceKey === "Selected people") {
-      throw new BadRequestException("Pick the families this goes to first — a message to named people is sent from a guardian's row or a form master's Compose, where the people are chosen.");
+      throw new BadRequestException("Choose who this goes to under “Who it goes to”.");
     }
     const toStaff = audienceKey === "Staff";
     // WhatsApp is opt-in, so who it reaches is not who has a phone: it is the families that chose it, for this kind of message. That number —
@@ -471,12 +554,13 @@ export class CommunicationCenterService {
    */
   async preview(session: SessionPayload, payload: unknown, to?: string) {
     const parsed = composeSchema.parse(payload);
+    if (parsed.people?.length) return this.previewNamed(session, parsed);
     const audienceKey = parsed.audience ?? to ?? "Guardians";
     const snapshots = await this.audience(session, audienceKey);
     const snapshot = snapshots.find((item) => item.key === audienceKey);
     if (!snapshot) throw new BadRequestException("That audience is not one this school can send to.");
     if (audienceKey === "One person" || audienceKey === "Selected people") {
-      throw new BadRequestException("Pick the families this goes to first — a message to named people is sent from a guardian's row or a form master's Compose, where the people are chosen.");
+      throw new BadRequestException("Choose who this goes to under “Who it goes to”.");
     }
     if (parsed.channel === NotificationChannel.PUSH) throw new BadRequestException("A send goes by SMS, email, WhatsApp or in-app.");
     const channel = parsed.channel as Channel;

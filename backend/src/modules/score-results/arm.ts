@@ -68,6 +68,8 @@ export type SubjectView = {
   openFlags: number;
   entered: Date | null;
   enteredByIds: string[];
+  /** Who the marks standing on the sheet now were entered by — a mark replaced by somebody else is theirs, not the first person's. */
+  markedByIds?: string[];
 };
 
 export type ArmData = {
@@ -182,7 +184,7 @@ export async function loadArm(schoolId: string, term: Term, classId: string, sha
         high: sorted[0] ? { name: sorted[0].name, total: sorted[0].total as number } : null,
         low: sorted.length ? { name: sorted[sorted.length - 1].name, total: sorted[sorted.length - 1].total as number } : null,
         passed: scoredRows.filter((row) => (row.total as number) >= CREDIT_MARK).length, failed: scoredRows.filter((row) => (row.total as number) < entry.passMark).length,
-        flags: [], outcomes: ((sheet?.flagOutcomes ?? {}) as Record<string, FlagOutcome>), openFlags: 0, entered: latest, enteredByIds: sheet?.enteredByIds ?? []
+        flags: [], outcomes: ((sheet?.flagOutcomes ?? {}) as Record<string, FlagOutcome>), openFlags: 0, entered: latest, enteredByIds: sheet?.enteredByIds ?? [], markedByIds: [...new Set([...bySubject.values()].flat().map((value) => value.by))]
       };
     });
 

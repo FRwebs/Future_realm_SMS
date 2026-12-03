@@ -12,6 +12,7 @@ import { FrameworkChangesService } from "../academics/framework-changes.service"
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { sectionColumnKey } from "../score-results/scores.shared";
 import { flag } from "../../../../src/lib/domain/flag";
+import { ATTENDANCE_MODE_CODE, modeOfValue, timetablePublished } from "../../common/attendance-mode";
 
 const SECTION_NAME: Record<string, string> = { CRECHE: "Crèche", PRE_NURSERY: "Pre-nursery", NURSERY: "Nursery", KINDERGARTEN: "Kindergarten", PRIMARY: "Primary", JUNIOR_SECONDARY: "Junior Secondary", SENIOR_SECONDARY: "Senior Secondary" };
 
@@ -1419,6 +1420,10 @@ export class ConfigurationService {
     if (!definition) throw new NotFoundException("There is no such policy.");
     const problem = validatePolicyValues(definition, body);
     if (problem) throw new BadRequestException(problem);
+    // What the setting itself says: per-period waits for a published timetable.
+    if (code === ATTENDANCE_MODE_CODE && modeOfValue(body.mode) !== "daily" && !(await timetablePublished(session.schoolId))) {
+      throw new BadRequestException("Publish a timetable first (Class & Timetable › Timetable). Per-period registers come off the published timetable, so there would be none to take.");
+    }
     const values = Object.fromEntries(definition.fields.map((field) => [field.key, body[field.key]]));
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
     const existing = await prisma.configurationItem.findFirst({

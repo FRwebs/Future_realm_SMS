@@ -207,6 +207,37 @@ export class CardService {
     return this.compose(schoolId, await this.term(schoolId, latest.termId), studentId, student.currentClassId);
   }
 
+  /**
+   * Every card the school has issued, as each family was given it, and each earlier revision of it — for the school's own
+   * full export. A withheld card is still the school's record, so it is here too.
+   */
+  async issuedForExport(schoolId: string) {
+    const [cards, revisions] = await Promise.all([
+      prisma.reportCard.findMany({ where: { schoolId, publishedAt: { not: null } }, select: { id: true, studentId: true, termId: true, classId: true, revision: true, student: { select: { admissionNumber: true } } }, orderBy: [{ termId: "asc" }, { studentId: "asc" }] }),
+      prisma.reportCardRevision.findMany({ where: { schoolId }, select: { cardId: true, revision: true, data: true, createdAt: true } })
+    ]);
+    const terms = new Map<string, Term>();
+    const out: Array<{ label: string; view: Awaited<ReturnType<CardService["compose"]>> | null }> = [];
+    for (const card of cards) {
+      let label = `${card.student.admissionNumber} ${card.termId}`;
+      try {
+        const term = terms.get(card.termId) ?? (await this.term(schoolId, card.termId));
+        terms.set(card.termId, term);
+        label = `${card.student.admissionNumber} ${term.name} ${term.session}`;
+        const current = await this.compose(schoolId, term, card.studentId, card.classId);
+        out.push({ label: card.revision > 1 ? `${label} revision ${card.revision}` : label, view: current });
+        for (const earlier of revisions.filter((entry) => entry.cardId === card.id && entry.revision < card.revision)) {
+          const data = earlier.data as unknown as CardData & { version?: number };
+          if (data?.version !== 2) continue;
+          out.push({ label: `${label} revision ${earlier.revision} (replaced)`, view: { ...current, card: data.bands ? data : { ...data, bands: current.card.bands }, revision: earlier.revision, state: earlier.revision > 1 ? "Revised" : "Published", published: earlier.createdAt.toISOString() } });
+        }
+      } catch {
+        out.push({ label, view: null });
+      }
+    }
+    return out;
+  }
+
   private async compose(schoolId: string, term: Term, studentId: string, currentClassId: string | null) {
     const sheet = await prisma.resultSheet.findFirst({ where: { schoolId, studentId, termId: term.id }, select: { id: true, classId: true, status: true, publishedAt: true } });
     const classId = currentClassId ?? sheet?.classId;

@@ -68,6 +68,9 @@ export type RouteRow = { type: string; name: string; module: string; moduleSlug:
 export type RuleRow = { id: string; code: string | null; name: string; kind: string; fields: string[]; maxChars: number; state: "Active" | "Revoked"; fired: number; by: string; why: string; at: string };
 
 export type WorkflowData = {
+  /** The standing exception to "nobody decides their own", where the Proprietor has recorded one. */
+  exception?: { by: string; reason: string; at: string } | null;
+  mayRecordException?: boolean;
   routes: RouteRow[];
   modules: string[];
   approvers: string[];

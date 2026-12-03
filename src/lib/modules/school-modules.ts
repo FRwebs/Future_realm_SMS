@@ -398,7 +398,7 @@ export const schoolRoleTemplates: SchoolRoleTemplate[] = [
   },
   {
     name: "Bursar",
-    dataScope: "The whole school, money only",
+    dataScope: "The whole school",
     canApprove: "Payments and waivers",
   },
   {

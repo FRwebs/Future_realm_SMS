@@ -40,11 +40,20 @@ export async function ExportView({ token }: { token: string }) {
     <ModuleWorkspace
       eyebrow="Subscription & Billing"
       title="Your full export"
-      description={`${grant.datasets.length} datasets, each a CSV that Excel opens. It lapses on ${new Date(grant.expiresAt).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}.`}
+      description={`${grant.datasets.length} datasets, as one Excel workbook or a CSV each. It lapses on ${new Date(grant.expiresAt).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}.`}
       rows={[
         {
           cols: "1fr",
           panels: [
+            {
+              type: "list",
+              title: "Take it all at once",
+              sub: "The workbook has one tab per dataset. The zip holds the issued report cards as PDFs and the documents on file.",
+              items: [
+                { label: "Excel workbook", sub: `${grant.datasets.length} tabs`, pill: "Ready", tone: "positive" as const, viewLabel: "Download", href: `${SB}/account/export/${encodeURIComponent(token)}/workbook.xlsx` },
+                ...(grant.datasets.some((dataset) => dataset.name === "Report cards" || dataset.name === "Documents on file") ? [{ label: "Report cards and documents", sub: "PDF report cards and the files held, in one zip", pill: "Ready", tone: "positive" as const, viewLabel: "Download", href: `${SB}/account/export/${encodeURIComponent(token)}/files.zip` }] : []),
+              ],
+            },
             {
               type: "list",
               title: "Download each dataset",

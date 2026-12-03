@@ -152,7 +152,7 @@ export const POLICY_DEFINITIONS: PolicyDefinition[] = [
         key: "mode",
         label: "Session timeout",
         kind: "select",
-        options: ["15 minutes", "30 minutes", "60 minutes", "2 hours"],
+        options: ["15 minutes", "30 minutes", "45 minutes", "60 minutes"],
       },
     ],
     defaults: { mode: "30 minutes" },

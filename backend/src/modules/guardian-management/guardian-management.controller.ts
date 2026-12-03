@@ -126,7 +126,7 @@ export class GuardianManagementController {
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("parents-guardians.submissions.edit")
   resolve(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
-    return ok(this.submissions.resolve(session, id, body), "Submission closed.");
+    return ok(this.submissions.resolve(session, id, body), String(body.decision ?? "").startsWith("In progress") ? "Marked in progress." : "Submission closed.");
   }
 
   @Post("submissions/:id/assign")

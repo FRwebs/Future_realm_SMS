@@ -3,8 +3,9 @@
  * One list for the forms that offer them and the server that refuses anything else.
  */
 /**
- * The data scopes a school can choose. Only these are applied by the server: a teacher is narrowed to their own subject-arms or to their
- * form class and subject-arms, and anyone else sees the whole school. A scope no module reads yet is not offered.
+ * The data scopes any person or role can be given. Each is applied by the server: a teacher is narrowed to their own subject-arms or to
+ * their form class and subject-arms, and anyone else sees the whole school. A department or a campus can be given only to a person who
+ * has one on record (see lib/domain/data-scope), so it is offered on that person's own form, not in this list.
  */
 export const SCOPES = [
   "Only their own subject-arms",
@@ -25,4 +26,7 @@ export const APPROVES = [
 export const KEEP = "As the new template has it";
 
 /** Scope wordings older records and custom roles already carry; they are read, and may be saved back unchanged. */
-export const LEGACY_SCOPES = ["Only what they are assigned", "Only what they have been assigned", "Their whole department", "A single campus"] as const;
+export const LEGACY_SCOPES = ["Only what they are assigned", "Only what they have been assigned", "Their whole department", "A single campus", "The whole school, money only"] as const;
+
+/** A scope as a screen should say it. "Money only" was never a limit on whose records are read: what a bursar sees of money is their role's. */
+export const scopeShown = (scope: string): string => (scope === "The whole school, money only" ? "The whole school" : scope);

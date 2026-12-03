@@ -1,5 +1,6 @@
 "use client";
 
+import { toldApart } from "@/lib/domain/namesakes";
 import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import Link from "next/link";
 import type { Route } from "next";
@@ -164,7 +165,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       openDrawer({
         mode: "view", kicker: `Attendance · ${panel.arm}`, title: "Some marks need a reason", sub: `${counts.noReason} ${counts.noReason === 1 ? "mark has" : "marks have"} no reason yet.`, readOnly: true,
         readOnlyNote: "Your school's policy: a register will not save with an unexplained absence.",
-        facts: [...bare.slice(0, 12).map((student): PanelFact => [student.name, LABEL[marks[student.id].status as Status], "Choose a reason on this row"]), ["What to do", "Give each a reason", "Pick one from the list on the row, then preview again"]],
+        facts: [...bare.slice(0, 12).map((student): PanelFact => [toldApart(panel.students)(student), LABEL[marks[student.id].status as Status], "Choose a reason on this row"]), ["What to do", "Give each a reason", "Pick one from the list on the row, then preview again"]],
       });
       return;
     }
@@ -176,7 +177,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       ["Absent", String(counts.ABSENT), counts.noReason ? (reasonRequired ? `${counts.noReason} with no reason — add one before submitting` : `${counts.noReason} with no reason — allowed, but recorded as unexplained`) : counts.ABSENT ? "All with a reason" : "Nobody absent"],
       ["Late", String(counts.LATE), "Counted as in the room"],
       ["Excused", String(counts.EXCUSED), "Not counted against them"],
-      ...exceptions.map((student): PanelFact => [student.name, LABEL[marks[student.id].status as Status], marks[student.id].reasonCode || marks[student.id].reason || "No reason given"]),
+      ...exceptions.map((student): PanelFact => [toldApart(panel.students)(student), LABEL[marks[student.id].status as Status], marks[student.id].reasonCode || marks[student.id].reason || "No reason given"]),
     ];
     if (panel.backdated) facts.unshift(["Backdated", "This register is for a day that has passed", "It is listed on Compliance with the reason you give"]);
     openDrawer({

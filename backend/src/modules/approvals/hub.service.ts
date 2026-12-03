@@ -19,6 +19,8 @@ import { anotherDecider, APPROVER_LABELS, ENFORCED, loadHolders, waitingOn, type
 import { CommunicationCenterService } from "../communications/communication-center.service";
 import { contextOf, loadDecided, loadPending } from "./hub.sources";
 import { RULE_FIELDS, type StandingRule } from "./standing-rules";
+import { standingException } from "../../common/self-approval";
+import { isOwnerRole } from "../../../../src/lib/auth/role-architecture";
 
 const DAY = 86_400_000;
 /** Never offered a bulk approval, whatever a route says: each of these changes something that cannot be quietly undone. */
@@ -73,9 +75,10 @@ export class HubService {
 
   /* ───────────────────────── what a person may decide ───────────────────────── */
 
-  private canDecide(session: SessionPayload, item: Item, route: Route, dept: { sheets: Set<string>; users: Set<string> } | null = null, holders: Holder[] = []): boolean {
-    // Whoever asked cannot decide — unless they are the only person in the school with the authority, when refusing would strand it for good.
-    if (item.requester?.id === session.userId) return mayDecide(session, route, item.step) && !anotherDecider(holders, route, item.step, session.userId);
+  private canDecide(session: SessionPayload, item: Item, route: Route, dept: { sheets: Set<string>; users: Set<string> } | null = null, holders: Holder[] = [], excepted = false): boolean {
+    // Whoever asked does not decide — unless nobody else in the school could and the standing exception is recorded (the service that
+    // owns each kind of request enforces the same rule and labels the decision).
+    if (item.requester?.id === session.userId) return mayDecide(session, route, item.step) && !anotherDecider(holders, route, item.step, session.userId) && excepted;
     // A head of department decides what their own department submits: its score sheets, and the first stage of its staff's leave.
     if (dept) {
       if (item.type === "SCORE_SHEET" && item.ref.classId && item.ref.subjectId && dept.sheets.has(`${item.ref.classId}:${item.ref.subjectId}`)) return true;
@@ -96,6 +99,7 @@ export class HubService {
     const keys = pending.map((item) => item.key);
     const escalated = new Set((await prisma.approvalMessage.findMany({ where: { schoolId: session.schoolId, itemKey: { in: keys }, kind: "SYSTEM", body: { startsWith: "Escalated" } }, select: { itemKey: true } })).map((row) => row.itemKey));
     const now = Date.now();
+    const excepted = Boolean(await standingException(session.schoolId));
     const views = pending.map((item) => {
       const route = byType.get(item.type) as Route;
       const dueAt = item.raisedAt.getTime() + route.escalateDays * DAY;
@@ -107,7 +111,7 @@ export class HubService {
         overdue: dueAt < now,
         escalated: escalated.has(item.key),
         holders,
-        mine: this.canDecide(session, item, route, dept, holders),
+        mine: this.canDecide(session, item, route, dept, holders, excepted),
         raisedByMe: item.requester?.id === session.userId,
       };
     });
@@ -273,8 +277,11 @@ export class HubService {
     const view = views.find((entry) => entry.item.key === key);
     if (!view) throw new BadRequestException("That decision is no longer waiting — somebody else has already decided it.");
     const route = byType.get(view.item.type) as Route;
-    if (!this.canDecide(session, view.item, route, dept, holders)) {
-      if (view.item.requester?.id === session.userId) throw new ForbiddenException("You raised this yourself, so someone else must decide it.");
+    const excepted = Boolean(await standingException(session.schoolId));
+    if (!this.canDecide(session, view.item, route, dept, holders, excepted)) {
+      if (view.item.requester?.id === session.userId) {
+        throw new ForbiddenException(anotherDecider(holders, route, view.item.step, session.userId) ? "You raised this yourself, so someone else must decide it." : "You raised this, and nobody else here can decide it. The Proprietor can record a standing exception under Approvals & Workflow › Workflow, or give another person the right to approve.");
+      }
       throw new ForbiddenException(`This sits with the ${view.item.step === 2 && route.second ? route.second : route.approver}, not with you.`);
     }
     if (input.decision !== "approve" && !(input.note ?? "").trim()) throw new BadRequestException("Say why. A decision returned or declined without a reason cannot be acted on.");
@@ -398,6 +405,7 @@ export class HubService {
   }
 
   async workflow(session: SessionPayload) {
+    const exception = await standingException(session.schoolId);
     const [{ views, routes }, rules, decided] = await Promise.all([this.frame(session), this.ruleRows(session.schoolId), loadDecided(session.schoolId, await this.sessionStart(session.schoolId))]);
     const rows = routes.map((route) => {
       const done = decided.filter((entry) => entry.type === route.type);
@@ -406,6 +414,8 @@ export class HubService {
     });
     const slow = rows.filter((row) => row.avgDays !== null).sort((a, b) => (b.avgDays ?? 0) - (a.avgDays ?? 0))[0] ?? null;
     return {
+      exception,
+      mayRecordException: isOwnerRole(session.role),
       routes: rows,
       modules: Array.from(new Set(routes.map((route) => route.module))),
       approvers: APPROVER_LABELS,

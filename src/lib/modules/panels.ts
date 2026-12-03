@@ -938,7 +938,7 @@ export type GridPanel = {
   /** A last row the person fills in and adds. */
   draft?: { label: string; cells: GridCell[]; add: { endpoint: string; method?: "POST"; keys: string[]; body?: Record<string, unknown> } };
   /** A reading of a column's total against a target. */
-  meter?: { label: string; column: number; target: number; unit?: string; note: string; okNote: string };
+  meter?: { label: string; column: number; target: number; each?: [number, number]; unit?: string; note: string; okNote: string };
   /** Where Save sends the typed values: one object per row, by `keys`. */
   save?: { endpoint: string; method?: "PATCH" | "POST" | "PUT"; keys: string[]; label?: string; body?: Record<string, unknown>; done: string };
   acts?: PanelAction[];

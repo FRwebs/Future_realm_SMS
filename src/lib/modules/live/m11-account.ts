@@ -38,8 +38,8 @@ export function accountTab(a: Account): TabContent {
   ];
 
   const exports: TableRow[] = a.exports.map((row) => ({
-    href: row.expired ? undefined : exportHref(row.token),
-    cells: [text(dayLabel(row.createdAt), { strong: true }), text(plural(row.datasets.length, "dataset")), text(row.rows.toLocaleString("en-NG"), { mono: true }), text(row.expired ? "Expired" : `Until ${dayLabel(row.expiresAt)}`), pill(row.downloadedAt ? "Downloaded" : row.expired ? "Never downloaded" : "Ready", row.downloadedAt ? "positive" : row.expired ? "neutral" : "attention"), row.expired ? text("—") : { kind: "action" as const, label: "Open", href: exportHref(row.token) }],
+    href: row.expired || !a.canOwn ? undefined : exportHref(row.token),
+    cells: [text(dayLabel(row.createdAt), { strong: true }), text(plural(row.datasets.length, "dataset")), text(row.rows.toLocaleString("en-NG"), { mono: true }), text(row.expired ? "Expired" : `Until ${dayLabel(row.expiresAt)}`), pill(row.downloadedAt ? "Downloaded" : row.expired ? "Never downloaded" : "Ready", row.downloadedAt ? "positive" : row.expired ? "neutral" : "attention"), row.expired || !a.canOwn ? text("—") : { kind: "action" as const, label: "Open", href: exportHref(row.token) }],
   }));
   const datasets: PanelFact[] = a.datasets.map((name) => [name, (a.counts[name] ?? 0).toLocaleString("en-NG"), "rows"] as PanelFact);
 
@@ -72,7 +72,7 @@ export function accountTab(a: Account): TabContent {
       {
         cols: "1.15fr 1fr",
         panels: [
-          { type: "table", title: "Full exports", sub: "Every export taken, whether it was downloaded, and when it lapses.", meta: `${plural(a.exports.length, "export")}`, acts: [{ label: "Generate a full export", primary: true, drawer: exportDrawer(a) }], head: ["Taken", "Datasets", "Rows", "Available", "State", ""], noun: "export", nounPlural: "exports", noRowOpen: true, rows: exports, emptyTitle: "No export has been taken", emptyBody: "Every export needs your password, notifies the leadership, and is logged.", },
+          { type: "table", title: "Full exports", sub: "Every export taken, whether it was downloaded, and when it lapses.", meta: `${plural(a.exports.length, "export")}`, acts: a.canOwn ? [{ label: "Generate a full export", primary: true, drawer: exportDrawer(a) }] : [], head: ["Taken", "Datasets", "Rows", "Available", "State", ""], noun: "export", nounPlural: "exports", noRowOpen: true, rows: exports, emptyTitle: "No export has been taken", emptyBody: "Every export needs your password, notifies the leadership, and is logged.", },
           { type: "facts", title: "What a full export holds", tuck: "What a full export holds", tuckIcon: "M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13", tuckKicker: "How this works", sub: "Every dataset in the workspace, and how big it is today.", per: 3, facts: datasets },
         ],
       },

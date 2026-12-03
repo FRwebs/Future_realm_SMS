@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { AccessDenied } from "@/components/feedback/access-denied";
 import { ModuleTabs } from "@/components/modules/module-tabs";
@@ -9,7 +9,7 @@ import { getLiveTabContent } from "@/lib/modules/live";
 import { teacherKpiTitle, withKpiTitles } from "@/lib/modules/kpi-titles";
 import { slimRows } from "@/lib/modules/slim";
 import { windowRows } from "@/lib/modules/window";
-import { canOpenModule, getServerPermissions, refreshServerPermissions } from "@/lib/auth/server-access";
+import { canOpenModule, getServerPermissions, getServerScope, refreshServerPermissions } from "@/lib/auth/server-access";
 import { currentCtx } from "@/lib/cache/ttl";
 import { isSchoolStaffRole } from "@/lib/modules/school-access";
 import {
@@ -75,6 +75,9 @@ export default async function SchoolModuleTabPage({ params, searchParams }: Page
   let held = granted ? new Set(granted) : null;
   const canViewTab = (slug: string) => !held || held.has(schoolPermissionKey(module.slug, slug, "View"));
   if (!(await canOpenModule(session, module.code)) || !canViewTab(tab.slug)) {
+    // Someone limited to a department or a campus is taken to the first page that is theirs, not left at a refusal.
+    const limited = held ? await getServerScope(session.schoolId, session.userId) : null;
+    if (limited) redirect(limited.home as never);
     // On a remembered answer, "no" is asked once more afresh: somebody who has just been given access should not be told no for a while.
     if (!held) return <AccessDenied backHref="/command-center/today" />;
     held = new Set(await refreshServerPermissions(session));

@@ -182,6 +182,8 @@ function markTab(view: RegistersView, me: TeacherWorkspaceView, held: Set<string
         { label: "Works offline", value: "Yes", unit: "once opened here", tone: "positive" },
       ],
     }]),
+    // Said where there is a daily register too: otherwise a per-period school with nothing to mark by period says nothing at all.
+    v.modeNote && v.registers.length ? row("1fr", [{ type: "note", tone: "neutral", title: "No period registers", body: v.modeNote }]) : null,
     { ...row("1fr", [{
       type: "table", title: "Your registers today", sub: "A daily register and a period register are different records.", meta: `${v.registers.length} register${v.registers.length === 1 ? "" : "s"} · ${open.length} outstanding`, noun: "register", nounPlural: "registers",
       search: v.registers.length > 2 ? "Find an arm or a register" : undefined,

@@ -162,7 +162,6 @@ export class AuditService {
       guardiansWithPhone,
       guardiansWithEmail,
       users,
-      consents,
       auditBounds,
       auditTotal,
       loginAttempts
@@ -172,13 +171,12 @@ export class AuditService {
       prisma.student.count({ where: { schoolId, religion: { not: null } } }),
       prisma.student.count({ where: { schoolId, stateOfOrigin: { not: null } } }),
       prisma.medicalRecord.count({ where: { student: { schoolId } } }),
-      prisma.guardian.count({ where: { schoolId } }),
+      prisma.guardian.count({ where: { schoolId, mergedIntoId: null } }),
       // phone is non-nullable on Guardian, so every guardian carries one by
       // schema — counted, not filtered, so the figure is not quietly wrong.
       prisma.guardian.count({ where: { schoolId } }),
       prisma.guardian.count({ where: { schoolId, email: { not: null } } }),
       prisma.user.count({ where: { schoolId, deletedAt: null } }),
-      prisma.guardian.findMany({ where: { schoolId }, select: { userId: true } }),
       prisma.auditLog.aggregate({
         where: { schoolId },
         _min: { createdAt: true },
@@ -188,14 +186,9 @@ export class AuditService {
       prisma.loginAttempt.count({ where: { schoolId } })
     ]);
 
-    const guardianUserIds = consents.map((row) => row.userId).filter((id): id is string => Boolean(id));
-    const consented = guardianUserIds.length
-      ? await prisma.consentRecord.findMany({
-          where: { userId: { in: guardianUserIds } },
-          select: { userId: true }
-        })
-      : [];
-    const consentedUsers = new Set(consented.map((row) => row.userId));
+    // "Never asked" is read from the same consent register the Consent tab shows.
+    const askedGuardians = await prisma.guardian.count({ where: { schoolId, mergedIntoId: null, consents: { some: {} } } });
+    const schedule = await prisma.retentionPolicy.count({ where: { schoolId } });
 
     const first = auditBounds._min.createdAt;
     const last = auditBounds._max.createdAt;
@@ -216,7 +209,7 @@ export class AuditService {
       /** Special-category data needs a lawful basis beyond "we run a school". */
       specialCategoryRecords: withReligion + medical,
       guardians,
-      guardiansWithoutConsent: guardians - consentedUsers.size,
+      guardiansWithoutConsent: Math.max(0, guardians - askedGuardians),
       audit: {
         entries: auditTotal,
         firstAt: first?.toISOString() ?? null,
@@ -225,11 +218,8 @@ export class AuditService {
           first && last ? Math.max(1, Math.round((last.getTime() - first.getTime()) / 86_400_000)) : 0
       },
       loginAttempts,
-      /**
-       * Nothing in the schema expresses a retention period, so the honest
-       * answer is that data is kept indefinitely until somebody deletes it.
-       */
-      retentionConfigured: false
+      /** Whether a retention schedule is written down. It is the school's policy: nothing deletes records by itself. */
+      retentionConfigured: schedule > 0
     };
   }
 

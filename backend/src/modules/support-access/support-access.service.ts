@@ -10,7 +10,12 @@ const DAY = 86_400_000;
 /** How long after a school's approval it can still be used to start an acting session. */
 const ELEVATION_VALID_MS = DAY;
 
-const requestSchema = z.object({ email: z.string().trim().email("Enter the school user's email."), reason: z.string().trim().min(10, "Say what needs doing and why — the school will read this.") });
+const ACTING = "A support session that can change records";
+const LOOKING = "A read-only support session";
+/** Whether the school approved changes, or only looking. */
+export const approvedToAct = (request: { blocking: string | null }) => request.blocking === ACTING;
+
+const requestSchema = z.object({ mode: z.enum(["look", "act"]).default("look"), email: z.string().trim().email("Enter the school user's email."), reason: z.string().trim().min(10, "Say what needs doing and why — the school will read this.") });
 const restrictSchema = z.object({ email: z.string().trim().email(), note: z.string().trim().min(5, "Record the basis for the restriction.") });
 const liftSchema = z.object({ note: z.string().trim().min(5, "Record why it is being lifted.") });
 
@@ -36,7 +41,7 @@ export class SupportAccessService {
     return null;
   }
 
-  /** A support agent asks the school's leadership to let them act, not just look. It lands in the school's own approvals queue. */
+  /** A support agent asks the school's leadership to let them open an account — to look, or to act. It lands in the school's own approvals queue. */
   async requestElevation(session: SessionPayload, body: unknown) {
     const input = requestSchema.parse(body);
     const target = await prisma.user.findFirst({ where: { email: input.email.toLowerCase(), deletedAt: null, isActive: true, role: { notIn: PLATFORM_ROLES } }, include: { school: { select: { id: true, name: true } } } });
@@ -49,13 +54,13 @@ export class SupportAccessService {
     const request = await prisma.approvalRequest.create({
       data: {
         schoolId: target.schoolId, kind: ApprovalKind.OTHER, subjectType: "SupportAccess", subjectId: target.id,
-        title: `Future Realm support asks to act on ${target.firstName} ${target.lastName}'s account`,
-        summary: `${requester ? `${requester.firstName} ${requester.lastName}` : "A support agent"} (Future Realm) asks to make changes, not just look: ${input.reason}`,
-        blocking: "A support session that can change records", priority: 5, requestedById: requester?.id, assigneeRole: "SCHOOL_OWNER"
+        title: `Future Realm support asks to ${input.mode === "act" ? "act on" : "look at"} ${target.firstName} ${target.lastName}'s account`,
+        summary: `${requester ? `${requester.firstName} ${requester.lastName}` : "A support agent"} (Future Realm) asks to ${input.mode === "act" ? "make changes, not just look" : "look only — nothing can be changed"}: ${input.reason}`,
+        blocking: input.mode === "act" ? ACTING : LOOKING, priority: 5, requestedById: requester?.id, assigneeRole: "SCHOOL_OWNER"
       }
     });
     const owners = await prisma.user.findMany({ where: { schoolId: target.schoolId, isActive: true, deletedAt: null, role: { in: ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] } }, select: { id: true } });
-    if (owners.length) await prisma.notificationLog.createMany({ data: owners.map((owner) => ({ schoolId: target.schoolId, userId: owner.id, channel: "IN_APP" as const, title: "Future Realm support is asking for your approval", body: `Support wants to make changes on ${target.firstName} ${target.lastName}'s account. Open Approvals to approve or decline. Until you approve, support can only look.`, status: "QUEUED", sentAt: new Date() })) });
+    if (owners.length) await prisma.notificationLog.createMany({ data: owners.map((owner) => ({ schoolId: target.schoolId, userId: owner.id, channel: "IN_APP" as const, title: "Future Realm support is asking for your approval", body: `Support wants to ${input.mode === "act" ? "make changes on" : "look at"} ${target.firstName} ${target.lastName}'s account. Open Approvals to approve or decline. Until you approve, support cannot open it.`, status: "QUEUED", sentAt: new Date() })) });
     await this.audit(session, AuditAction.CREATE, "SupportElevation", request.id, { target: target.email, reason: input.reason }, target.schoolId);
     return { id: request.id, school: target.school.name };
   }
@@ -127,7 +132,7 @@ export class SupportAccessService {
   /** The school-side notice that a support session has begun, and whether it can change anything. */
   async tellSchool(schoolId: string, who: string, target: string, elevated: boolean, reason: string) {
     const owners = await prisma.user.findMany({ where: { schoolId, isActive: true, deletedAt: null, role: { in: ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] } }, select: { id: true } });
-    if (owners.length) await prisma.notificationLog.createMany({ data: owners.map((owner) => ({ schoolId, userId: owner.id, channel: "IN_APP" as const, title: "A Future Realm support session has started", body: `${who} opened ${target}'s account for up to 30 minutes — ${elevated ? "with your approval to make changes" : "read-only, nothing can be changed"}. Reason given: ${reason}`, status: "QUEUED", sentAt: new Date() })) });
+    if (owners.length) await prisma.notificationLog.createMany({ data: owners.map((owner) => ({ schoolId, userId: owner.id, channel: "IN_APP" as const, title: "A Future Realm support session has started", body: `${who} opened ${target}'s account for up to 30 minutes, with your approval — ${elevated ? "changes allowed" : "read-only, nothing can be changed"}. Reason given: ${reason}`, status: "QUEUED", sentAt: new Date() })) });
   }
 }
 

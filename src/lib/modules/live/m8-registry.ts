@@ -68,6 +68,7 @@ export function registryTab(data: Registry, rooms: Array<{ id: string; name: str
     desc: "The authoritative record of every student.",
     primary: { label: "Add student", icon: "M12 5.5v13M5.5 12h13", href: "/student-records/registry/new" },
     launchers: [
+      { label: "Import from a file", href: "/student-records/registry/import" },
       {
         label: "Migrate from another system",
         drawer: {

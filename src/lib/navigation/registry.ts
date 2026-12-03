@@ -995,6 +995,10 @@ export function canAccessPathWithPermissions(
   if (isStudentQuestionsPath(path)) return isSchoolStaffRole(role);
   // Who may read a safeguarding concern is decided by who holds it, not by a module's tick boxes; the page itself shows nothing else.
   if (path === "/student-records/safeguarding") return isSchoolStaffRole(role);
+  // Reversals and refunds are the bursary's and the leaders'; the server also checks that fee amounts may be seen.
+  if (path === "/fee-management/reversals") return ["SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL", "HEAD_TEACHER", "ADMINISTRATOR", "BURSAR", "ACCOUNTANT", "ACCOUNT_OFFICER"].includes(role);
+  // The emergency broadcast is the Proprietor's and the Principal's, whatever the module tick boxes say.
+  if (path === "/communication-center/emergency") return ["SUPER_ADMIN", "SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"].includes(role);
 
   const items = getNavigationItemsForPath(path);
   if (!items.length) return false;

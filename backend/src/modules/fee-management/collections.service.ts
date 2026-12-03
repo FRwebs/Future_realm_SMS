@@ -555,7 +555,7 @@ export class CollectionsService {
       await prisma.feeContact.create({ data: { schoolId, guardianId: family.guardianId, kind: "PLAN", summary: `Payment plan agreed · ${input.count} instalments of about ₦${Math.round(input.total / input.count).toLocaleString("en-NG")}`, detail: jsonValue({ ...input, plans: made }), createdById: session.userId } });
       if (input.send) await this.notifyGuardian(schoolId, family.guardianId, "Your payment plan", `Your plan: ${input.count} instalments from ${start.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}, ${input.every.toLowerCase()}.`, ["In-app", "SMS"]);
     }
-    await this.audit(session, AuditAction.CREATE, "InstallmentPlan", made[0] ?? id, { summary: `Payment plan agreed · ${family.name}`, plans: made });
+    await this.audit(session, AuditAction.CREATE, "InstallmentPlan", made[0] ?? id, { summary: `Payment plan agreed · ${family.name}`, name: family.name, reason: input.reason, plans: made });
     return { plans: made };
   }
 

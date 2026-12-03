@@ -9,6 +9,7 @@ import {
 } from "./attendance.shared";
 import { CasesService } from "./cases.service";
 import { flag } from "../../../../src/lib/domain/flag";
+import { assertMayDecideOwn } from "../../common/self-approval";
 
 /**
  * A saved register is never silently edited. A same-day change is free and logged; an earlier one
@@ -163,7 +164,7 @@ export class CorrectionsService {
     if (!approve && (input.note ?? "").length < 4) throw new BadRequestException("Say why it is declined — the person who asked is told.");
     let selfApproved = false;
     if (row.requestedById === session.userId) {
-      if (await this.otherApprover(schoolId, session.userId)) throw new BadRequestException("You asked for this correction, so someone else must decide it.");
+      await assertMayDecideOwn(schoolId, await this.otherApprover(schoolId, session.userId), "You asked for this correction");
       selfApproved = true;
     }
     const stamp = new Date();

@@ -476,6 +476,8 @@ export function publishDrawer(preview: PublishPreview): DrawerSpec {
 
 /* ───────────────────────── review ───────────────────────── */
 
+const ONLY_ME = "If only you can do this, why";
+
 export function countDrawer(day: CashUpRow): DrawerSpec {
   return {
     mode: "form",
@@ -490,8 +492,9 @@ export function countDrawer(day: CashUpRow): DrawerSpec {
       fixed("Recorded for the day", naira(day.recorded), { span: 2, hint: "Cash and cheque payments recorded that day." }),
       text("Counted", { required: true, unit: "₦", value: day.counted === null ? "" : String(day.counted), hint: "What is physically there." }),
       area("Note", { span: 2, optional: true, value: day.note ?? "", placeholder: "A short count, a cheque not yet banked…" }),
+      text(ONLY_ME, { span: 2, optional: true, hint: "Only needed if you recorded that day's cash and nobody else in the school can count it." }),
     ],
-    submit: { endpoint: `${FEES}/review/cash-up/${day.day}/count`, method: "POST", map: { Counted: "counted", Note: "note" } },
+    submit: { endpoint: `${FEES}/review/cash-up/${day.day}/count`, method: "POST", map: { Counted: "counted", Note: "note", [ONLY_ME]: "override" } },
   };
 }
 
@@ -506,12 +509,28 @@ export function closeDayDrawer(day: CashUpRow): DrawerSpec {
       ["Recorded", naira(day.recorded)],
       ["Counted", day.counted === null ? "Not counted yet" : naira(day.counted)],
       ["Variance", variance === 0 ? "None" : `${variance < 0 ? "−" : "+"}${naira(Math.abs(variance))}`, variance === 0 ? "Balanced" : variance < 0 ? "Short" : "Over"],
-      ["Counted by someone else?", "Required", "Whoever counted the day cannot also close it"],
+      ["Counted by someone else?", "Required", "Whoever counted the day does not also close it"],
     ],
+    fields: [text(ONLY_ME, { span: 2, optional: true, hint: "Only needed if you counted this day and nobody else in the school can close it. It is written to the audit log." })],
     commitLabel: "Close the day",
     commitDone: "Day closed",
     commitDoneBody: "It leaves the unreconciled list and stays on record.",
-    submit: { endpoint: `${FEES}/review/cash-up/${day.day}/close`, method: "POST", reasonKey: "note", reasonRequired: variance !== 0, reasonLabel: variance !== 0 ? "What explains the variance — required" : "Note" },
+    submit: { endpoint: `${FEES}/review/cash-up/${day.day}/close`, method: "POST", map: { [ONLY_ME]: "override" }, reasonKey: "note", reasonRequired: variance !== 0, reasonLabel: variance !== 0 ? "What explains the variance — required" : "Note" },
+  };
+}
+
+/** A recorded payment is never edited: it is reversed, or what was paid over is refunded, each decided by somebody else. */
+export function correctPaymentDrawer(receipt: { id: string; ref: string; amount: number }): DrawerSpec {
+  return {
+    mode: "form", kicker: receipt.ref, title: "Reverse or refund this payment",
+    sub: `${naira(receipt.amount)}. The Proprietor or Principal decides; the family is told and the balance follows.`,
+    commitLabel: "Send for a decision", commitDone: "Sent for a decision", commitDoneBody: "Nothing changes until it is approved.",
+    fields: [
+      { kind: "choice", label: "What to do", options: ["Reverse the whole payment", "Refund what was paid over"], value: "Reverse the whole payment" },
+      text("Amount to refund", { optional: true, unit: "₦", hint: "Only for a refund. Left empty, everything paid over." }),
+      area("Why", { required: true, span: 2, placeholder: "Recorded against the wrong child…" }),
+    ],
+    submit: { endpoint: `${FEES}/payments/${receipt.id}/reversal`, method: "POST", map: { "What to do": "kind", "Amount to refund": "amount", Why: "reason" }, encode: { "What to do": { "Reverse the whole payment": "REVERSAL", "Refund what was paid over": "REFUND" } } },
   };
 }
 

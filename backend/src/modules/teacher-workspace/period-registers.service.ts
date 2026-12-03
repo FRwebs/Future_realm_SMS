@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { attendanceModeOf, noPeriodRegisterBecause, takesPeriodRegister } from "../../common/attendance-mode";
+import { attendanceModeOf, NO_TIMETABLE_YET, noPeriodRegisterBecause, takesPeriodRegister, timetablePublished } from "../../common/attendance-mode";
 import { activeCovers } from "../../common/teaching-scope";
 import { REASONS, dayOf, iso, isSchoolDay, lagosClock, longDay, loadPolicy, today, type Mark } from "../attendance-management/attendance.shared";
 import { armName, fullName } from "../fee-management/fees.shared";
@@ -210,6 +210,6 @@ export class PeriodRegistersService {
     });
     const rolls = await prisma.student.groupBy({ by: ["currentClassId"], where: { schoolId, status: "ACTIVE", currentClassId: { in: periods.map((entry) => entry.classId) } }, _count: { _all: true } });
     for (const period of periods) period.roll = rolls.find((entry) => entry.currentClassId === period.classId)?._count._all ?? 0;
-    return { date: iso(date), schoolDay, cutoff: policy.markCutoff, clock, mode, modeNote: noPeriodRegisterBecause(mode), registers: [...daily, ...periods] };
+    return { date: iso(date), schoolDay, cutoff: policy.markCutoff, clock, mode, modeNote: noPeriodRegisterBecause(mode) ?? (mode !== "daily" && !(await timetablePublished(schoolId)) ? NO_TIMETABLE_YET : null), registers: [...daily, ...periods] };
   }
 }

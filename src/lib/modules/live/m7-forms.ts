@@ -277,9 +277,9 @@ export function scopeDrawer(person: PersonAccess): DrawerSpec {
     commitDone: "Data scope changed",
     commitDoneBody: "It is recorded against the account and shown on every access map.",
     reviewNote:
-      "Scope decides WHOSE records every permission applies to. A teacher is narrowed to their own subject-arms, or to their form class and subject-arms, by the server; anyone else sees the whole school. A scope that no module applies yet is not offered, so nothing here reads as protection it does not give.",
+      "Scope decides WHOSE records are read, and the server applies it. A teacher is narrowed to their own subject-arms, or to their form class and subject-arms. Limiting someone else to their department or a campus makes them view-only: they open just the screens filtered for it, and can change nothing but their own account.",
     fields: [
-      select("Scope", withCurrent(SCOPES, person.scope), { value: person.scope, required: true, span: 2 }),
+      select("Scope", withCurrent([...SCOPES, ...(person.scopesOpen ?? [])], person.scope), { value: person.scope, required: true, span: 2, hint: person.scopesOpen?.length ? "A department opens Staff · People and the Registry list. A campus also opens attendance, guardians and collections." : "A department or a campus can be chosen once one is on their record." }),
       select("Fee amounts", withCurrent(FEES, person.ownFees ?? person.fees), { value: person.ownFees ?? person.fees, required: true, span: 2, hint: person.addedRoles?.length ? `Their own level. A role added on top can show them more: in force now, ${person.fees.toLowerCase()}.` : "Independent of scope — a teacher scoped to their own class still should not see what that family owes." }),
       select("Can approve", withCurrent(APPROVES, person.approve), { value: person.approve, span: 2 }),
       select("Historic data", ["This term only", "This session", "Every session since they joined", "All history"], { value: "This session" }),

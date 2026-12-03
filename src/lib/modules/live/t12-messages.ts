@@ -58,7 +58,7 @@ export async function teacherMessagesTab(tabSlug: string, me: TeacherWorkspaceVi
 }
 
 function noClass(title: string, desc: string): TabContent {
-  return { title, desc, rows: [row("1fr", [{ type: "note", tone: "neutral", icon: EYE, title: "You hold no form class this term", body: "A teacher messages the families of their own class. When the school gives you a class, its families appear here — and only they do." }])] };
+  return { title, desc, launchers: [{ label: "Student questions", href: "/student-questions" }], rows: [row("1fr", [{ type: "note", tone: "neutral", icon: EYE, title: "You hold no form class this term", body: "A teacher messages the families of their own class. When the school gives you a class, its families appear here — and only they do. Questions your students ask you are under Student questions.", acts: [{ label: "Student questions", href: "/student-questions" }] }])] };
 }
 
 function composeTab(info: ComposeInfo, query: Record<string, string | undefined>): TabContent {
@@ -116,6 +116,7 @@ function sentTab(v: SentView, me: TeacherWorkspaceView, details: Map<string, Sen
     title: "Sent", desc: "Your own messages. Nobody else’s.",
     phoneTitle: "What you have sent", phoneDesc: "Your messages, with cost and outcome. Families see the school, never you.",
     primary: { label: "Write a message", phoneLabel: "New message", icon: PLUS, href: "/communication-center/compose" },
+    launchers: [{ label: "Student questions", href: "/student-questions" }],
     rows: [
       row("1fr", [{
         type: "kpi", sub: "This term · every send of yours also appears in the school’s Outbound Review.", per: 4,

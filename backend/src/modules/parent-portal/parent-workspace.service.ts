@@ -27,6 +27,7 @@ import { clockIn, todayIn } from "./school-time";
 import { componentsOfSection } from "../score-results/scores.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 import { closedDays } from "../../common/school-calendar";
+import { STATUTORY_DAYS } from "../guardian-management/submission-intake";
 
 /**
  * What a parent's own workspace reads.
@@ -1171,7 +1172,8 @@ export class ParentWorkspaceService {
       const open = row.state !== "RESOLVED" && row.state !== "DECLINED";
       const withdrawn = row.state === "DECLINED" && /^withdrawn by/i.test(row.outcome ?? "");
       const days = target.get(row.type) ?? 0;
-      const due = days ? addSchoolDays(isoDay(row.createdAt), days) : null;
+      // A data request is answered within the statutory days; everything else within the school's own promise in school days.
+      const due = row.type === "Data copy request" ? isoDay(new Date(row.createdAt.getTime() + STATUTORY_DAYS * DAY)) : days ? addSchoolDays(isoDay(row.createdAt), days) : null;
       return {
         id: row.id, type: row.type, detail: row.detail, evidence: row.evidence, dates: row.dates,
         childId: row.studentId, child: row.student?.firstName ?? null,

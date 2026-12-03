@@ -1623,6 +1623,8 @@ export interface InvoiceView {
 
 export interface FeeStructureView {
   id: string;
+  /** A bursary fee structure rather than a families' shopping list. */
+  feeStructure?: boolean;
   name: string;
   currency?: string;
   session?: string;

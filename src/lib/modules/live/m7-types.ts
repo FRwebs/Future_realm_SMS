@@ -134,6 +134,8 @@ export type PersonAccess = {
   lastLoginAt: string | null;
   mfa: boolean;
   scope: string;
+  /** The department or campus scopes this person can be limited by, given what is on their record. */
+  scopesOpen?: string[];
   fees: string;
   approve: string;
   accessEnds: string | null;
@@ -463,7 +465,7 @@ export type AppraisalOne = {
   reviewerComment: string | null;
   staffComment: string | null;
   sharedAt: string | null;
-  kpis: Array<KpiRow & { ratingId: string | null; self: number | null; auto: number | null; mine: number | null; comment: string | null; evidence: string | null }>;
+  kpis: Array<KpiRow & { ratingId: string | null; self: number | null; auto: number | null; how?: string | null; mine: number | null; comment: string | null; evidence: string | null }>;
 };
 
 /** Every appraisal that was shared, in every cycle, each with its change from the person's own previous cycle. */

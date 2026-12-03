@@ -18,7 +18,8 @@ export async function FamilyView({ id }: { id: string }) {
   const session = await getServerSession();
   if (!session) return null;
   if (!(await canOpenModule(session, "M09"))) return <AccessDenied backHref="/command-center/today" />;
-  const [family, options, all] = await Promise.all([loadFamily(id).catch(() => null), loadGuardianOptions(), loadFamilies()]);
+  // The options serve the forms only: someone who may read this family but change nothing gets the family with empty lists.
+  const [family, options, all] = await Promise.all([loadFamily(id).catch(() => null), loadGuardianOptions().catch(() => ({ students: [], guardians: [], consents: [], relations: [], visibility: [] })), loadFamilies()]);
   if (!family) notFound();
   const { content } = familyPage(family, options, all.rows);
   return <ModuleWorkspace eyebrow="Parents & Guardians" title={content.title ?? "Family"} description={content.desc ?? ""} tag={content.tag} tagTone={content.tagTone} primary={content.primary} launchers={content.launchers} rows={content.rows} back={content.crumb} />;

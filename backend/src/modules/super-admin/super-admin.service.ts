@@ -2,7 +2,7 @@ import os from "os";
 import { CARRIERS } from "../notification-delivery/providers";
 import { TRIGGER_KEYS } from "../platform-policy/triggers";
 import { TRIGGERS } from "../../../../src/lib/domain/message-triggers";
-import { supportAccess } from "../support-access/support-access.service";
+import { approvedToAct, supportAccess } from "../support-access/support-access.service";
 import { contrastOnWhite } from "../plans-features/branding";
 import { forgetAccess } from "../team-access/access";
 import { scopeStatesFor, teamAccess } from "../team-access/team-access.service";
@@ -3106,7 +3106,10 @@ export class SuperAdminService {
       await this.audit(session, "IMPERSONATE", "User", user.id, { email: user.email, role: user.role, schoolId: user.schoolId, reason: parsed.reason, startedAt: new Date().toISOString(), blocked: blocked }, user.schoolId);
       throw new BadRequestException(blocked);
     }
-    if (parsed.elevationId) await supportAccess.redeem(parsed.elevationId, user.id);
+    // Nobody from the platform opens a school account the school has not said they may open — to look or to act.
+    if (!parsed.elevationId) throw new BadRequestException("The school has to approve before its account can be opened. Ask under Users › Support access, then enter the approval reference.");
+    const permission = await supportAccess.redeem(parsed.elevationId, user.id);
+    const elevated = approvedToAct(permission);
     const maxAgeSeconds = 30 * 60;
     const startedAt = new Date();
     const token = await createSessionToken({
@@ -3122,7 +3125,7 @@ export class SuperAdminService {
         startedAt: startedAt.toISOString(),
         expiresAt: new Date(startedAt.getTime() + maxAgeSeconds * 1000).toISOString(),
         reason: parsed.reason,
-        elevated: Boolean(parsed.elevationId),
+        elevated,
         elevationId: parsed.elevationId
       }
     }, { maxAgeSeconds });
@@ -3130,11 +3133,11 @@ export class SuperAdminService {
     const approval = parsed.elevationId ? await prisma.approvalRequest.findUnique({ where: { id: parsed.elevationId }, include: { decidedBy: { select: { firstName: true, lastName: true, role: true } } } }) : null;
     await this.audit(session, "IMPERSONATE", "User", user.id, {
       email: user.email, role: user.role, schoolId: user.schoolId, reason: parsed.reason, startedAt: startedAt.toISOString(), maxAgeSeconds,
-      endsAt: new Date(startedAt.getTime() + maxAgeSeconds * 1000).toISOString(), elevated: Boolean(parsed.elevationId),
+      endsAt: new Date(startedAt.getTime() + maxAgeSeconds * 1000).toISOString(), elevated,
       ...(parsed.elevationId ? { elevationId: parsed.elevationId } : {}),
       ...(approval?.decidedBy ? { approvedBy: `${approval.decidedBy.firstName} ${approval.decidedBy.lastName}`, approvedByRole: String(approval.decidedBy.role).replace(/_/g, " ").toLowerCase(), approvedAt: approval.decidedAt?.toISOString() ?? null } : {}),
     }, user.schoolId);
-    await supportAccess.tellSchool(user.schoolId, session.name ?? "A Future Realm agent", `${user.firstName} ${user.lastName}`, Boolean(parsed.elevationId), parsed.reason);
+    await supportAccess.tellSchool(user.schoolId, session.name ?? "A Future Realm agent", `${user.firstName} ${user.lastName}`, elevated, parsed.reason);
     return this.response({ token, expiresInSeconds: maxAgeSeconds, user: { id: user.id, email: user.email, role: user.role, schoolName: user.school.name } }, "Impersonation token generated");
   }
 

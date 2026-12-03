@@ -11,6 +11,7 @@ import {
   type TabContent,
   type TableRow,
   type TileItem,
+  type PickerOption,
 } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
 
@@ -172,7 +173,9 @@ function channelLabel(channel: string): string {
 /** A send to named members of staff alone, rather than to everyone in the audience it belongs to. */
 type DirectTo = { staffIds: string[]; who: string };
 
-function composeTab(audiences: Audience[], to: string, direct: DirectTo | null = null): TabContent {
+type Named = { options: PickerOption[]; picked: string[] };
+
+function composeTab(audiences: Audience[], to: string, direct: DirectTo | null = null, named: Named = { options: [], picked: [] }): TabContent {
   const base = audiences.find((item) => item.key === to) ?? audiences[2] ?? audiences[0];
   // "Message them": the audience is that one person, not the staff list they belong to.
   const chosen: Audience = direct && base.key === "Staff"
@@ -230,7 +233,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
             type: "note",
             tone: chosen.reach > 500 ? "attention" : "progress",
             icon: ICON.coins,
-            title: `${chosen.reach} ${chosen.reach === 1 ? "person" : "people"} will receive this`,
+            title: oneTo ? "Only the people you choose" : `${chosen.reach} ${chosen.reach === 1 ? "person" : "people"} will receive this`,
             body: `${chosen.matched} match, ${chosen.unreachable} cannot be reached${chosen.noConsent ? ` and ${chosen.noConsent} have not agreed to notifications` : ""} and are excluded before this count, so ${chosen.reach} will actually receive it.${chosen.noConsent ? ` Switched to "Ignore consent" in the message below, for an emergency, it would reach ${chosen.reach + chosen.noConsent}.` : ""} What it costs depends on the channel you choose below — shown there, and again in "Check before it goes". The number you approve is the number that gets delivered — never an optimistic one.`,
             acts: chosen.unreachable ? [{ label: `See the ${chosen.unreachable} who cannot be reached`, href: "/parents-guardians/guardians" }] : [],
           },
@@ -241,30 +244,10 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
         panels: [
           oneTo
             ? {
-                type: "form",
-                title: chosen.key === "One person" ? "Who it goes to" : "Pick the people",
-                tag: chosen.key === "One person" ? "1 recipient" : "Pick by hand",
-                tagTone: "positive",
-                sub: "Search the whole school — guardians and staff in one list.",
-                meta: "One guardian account covers every child they have here",
-                fields: [
-                  { label: "Look in", kind: "choice", value: "Guardians", options: ["Guardians", "Staff", "Both"] },
-                  {
-                    label: "About which child",
-                    kind: "select",
-                    value: "Not about a specific child",
-                    options: ["Not about a specific child", "Their eldest", "Choose a child"],
-                    hint: "Used for merge fields like the child's first name.",
-                  },
-                  {
-                    label: "Reachable",
-                    kind: "static",
-                    value: "Checked before the send unlocks",
-                    hint: "Their phone number and portal state are checked before the send unlocks.",
-                  },
-                ],
-                formNote: "A message to one person still shows its cost before it sends.",
-                actions: [{ label: "Clear" }, { label: "Preview the message", primary: true }],
+                type: "note",
+                tone: "progress",
+                title: chosen.key === "One person" ? "One person" : "People you pick",
+                body: "Search by name under “Who it goes to” in the message. Only the people you choose are written to, and the check before it goes names them.",
               }
             : {
                 type: "form",
@@ -321,6 +304,10 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
             meta: chosen.noConsent ? `Sent as ${chosen.key} · ${chosen.reach} have agreed, ${chosen.reach + chosen.noConsent} if consent is ignored` : `Sent as ${chosen.key} · ${chosen.reach} will receive`,
             per: 1,
             fields: [
+              // Named people: chosen by search, shown as chosen, and sent as the whole audience.
+              ...(oneTo
+                ? [{ label: "Who it goes to", kind: "picker" as const, required: true, options: named.options, checked: named.picked, placeholder: "Search guardians and staff by name", noun: "person", nounPlural: "people", groupAll: "Everyone" }]
+                : []),
               { label: "Name this send", kind: "text", value: "", placeholder: "Fee reminder · second", required: true, hint: "What it is called in Sent, so it can be found again" },
               {
                 label: "Channel",
@@ -376,12 +363,14 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
               {
                 label: "Send",
                 kind: "select",
-                value: "Inside the contact window · 07:00–19:00 WAT",
+                value: staffTo ? "Immediately" : "Inside the contact window · 07:00–19:00 WAT",
                 options: [
                   "Inside the contact window · 07:00–19:00 WAT",
                   "Immediately, ignoring the window",
                   "Schedule a date and time",
                 ],
+                // The contact window is a rule about texting people; a notice in the app waits for nobody's phone.
+                optionsBy: { field: "Channel", options: { "In-app · free": ["Immediately", "Schedule a date and time"], Email: ["Immediately", "Schedule a date and time"] } },
               },
             ],
             // The cost is shown above and approved here — the send is created
@@ -391,7 +380,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
               method: "POST",
               // The channel the person picked is the channel that is used — it travels with the send, never assumed to be SMS.
               ...(alone ? { body: { staffIds: direct!.staffIds } } : {}),
-              map: { "Name this send": "name", Channel: "channel", Message: "body", "Only families who consented to notifications": "requireConsent" },
+              map: { ...(oneTo ? { "Who it goes to": "people" } : {}), "Name this send": "name", Channel: "channel", Message: "body", "Only families who consented to notifications": "requireConsent" },
               encode: { Channel: { "In-app · free": "IN_APP", "SMS · ₦3.80 each": "SMS", Email: "EMAIL", "Rich messaging": "WHATSAPP" } },
               // The first press asks what it would reach and cost; only the second sends.
               preview: { endpoint: `${BASE}/campaigns/preview?to=${encodeURIComponent(chosen.key)}`, confirmLabel: "Send it" },
@@ -800,7 +789,11 @@ export async function communicationCenterLiveTab(
     const audiences = await apiGet(`${BASE}/audience`, observe<Audience[]>(localContracts["src/lib/modules/live/m12-communication-center.ts#cba35da2"]));
     const who = query?.who?.trim();
     const direct = query?.to === "Staff" && query.staff ? { staffIds: query.staff.split(",").filter(Boolean).slice(0, 50), who: who || "That member of staff" } : null;
-    return composeTab(audiences ?? [], query?.to ?? "Guardians", direct);
+    const to = query?.to ?? "Guardians";
+    const byName = to === "One person" || to === "Selected people";
+    const people = byName ? await apiGet<{ people: PickerOption[] }>(`${BASE}/recipients`).catch(() => ({ people: [] })) : { people: [] };
+    const picked = (query?.guardians ?? "").split(",").filter(Boolean).map((id) => `g:${id}`);
+    return composeTab(audiences ?? [], to, direct, { options: people.people, picked: picked.filter((value) => people.people.some((entry) => entry.value === value)) });
   }
 
   if (tabSlug === "sent") {

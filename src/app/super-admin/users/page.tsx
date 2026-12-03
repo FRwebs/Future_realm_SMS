@@ -949,16 +949,17 @@ async function SupportAccessTab() {
         emptyState="No request to act has been made."
         actions={
           <ResourceActionDialog
-            triggerLabel="Request approval to act"
-            title="Ask the school's leadership for approval to act"
-            description="The owner, proprietor and principal are told in-app, and the request appears in the school's Approvals queue. Until they approve, support can only look."
+            triggerLabel="Ask the school for access"
+            title="Ask the school's leadership to open an account"
+            description="The owner, proprietor and principal are told in-app, and the request appears in the school's Approvals queue. Until they approve, support cannot open the account."
             endpoint="/api/super-admin/users/support-access/elevations"
             method="POST"
             variant="secondary"
             submitLabel="Send request"
             fields={[
               { name: "email", label: "School user's email", type: "email", required: true },
-              { name: "reason", label: "What needs doing, and why", type: "textarea", required: true, note: "The school reads this word for word." }
+              { name: "reason", label: "What needs doing, and why", type: "textarea", required: true, note: "The school reads this word for word." },
+              { name: "mode", label: "What you need", type: "select", required: true, options: [{ label: "Look only", value: "look" }, { label: "Make changes", value: "act" }] }
             ]}
           />
         }

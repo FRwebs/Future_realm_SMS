@@ -13,7 +13,7 @@ import { prisma } from "../../../src/lib/db/prisma";
 export type AdmissionPurpose = "APPLICATION_FEE" | "DEPOSIT";
 export const PURPOSE_LABEL: Record<AdmissionPurpose, string> = { APPLICATION_FEE: "Admission application fee", DEPOSIT: "Admission deposit" };
 
-type Meta = { admissionPurpose?: AdmissionPurpose; applicantFirst?: string; applicantLast?: string; applicationRef?: string };
+type Meta = { admissionPurpose?: AdmissionPurpose; applicantFirst?: string; applicantLast?: string; applicationRef?: string; refunded?: number };
 const metaOf = (value: unknown) => (value ?? {}) as Meta;
 
 /** Who a payment is from, where there is not yet a student: the applicant, said to be one. */
@@ -61,7 +61,8 @@ export async function applyAdmissionCredit(schoolId: string, invoiceId: string) 
   let applied = 0;
   for (const deposit of deposits) {
     if (metaOf(deposit.metadata).admissionPurpose !== "DEPOSIT" || owed <= 0) continue;
-    const left = Number(deposit.amount) - deposit.allocations.reduce((sum, row) => sum + Number(row.amount), 0);
+    // What has been refunded to the family is no longer theirs to spend on a bill.
+    const left = Number(deposit.amount) - deposit.allocations.reduce((sum, row) => sum + Number(row.amount), 0) - Number(metaOf(deposit.metadata).refunded ?? 0);
     const portion = Math.round(Math.min(left, owed) * 100) / 100;
     if (portion <= 0) continue;
     owed = Math.round((owed - portion) * 100) / 100;

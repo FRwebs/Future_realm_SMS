@@ -14,6 +14,7 @@ import { GuardianManagementModule } from "./modules/guardian-management/guardian
 import { ReportCardsModule } from "./modules/report-cards/report-cards.module";
 import { ScoreResultsModule } from "./modules/score-results/score-results.module";
 import { AttendanceManagementModule } from "./modules/attendance-management/attendance-management.module";
+import { SchoolImportModule } from "./modules/school-import/import.module";
 import { SubscriptionBillingModule } from "./modules/subscription-billing/subscription-billing.module";
 import { StudentRecordsModule } from "./modules/student-records/student-records.module";
 import { StaffAccessModule } from "./modules/staff-access/staff-access.module";
@@ -97,6 +98,7 @@ import { WebAddressRegistryModule } from "./modules/web-address-registry/web-add
     StudentRecordsModule,
     GuardianManagementModule,
     SubscriptionBillingModule,
+    SchoolImportModule,
     AttendanceManagementModule,
     ScoreResultsModule,
     ReportCardsModule,

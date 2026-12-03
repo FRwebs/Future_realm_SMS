@@ -233,7 +233,7 @@ export class RegistryService {
       const linkedGuardian = Array.isArray(input.guardianId) ? input.guardianId[0] : input.guardianId;
       const namesakes = await prisma.student.findMany({
         where: { schoolId, status: { not: "WITHDRAWN" }, firstName: { equals: firstName, mode: "insensitive" }, lastName: { equals: lastName, mode: "insensitive" } },
-        select: { admissionNumber: true, dateOfBirth: true, currentClass: { select: { name: true, arm: true } }, guardians: { select: { guardianId: true, guardian: { select: { phone: true } } } } },
+        select: { firstName: true, middleName: true, lastName: true, admissionNumber: true, dateOfBirth: true, currentClass: { select: { name: true, arm: true } }, guardians: { select: { guardianId: true, guardian: { select: { phone: true } } } } },
       });
       const likely = namesakes.find((other) =>
         other.dateOfBirth.toISOString().slice(0, 10) === dateOfBirth.toISOString().slice(0, 10)
@@ -241,7 +241,8 @@ export class RegistryService {
         || (phone ? other.guardians.some((link) => link.guardian.phone?.replace(/\D/g, "").slice(-10) === phone) : false));
       if (likely) {
         const where = likely.currentClass ? ` in ${[likely.currentClass.name, likely.currentClass.arm].filter(Boolean).join(" ")}` : "";
-        throw new BadRequestException(`${input.name.trim()} (${likely.admissionNumber}${where}) is already on the roll with the same date of birth or the same family. If this is a different child, turn on “Enrol even if the school already has a child with this name” in Review, and enrol again.`);
+        // Named as the record already on the roll is named — never the new entry beside the other child's number.
+        throw new BadRequestException(`${[likely.firstName, likely.middleName, likely.lastName].filter(Boolean).join(" ")} (${likely.admissionNumber}${where}) is already on the roll with the same date of birth or the same family. If this is a different child, turn on “Enrol even if the school already has a child with this name” in Review, and enrol again.`);
       }
     }
 

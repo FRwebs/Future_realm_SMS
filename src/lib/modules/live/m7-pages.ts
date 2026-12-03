@@ -1,3 +1,4 @@
+import { scopeShown } from "@/lib/domain/access-choices";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import {
@@ -178,7 +179,7 @@ export function overviewRows(
           per: 1,
           facts: [
             ["Role", person.role, `Opens ${open.length} of ${areas} areas`],
-            ["Sees", person.scope],
+            ["Sees", scopeShown(person.scope)],
             ["Fees", person.fees],
             ["Approves", person.approve],
             ...(person.sensitive.length ? ([["Protected records", person.sensitive.join(", ")]] as PanelFact[]) : []),
@@ -430,7 +431,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
   const cards: KpiCard[] = [
     { label: "Modules", value: String(open.length), unit: "of 16", },
     { label: "Tabs", value: String(tabsOn), },
-    { label: "Data scope", value: access.scope, },
+    { label: "Data scope", value: scopeShown(access.scope), },
     { label: "Fee amounts", value: access.fees, },
     { label: "Can approve", value: access.approve === "Nothing" ? "Nothing" : "Yes", },
     { label: "Sensitive groups", value: String(access.sensitive.length), tone: access.sensitive.length ? "sensitive" : "neutral", },
@@ -563,7 +564,7 @@ export async function personPage(userId: string): Promise<PersonPage | null> {
   const cards: KpiCard[] = [
     { label: "Modules", value: String(open.length), unit: "of 16", },
     { label: "Tabs", value: String(tabsOn), },
-    { label: "Data scope", value: person.scope, link: "Change", drawer: scopeDrawer(person) },
+    { label: "Data scope", value: scopeShown(person.scope), link: "Change", drawer: scopeDrawer(person) },
     { label: "Fee amounts", value: person.fees, },
     { label: "Can approve", value: person.approve === "Nothing" ? "Nothing" : "Yes", },
     { label: "Sensitive groups", value: String(person.sensitive.length), tone: person.sensitive.length ? "sensitive" : "neutral", },

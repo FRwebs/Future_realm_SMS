@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 
 import { bumpCtxVersion, changesWhoSomeoneIs } from "../cache/ctx-version";
 import { installSampleFilter } from "./sample-filter";
+import { installScopeFilter } from "./scope-filter";
 
 declare global {
   var __prisma__: PrismaClient | undefined;
@@ -159,6 +160,8 @@ if (!global.__prismaAuditOrigin__) {
 
 // The sample class is never counted among the school's real figures (see ./sample-filter).
 installSampleFilter(prisma);
+// A person limited to a department or a campus reads only those records (see ./scope-filter).
+installScopeFilter(prisma);
 
 if (process.env.NODE_ENV !== "production") {
   global.__prisma__ = prisma;

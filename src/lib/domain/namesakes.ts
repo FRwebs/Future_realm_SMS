@@ -17,3 +17,9 @@ export function namesakesOf(names: string[]): Set<string> {
 }
 
 export const isNamesake = (twins: Set<string>, name: string) => twins.has(key(name));
+
+/** A child's name as it should be written in a list or a sentence: with the admission number wherever another child shares the name. */
+export function toldApart(everyone: Array<{ name: string }>): (child: { name: string; adm?: string | null }) => string {
+  const twins = namesakesOf(everyone.map((child) => child.name));
+  return (child) => (isNamesake(twins, child.name) ? `${child.name} (${child.adm || "no admission number"})` : child.name);
+}

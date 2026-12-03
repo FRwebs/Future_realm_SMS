@@ -188,6 +188,8 @@ export type ChangeItem = {
   ownRequest: boolean;
   /** Their own request, and nobody else in the school could decide it. */
   selfDecidable?: boolean;
+  /** Theirs, nobody else can decide it, and the standing exception is not recorded. */
+  needsException?: boolean;
   age: number;
   hours: number;
   at: string;

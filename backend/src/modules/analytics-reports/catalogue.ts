@@ -12,7 +12,8 @@ import { payerOf } from "../../common/admission-money";
  * what is downloaded and what is logged cannot disagree.
  */
 
-export type Sheet = { head: string[]; rows: Array<Array<string | number | null>> };
+/** `count` is the number of records, where the rows also carry headings (a return laid out in sections). */
+export type Sheet = { head: string[]; rows: Array<Array<string | number | null>>; count?: number };
 export type Generator = { code: string; name: string; answers: string; covers: string; run: (schoolId: string) => Promise<Sheet> };
 
 const LIMIT = 60_000;

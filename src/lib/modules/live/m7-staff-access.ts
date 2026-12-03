@@ -87,7 +87,8 @@ export function uniqueLabels(items: Array<{ id: string; label: string; extra?: s
 /** What the Add-staff wizard needs: roles, the subject and arm catalogue, and the groups. */
 export async function loadDirectoryContext(): Promise<DirectoryContext> {
   const [roles, teaching, structure, access] = await Promise.all([
-    apiGet(`${API}/role-options`, observe<RoleOption[]>(localContracts["src/lib/modules/live/m7-staff-access.ts#cff16fd6"])),
+    // What the forms offer. A page read by someone who may not use them still opens, with nothing to choose from.
+    apiGet(`${API}/role-options`, observe<RoleOption[]>(localContracts["src/lib/modules/live/m7-staff-access.ts#cff16fd6"])).catch(() => [] as RoleOption[]),
     apiGet("/api/v1/class-structure/teaching", observe<TeachingLite>(localContracts["src/lib/modules/live/m7-staff-access.ts#1e8d07ea"])).catch(() => ({ schoolCeiling: 24, catalogue: [] }) as TeachingLite),
     apiGet("/api/v1/class-structure/overview", observe<OverviewLite>(localContracts["src/lib/modules/live/m7-staff-access.ts#d689bfec"])).catch(() => ({ arms: [] }) as OverviewLite),
     loadOverview().catch(() => null),
@@ -205,6 +206,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null)
     primary: { label: "Add staff", href: "/staff-access/directory/new" },
     launchers: [
       { label: "Offboard someone", href: "/staff-access/directory/offboard" },
+      { label: "Import from a file", href: "/staff-access/directory/import" },
       { label: "Add an existing account", drawer: addExistingAccountDrawer() },
       { label: "Record a delegation", drawer: delegationDrawer({ people: rows.map((row) => ({ userId: row.userId, name: row.name })) }) },
     ],

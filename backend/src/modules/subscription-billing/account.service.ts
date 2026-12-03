@@ -12,6 +12,11 @@ import { fullName } from "../student-records/records.shared";
 import { acceptDpa, dpaInForce } from "../../common/dpa";
 import { OWNERS, json, schoolOf, tierOf } from "./billing.shared";
 import { flag } from "../../../../src/lib/domain/flag";
+import { cardPaperOf } from "../../../../src/lib/domain/card-paper";
+import { renderDocumentPdf } from "../../../../src/lib/pdf/document";
+import { writeWorkbook, writeZip } from "../../common/xlsx";
+import { CardService } from "../report-cards/card.service";
+import { DATASET_NAMES, EXPORTS, datasetOf } from "./export-datasets";
 
 /**
  * The account: the rare, consequential settings. The agreement the school holds with Future
@@ -19,8 +24,7 @@ import { flag } from "../../../../src/lib/domain/flag";
  * taking everything out, and closing.
  */
 
-export const DATASETS = ["Students", "Staff", "Guardians", "Scores", "Attendance", "Payments", "Messages", "Consents", "Audit log"] as const;
-type Dataset = (typeof DATASETS)[number];
+export const DATASETS = DATASET_NAMES;
 
 const preferencesSchema = z.object({
   billingContact: z.string().trim().min(3, "Name the billing contact."),
@@ -45,10 +49,12 @@ const closureSchema = z.object({ reason: z.string().trim().min(10, "Say why the 
 const agreementSchema = z.object({ version: z.string().default("4.0"), understood: flag().refine((value) => value, "Confirm that you have read the agreement.") });
 
 const csvRow = (cells: unknown[]) => cells.map((cell) => (cell === null || cell === undefined ? "" : /[",\n\r]/.test(String(cell)) ? `"${String(cell).replace(/"/g, '""')}"` : String(cell))).join(",");
-const iso = (date: Date | null | undefined) => (date ? date.toISOString().slice(0, 19).replace("T", " ") : "");
+const safeName = (value: string) => value.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80) || "file";
 
 @Injectable()
 export class AccountService {
+  constructor(private readonly cards: CardService) {}
+
   private owner(session: SessionPayload) {
     if (!OWNERS.has(session.role)) throw new ForbiddenException("Only the Proprietor can do this.");
   }
@@ -95,19 +101,9 @@ export class AccountService {
     };
   }
 
-  private async counts(schoolId: string): Promise<Record<Dataset, number>> {
-    const [students, staff, guardians, scores, attendance, payments, messages, consents, audit] = await Promise.all([
-      prisma.student.count({ where: { schoolId } }),
-      prisma.user.count({ where: { schoolId, role: { notIn: ["PARENT", "STUDENT"] } } }),
-      prisma.guardian.count({ where: { schoolId } }),
-      prisma.scoreEntry.count({ where: { schoolId } }),
-      prisma.studentAttendance.count({ where: { schoolId } }),
-      prisma.payment.count({ where: { schoolId } }),
-      prisma.notificationLog.count({ where: { schoolId } }),
-      prisma.familyConsent.count({ where: { schoolId } }),
-      prisma.auditLog.count({ where: { schoolId } })
-    ]);
-    return { Students: students, Staff: staff, Guardians: guardians, Scores: scores, Attendance: attendance, Payments: payments, Messages: messages, Consents: consents, "Audit log": audit };
+  private async counts(schoolId: string): Promise<Record<string, number>> {
+    const totals = await Promise.all(EXPORTS.map((dataset) => dataset.count(schoolId)));
+    return Object.fromEntries(EXPORTS.map((dataset, index) => [dataset.name, totals[index]!]));
   }
 
   /* ───────────────────────── the agreement and the contacts ───────────────────────── */
@@ -146,6 +142,8 @@ export class AccountService {
   /* ───────────────────────── the full export ───────────────────────── */
 
   async createExport(session: SessionPayload, body: unknown) {
+    // The export now holds health, safeguarding and pay records: only the owner of the school takes it out.
+    this.owner(session);
     const input = exportSchema.parse(body);
     const schoolId = session.schoolId;
     const user = await prisma.user.findUnique({ where: { id: session.userId } });
@@ -155,7 +153,8 @@ export class AccountService {
       const backup = user.mfaBackupCodeHashes.some((hash) => verifyPassword(input.code as string, hash));
       if (!(user.mfaSecret && verifyTotp(input.code, user.mfaSecret)) && !backup) throw new ForbiddenException("That code is not right.");
     }
-    const datasets = input.datasets.filter((name): name is Dataset => (DATASETS as readonly string[]).includes(name));
+    // The form offers each dataset with its row count after the name.
+    const datasets = input.datasets.map((label) => label.split(" · ")[0]!).filter((name) => DATASET_NAMES.includes(name));
     if (!datasets.length) throw new BadRequestException("Choose what to take.");
     const counts = await this.counts(schoolId);
     const rows = datasets.reduce((sum, name) => sum + counts[name], 0);
@@ -167,67 +166,93 @@ export class AccountService {
     return { token: grant.token, datasets, rows, notified: leaders.length, expiresAt: grant.expiresAt.toISOString() };
   }
 
-  async exportGrant(session: SessionPayload, token: string) {
+  /** A grant is usable by the owner, until it lapses. */
+  private async grant(session: SessionPayload, token: string) {
+    this.owner(session);
     const grant = await prisma.fullExport.findFirst({ where: { token, schoolId: session.schoolId } });
     if (!grant) throw new NotFoundException("That export does not exist.");
     if (grant.expiresAt < new Date()) throw new BadRequestException("That export has expired. Generate a new one.");
-    const counts = await this.counts(session.schoolId);
-    return { token, datasets: (grant.datasets as string[]).map((name) => ({ name, rows: counts[name as Dataset] ?? 0 })), expiresAt: grant.expiresAt.toISOString(), downloadedAt: grant.downloadedAt?.toISOString() ?? null };
+    return grant;
   }
 
-  /** One dataset as a CSV a spreadsheet opens. Taking it marks the export delivered, which is what unblocks closure. */
-  async dataset(session: SessionPayload, token: string, name: string) {
-    const schoolId = session.schoolId;
-    const grant = await prisma.fullExport.findFirst({ where: { token, schoolId } });
-    if (!grant) throw new NotFoundException("That export does not exist.");
-    if (grant.expiresAt < new Date()) throw new BadRequestException("That export has expired. Generate a new one.");
-    if (!(grant.datasets as string[]).includes(name)) throw new BadRequestException("That dataset is not part of this export.");
-    const data = await this.rows(schoolId, name as Dataset);
+  /** Taking any file marks the export delivered, which is what unblocks closure. */
+  private async delivered(session: SessionPayload, grant: { id: string; downloadedAt: Date | null }, what: string) {
     await prisma.fullExport.update({ where: { id: grant.id }, data: { downloadedAt: grant.downloadedAt ?? new Date() } });
-    await this.audit(session, AuditAction.EXPORT, "FullExport", grant.id, { summary: `Export downloaded · ${name}` });
+    await this.audit(session, AuditAction.EXPORT, "FullExport", grant.id, { summary: `Export downloaded · ${what}` });
+  }
+
+  async exportGrant(session: SessionPayload, token: string) {
+    const grant = await this.grant(session, token);
+    const counts = await this.counts(session.schoolId);
+    const names = grant.datasets as string[];
+    return { token, datasets: names.map((name) => ({ name, rows: counts[name] ?? 0 })), expiresAt: grant.expiresAt.toISOString(), downloadedAt: grant.downloadedAt?.toISOString() ?? null };
+  }
+
+  /** One dataset as a CSV a spreadsheet opens. */
+  async dataset(session: SessionPayload, token: string, name: string) {
+    const grant = await this.grant(session, token);
+    const dataset = datasetOf(name);
+    if (!dataset || !(grant.datasets as string[]).includes(name)) throw new BadRequestException("That dataset is not part of this export.");
+    const data = await dataset.rows(session.schoolId);
+    await this.delivered(session, grant, name);
     return [csvRow(data.head), ...data.rows.map(csvRow)].join("\r\n") + "\r\n";
   }
 
-  private async rows(schoolId: string, name: Dataset): Promise<{ head: string[]; rows: unknown[][] }> {
-    switch (name) {
-      case "Students": {
-        const rows = await prisma.student.findMany({ where: { schoolId }, include: { currentClass: true }, orderBy: { admissionNumber: "asc" } });
-        return { head: ["Admission number", "First name", "Middle name", "Last name", "Gender", "Date of birth", "Admitted", "Status", "Class", "Nationality", "State of origin", "Address", "Previous school"], rows: rows.map((r) => [r.admissionNumber, r.firstName, r.middleName, r.lastName, r.gender, iso(r.dateOfBirth), iso(r.admissionDate), r.status, r.currentClass ? `${r.currentClass.name} ${r.currentClass.arm}` : "", r.nationality, r.stateOfOrigin, r.address, r.previousSchool]) };
-      }
-      case "Staff": {
-        const rows = await prisma.user.findMany({ where: { schoolId, role: { notIn: ["PARENT", "STUDENT"] } }, orderBy: { lastName: "asc" } });
-        return { head: ["First name", "Last name", "Email", "Phone", "Role", "Active", "Last sign-in"], rows: rows.map((r) => [r.firstName, r.lastName, r.email, r.phone, r.role, r.isActive, iso(r.lastLoginAt)]) };
-      }
-      case "Guardians": {
-        const rows = await prisma.guardian.findMany({ where: { schoolId }, include: { students: { include: { student: { select: { admissionNumber: true } } } } }, orderBy: { lastName: "asc" } });
-        return { head: ["First name", "Last name", "Relationship", "Phone", "Email", "Occupation", "Address", "Children"], rows: rows.map((r) => [r.firstName, r.lastName, r.relationship, r.phone, r.email, r.occupation, r.address, r.students.map((s) => s.student.admissionNumber).join("; ")]) };
-      }
-      case "Scores": {
-        const rows = await prisma.scoreEntry.findMany({ where: { schoolId }, include: { student: { select: { admissionNumber: true } }, subject: { select: { name: true } }, assessmentComponent: { select: { name: true } }, resultSheet: { select: { term: { select: { name: true } } } } } });
-        return { head: ["Admission number", "Term", "Subject", "Component", "Score", "Maximum", "Recorded"], rows: rows.map((r) => [r.student.admissionNumber, r.resultSheet.term.name, r.subject.name, r.assessmentComponent.name, r.score, r.maxScore, iso(r.recordedAt)]) };
-      }
-      case "Attendance": {
-        const rows = await prisma.studentAttendance.findMany({ where: { schoolId }, include: { student: { select: { admissionNumber: true } } }, orderBy: { date: "asc" } });
-        return { head: ["Admission number", "Date", "Mark", "Reason"], rows: rows.map((r) => [r.student.admissionNumber, iso(r.date).slice(0, 10), r.status, r.reason]) };
-      }
-      case "Payments": {
-        const rows = await prisma.payment.findMany({ where: { schoolId }, include: { student: { select: { admissionNumber: true } } }, orderBy: { paidAt: "asc" } });
-        return { head: ["Admission number", "Reference", "Amount", "Method", "Status", "Paid", "Receipt"], rows: rows.map((r) => [r.student?.admissionNumber ?? "Applicant", r.reference, r.amount.toString(), r.method, r.status, iso(r.paidAt), r.receiptNumber]) };
-      }
-      case "Messages": {
-        const rows = await prisma.notificationLog.findMany({ where: { schoolId }, orderBy: { sentAt: "asc" } });
-        return { head: ["Sent", "Channel", "Title", "Status"], rows: rows.map((r) => [iso(r.sentAt), r.channel, r.title, r.status]) };
-      }
-      case "Consents": {
-        const rows = await prisma.familyConsent.findMany({ where: { schoolId }, include: { guardian: { select: { firstName: true, lastName: true, phone: true } } } });
-        const kids = new Map((await prisma.student.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.studentId).filter(Boolean))] } }, select: { id: true, firstName: true, lastName: true, admissionNumber: true } })).map((k) => [k.id, `${k.firstName} ${k.lastName} (${k.admissionNumber})`]));
-        return { head: ["Guardian", "Phone", "Child", "Consent", "Status", "Means", "Wording", "Recorded"], rows: rows.map((r) => [`${r.guardian.firstName} ${r.guardian.lastName}`, r.guardian.phone, r.studentId ? kids.get(r.studentId) ?? r.studentId : "The guardian", r.typeCode, r.status, r.means, r.noticeVersion, iso(r.recordedAt)]) };
-      }
-      default: {
-        const rows = await prisma.auditLog.findMany({ where: { schoolId }, orderBy: { createdAt: "asc" } });
-        return { head: ["When", "Action", "Entity", "Entity id", "Actor"], rows: rows.map((r) => [iso(r.createdAt), r.action, r.entityType, r.entityId, r.actorId]) };
+  /** Every dataset in the export as one Excel workbook, a tab each. */
+  async workbook(session: SessionPayload, token: string) {
+    const grant = await this.grant(session, token);
+    const sheets = [];
+    for (const name of grant.datasets as string[]) {
+      const dataset = datasetOf(name);
+      if (!dataset) continue;
+      const data = await dataset.rows(session.schoolId);
+      sheets.push({ name, rows: [data.head, ...data.rows] });
+    }
+    await this.delivered(session, grant, "Excel workbook");
+    return writeWorkbook(sheets);
+  }
+
+  /** The things that are files rather than rows: each report card as it was issued, and the documents held. */
+  async files(session: SessionPayload, token: string) {
+    const grant = await this.grant(session, token);
+    const names = grant.datasets as string[];
+    const schoolId = session.schoolId;
+    const files: Array<{ name: string; data: Buffer }> = [];
+    const missed: string[] = [];
+    const used = new Set<string>();
+    const add = (path: string, data: Buffer) => {
+      const dot = path.lastIndexOf(".");
+      let name = path;
+      for (let n = 2; used.has(name); n += 1) name = `${path.slice(0, dot)}_${n}${path.slice(dot)}`;
+      used.add(name);
+      files.push({ name, data });
+    };
+    if (names.includes("Report cards")) {
+      for (const entry of await this.cards.issuedForExport(schoolId)) {
+        if (!entry.view) { missed.push(`Report card · ${entry.label} could not be drawn.`); continue; }
+        add(`report-cards/${safeName(entry.label)}.pdf`, Buffer.from(await renderDocumentPdf(cardPaperOf(entry.view))));
       }
     }
+    if (names.includes("Documents on file")) {
+      const [students, staff, applicants] = await Promise.all([
+        prisma.studentDocument.findMany({ where: { student: { schoolId } }, select: { fileName: true, fileUrl: true, label: true, student: { select: { admissionNumber: true } } } }),
+        prisma.profileDocument.findMany({ where: { schoolId, deletedAt: null }, select: { fileName: true, fileUrl: true, title: true, user: { select: { firstName: true, lastName: true } } } }),
+        prisma.admissionDocument.findMany({ where: { application: { schoolId } }, select: { fileUrl: true, label: true, application: { select: { applicationNo: true } } } })
+      ]);
+      const held = [
+        ...students.map((row) => ({ path: `documents/students/${safeName(row.student.admissionNumber)}_${safeName(row.label)}`, url: row.fileUrl })),
+        ...staff.map((row) => ({ path: `documents/staff/${safeName(`${row.user.firstName}_${row.user.lastName}`)}_${safeName(row.title)}`, url: row.fileUrl })),
+        ...applicants.map((row) => ({ path: `documents/applicants/${safeName(row.application.applicationNo)}_${safeName(row.label)}`, url: row.fileUrl }))
+      ];
+      for (const doc of held) {
+        const match = doc.url?.match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
+        if (match) add(`${doc.path}.${safeName((match[1] ?? "application/octet-stream").split("/")[1] ?? "bin")}`, match[2] ? Buffer.from(match[3]!, "base64") : Buffer.from(decodeURIComponent(match[3]!), "utf8"));
+        else if (doc.url) missed.push(`${doc.path} is held elsewhere: ${doc.url}`);
+      }
+    }
+    add("READ_ME.txt", Buffer.from([`${files.length} files.`, ...(missed.length ? ["Not inside this download:", ...missed] : ["Everything on file is inside."])].join("\r\n"), "utf8"));
+    await this.delivered(session, grant, "Report cards and documents");
+    return writeZip(files);
   }
 
   /* ───────────────────────── closure ───────────────────────── */

@@ -52,7 +52,7 @@ function readZip(buffer: Buffer): Map<string, Buffer> {
   return files;
 }
 
-function writeZip(files: Array<{ name: string; data: Buffer }>): Buffer {
+export function writeZip(files: Array<{ name: string; data: Buffer }>): Buffer {
   const parts: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
@@ -156,20 +156,51 @@ export function readSpreadsheet(buffer: Buffer): Cell[][] {
 
 /* ───────────────────────── writing ───────────────────────── */
 
-export function writeXlsx(rows: Cell[][], sheetName = "Sheet1", widths: number[] = []): Buffer {
+export type WorkbookSheet = { name: string; rows: Cell[][]; widths?: number[] };
+
+/** Excel will not open a tab named with these characters or more than 31 of them, or two tabs with one name. */
+function tabNames(names: string[]): string[] {
+  const used = new Set<string>();
+  return names.map((name) => {
+    const clean = name.replace(/[[\]:*?/\\]/g, " ").trim().slice(0, 31) || "Sheet";
+    let tab = clean;
+    for (let n = 2; used.has(tab.toLowerCase()); n += 1) tab = `${clean.slice(0, 28)} ${n}`;
+    used.add(tab.toLowerCase());
+    return tab;
+  });
+}
+
+/** Excel's own limit on one cell. A longer note is cut and says so, so the file still opens. */
+const CELL_LIMIT = 32_000;
+
+function sheetXml({ rows, widths = [] }: WorkbookSheet): string {
   const cols = widths.length ? `<cols>${widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join("")}</cols>` : "";
   const sheetRows = rows.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => {
     if (cell === null || cell === "") return "";
     const ref = `${columnName(c)}${r + 1}`;
-    return typeof cell === "number" ? `<c r="${ref}"><v>${cell}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(cell)}</t></is></c>`;
+    if (typeof cell === "number") return `<c r="${ref}"><v>${cell}</v></c>`;
+    // Control characters are not allowed in the XML at all.
+    const value = (cell.length > CELL_LIMIT ? `${cell.slice(0, CELL_LIMIT)} … (cut: see the CSV file)` : cell).split("").map((char) => (char < " " && char !== "\t" && char !== "\n" && char !== "\r" ? " " : char)).join("");
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
   }).join("")}</row>`).join("");
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${sheetRows}</sheetData></worksheet>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${sheetRows}</sheetData></worksheet>`;
+}
+
+export function writeWorkbook(sheets: WorkbookSheet[]): Buffer {
+  const names = tabNames(sheets.map((sheet) => sheet.name));
+  const types = sheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("");
+  const tabs = names.map((name, index) => `<sheet name="${escapeXml(name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("");
+  const links = sheets.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("");
   const files = [
-    { name: "[Content_Types].xml", xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>` },
+    { name: "[Content_Types].xml", xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${types}</Types>` },
     { name: "_rels/.rels", xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: "xl/workbook.xml", xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${escapeXml(sheetName.slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>` },
-    { name: "xl/_rels/workbook.xml.rels", xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>` },
-    { name: "xl/worksheets/sheet1.xml", xml: sheet },
+    { name: "xl/workbook.xml", xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${tabs}</sheets></workbook>` },
+    { name: "xl/_rels/workbook.xml.rels", xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${links}</Relationships>` },
+    ...sheets.map((sheet, index) => ({ name: `xl/worksheets/sheet${index + 1}.xml`, xml: sheetXml(sheet) })),
   ];
   return writeZip(files.map((file) => ({ name: file.name, data: Buffer.from(file.xml, "utf8") })));
+}
+
+export function writeXlsx(rows: Cell[][], sheetName = "Sheet1", widths: number[] = []): Buffer {
+  return writeWorkbook([{ name: sheetName, rows, widths }]);
 }

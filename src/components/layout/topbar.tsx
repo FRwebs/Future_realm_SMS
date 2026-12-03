@@ -1159,7 +1159,7 @@ export function Topbar({
 
           {portalType !== "super_admin" && canBroadcast(session) ? (
             <Link
-              href="/communication-center/compose"
+              href="/communication-center/emergency"
               className="hidden flex-none items-center gap-[6px] rounded-[9px] border border-[#F0D3D3] bg-[#FDF3F3] px-[10px] py-[6.5px] transition hover:bg-[#FAE7E7] sm:flex"
               title={t("emergencyBroadcast")}
             >

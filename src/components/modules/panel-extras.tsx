@@ -170,7 +170,10 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
   const meter = panel.meter
     ? (() => {
         const total = values.reduce((sum, row, r) => sum + toNumber(shown(r, panel.meter!.column)), 0);
-        const ok = Math.round(total) === panel.meter!.target;
+        // A total that comes right only because one line is negative, over the limit or part of a percent is not right.
+        const each = panel.meter!.each;
+        const sound = !each || values.every((row, r) => { const text = String(shown(r, panel.meter!.column)).trim(); const value = toNumber(text); return !text || (Number.isInteger(value) && value >= each[0] && value <= each[1]); });
+        const ok = sound && Math.round(total) === panel.meter!.target;
         const pct = Math.min(100, Math.max(0, (total / panel.meter!.target) * 100));
         return { total, ok, pct, over: total > panel.meter!.target };
       })()

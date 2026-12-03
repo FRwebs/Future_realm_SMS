@@ -1,3 +1,4 @@
+import type { DrawerSpec } from "@/lib/modules/panels";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { changeApproverDrawer, changeEscalationDrawer, createRouteDrawer, createRuleDrawer, editRouteDrawer, HUB, itemHref, resetManyDrawer, resetRouteDrawer, routeHref, ruleStateDrawer } from "@/lib/modules/live/m13-forms";
@@ -22,7 +23,15 @@ export function workflowTab(d: WorkflowData): TabContent {
   const active = d.rules.filter((rule) => rule.state === "Active").length;
   const createRoute = createRouteDrawer(d);
   const createRule = createRuleDrawer(d.options);
+  const exceptionDrawer: DrawerSpec = {
+    mode: "form", kicker: "Segregation of duties", title: d.exception ? "Withdraw the standing exception" : "Allow self-approval where nobody else can",
+    sub: d.exception ? `Recorded by ${d.exception.by}: ${d.exception.reason}` : "Nobody decides what they asked for. Where nobody else at the school could decide it, this lets them — and every such decision is labelled in the record and the audit log.",
+    commitLabel: d.exception ? "Withdraw it" : "Record the exception", commitDone: d.exception ? "Exception withdrawn" : "Exception recorded", commitDoneBody: "It applies from the next decision.",
+    fields: [{ kind: "area", label: "Why", required: true, span: 2, placeholder: "The Proprietor is the only person who can approve here." }],
+    submit: { endpoint: "/api/v1/approvals-hub/self-approval", method: "PUT" as never, body: { allow: !d.exception }, map: { Why: "reason" } },
+  };
   const rows: PanelRow[] = [];
+  rows.push({ cols: "1fr", panels: [{ type: "note", tone: d.exception ? "attention" : "neutral", title: d.exception ? "Standing exception in force: the only authority may approve their own work" : "Nobody approves their own work", body: d.exception ? `Recorded by ${d.exception.by} on ${d.exception.at.slice(0, 10)}: ${d.exception.reason}. It applies only where nobody else could decide, and each such decision is labelled "self-approved under exception".` : "Where nobody else can decide something, the Proprietor may record a standing exception. Until then it waits.", ...(d.mayRecordException ? { acts: [{ label: d.exception ? "Withdraw the exception" : "Record an exception", drawer: exceptionDrawer }] } : {}) }] });
   rows.push({
     cols: "1fr",
     panels: [{

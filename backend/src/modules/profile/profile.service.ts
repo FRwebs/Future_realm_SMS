@@ -14,6 +14,7 @@ import { toLocale } from "../../common/locale";
 import { preferencesSchema, type Preferences } from "../../../../src/lib/preferences";
 import { ensureUserCode } from "../../../../src/lib/auth/user-code";
 import { deviceName, hide } from "../student-portal/student-workspace.service";
+import { schoolIdleMinutes } from "../../common/idle-limit";
 
 const optionalText = z.string().trim().optional().or(z.literal(""));
 const optionalEmail = z.string().trim().email().optional().or(z.literal(""));
@@ -181,7 +182,8 @@ export class ProfileService {
   async myAccess(session: SessionPayload, currentTokenHash: string | undefined) {
     const since = new Date(Date.now() - 30 * 86_400_000);
     const [rows, user, failed] = await Promise.all([
-      prisma.platformSession.findMany({ where: { userId: session.userId, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { lastActivityAt: "desc" }, take: 20 }),
+      // A sign-in left idle past the school's limit is no longer signed in, so it is not listed as if it were.
+      prisma.platformSession.findMany({ where: { userId: session.userId, revokedAt: null, expiresAt: { gt: new Date() }, lastActivityAt: { gt: new Date(Date.now() - (await schoolIdleMinutes(session.schoolId)) * 60_000) } }, orderBy: { lastActivityAt: "desc" }, take: 20 }),
       prisma.user.findUnique({ where: { id: session.userId }, select: { passwordChangedAt: true, createdAt: true } }),
       prisma.loginAttempt.count({ where: { userId: session.userId, success: false, createdAt: { gte: since } } })
     ]);

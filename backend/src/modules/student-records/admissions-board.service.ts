@@ -423,8 +423,8 @@ export class AdmissionsBoardService {
         await this.admissions.issueOffer(schoolId, actor, id, { conditions: input.conditions || "", expiryDays: input.expiryDays });
         break;
       case "accept":
-        if (input.answer === "decline") await this.admissions.declineOffer(schoolId, id, { note: input.note || "" });
-        else await this.admissions.acceptOffer(schoolId, id, { note: input.note || "" });
+        if (input.answer === "decline") await this.admissions.declineOffer(schoolId, id, { note: input.note || "" }, session.userId);
+        else await this.admissions.acceptOffer(schoolId, id, { note: input.note || "" }, session.userId);
         break;
       case "clear":
         await this.admissions.markFinanciallyCleared(schoolId, actor, id, { amount: input.amount, reference: input.reference || "", waived: input.waived, method: input.method, note: input.waived ? input.note || "" : input.note || "Deposit received." });

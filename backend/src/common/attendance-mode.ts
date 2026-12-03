@@ -56,3 +56,8 @@ export const noPeriodRegisterBecause = (mode: AttendanceMode): string | null =>
     : mode === "hybrid"
       ? "This school takes a register for each period only in its senior classes; the daily register covers the rest."
       : null;
+
+/** Period registers come off a published timetable; with none running there is nothing to mark period by period. */
+export const timetablePublished = async (schoolId: string): Promise<boolean> => (await prisma.timetableVersion.count({ where: { schoolId, state: "RUNNING" } })) > 0;
+
+export const NO_TIMETABLE_YET = "This school takes attendance by period, but no timetable is published yet, so there are no period registers. The form master's daily register still counts.";

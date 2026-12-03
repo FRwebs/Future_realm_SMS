@@ -92,7 +92,7 @@ export function ImpersonateUserDialog({ userId, userName }: ImpersonateUserDialo
           }
         }}
         title={`Impersonate ${userName}`}
-        subtitle="A 30-minute audited support session. It is read-only unless the school's leadership has approved acting — enter that approval below."
+        subtitle="A 30-minute audited support session. The school's leadership has to approve it first — to look, or to make changes."
         size="lg"
       >
         <div className="grid gap-5">
@@ -111,13 +111,13 @@ export function ImpersonateUserDialog({ userId, userName }: ImpersonateUserDialo
           </label>
 
           <label className="grid gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-(--color-text-muted)">School approval to act (optional)</span>
-            <input value={elevationId} onChange={(event) => { setElevationId(event.target.value); setConfirming(false); }} className="field-control" placeholder="Approval reference from Users → Support Access — leave empty for a read-only session" />
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-(--color-text-muted)">School approval (required)</span>
+            <input value={elevationId} onChange={(event) => { setElevationId(event.target.value); setConfirming(false); }} className="field-control" placeholder="Approval reference from Users → Support Access" />
           </label>
 
           {confirming ? (
             <div className="rounded-[11px] border border-(--color-warning-dim) bg-(--color-warning-dim) px-4 py-3 text-[11.5px] font-semibold text-(--color-warning)">
-              This creates a time-boxed, fully-logged session — read-only unless you entered a school approval — and tells the school's leadership it has begun.
+              This creates a time-boxed, fully-logged session with the school's approval, and tells its leadership it has begun.
             </div>
           ) : null}
 

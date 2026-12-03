@@ -10,6 +10,7 @@ import { SessionGuard } from "../../auth/session.guard";
 import { CollectionsService } from "./collections.service";
 import { FeeAmountsGuard } from "./fee-amounts.guard";
 import { HistoryService } from "./history.service";
+import { ReversalService } from "./reversal.service";
 import { ReviewService } from "./review.service";
 import { StructuresService } from "./structures.service";
 
@@ -25,8 +26,32 @@ export class FeeManagementController {
     private readonly collections: CollectionsService,
     private readonly structures: StructuresService,
     private readonly review: ReviewService,
-    private readonly history: HistoryService
+    private readonly history: HistoryService,
+    private readonly reversals: ReversalService
   ) {}
+
+  /* reversals and refunds */
+
+  @Get("reversals")
+  @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
+  @RequirePermission("fee-management.collections.view")
+  reversalList(@CurrentSession() session: SessionPayload) {
+    return this.collections.ok(this.reversals.list(session));
+  }
+
+  @Post("payments/:id/reversal")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard, FeeAmountsGuard)
+  @RequirePermission("fee-management.collections.create")
+  askReversal(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
+    return this.collections.ok(this.reversals.ask(session, id, body), "Sent for a decision.");
+  }
+
+  @Post("reversals/:code/decide")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard, FeeAmountsGuard)
+  @RequirePermission("fee-management.collections.view")
+  decideReversal(@CurrentSession() session: SessionPayload, @Param("code") code: string, @Body() body: Record<string, unknown>) {
+    return this.collections.ok(this.reversals.decide(session, code, body), "Decision recorded.");
+  }
 
   /* collections */
 

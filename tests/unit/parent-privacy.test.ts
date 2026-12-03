@@ -45,7 +45,8 @@ describe("a parent's privacy page", () => {
     const rights = all.filter((panel) => panel.title?.startsWith("What you can do"));
     expect(rights).toHaveLength(2);
     expect(rights[0]!.title).toContain("Greenfield");
-    expect(rights[1]!.items![0]!.drawer!.sub).toMatch(/within 5 school days/);
+    // The window is the law's, in calendar days, not a school's own promise in school days.
+    expect(rights[1]!.items![0]!.drawer!.sub).toMatch(/gives it 5 days to answer/);
     expect(rights[0]!.items![0]!.drawer!.submit!.endpoint).toMatch(/account\/requests$/);
     expect(all.filter((panel) => panel.title?.startsWith("Who is responsible"))).toHaveLength(2);
   });

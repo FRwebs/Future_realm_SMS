@@ -15,7 +15,7 @@ import { STUDENT_PHONE_TABS, studentHref, studentNavigation, studentPages, stude
 import { teacherNavigation, teacherPhoneTabLabelFor, teacherPhoneTabOrder } from "@/lib/modules/teacher-workspace";
 import { SCHOOL_MODULE_SLUG, SCHOOL_PHONE_ICON, SCHOOL_PHONE_LABEL, schoolPhoneTabs } from "@/lib/modules/school-phone";
 import { getVisibleWorkflowNavGroups } from "@/lib/navigation/workflows";
-import { getServerPermissions } from "@/lib/auth/server-access";
+import { getServerPermissions, getServerScope } from "@/lib/auth/server-access";
 import { getServerSession } from "@/lib/auth/session";
 import { getDefaultPermissionsForRole, isPlatformRole } from "@/lib/navigation/registry";
 
@@ -133,6 +133,9 @@ export default async function AppLayout({
   const navBadges = session.role === "STUDENT" ? studentBadges.counts : session.role === "PARENT" ? (parentRail?.counts ?? {}) : teacherBadges;
   const navBadgeTones = session.role === "STUDENT" ? studentBadges.tones : session.role === "PARENT" ? parentRail?.tones : undefined;
 
+  // A person limited to a department or a campus is told so on every page, so a short list is never read as the whole school.
+  const limited = adminGroups.length ? await getServerScope(session.schoolId, session.userId) : null;
+
   return (
     <DashboardShell
       session={session}
@@ -149,7 +152,14 @@ export default async function AppLayout({
       parentChrome={parentChrome}
       phoneTabs={phoneTabs}
       adminPhone={adminGroups.length > 0}
+      homePath={limited?.home}
+      viewOnly={limited ? `Your account is limited to ${limited.place}, view only.` : undefined}
     >
+      {limited ? (
+        <p role="note" className="mb-[12px] rounded-[10px] border border-[#E5D3A8] bg-[#FBF5E6] px-[14px] py-[9px] text-[12px] font-semibold text-[#6B4E0E]">
+          Limited to {limited.place} · view only. You can open: {limited.screens.join(", ")}.
+        </p>
+      ) : null}
       {children}
     </DashboardShell>
   );

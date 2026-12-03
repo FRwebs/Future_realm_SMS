@@ -40,7 +40,8 @@ function Workspace({ content }: { content: Page }) {
 export async function DayView({ classId, date }: { classId: string; date?: string }) {
   const access = await gate();
   if (!access.ok) return access.denied;
-  const [day, options, correction] = await Promise.all([loadDay(classId, date).catch(() => null), loadOptions(), loadCorrectionOptions()]);
+  // The pickers and the correction reasons serve the forms: a register read by someone who may change nothing opens with them empty.
+  const [day, options, correction] = await Promise.all([loadDay(classId, date).catch(() => null), loadOptions().catch(() => ({ school: "", staff: [], students: [], arms: [] })), loadCorrectionOptions().catch(() => ({ reasons: [], absenceReasons: [], approver: "" }))]);
   if (!day) notFound();
   return <Workspace content={await forWhoever(dayPage(day, options, correction).content, { label: "Back to the register", href: "/attendance/register" })} />;
 }
@@ -56,7 +57,7 @@ export async function MarkView({ classId, date }: { classId: string; date?: stri
 export async function TrendView({ classId }: { classId: string }) {
   const access = await gate();
   if (!access.ok) return access.denied;
-  const [trend, options] = await Promise.all([loadTrend(classId).catch(() => null), loadOptions()]);
+  const [trend, options] = await Promise.all([loadTrend(classId).catch(() => null), loadOptions().catch(() => ({ school: "", staff: [], students: [], arms: [] }))]);
   if (!trend) notFound();
   return <Workspace content={await forWhoever(trendPage(trend, options).content, { label: "Back to the register", href: "/attendance/register" })} />;
 }
@@ -64,7 +65,7 @@ export async function TrendView({ classId }: { classId: string }) {
 export async function WeekView({ classId, start }: { classId: string; start?: string }) {
   const access = await gate();
   if (!access.ok) return access.denied;
-  const [week, options] = await Promise.all([loadWeek(classId, start).catch(() => null), loadOptions()]);
+  const [week, options] = await Promise.all([loadWeek(classId, start).catch(() => null), loadOptions().catch(() => ({ school: "", staff: [], students: [], arms: [] }))]);
   if (!week) notFound();
   return <Workspace content={await forWhoever(weekPage(week, options).content, { label: "Back to the register", href: "/attendance/register" })} />;
 }

@@ -1,3 +1,4 @@
+import { toldApart } from "@/lib/domain/namesakes";
 import { absenceWords } from "@/lib/domain/score-total";
 import { apiGet, observe } from "@/lib/api/server";
 import { isRanked } from "@/lib/domain/score-total";
@@ -288,7 +289,8 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
   const unfinished = g.rows.filter((entry) => !entry.complete);
   const blanks = unfinished.length;
   // Who is missing, and how far each got — so a count is never the only thing a teacher is told.
-  const whoIsMissing = unfinished.slice(0, 8).map((entry) => `${entry.name} (${entry.blank >= g.columns.length ? "nothing entered" : `${g.columns.length - entry.blank} of ${g.columns.length} entered`})`).join("; ") + (unfinished.length > 8 ? ` and ${unfinished.length - 8} more` : "");
+  const named = toldApart(g.rows);
+  const whoIsMissing = unfinished.slice(0, 8).map((entry) => `${named(entry)} (${entry.blank >= g.columns.length ? "nothing entered" : `${g.columns.length - entry.blank} of ${g.columns.length} entered`})`).join("; ") + (unfinished.length > 8 ? ` and ${unfinished.length - 8} more` : "");
   const ranked = g.rows.filter((entry) => isRanked(entry));
   const credit = ranked.filter((entry) => (entry.total as number) >= 50).length;
   const maxTotal = g.columns.reduce((sum, column) => sum + column.max, 0);

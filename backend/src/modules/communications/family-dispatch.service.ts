@@ -61,7 +61,7 @@ export class FamilyDispatchService {
   }
 
   /** What each family would read and what it would cost, before anything is sent. */
-  plan(channel: Channel, body: string, families: Family[], name = "", options: { requireConsent?: boolean } = {}): { rows: PlannedRow[]; credits: number; reach: number; noConsent: number } {
+  plan(channel: Channel, body: string, families: Family[], name = "", options: { requireConsent?: boolean; emergency?: boolean } = {}): { rows: PlannedRow[]; credits: number; reach: number; noConsent: number } {
     const bad = unknownFields(body);
     if (bad.length) throw new BadRequestException(`${bad.map((name) => `{${name}}`).join(", ")} ${bad.length === 1 ? "is not a merge field" : "are not merge fields"} — use {Guardian}, {Child} or {Class}.`);
     // A family that asked for one message per child is written to child by child: the same words, each with that child's own name and class.
@@ -76,7 +76,8 @@ export class FamilyDispatchService {
       // Without the guardian's agreement to be written to, nothing but an emergency goes — and it is left out here, before the count and the cost.
       const consent = options.requireConsent && !family.consented ? ({ ok: false, reason: NO_CONSENT } as const) : null;
       // A family's own choice about what to hear by SMS or email comes after whether they can be reached at all.
-      const reach = consent ?? (contact.ok ? familyAllows(family.choices, channel, `${name} ${body}`) : contact);
+      // An emergency reaches whoever can be reached: no choice of the family's holds it back.
+      const reach = consent ?? (contact.ok && !options.emergency ? familyAllows(family.choices, channel, `${name} ${body}`) : contact);
       return { ...family, text, segments: channel === "SMS" ? smsSegments(text) : channel === "WHATSAPP" && reach.ok ? 1 : 0, reachable: reach.ok, reason: reach.ok ? null : reach.reason };
     });
     const reached = rows.filter((row) => row.reachable);
@@ -94,11 +95,11 @@ export class FamilyDispatchService {
     const campaign = await prisma.messageCampaign.findUnique({ where: { id: campaignId } });
     if (!campaign) throw new NotFoundException("That send is not in this school's list.");
     if (campaign.status === MessageCampaignStatus.SENT) return { reach: campaign.recipientCount, credits: campaign.creditsUsed, already: true };
-    const audience = (campaign.audience ?? {}) as { guardianIds?: string[]; acknowledge?: boolean; consent?: boolean };
+    const audience = (campaign.audience ?? {}) as { guardianIds?: string[]; acknowledge?: boolean; consent?: boolean; emergency?: boolean };
     const channel = campaign.channel as Channel;
     const families = await this.families(campaign.schoolId, audience.guardianIds);
     if (!families.length) throw new BadRequestException("Nobody is on record for that audience, so there is nothing to send.");
-    const planned = this.plan(channel, campaign.body, families, campaign.name, { requireConsent: audience.consent === true });
+    const planned = this.plan(channel, campaign.body, families, campaign.name, { requireConsent: audience.consent === true, emergency: audience.emergency === true });
     if (!planned.reach) throw new BadRequestException(planned.noConsent === families.length ? "No family in that audience has agreed to notifications, so there is nothing to send. Ask them for consent first (Parents & Guardians > Consent), or switch the consent rule off for an emergency." : "Nobody in that audience can be reached on this channel, so there is nothing to send. Fix the contact details first.");
     const school = await prisma.school.findUnique({ where: { id: campaign.schoolId }, select: { name: true } });
     const stamp = new Date();

@@ -9,6 +9,8 @@ import { FlowsService } from "./flows.service";
 import { StaffAccessService } from "./staff-access.service";
 import { fullName, store, templateName } from "./staff-access.shared";
 import { flag } from "../../../../src/lib/domain/flag";
+import { currentTerm, loadArms, loadPolicy, termCalendar, today } from "../attendance-management/attendance.shared";
+import { buildLedger, teacherRecord } from "../attendance-management/ledger";
 
 /**
  * Appraisal: a KPI set per kind of role, published to the people on it, completed by them,
@@ -20,17 +22,78 @@ import { flag } from "../../../../src/lib/domain/flag";
 const SETS: KpiSetName[] = ["teaching", "leadership", "support"];
 const isSet = (value: string): value is KpiSetName => (SETS as string[]).includes(value);
 
+/** A weight is a whole number of percent from 0 to 100 — refused otherwise, never quietly read as something else. */
+const weightOf = (raw: unknown) => {
+  const text = String(raw ?? "").trim().replace(/%$/, "").trim();
+  const value = Number(text);
+  if (!text || !Number.isInteger(value) || value < 0 || value > 100) throw new BadRequestException(`"${String(raw)}" is not a weight. Give a whole number from 0 to 100.`);
+  return value;
+};
+
+/** A deadline is a day still to come (or today). */
+const stillToCome = (day: string) => {
+  const when = new Date(`${day.slice(0, 10)}T23:59:59.999+01:00`);
+  if (Number.isNaN(when.getTime())) throw new BadRequestException("That is not a date.");
+  if (when.getTime() < Date.now()) throw new BadRequestException("The deadline has already passed. Choose a day still to come.");
+};
+
 const kpiSchema = z.object({
   name: z.string().trim().min(2, "Say what is being measured."),
   measure: z.string().trim().min(5, "Say how it is measured in a sentence."),
   source: z.string().min(1),
-  weight: z.coerce.number().min(0).max(100),
+  weight: z.coerce.number().int("A weight is a whole number of percent.").min(0, "A weight cannot be negative.").max(100, "A weight cannot be over 100."),
   target: z.string().trim().min(1, "Give it a target."),
   scale: z.string().optional(),
   runningFigure: flag().optional(),
   countsToPay: flag().optional(),
   ifMissing: z.string().optional()
 });
+
+type AppraisalRecords = {
+  registers: Map<string, { onTime: number; timed: number; missing: number }>;
+  sheets: Map<string, { total: number; submitted: number; returned: number; clean: number }>;
+  performance: Map<string, { average: number; children: number }>;
+};
+
+/** What this term's registers, score sheets and published results say about each teacher. */
+async function appraisalRecords(schoolId: string, termId: string | null): Promise<AppraisalRecords> {
+  const out: AppraisalRecords = { registers: new Map(), sheets: new Map(), performance: new Map() };
+  const term = termId ? await currentTerm(schoolId) : null;
+  if (!term) return out;
+  const policy = await loadPolicy(schoolId);
+  const [arms, calendar, ledger, assigned, sheets, results] = await Promise.all([
+    loadArms(schoolId),
+    termCalendar(schoolId, term, today(), policy.markCutoff),
+    buildLedger(schoolId, term, policy),
+    prisma.classSubject.findMany({ where: { schoolId, isActive: true, teacherId: { not: null } }, select: { classId: true, subjectId: true, teacherId: true } }),
+    prisma.scoreSheet.findMany({ where: { schoolId, termId: term.id }, select: { classId: true, subjectId: true, status: true, returnedAt: true, submittedAt: true } }),
+    prisma.resultSheet.findMany({ where: { schoolId, termId: term.id, status: "PUBLISHED" }, select: { classId: true, averageScore: true } })
+  ]);
+  for (const master of new Set(arms.map((arm) => arm.masterId).filter((id): id is string => Boolean(id)))) {
+    const record = teacherRecord(arms.filter((arm) => arm.masterId === master), ledger, calendar.days);
+    const onTime = record.timed && record.punctuality !== null ? Math.round((record.punctuality / 100) * record.timed) : 0;
+    out.registers.set(master, { onTime, timed: record.timed, missing: record.missing });
+  }
+  const sheetOf = new Map(sheets.map((sheet) => [`${sheet.classId}:${sheet.subjectId}`, sheet]));
+  for (const entry of assigned) {
+    const sheet = sheetOf.get(`${entry.classId}:${entry.subjectId}`);
+    const held = out.sheets.get(entry.teacherId!) ?? { total: 0, submitted: 0, returned: 0, clean: 0 };
+    const handedIn = Boolean(sheet && (sheet.status === "SUBMITTED" || sheet.status === "APPROVED"));
+    held.total += 1;
+    if (handedIn) held.submitted += 1;
+    if (sheet?.returnedAt) held.returned += 1;
+    if (handedIn && !sheet?.returnedAt) held.clean += 1;
+    out.sheets.set(entry.teacherId!, held);
+  }
+  const taught = new Map<string, Set<string>>();
+  for (const entry of assigned) taught.set(entry.teacherId!, (taught.get(entry.teacherId!) ?? new Set()).add(entry.classId));
+  for (const arm of arms) if (arm.masterId) taught.set(arm.masterId, (taught.get(arm.masterId) ?? new Set()).add(arm.id));
+  for (const [teacher, rooms] of taught) {
+    const scored = results.filter((row) => rooms.has(row.classId) && row.averageScore !== null);
+    if (scored.length) out.performance.set(teacher, { average: scored.reduce((sum, row) => sum + Number(row.averageScore), 0) / scored.length, children: scored.length });
+  }
+  return out;
+}
 
 @Injectable()
 export class AppraisalService {
@@ -67,8 +130,8 @@ export class AppraisalService {
     const next = current.map((item, index) => {
       const row = input.rows[index];
       if (!row) return item;
-      const weight = Number(String(row.values.weight ?? item.weight).replace(/[^0-9.]/g, ""));
-      return { ...item, name: (row.values.name ?? item.name).trim() || item.name, measure: (row.values.measure ?? item.measure).trim() || item.measure, weight: Number.isFinite(weight) ? weight : item.weight, target: (row.values.target ?? item.target).trim() || item.target };
+      const weight = weightOf(row.values.weight ?? item.weight);
+      return { ...item, name: (row.values.name ?? item.name).trim() || item.name, measure: (row.values.measure ?? item.measure).trim() || item.measure, weight, target: (row.values.target ?? item.target).trim() || item.target };
     });
     await this.writeSet(session, name, next, `KPI set changed · ${name}`);
     return { name, total: next.reduce((sum, item) => sum + item.weight, 0) };
@@ -203,6 +266,7 @@ export class AppraisalService {
       })
       .parse(body);
     const schoolId = session.schoolId;
+    stillToCome(input.deadline);
     const chosen = input.sets.filter(isSet);
     if (!chosen.length) throw new BadRequestException("Choose which KPI sets to publish.");
     for (const name of chosen) {
@@ -213,6 +277,7 @@ export class AppraisalService {
     const directory = await this.access.directory(session);
     const activity = await this.access.activity(session);
     const metric = new Map(activity.rows.map((row) => [row.userId, row]));
+    const records = await appraisalRecords(schoolId, cycle.term?.id ?? null);
     const principal = (await prisma.user.findFirst({ where: { schoolId, role: "PRINCIPAL", isActive: true } })) ?? (await prisma.user.findUnique({ where: { id: session.userId } }));
     let created = 0;
     for (const row of directory.rows) {
@@ -224,16 +289,19 @@ export class AppraisalService {
       const kpis = (await this.set(schoolId, setName)).kpis;
       const activityRow = metric.get(row.userId);
       const cpd = kpis.some((item) => /Training/.test(item.source)) ? await this.cpd(schoolId, row.userId) : undefined;
-      await prisma.staffAppraisal.create({
+      const figures = kpis.map((kpi) => ({ kpi, ...this.autoScore(kpi, row.userId, records, activityRow, cpd) }));
+      const made = await prisma.staffAppraisal.create({
         data: {
           schoolId,
           staffId: row.id,
           reviewerId,
           termId: cycle.term?.id ?? null,
           cycle: cycle.name,
-          ratings: { create: kpis.map((kpi) => ({ criterion: kpi.name, score: 0, weight: kpi.weight, autoScore: this.autoScore(kpi, activityRow, cpd) })) }
+          ratings: { create: figures.map((figure) => ({ criterion: figure.kpi.name, score: 0, weight: figure.kpi.weight, autoScore: figure.score })) }
         }
       });
+      // How each figure was worked out, kept with the appraisal as it stood on the day.
+      await store(schoolId, "appraisal-workings").put(made.id, made.id, Object.fromEntries(figures.filter((figure) => figure.how).map((figure) => [figure.kpi.name, figure.how])));
       created += 1;
     }
     await store(schoolId, "appraisal-cycles").put(cycle.name, cycle.name, { publishedAt: new Date().toISOString(), publishedBy: fullName((await prisma.user.findUnique({ where: { id: session.userId } })) ?? { firstName: "Someone", lastName: "" }), deadline: input.deadline, sets: chosen, note: input.note ?? null });
@@ -254,18 +322,35 @@ export class AppraisalService {
     return { hours: certs.reduce((sum, cert) => sum + cert.hours, 0), target: policy?.data.cpdTarget ?? null };
   }
 
-  private autoScore(kpi: KpiDefinition, row: Awaited<ReturnType<StaffAccessService["activity"]>>["rows"][number] | undefined, cpd?: { hours: number; target: number | null }): number | null {
-    if (/Training/.test(kpi.source)) return cpd && cpd.target ? Math.round(Math.min(1, cpd.hours / cpd.target) * 5 * 10) / 10 : null;
-    if (!row || !isAutomaticSource(kpi.source)) return null;
-    const five = (done: number, of: number) => (of > 0 ? Math.round(Math.min(1, done / of) * 5 * 10) / 10 : null);
-    if (/Attendance/.test(kpi.source)) return row.registers ? five(row.registers.marked, row.registers.of) : null;
-    if (/Scores/.test(kpi.source)) return row.sheets ? five(row.sheets.submitted, row.sheets.total) : null;
-    if (/Report Cards/.test(kpi.source)) return row.remarks ? five(row.remarks.written, row.remarks.of) : null;
-    return null;
+  /**
+   * The product's own figure for a KPI, out of five, with the sum it came from. Each is read from the same records the module screens
+   * read: a missing or late register lowers punctuality, a sheet sent back counts against "none returned", and class performance is
+   * what has actually been published.
+   */
+  private autoScore(kpi: KpiDefinition, userId: string, records: AppraisalRecords, row: Awaited<ReturnType<StaffAccessService["activity"]>>["rows"][number] | undefined, cpd?: { hours: number; target: number | null }): { score: number | null; how: string | null } {
+    const none = { score: null, how: null };
+    const five = (done: number, of: number, how: string) => (of > 0 ? { score: Math.round(Math.min(1, done / of) * 5 * 10) / 10, how } : none);
+    if (/Training/.test(kpi.source)) return cpd && cpd.target ? five(cpd.hours, cpd.target, `${cpd.hours} of ${cpd.target} hours this session`) : none;
+    if (!isAutomaticSource(kpi.source)) return none;
+    if (/Class performance|Results/i.test(`${kpi.name} ${kpi.source}`) && !/Scores/.test(kpi.source)) {
+      const held = records.performance.get(userId);
+      return held ? five(held.average, 100, `Published results of ${held.children} children: average ${held.average.toFixed(1)}%`) : none;
+    }
+    if (/Attendance/.test(kpi.source)) {
+      const register = records.registers.get(userId);
+      return register?.timed ? five(register.onTime, register.timed, `${register.onTime} of ${register.timed} registers taken on time; ${register.missing} never taken`) : none;
+    }
+    if (/Scores/.test(kpi.source)) {
+      const sheets = records.sheets.get(userId);
+      return sheets ? five(sheets.clean, sheets.total, `${sheets.submitted} of ${sheets.total} sheets handed in, ${sheets.returned} sent back at least once`) : none;
+    }
+    if (/Report Cards/.test(kpi.source)) return row?.remarks ? five(row.remarks.written, row.remarks.of, `${Math.min(row.remarks.written, row.remarks.of)} of ${row.remarks.of} remarks written`) : none;
+    return none;
   }
 
   async extendDeadline(session: SessionPayload, body: unknown) {
     const input = z.object({ deadline: z.string().min(1, "Give the new deadline.") }).parse(body);
+    stillToCome(input.deadline);
     const cycle = await this.cycleName(session.schoolId);
     const existing = await store(session.schoolId, "appraisal-cycles").get<Record<string, unknown>>(cycle.name);
     if (!existing) throw new BadRequestException("The cycle has not been published yet.");
@@ -367,6 +452,7 @@ export class AppraisalService {
     const setName = kpiSetFor(templateName(appraisal.staff.user.role));
     const kpis = (await this.set(session.schoolId, setName)).kpis;
     const byName = new Map(appraisal.ratings.map((rating) => [rating.criterion, rating]));
+    const workings = (await store(session.schoolId, "appraisal-workings").get<Record<string, string>>(appraisal.id))?.data ?? {};
     return {
       id: appraisal.id,
       staffId: appraisal.staffId,
@@ -389,7 +475,7 @@ export class AppraisalService {
         const rating = byName.get(kpi.name);
         // A draft self-assessment is the appraisee's alone: the reviewer reads it only once it has been submitted.
         const hidden = !appraisal.selfSubmittedAt && appraisal.reviewerId === session.userId && appraisal.staff.userId !== session.userId;
-        return { ...kpi, ratingId: rating?.id ?? null, self: hidden ? null : rating?.selfScore ?? null, auto: rating?.autoScore ?? null, mine: rating && rating.score > 0 ? rating.score : null, comment: rating?.comment ?? null, evidence: hidden ? null : rating?.evidence ?? null };
+        return { ...kpi, ratingId: rating?.id ?? null, self: hidden ? null : rating?.selfScore ?? null, auto: rating?.autoScore ?? null, how: workings[kpi.name] ?? null, mine: rating && rating.score > 0 ? rating.score : null, comment: rating?.comment ?? null, evidence: hidden ? null : rating?.evidence ?? null };
       })
     };
   }

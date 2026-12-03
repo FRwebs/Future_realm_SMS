@@ -2,6 +2,7 @@ import { ForbiddenException } from "@nestjs/common";
 
 import type { SessionPayload } from "../../../src/lib/auth/session-core";
 import { prisma } from "../../../src/lib/db/prisma";
+import { DEPARTMENT_SCOPE } from "../../../src/lib/domain/data-scope";
 
 /**
  * What a teaching person may read, enforced where the data is read — not hidden by the screen that asks for it.
@@ -38,6 +39,14 @@ export async function activeCovers(schoolId: string, userId: string, on = new Da
 const TTL_MS = 10_000;
 const cache = new Map<string, { at: number; scope: TeachingScope }>();
 
+async function departmentOf(session: Pick<SessionPayload, "userId" | "schoolId" | "role">) {
+  if (session.role !== "HEAD_OF_DEPARTMENT") {
+    const row = await prisma.configurationItem.findFirst({ where: { schoolId: session.schoolId, resource: "access-profiles", code: session.userId, deletedAt: null }, select: { data: true } });
+    if ((row?.data as { scope?: string } | null)?.scope !== DEPARTMENT_SCOPE) return null;
+  }
+  return prisma.staffProfile.findUnique({ where: { userId: session.userId }, select: { departmentId: true } });
+}
+
 /** Null for anyone who is not a teaching role — they are not held to this scope. */
 export async function teachingScope(session: Pick<SessionPayload, "userId" | "schoolId" | "role">): Promise<TeachingScope | null> {
   if (!TEACHING_ROLES.has(session.role)) return null;
@@ -48,7 +57,8 @@ export async function teachingScope(session: Pick<SessionPayload, "userId" | "sc
     prisma.classRoom.findMany({ where: { schoolId: session.schoolId, classTeacherId: session.userId, deletedAt: null }, select: { id: true } }),
     prisma.classRoom.findMany({ where: { schoolId: session.schoolId, assistantClassTeacherId: session.userId, deletedAt: null }, select: { id: true } }),
     prisma.classSubject.findMany({ where: { schoolId: session.schoolId, isActive: true, OR: [{ teacherId: session.userId }, { assistantTeacherId: session.userId }] }, select: { classId: true, subjectId: true } }),
-    session.role === "HEAD_OF_DEPARTMENT" ? prisma.staffProfile.findUnique({ where: { userId: session.userId }, select: { departmentId: true } }) : Promise.resolve(null),
+    // A head of department, and any teacher whose recorded scope is their whole department, also reads the department's subjects.
+    departmentOf(session),
     activeCovers(session.schoolId, session.userId)
   ]);
   const departmentId = profile?.departmentId ?? null;

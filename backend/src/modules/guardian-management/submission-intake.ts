@@ -15,13 +15,18 @@ const REVIEWER_ROLES: Record<string, string[]> = {
   "Form master": ["CLASS_TEACHER"],
 };
 
+/** The statutory response window for a data subject's request under the NDPA, in calendar days. */
+export const STATUTORY_DAYS = 30;
+
 /** The submission types a school accepts, with how fast it promises to answer and who reviews each: the school's own list, or the defaults. */
 export async function submissionTypes(schoolId: string): Promise<SubmissionType[]> {
   const rows = await new ConfigStore(schoolId, "submission-types").list<SubmissionType>();
-  if (!rows.length) return SUBMISSION_DEFAULTS;
+  // A request for a copy of the data runs on the law's clock, not on one a school sets: the same figure on both sides.
+  const statutory = (types: SubmissionType[]) => types.map((type) => (type.name === "Data copy request" ? { ...type, target: STATUTORY_DAYS } : type));
+  if (!rows.length) return statutory(SUBMISSION_DEFAULTS);
   // A school that edited its list before a type existed still gets the types the product added since — they are only hidden if it switched them off.
   const own = rows.map((row) => ({ ...row.data, name: row.name }));
-  return [...own, ...SUBMISSION_DEFAULTS.filter((entry) => !own.some((item) => item.name === entry.name))];
+  return statutory([...own, ...SUBMISSION_DEFAULTS.filter((entry) => !own.some((item) => item.name === entry.name))]);
 }
 
 export type Intake = {

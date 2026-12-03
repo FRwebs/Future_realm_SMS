@@ -14,8 +14,10 @@ import type { TabContent } from "@/lib/modules/panels";
  * starts by choosing the arm. Compliance is about the adults; Log is the children over time.
  */
 export async function attendanceLiveTab(tabSlug: string, query: Record<string, string | undefined> = {}): Promise<TabContent | null | undefined> {
+  // The pickers behind the page's forms. Someone who may read the register but change nothing still gets the page, with them empty.
+  const pickers = () => loadOptions().catch(() => ({ school: "", staff: [], students: [], arms: [] }));
   if (tabSlug === "register") {
-    const [overview, options] = await Promise.all([loadOverview(query.date), loadOptions()]);
+    const [overview, options] = await Promise.all([loadOverview(query.date), pickers()]);
     return registerTab(overview, options);
   }
   if (tabSlug === "mark") return markTab(await loadOverview(query.date));
@@ -24,7 +26,7 @@ export async function attendanceLiveTab(tabSlug: string, query: Record<string, s
     return complianceTab(compliance, options);
   }
   if (tabSlug === "log") {
-    const [log, options] = await Promise.all([loadLog(), loadOptions()]);
+    const [log, options] = await Promise.all([loadLog(), pickers()]);
     return logTab(log, options);
   }
   return undefined;

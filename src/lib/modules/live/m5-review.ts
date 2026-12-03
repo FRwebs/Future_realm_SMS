@@ -180,7 +180,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
 
   const rows: PanelRow[] = [];
   if (!owner) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: `No teacher is mapped to ${s.subject.name} in ${s.arm.name}`, body: "Nobody can enter a score for a subject nobody teaches, so every report card in this arm is blocked until someone is named.", acts: [{ label: "Assign a teacher", href: "/class-timetable/teaching" }] }] });
-  if (s.mine && s.state === "Submitted") rows.push({ cols: "1fr", panels: [{ type: "note", tone: "withheld", icon: LOCK, title: "You entered this sheet, so you cannot approve it", body: "Segregation of duties is enforced at the moment of approval. Route it to another approver — an Exam Officer or Vice-Principal." }] });
+  if (s.mine && s.state === "Submitted") rows.push({ cols: "1fr", panels: [{ type: "note", tone: "withheld", icon: LOCK, title: "You entered this sheet, so you cannot approve it", body: s.canDecide ? "Nobody else here can approve it, so you may under the school's standing exception. The approval is labelled as self-approved." : "Send it back, or give another person the right to approve. Where nobody else can, the Proprietor can record a standing exception under Approvals & Workflow › Workflow." }] });
   if (s.state === "Submitted" && s.openFlags) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(s.openFlags, "verification flag")} ${s.openFlags === 1 ? "needs" : "need"} an outcome before this can be approved`, body: "Record what was found for each one below. The sheet cannot be approved with a flag nobody has answered." }] });
   if (s.decision.note && s.state === "Returned") rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: "Sent back for rework", body: s.decision.note }] });
   rows.push({
@@ -264,7 +264,8 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
       crumb: { label: `Back to ${s.arm.name}`, href: armReviewHref(s.arm.id) },
       title: `${s.subject.name} · ${s.arm.name}`, desc: `Every child in ${s.arm.name}, component by component. State: ${s.state}.`, primary,
       launchers: [
-        ...(s.canDecide ? [{ label: "Send back for rework", drawer: rework }, { label: "Void this sheet", drawer: voiding }] : []),
+        // Sending back is always open to a reviewer, even on a sheet they cannot approve — otherwise it is stuck for good.
+        ...(s.canReturn ?? s.canDecide ? [{ label: "Send back for rework", drawer: rework }, { label: "Void this sheet", drawer: voiding }] : []),
         ...(s.state !== "Approved" && s.state !== "Submitted" ? [{ label: "Enter or correct scores", href: gridHref(s.arm.id, s.subject.id) }] : []),
         { label: "Export this sheet", href: `${sheetHref(s.arm.id, s.subject.id)}/export` },
       ],

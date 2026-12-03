@@ -192,7 +192,7 @@ export function decideChangeDrawer(item: ChangeItem): DrawerSpec {
     ["Evidence", item.evidence ?? "None attached"],
   ];
   if (item.ownRequest && !item.selfDecidable) {
-    return { mode: "view", kicker: "Changes · yours", title: `${item.field} · ${item.student}`, sub: "You asked for this, so someone else has to decide it.", tone: "attention", facts, readOnly: true, readOnlyNote: "Whoever asked for a change cannot also decide it — the Proprietor or another approver will." };
+    return { mode: "view", kicker: "Changes · yours", title: `${item.field} · ${item.student}`, sub: "You asked for this, so someone else has to decide it.", tone: "attention", facts, readOnly: true, readOnlyNote: item.needsException ? "Nobody else here can decide it. The Proprietor can record a standing exception under Approvals & Workflow › Workflow, or give another person the right to approve." : "Whoever asked for a change cannot also decide it — the Proprietor or another approver will." };
   }
   return {
     mode: "form",

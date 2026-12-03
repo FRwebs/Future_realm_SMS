@@ -10,6 +10,7 @@ import { type ArmData, loadArm, loadStaffNames, placesOf, studentResults, withMa
 import { CardService } from "../report-cards/card.service";
 import { ABSENT, fullName, ordinal, readFramework } from "./scores.shared";
 import { syncResultSheets } from "./sync";
+import { assertMayDecideOwn } from "../../common/self-approval";
 
 /**
  * A score that has been approved changes only through here. The old mark, the new one, the reason and
@@ -179,10 +180,13 @@ export class ScoreCorrectionsService {
     const second = row.status === "IN_REVIEW";
     let selfPass = false;
     if (row.requestedById === session.userId) {
-      if (await this.otherApprover(session.schoolId, [session.userId])) throw new BadRequestException("You asked for this correction, so someone else must decide it. A mark never changes on its requester's word alone.");
+      await assertMayDecideOwn(session.schoolId, await this.otherApprover(session.schoolId, [session.userId]), "You asked for this correction");
       selfPass = true;
     }
-    if (second && row.stepOneById === session.userId && (await this.otherApprover(session.schoolId, [session.userId, row.requestedById]))) throw new BadRequestException("You took the first step, so the second must be someone else's — that is what two steps are for.");
+    if (second && row.stepOneById === session.userId) {
+      await assertMayDecideOwn(session.schoolId, await this.otherApprover(session.schoolId, [session.userId, row.requestedById]), "You took the first of the two steps");
+      selfPass = true;
+    }
     const stamp = new Date();
     if (!approve) {
       await prisma.scoreCorrection.update({ where: { id }, data: { status: "DECLINED", decidedById: session.userId, decidedAt: stamp, decisionNote: input.note } });
@@ -192,7 +196,7 @@ export class ScoreCorrectionsService {
     }
     if (row.reachedParent && !second) {
       await prisma.scoreCorrection.update({ where: { id }, data: { status: "IN_REVIEW", stepOneById: session.userId, stepOneAt: stamp, stepOneNote: input.note ?? null } });
-      await this.audit(session, AuditAction.APPROVE, id, { summary: "Score correction · first step agreed", selfPass });
+      await this.audit(session, AuditAction.APPROVE, id, { summary: `Score correction · first step agreed${selfPass ? " · self-approved under exception" : ""}`, selfPass });
       return { state: "In review", fields: [["First step", "Agreed"], ["Next", "The Principal decides — the result has already reached a family"]] };
     }
     const term = await this.term(session.schoolId);

@@ -44,8 +44,10 @@ export class ParentPrivacyService {
       const types = await loadConsentTypes(schoolId);
       const own = retention.filter((row) => row.schoolId === schoolId);
       // A school that has not opened its governance page yet still keeps what the standard schedule says, so that is what it is told.
-      const schedule = own.length ? own.map((row) => ({ dataClass: row.dataClass, kept: keptFor(row), basis: row.basis, hostedIn: row.hostedIn })) : STANDARD_RETENTION.map((row) => ({ dataClass: row.dataClass, kept: keptFor(row), basis: row.basis, hostedIn: school.country || "Nigeria" }));
       const sub = subscriptions.find((entry) => entry.schoolId === schoolId);
+      // Where the records are kept is said once, from the school's account — the same on every row and on the school's own page.
+      const hosted = sub?.hosting?.trim() || "Not recorded";
+      const schedule = (own.length ? own : STANDARD_RETENTION).map((row) => ({ dataClass: row.dataClass, kept: keptFor(row), basis: row.basis, hostedIn: hosted }));
       const asked = await submissionTypes(schoolId);
       const copy = asked.find((type) => type.name === "Data copy request");
       out.push({

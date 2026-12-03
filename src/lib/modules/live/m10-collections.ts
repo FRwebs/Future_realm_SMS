@@ -2,7 +2,7 @@ import { receiptDrawer } from "@/lib/modules/live/documents";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { dayLabel, dayLong, plural } from "@/lib/modules/live/m7-format";
-import { FEES, adjustDrawer, meetingDrawer, naira, nairaShort, planDrawer, recordPaymentDrawer, remindersDrawer, writeOffDrawer } from "@/lib/modules/live/m10-forms";
+import { FEES, adjustDrawer, correctPaymentDrawer, meetingDrawer, naira, nairaShort, planDrawer, recordPaymentDrawer, remindersDrawer, writeOffDrawer } from "@/lib/modules/live/m10-forms";
 import type { Collections, FamilyDetail, FamilyRow, FormClass } from "@/lib/modules/live/m10-types";
 import {
   bar,
@@ -109,6 +109,7 @@ export function collectionsTab(data: Collections): TabContent {
       { label: "Send reminders", drawer: remind },
       { label: "Export the debtor list", href: "/fee-management/collections/export", download: true },
       { label: "Open the history", href: "/fee-management/history" },
+      { label: "Reversals and refunds", href: "/fee-management/reversals" },
     ],
     rows: [
       { cols: "1fr", panels: [{ type: "kpi", title: data.term?.label ?? "This term", sub: "Read off invoices and payments — never typed", per: 6, cards }] },
@@ -271,7 +272,7 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
 
   const receiptRows: TableRow[] = detail.receipts.map((receipt) => ({
     id: receipt.id,
-    cells: [text(receipt.ref, { mono: true, strong: true }), text(naira(receipt.amount), { mono: true, strong: true }), text(receipt.mode), text(receipt.bankRef ?? "—", { mono: true }), text(receipt.at ? dayLong(receipt.at) : "—"), { kind: "action", label: "View receipt", drawer: receiptDrawer(receipt.id, receipt.ref) }],
+    cells: [text(receipt.ref, { mono: true, strong: true }), text(naira(receipt.amount), { mono: true, strong: true }), text(receipt.mode), text(receipt.bankRef ?? "—", { mono: true }), text(receipt.at ? dayLong(receipt.at) : "—"), { kind: "action", label: "View receipt", drawer: receiptDrawer(receipt.id, receipt.ref) }, { kind: "action", label: "Reverse or refund", drawer: correctPaymentDrawer(receipt) }],
   }));
 
   const aged = (bucket: string) => (family.bucket === bucket && owing > 0 ? naira(owing) : naira(0));
@@ -297,7 +298,8 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
     launchers: [
       { label: "Send a reminder", drawer: reminderFor(family) },
       { label: "Agree a payment plan", drawer: planDrawer(detail) },
-      { label: "Apply an adjustment", drawer: adjustDrawer(detail) },
+      { label: "Apply an adjustment or waiver", drawer: adjustDrawer(detail) },
+      { label: "Reversals and refunds", href: "/fee-management/reversals" },
       { label: "Open the family record", href: "/parents-guardians/guardians" },
     ],
     rows: [
@@ -348,7 +350,7 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
             noun: "receipt",
             nounPlural: "receipts",
             acts: [{ label: "Record a payment", primary: true, drawer: record }],
-            head: ["Receipt", "Amount", "Mode", "Reference", "Date", ""],
+            head: ["Receipt", "Amount", "Mode", "Reference", "Date", "", ""],
             rows: receiptRows,
             emptyTitle: "Nothing has been received",
             emptyBody: `The full ${naira(family.billed)} is outstanding.`,

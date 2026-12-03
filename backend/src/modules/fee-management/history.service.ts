@@ -13,6 +13,29 @@ import { payerOf } from "../../common/admission-money";
 
 const sectionOf = (section: string) => (/NURSERY|PRIMARY|CRECHE|EARLY/i.test(section) ? "Nursery and Primary" : /JUNIOR|JSS/i.test(section) ? "Junior Secondary" : /SENIOR|SSS|SECONDARY/i.test(section) ? "Senior Secondary" : "Other");
 
+/** The family somebody means, with every child of it; or, where the words fit more than one, the choices. */
+async function familyNamed(schoolId: string, which: string) {
+  const students = await prisma.student.findMany({
+    where: { schoolId, guardians: { some: {} } },
+    select: { id: true, firstName: true, lastName: true, admissionNumber: true, guardians: { orderBy: { isPrimary: "desc" }, select: { guardian: { select: { id: true, firstName: true, lastName: true } } } } }
+  });
+  const families = new Map<string, { id: string; name: string; children: string[]; words: string[]; studentIds: Set<string> }>();
+  for (const student of students) {
+    const head = student.guardians[0]!.guardian;
+    const name = `${head.firstName} ${head.lastName}`.trim();
+    const entry = families.get(head.id) ?? { id: head.id, name, children: [], words: [head.id.toLowerCase(), name.toLowerCase(), `${head.lastName} family`.toLowerCase()], studentIds: new Set<string>() };
+    entry.children.push(`${student.firstName} ${student.lastName}`);
+    entry.words.push(`${student.firstName} ${student.lastName}`.toLowerCase(), student.admissionNumber.toLowerCase());
+    entry.studentIds.add(student.id);
+    families.set(head.id, entry);
+  }
+  const list = [...families.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const exact = list.filter((entry) => entry.words.includes(which));
+  const found = exact.length ? exact : which ? list.filter((entry) => entry.words.some((word) => word.includes(which))) : [];
+  const said = (entry: (typeof list)[number]) => ({ id: entry.id, name: entry.name, children: entry.children.join(", ") });
+  return { chosen: found.length === 1 ? found[0]! : null, matches: found.slice(0, 20).map(said), all: list.slice(0, 1000).map(said) };
+}
+
 const statementSchema = z.object({
   scope: z.string().default("The whole school"),
   which: z.string().optional(),
@@ -108,16 +131,29 @@ export class HistoryService {
       include: { student: { include: { currentClass: { include: { classLevel: true } }, guardians: { include: { guardian: true } } } }, recordedBy: { select: { firstName: true, lastName: true } }, invoice: { select: { invoiceNumber: true } }, receipts: { select: { receiptNumber: true } } },
       orderBy: { paidAt: "desc" }
     });
-    const which = (input.which ?? "").toLowerCase();
+    const which = (input.which ?? "").trim().toLowerCase();
+    // One family is picked by anything a bursar would type: the guardian, a child, an admission number. All of its children come with it.
+    const family = input.scope === "One family" ? await familyNamed(schoolId, which) : null;
     const rows = payments.map((payment) => ({ ...payment, student: payerOf(payment) })).filter((payment) => {
       const level = payment.student.currentClass?.classLevel;
       if (input.scope === "A section") return which && sectionOf(String(level?.schoolSection ?? level?.section ?? "")).toLowerCase() === which;
       if (input.scope === "A class") return which && (level?.name ?? "").toLowerCase() === which;
       if (input.scope === "An arm") return which && armName(payment.student.currentClass).toLowerCase() === which;
-      if (input.scope === "One family") return which && payment.student.guardians.some((link) => link.guardianId === input.which || `${link.guardian.lastName} family`.toLowerCase() === which);
+      if (input.scope === "One family") return Boolean(family?.chosen?.studentIds.has(payment.student.id));
       return true;
     });
-    const families = /outstanding/i.test(input.include ?? "") ? await loadFamilies(schoolId) : [];
+    // What is still owed is said for the same scope as the payments — never the whole school's figure under one family's name.
+    const owing = /outstanding/i.test(input.include ?? "") ? await loadFamilies(schoolId) : [];
+    const inScope = (child: { studentId: string; arm: string; level: string; section: string }) =>
+      input.scope === "One family" ? Boolean(family?.chosen?.studentIds.has(child.studentId))
+        : input.scope === "A section" ? sectionOf(child.section).toLowerCase() === which
+        : input.scope === "A class" ? child.level.toLowerCase() === which
+        : input.scope === "An arm" ? child.arm.toLowerCase() === which
+        : true;
+    const outstanding = input.scope === "One family"
+      // Child by child, so the parent can see whose balance is whose.
+      ? owing.flatMap((entry) => entry.children.filter((child) => inScope(child) && child.owing > 0).map((child) => ({ family: child.name, owing: child.owing, days: entry.days })))
+      : owing.map((entry) => ({ family: entry.name, owing: entry.children.filter(inScope).reduce((sum, child) => sum + child.owing, 0), days: entry.days })).filter((entry) => entry.owing > 0);
     return {
       rows: rows.map((payment) => ({
         receipt: payment.receipts[0]?.receiptNumber ?? payment.receiptNumber ?? payment.paymentNumber ?? payment.reference,
@@ -132,7 +168,8 @@ export class HistoryService {
         date: payment.paidAt ? isoDay(payment.paidAt) : "",
         invoice: payment.invoice?.invoiceNumber ?? ""
       })),
-      outstanding: families.map((family) => ({ family: family.name, owing: family.owing, days: family.days })),
+      outstanding,
+      ...(family ? { family: family.chosen?.name ?? null, matches: family.chosen ? [] : family.matches, families: family.all } : {}),
       scope: input.scope,
       period: input.period
     };

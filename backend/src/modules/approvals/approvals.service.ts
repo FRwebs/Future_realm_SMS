@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { assertMayDecideOwn } from "../../common/self-approval";
 
 /**
  * The one queue every decision in the school lands in.
@@ -221,7 +222,9 @@ export class ApprovalsService {
     // Segregation of duties, enforced at the moment of the decision rather than
     // flagged afterwards: you cannot approve something you raised yourself.
     if (parsed.action === "APPROVE" && row.requestedById === session.userId) {
-      throw new BadRequestException("You cannot approve a request you raised yourself.");
+      const others = await prisma.user.count({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL", "HEAD_TEACHER"] } } });
+      const label = await assertMayDecideOwn(session.schoolId, others > 0, "You raised this yourself");
+      parsed.note = [parsed.note, label].filter(Boolean).join(" · ");
     }
 
     if (parsed.action !== "APPROVE" && !parsed.note) {

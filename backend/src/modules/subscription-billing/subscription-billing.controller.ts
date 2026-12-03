@@ -193,13 +193,31 @@ export class SubscriptionBillingController {
     return ok(this.account.exportGrant(session, token));
   }
 
+  /** Every record of every family and member of staff: never kept by a browser or a proxy on the way. */
+  private sendExport(res: Response, name: string, type: string, body: Buffer | string) {
+    res.setHeader("Content-Type", type);
+    res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(body);
+  }
+
+  @Get("account/export/:token/workbook.xlsx")
+  @RequirePermission("subscription-billing.account.view")
+  async workbook(@CurrentSession() session: SessionPayload, @Param("token") token: string, @Res() res: Response) {
+    this.sendExport(res, "school-export.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", await this.account.workbook(session, token));
+  }
+
+  @Get("account/export/:token/files.zip")
+  @RequirePermission("subscription-billing.account.view")
+  async files(@CurrentSession() session: SessionPayload, @Param("token") token: string, @Res() res: Response) {
+    this.sendExport(res, "report-cards-and-documents.zip", "application/zip", await this.account.files(session, token));
+  }
+
   @Get("account/export/:token/:dataset")
   @RequirePermission("subscription-billing.account.view")
   async dataset(@CurrentSession() session: SessionPayload, @Param("token") token: string, @Param("dataset") dataset: string, @Res() res: Response) {
     const csv = await this.account.dataset(session, token, decodeURIComponent(dataset));
-    res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="${dataset.toLowerCase().replace(/\s+/g, "-")}.csv"`);
-    res.send(String.fromCharCode(0xfeff) + csv);
+    this.sendExport(res, `${decodeURIComponent(dataset).toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`, "text/csv; charset=utf-8", String.fromCharCode(0xfeff) + csv);
   }
 
   @Post("account/closure")

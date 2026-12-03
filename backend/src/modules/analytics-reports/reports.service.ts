@@ -4,13 +4,24 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { armName } from "../attendance-management/attendance.shared";
 import { GovernanceService } from "../audit/governance.service";
+import { RolesManagementService } from "../roles-management/roles-management.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { DATASETS, STANDARD, toCsv, type Sheet } from "./catalogue";
+import { buildReturn, type ReturnExtras } from "./returns";
 import { SCHEDULES } from "./schedule";
 
 const MAX_ARCHIVE = 6_000_000;
+
+/** The kinds of personal data the data-protection register reports access to, by the permission that opens each. */
+const ACCESS_AREAS: Array<[string, string]> = [
+  ["Children's records", "student-records.registry.view"],
+  ["Parent records", "parents-guardians.guardians.view"],
+  ["Scores", "score-entry-results.results.view"],
+  ["Fees", "fee-management.collections.view"],
+  ["Staff records", "staff-access.directory.view"],
+  ["Payroll", "staff-access.payroll.view"],
+];
 
 const definitionSchema = z.object({
   name: z.string().trim().min(5, "Name the report so it can be found again."),
@@ -41,14 +52,14 @@ function shape(sheet: Sheet, definition: Pick<Definition, "groupBy" | "filterCol
 
 @Injectable()
 export class ReportsService {
-  constructor(private readonly governance: GovernanceService) {}
+  constructor(private readonly governance: GovernanceService, private readonly roles: RolesManagementService) {}
 
   private async record(session: SessionPayload, o: { kind: string; code: string; title: string; format: string; scope?: string; sheet: Sheet }) {
     const content = toCsv(o.sheet);
     const stored = content.length <= MAX_ARCHIVE ? content : null;
-    const row = await prisma.generatedReport.create({ data: { schoolId: session.schoolId, kind: o.kind, code: o.code, title: o.title, format: o.format, scope: o.scope ?? null, rowCount: o.sheet.rows.length, sizeBytes: Buffer.byteLength(content), generatedById: session.userId, content: stored } });
-    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.EXPORT, entityType: "GeneratedReport", entityId: row.id, metadata: { summary: `${o.title} · ${o.sheet.rows.length} rows`, kind: o.kind, code: o.code } as never } });
-    return { id: row.id, content, rows: o.sheet.rows.length };
+    const row = await prisma.generatedReport.create({ data: { schoolId: session.schoolId, kind: o.kind, code: o.code, title: o.title, format: o.format, scope: o.scope ?? null, rowCount: o.sheet.count ?? o.sheet.rows.length, sizeBytes: Buffer.byteLength(content), generatedById: session.userId, content: stored } });
+    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.EXPORT, entityType: "GeneratedReport", entityId: row.id, metadata: { summary: `${o.title} · ${o.sheet.count ?? o.sheet.rows.length} rows`, kind: o.kind, code: o.code } as never } });
+    return { id: row.id, content, rows: o.sheet.count ?? o.sheet.rows.length };
   }
 
   /* ───────────────────────── the page ───────────────────────── */
@@ -137,31 +148,21 @@ export class ReportsService {
 
   /* ───────────────────────── compliance ───────────────────────── */
 
-  /** What a return is built from: each one reads live tables, and says so when what it needs is not kept. */
-  private async returnSheet(schoolId: string, name: string): Promise<Sheet> {
-    const standard = (code: string) => (STANDARD.find((entry) => entry.code === code) as (typeof STANDARD)[number]).run(schoolId);
-    if (/census|enrolment/i.test(name)) return standard("enrolment-return");
-    if (/qualification/i.test(name)) return standard("staff-list");
-    if (/attendance/i.test(name)) {
-      const marks = await prisma.studentAttendance.groupBy({ by: ["classId", "status"], where: { schoolId, subjectId: null }, _count: { _all: true } });
-      const rooms = new Map((await prisma.classRoom.findMany({ where: { schoolId }, select: { id: true, name: true, arm: true } })).map((room) => [room.id, armName(room)]));
-      const tally = new Map<string, { total: number; absent: number }>();
-      for (const row of marks) { const entry = tally.get(row.classId) ?? { total: 0, absent: 0 }; entry.total += row._count._all; if (row.status === "ABSENT") entry.absent += row._count._all; tally.set(row.classId, entry); }
-      return { head: ["Arm", "Marks taken", "Absences", "Attendance %"], rows: Array.from(tally.entries()).map(([id, entry]) => [rooms.get(id) ?? id, entry.total, entry.absent, entry.total ? Math.round(((entry.total - entry.absent) / entry.total) * 1000) / 10 : ""]) };
+  /** What the return needs beyond the tables it reads itself: who produced it, and the data-protection register. */
+  private async extras(session: SessionPayload, name: string): Promise<ReturnExtras> {
+    const actor = await prisma.user.findUnique({ where: { id: session.userId }, select: { firstName: true, lastName: true } });
+    const extras: ReturnExtras = { producedBy: who(actor) ?? "—", retention: [], requests: [], breaches: 0, access: [] };
+    if (!/data protection/i.test(name)) return extras;
+    const register = await this.governance.dataSubjectRequests(session);
+    extras.retention = register.retention;
+    extras.requests = register.requests;
+    extras.breaches = register.breaches.length;
+    const staff = await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, role: { notIn: ["PARENT", "STUDENT"] } }, select: { id: true, firstName: true, lastName: true, role: true }, orderBy: { lastName: "asc" } });
+    for (const person of staff) {
+      const held = new Set(await this.roles.resolveUserPermissions(person.id, session.schoolId));
+      extras.access.push({ role: String(person.role), name: who(person) ?? "—", areas: ACCESS_AREAS.filter(([, key]) => held.has(key)).map(([area]) => area) });
     }
-    if (/examination/i.test(name)) {
-      const students = await prisma.student.findMany({ where: { schoolId, status: "ACTIVE", currentClass: { name: { contains: "SSS 3" } } }, select: { admissionNumber: true, firstName: true, lastName: true, gender: true, dateOfBirth: true, photoUrl: true, currentClass: { select: { name: true, arm: true } } } });
-      return { head: ["Admission no", "Surname", "Given names", "Gender", "Date of birth", "Arm", "Photograph on file"], rows: students.map((row) => [row.admissionNumber, row.lastName, row.firstName, row.gender, row.dateOfBirth.toISOString().slice(0, 10), row.currentClass ? armName(row.currentClass) : "", row.photoUrl ? "Yes" : "No"]) };
-    }
-    if (/data protection/i.test(name)) return standard("consent-coverage");
-    if (/financial/i.test(name)) {
-      const [invoices, adjustments] = await Promise.all([prisma.invoice.aggregate({ where: { schoolId, status: { notIn: ["VOID", "DRAFT"] } }, _sum: { total: true, balance: true, discount: true }, _count: { _all: true } }), prisma.invoiceAdjustment.groupBy({ by: ["type"], where: { schoolId }, _sum: { amount: true } })]);
-      const billed = Number(invoices._sum.total ?? 0);
-      return { head: ["Line", "Amount"], rows: [["Invoices issued", invoices._count._all], ["Fees billed", billed], ["Fees collected", billed - Number(invoices._sum.balance ?? 0)], ["Fees outstanding", Number(invoices._sum.balance ?? 0)], ...adjustments.map((row) => [`Adjustments · ${row.type.toLowerCase()}`, Number(row._sum.amount ?? 0)])] };
-    }
-    // The safeguarding audit asks for checks this system does not keep: it says so on the file rather than inventing them.
-    const staff = await standard("staff-list");
-    return { head: [...staff.head, "Safeguarding check on file"], rows: staff.rows.map((row) => [...row, "Not recorded in this system"]) };
+    return extras;
   }
 
   async compliance(session: SessionPayload) {
@@ -183,8 +184,9 @@ export class ReportsService {
     if (!row) throw new NotFoundException("That return is not tracked for this school.");
     const { returns } = await this.governance.complianceReturns(session);
     const current = returns.find((item) => item.id === id);
-    if (current && !current.ready) throw new BadRequestException(`This return cannot be produced yet — ${current.blocker}. Fix the records first.`);
-    const made = await this.record(session, { kind: "RETURN", code: `RETURN:${id}`, title: `${row.name} · ${row.period}`, format: "CSV", scope: row.body, sheet: await this.returnSheet(session.schoolId, row.name) });
+    if (!current) throw new BadRequestException("That return does not apply to the sections this school runs.");
+    if (!current.ready) throw new BadRequestException(`This return cannot be produced yet — ${current.blocker}. Fix the records first.`);
+    const made = await this.record(session, { kind: "RETURN", code: `RETURN:${id}`, title: `${row.name} · ${row.period}`, format: "CSV", scope: row.body, sheet: await buildReturn(session.schoolId, { name: row.name, body: row.body, period: row.period }, await this.extras(session, row.name)) });
     if (row.status === "NOT_STARTED") await prisma.complianceReturn.update({ where: { id }, data: { status: "IN_PROGRESS" } });
     return { ...made, name: row.name };
   }

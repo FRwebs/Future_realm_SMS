@@ -12,7 +12,8 @@ import type { TabContent } from "@/lib/modules/panels";
  */
 export async function studentRecordsLiveTab(tabSlug: string): Promise<TabContent | undefined> {
   if (tabSlug === "registry") {
-    const [data, rooms] = await Promise.all([loadRegistry(), loadMoveOptions()]);
+    // The arms a child can be moved to serve only the move itself: someone who may not move anyone still reads the register.
+    const [data, rooms] = await Promise.all([loadRegistry(), loadMoveOptions().catch(() => [])]);
     return registryTab(data, rooms);
   }
   if (tabSlug === "admissions") {

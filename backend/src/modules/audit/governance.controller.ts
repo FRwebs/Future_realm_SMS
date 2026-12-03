@@ -57,6 +57,13 @@ export class GovernanceController {
     return this.service.ok(this.service.createRequest(session, body), "Request logged.");
   }
 
+  @Post("breaches")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("audit-security.data-protection.create")
+  recordBreach(@CurrentSession() session: SessionPayload, @Body() body: unknown) {
+    return this.service.ok(this.service.recordBreach(session, body), "Breach recorded.");
+  }
+
   @Patch("data-subject-requests/:id")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("audit-security.data-protection.edit")

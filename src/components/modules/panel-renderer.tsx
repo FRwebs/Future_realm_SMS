@@ -2743,6 +2743,8 @@ function FormPanel({
             key={`${field.label}-${index}`}
             field={field}
             value={values[field.label]}
+            // A line that follows another answer (a cost that follows the channel) reads the form's own answers.
+            values={values}
             setValue={(next) => {
               setValues((current) => ({ ...current, [field.label]: next }));
               setState({ kind: "idle" });

@@ -50,7 +50,8 @@ export async function studentRecordPage(id: string, section: RecordSection, o: {
     desc: `${d.arm?.name ?? "No arm"} · ${d.adm} · age ${d.age} · form master ${fm}.`,
     primary: d.term ? { label: "Preview the report card", icon: "M6.5 3.5h8L18.5 8v12.5h-12zM9 12.5h6M9 16h4", drawer: cardDrawer(d.id, d.term.id, d.name) } : undefined,
     launchers: [
-      { label: "Message the guardian", href: "/communication-center/compose" },
+      // Addressed to this child's own guardians, and nobody else's.
+      { label: "Message the guardian", href: d.family.guardians.length ? `/communication-center/compose?to=Selected%20people&guardians=${d.family.guardians.map((guardian) => encodeURIComponent(guardian.id)).join(",")}` : "/parents-guardians/guardians" },
       { label: "Request a record change", drawer: requestChangeDrawer(["Given name", "Surname", "Date of birth", "Gender", "Status", "Arm", "Home address", "Nationality", "Previous school", "Languages at home", "House"], registry?.rows ?? [], { id: d.id, name: d.name }) },
       ...(d.arm ? [{ label: `Open ${d.arm.name}`, href: `/class-timetable/classes/${d.arm.id}` }] : []),
     ],

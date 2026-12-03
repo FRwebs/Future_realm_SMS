@@ -3500,7 +3500,8 @@ function allocationsTab(
   currentTerm: string | null,
   classNames: string[],
 ): TabContent {
-  const lists = structures.filter((item) => item.items.length > 0);
+  // Fee structures are the bursary's; only shopping lists belong here.
+  const lists = structures.filter((item) => item.items.length > 0 && !item.feeStructure);
   const inTerm = currentTerm ? lists.filter((item) => item.term === currentTerm) : lists;
   const scoped = inTerm.length ? inTerm : lists;
   const published = scoped.filter((item) => item.listState !== "DRAFT" && item.listState !== "ARCHIVED" && item.isActive);
@@ -3834,7 +3835,7 @@ export async function allocationDetail(id: string): Promise<TabContent | null> {
   const structures = await apiGet("/api/v1/finance/fee-structures", observe<FeeStructure[]>(localContracts["src/lib/modules/live/m2-school-configuration.ts#637748e7"])).catch(
     () => [] as FeeStructure[],
   );
-  const structure = (structures ?? []).find((item) => item.id === id);
+  const structure = (structures ?? []).find((item) => item.id === id && !item.feeStructure);
   return structure ? allocationDetailContent(structure) : null;
 }
 
@@ -3868,7 +3869,7 @@ export async function allocationBuilderData() {
 
   /** The school's own priced lines, offered as a starting point. */
   const seen = new Set<string>();
-  const catalogue = (structures ?? [])
+  const catalogue = (structures ?? []).filter((item) => !item.feeStructure)
     .flatMap((structure) => structure.items)
     .filter((item) => item.isActive && !seen.has(item.label) && seen.add(item.label))
     .map((item) => ({
@@ -3956,6 +3957,7 @@ type FeeStructure = {
   familyNote: string | null;
   total: number;
   items: FeeItem[];
+  feeStructure?: boolean;
 };
 
 function naira(value: number): string {

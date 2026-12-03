@@ -10,6 +10,8 @@ import { roleTemplateFor, schoolPermissionsForRole } from "../../../../src/lib/m
 import { schoolPermissionKeysForRoleTemplate } from "../../../../src/lib/modules/school-modules";
 import { allGrantablePermissionKeys, allPermissionKeys, grantablePermissionCatalog, groupPermissions, permissionModules, schoolModulePermissionModules, systemRolePermissionKeys } from "../../../../src/lib/permissions/catalog";
 import { isOwnRole } from "../../common/added-roles";
+import { limitedKind } from "../../common/data-scope";
+import { scopedViewKeys } from "../../../../src/lib/domain/data-scope";
 
 const roleSchema = z.object({
   name: z.string().trim().min(2),
@@ -157,7 +159,14 @@ export class RolesManagementService implements OnModuleInit {
   async resolveUserPermissions(userId: string, schoolId: string, session?: SessionPayload): Promise<string[]> {
     const permissions = await this.resolveGrantedPermissions(userId, schoolId, session);
     if (session && isPlatformRole(session.role)) return permissions;
-    return withoutSwitchedOff(schoolId, permissions);
+    const open = await withoutSwitchedOff(schoolId, permissions);
+    // Someone limited to a department or a campus holds only the view of the screens filtered for it, so their menu offers nothing else.
+    const person = session && session.userId === userId ? session : await prisma.user.findFirst({ where: { id: userId, schoolId }, select: { role: true } }).then((row) => (row ? { userId, schoolId, role: row.role } : null));
+    const kind = person ? await limitedKind(person as never) : null;
+    if (!kind) return open;
+    const allowed = new Set(scopedViewKeys(kind));
+    // Their own account stays theirs; the session guard keeps it to their own record.
+    return open.filter((key) => allowed.has(key) || key.startsWith("profiles."));
   }
 
   private async resolveGrantedPermissions(userId: string, schoolId: string, session?: SessionPayload): Promise<string[]> {

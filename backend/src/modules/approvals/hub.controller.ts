@@ -9,6 +9,7 @@ import { RequirePermission } from "../../auth/require-permission.decorator";
 import { SessionGuard } from "../../auth/session.guard";
 import { ok } from "../student-records/records.shared";
 import { HubService } from "./hub.service";
+import { setException } from "../../common/self-approval";
 
 /**
  * Approvals & Workflow: every decision waiting on anyone, read where it lives and decided where it is held.
@@ -62,6 +63,14 @@ export class HubController {
   @RequirePermission("approvals-workflow.performance.view")
   performance(@CurrentSession() session: SessionPayload) {
     return ok(this.hub.performance(session));
+  }
+
+  /** The Proprietor's standing exception to "nobody decides their own". The service refuses anybody else. */
+  @Put("self-approval")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("approvals-workflow.workflow.view")
+  selfApproval(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
+    return ok(setException(session, body));
   }
 
   @Get("workflow")

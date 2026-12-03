@@ -1,4 +1,7 @@
 import { APPROVES, KEEP, LEGACY_SCOPES, SCOPES } from "@/lib/domain/access-choices";
+import { ENFORCED_SCOPES } from "@/lib/domain/data-scope";
+import { forgetDataScopes, scopesOpenTo } from "../../common/data-scope";
+import { forgetTeachingScope } from "../../common/teaching-scope";
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { AuditAction, PermissionOverrideType, Prisma, UserRole } from "@prisma/client";
 import { z } from "zod";
@@ -176,6 +179,12 @@ const delegationSchema = z.object({
   reason: z.string().trim().min(3, "Say why.")
 });
 
+/** What a grid save took away and gave, in words, for the audit entry. */
+function gridChange(before: Set<string>, after: Set<string>) {
+  const words = (keys: string[]) => (keys.length ? keys.map((key) => key.replace(/\./g, " · ")).slice(0, 30).join("; ") + (keys.length > 30 ? ` and ${keys.length - 30} more` : "") : "Nothing");
+  return { old: { "Actions taken away": words([...before].filter((key) => !after.has(key))), "Actions held": String(before.size) }, new: { "Actions taken away": "—", "Actions held": String(after.size), "Actions given": words([...after].filter((key) => !before.has(key))) } };
+}
+
 @Injectable()
 export class AccessService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger("RoleSchedule");
@@ -323,6 +332,12 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       fees: stored.fees ?? (template ? TEMPLATE_FEES[template] ?? "None" : "None"),
       approve: stored.approve ?? info?.canApprove ?? "Nothing"
     };
+  }
+
+  private forgetScopes(userId: string, schoolId: string) {
+    forgetDataScopes();
+    forgetTeachingScope();
+    this.roles.invalidatePermissionCache(userId, schoolId);
   }
 
   private async sensitiveGroups(schoolId: string): Promise<Array<{ id: string; slug: string } & SensitiveGroup>> {
@@ -513,6 +528,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       lastLoginAt: found.lastLoginAt?.toISOString() ?? null,
       mfa: found.mfaEnabled,
       scope: profile.scope,
+      scopesOpen: await scopesOpenTo(schoolId, found.id, found.role),
       // What is in force, and — for the form that changes it — the person's own level before anything added on top.
       fees: sightLabel(sight),
       ownFees: this.ownFeeWords(template, profile),
@@ -717,7 +733,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
         prisma.rolePermission.createMany({ data: [...keepOutside, ...permissions.map((permission) => ({ permissionId: permission.id }))].map((item) => ({ roleId: custom.id, ...item })), skipDuplicates: true })
       ]);
       this.roles.invalidatePermissionCache();
-      await this.audit(session, AuditAction.UPDATE, "Role", custom.id, { summary: `${custom.name} template saved`, reason: input.reason });
+      await this.audit(session, AuditAction.UPDATE, "Role", custom.id, { name: custom.name, summary: `${custom.name} template saved`, reason: input.reason }, gridChange(current, keys));
       return { template: custom.name, custom: true };
     }
 
@@ -734,7 +750,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     const revoke = Array.from(staticKeys).filter((key) => !keys.has(key));
     await store(schoolId, "template-grids").put(template.name, template.name, { grant, revoke });
     this.roles.invalidatePermissionCache();
-    await this.audit(session, AuditAction.UPDATE, "Role", template.name, { summary: `${template.name} template saved · +${grant.length} / −${revoke.length} against the standard`, reason: input.reason });
+    await this.audit(session, AuditAction.UPDATE, "Role", template.name, { name: template.name, summary: `${template.name} template saved · +${grant.length} / −${revoke.length} against the standard`, reason: input.reason }, gridChange(current, keys));
     return { template: template.name, custom: false, grant: grant.length, revoke: revoke.length };
   }
 
@@ -795,6 +811,14 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
 
   /* ───────────────────────── role, scope, scope ends ───────────────────────── */
 
+  /** A department or a campus limits a person only if there is one on their record to limit them to. */
+  private async assertScopeFits(schoolId: string, user: { id: string; role: string }, scope: string | undefined, current: string) {
+    if (!scope || scope === current || !ENFORCED_SCOPES[scope]) return;
+    if (!(await scopesOpenTo(schoolId, user.id, user.role)).includes(scope)) {
+      throw new BadRequestException(ENFORCED_SCOPES[scope] === "campus" ? "A single campus needs two or more campuses, this person's campus on their record, and a role that does not teach." : "Their whole department needs a department on their record, and cannot limit an owner.");
+    }
+  }
+
   async setProfile(session: SessionPayload, userId: string, body: unknown) {
     const input = profileSchema.parse(body);
     if (input.scope && !knownScopes().has(input.scope)) throw new BadRequestException(`"${input.scope}" is not a data scope.`);
@@ -803,6 +827,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     if (!user) throw new NotFoundException("That person is not on this school's staff.");
     await this.assertCanManage(session, user);
     const current = await this.profileOf(session.schoolId, user.id, user.role);
+    await this.assertScopeFits(session.schoolId, user, input.scope, current.scope);
     const stored = (await store(session.schoolId, "access-profiles").get<AccessProfile>(user.id))?.data;
     const template = roleTemplateFor(user.role as never);
     // Saving the level they already have decides nothing; a different one is a decision about this person.
@@ -817,6 +842,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       ...(input.historic ? { historic: input.historic } : {})
     };
     await store(session.schoolId, "access-profiles").put(user.id, fullName(user), next);
+    this.forgetScopes(user.id, session.schoolId);
     await this.audit(session, AuditAction.UPDATE, "AccessProfile", user.id, {
       summary: `Data scope · ${current.scope} → ${next.scope ?? current.scope}${feesChanged ? ` · fee amounts now "${input.fees}"` : ""}`,
       reason: input.reason
@@ -838,11 +864,13 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       throw new ForbiddenException(`You cannot put somebody on the ${input.role} template: it is equal to or above your own authority.`);
     }
     const before = templateName(user.role);
+    const effectiveBefore = await this.profileOf(schoolId, user.id, user.role);
     const profileBefore = (await store(schoolId, "access-profiles").get<AccessProfile>(user.id))?.data ?? {};
     const chosenScope = input.scope && input.scope !== KEEP ? input.scope : undefined;
     const chosenApprove = input.approve && input.approve !== KEEP ? input.approve : undefined;
     if (chosenScope && !knownScopes().has(chosenScope)) throw new BadRequestException(`"${chosenScope}" is not a data scope.`);
     if (chosenApprove && !knownApprovals().has(chosenApprove)) throw new BadRequestException(`"${chosenApprove}" is not something a person can approve.`);
+    await this.assertScopeFits(schoolId, { id: user.id, role: target ?? user.role }, chosenScope, effectiveBefore.scope);
 
     const due = await this.dueDate(schoolId, input.effective, input.effectiveDate || undefined);
     if (due) {
@@ -891,12 +919,13 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       }
     }
     this.roles.invalidatePermissionCache(user.id, schoolId);
+    this.forgetScopes(user.id, schoolId);
     // The entry names the person and says what changed — the role, and the scope and approval rights where they were set — as it was and now.
-    const was: Record<string, string> = { Role: before };
-    const now: Record<string, string> = { Role: input.role };
+    const standing = await this.profileOf(schoolId, user.id, target ?? user.role);
+    const was: Record<string, string> = { Role: before, "Data scope": effectiveBefore.scope, "Approval rights": effectiveBefore.approve };
+    const now: Record<string, string> = { Role: input.role, "Data scope": standing.scope, "Approval rights": standing.approve };
     if (removed.length) { was["Added roles"] = removed.join(", "); now["Added roles"] = "Taken off"; }
-    if (chosenScope) { was["Data scope"] = String(profileBefore.scope ?? "The old role's"); now["Data scope"] = chosenScope; }
-    if (chosenApprove) { was["Approval rights"] = String(profileBefore.approve ?? "The old role's"); now["Approval rights"] = chosenApprove; }
+
     await this.audit(
       session,
       AuditAction.UPDATE,
@@ -1045,7 +1074,8 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
         data: { schoolId, createdById: session.userId, channel: "IN_APP", audience: "Teachers and staff", title: `You are now on the ${role.name} role`, body: `${mapped} ${mapped === 1 ? "person has" : "people have"} been put on the ${role.name} role. Your access follows from your next screen.` }
       });
     }
-    await this.audit(session, AuditAction.CREATE, "Role", role.id, { summary: `Role created · ${role.name}`, actions: keys.size, mapped });
+    const given = await prisma.user.findMany({ where: { id: { in: input.people }, schoolId }, select: { firstName: true, lastName: true } });
+    await this.audit(session, AuditAction.CREATE, "Role", role.id, { name: role.name, summary: `Role created · ${role.name}`, reason: input.purpose, "Given to": given.map((person) => fullName(person)).join(", ") || "Nobody yet", "Access": Array.from(keys).map((key) => key.replace(/\./g, " · ")).slice(0, 30).join("; "), "Fee amounts": input.fees, "Data scope": input.scope, actions: keys.size });
     return { id: role.id, name: role.name, actions: keys.size, mapped };
   }
 
@@ -1079,7 +1109,11 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       ...(input.purpose ? { purpose: input.purpose } : {})
     });
     this.roles.invalidatePermissionCache();
-    await this.audit(session, AuditAction.UPDATE, "Role", role.id, { summary: input.name && input.name !== role.name ? `Role renamed · ${role.name} → ${name}` : `Role saved · ${name}` });
+    const held = existing as { scope?: string; fees?: string; approve?: string };
+    await this.audit(session, AuditAction.UPDATE, "Role", role.id, { name, summary: input.name && input.name !== role.name ? `Role renamed · ${role.name} → ${name}` : `Role saved · ${name}` }, {
+      old: { Name: role.name, "Data scope": held.scope ?? "Not set", "Fee amounts": held.fees ?? "Not set", "Approval rights": held.approve ?? "Nothing" },
+      new: { Name: name, "Data scope": input.scope ?? held.scope ?? "Not set", "Fee amounts": input.fees ?? held.fees ?? "Not set", "Approval rights": input.approve ?? held.approve ?? "Nothing" }
+    });
     return { id: role.id, name };
   }
 

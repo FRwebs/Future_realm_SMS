@@ -1,6 +1,6 @@
 import { anotherDecider, assertSubmission, loadHolders, loadRoutes } from "../approvals/hub.shared";
 import { ruleFor } from "../approvals/standing-rules";
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
 
@@ -8,6 +8,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { STATE_TO_STATUS, armName, currentTerm, dayText, daysSince, fullName, genderLabel } from "./records.shared";
 import { formatDay } from "../../common/date-format";
+import { assertMayDecideOwn, standingException } from "../../common/self-approval";
 
 /**
  * Changes: what has been asked of a child's record, what is pending, and what is incomplete.
@@ -104,16 +105,25 @@ export class ChangesService {
     };
     const brief = (rows: typeof students) => rows.slice(0, 12).map((student) => ({ id: student.id, label: `${fullName(student)} · ${student.admissionNumber}`, sub: student.currentClass ? armName(student.currentClass) : "No arm" }));
 
+    // Suspected: the same name with either the same date of birth or the same guardian number.
     const groups = new Map<string, typeof students>();
     for (const student of students) {
-      const key = `${student.firstName.toLowerCase()}|${student.lastName.toLowerCase()}|${student.dateOfBirth.toISOString().slice(0, 10)}`;
-      groups.set(key, [...(groups.get(key) ?? []), student]);
+      const name = `${student.firstName.toLowerCase()}|${student.lastName.toLowerCase()}`;
+      const phone = student.guardians[0]?.guardian.phone?.replace(/\D/g, "").slice(-10);
+      for (const key of [`${name}|born ${student.dateOfBirth.toISOString().slice(0, 10)}`, ...(phone ? [`${name}|phone ${phone}`] : [])]) groups.set(key, [...(groups.get(key) ?? []), student]);
     }
+    const seen = new Set<string>();
     const duplicates = Array.from(groups.values())
-      .filter((group) => group.length > 1)
-      .map((group) => ({ ids: group.map((student) => student.id), label: `${fullName(group[0])} · ${group.map((student) => student.admissionNumber).join(" and ")}`, sub: group.every((student) => student.guardians[0]?.guardian.phone === group[0].guardians[0]?.guardian.phone) ? "Same name, same date of birth, same guardian phone." : "Same name, same date of birth, different guardian phone." }));
+      .filter((group) => {
+        const ids = group.map((student) => student.id).sort().join();
+        if (group.length < 2 || seen.has(ids)) return false;
+        seen.add(ids);
+        return true;
+      })
+      .map((group) => ({ ids: group.map((student) => student.id), label: `${fullName(group[0])} · ${group.map((student) => student.admissionNumber).join(" and ")}`, sub: ["Same name", group.every((student) => +student.dateOfBirth === +group[0].dateOfBirth) ? "same date of birth" : "different dates of birth", group.every((student) => student.guardians[0]?.guardian.phone === group[0].guardians[0]?.guardian.phone) ? "same guardian phone." : "different guardian phone."].join(", ") }));
 
     const onlyAuthority = await this.onlyAuthority(schoolId, session.userId);
+    const excepted = Boolean(await standingException(schoolId));
     const itemRow = (row: (typeof pending)[number]) => ({
       id: row.id,
       studentId: row.studentId,
@@ -128,7 +138,9 @@ export class ChangesService {
       byId: row.requestedById,
       ownRequest: row.requestedById === session.userId,
       /** Their own request, and nobody else in the school could decide it: so they may. */
-      selfDecidable: row.requestedById === session.userId && onlyAuthority,
+      selfDecidable: row.requestedById === session.userId && onlyAuthority && excepted,
+      /** Theirs, nobody else can decide it, and no exception is recorded yet. */
+      needsException: row.requestedById === session.userId && onlyAuthority && !excepted,
       age: daysSince(row.createdAt),
       hours: Math.max(1, Math.round((Date.now() - row.createdAt.getTime()) / 3_600_000)),
       at: row.createdAt.toISOString()
@@ -190,15 +202,15 @@ export class ChangesService {
     if (request.status !== "PENDING") throw new BadRequestException("That request has already been decided.");
     // Whoever asked cannot also decide — unless nobody else in the school could, when refusing would leave it undecidable for good.
     const selfDecided = request.requestedById === session.userId;
-    if (selfDecided && !(await this.onlyAuthority(schoolId, session.userId))) throw new ForbiddenException("Whoever asked for a change cannot also decide it.");
+    const own = selfDecided ? await assertMayDecideOwn(schoolId, !(await this.onlyAuthority(schoolId, session.userId)), "You asked for this change") : null;
     if (input.decision === "decline" && !input.note) throw new BadRequestException("Say why it is declined — they need to know what to fix.");
 
     if (input.decision === "approve") {
       const data = await this.apply(request.studentId, request.field as Field, request.after, schoolId);
       await prisma.student.update({ where: { id: request.studentId }, data });
     }
-    await prisma.studentChangeRequest.update({ where: { id }, data: { status: input.decision === "approve" ? "APPROVED" : "DECLINED", decidedById: session.userId, decidedAt: new Date(), decisionNote: input.note || null } });
-    await this.audit(session, input.decision === "approve" ? AuditAction.APPROVE : AuditAction.REJECT, "Student", request.studentId, { summary: `Record change ${input.decision === "approve" ? "approved" : "declined"} · ${request.field}`, before: request.before, after: request.after, note: input.note, ...(selfDecided ? { decidedByRequester: "Nobody else in the school holds the authority to decide it" } : {}) });
+    await prisma.studentChangeRequest.update({ where: { id }, data: { status: input.decision === "approve" ? "APPROVED" : "DECLINED", decidedById: session.userId, decidedAt: new Date(), decisionNote: [input.note, own].filter(Boolean).join(" · ") || null } });
+    await this.audit(session, input.decision === "approve" ? AuditAction.APPROVE : AuditAction.REJECT, "Student", request.studentId, { summary: `Record change ${input.decision === "approve" ? "approved" : "declined"} · ${request.field}`, before: request.before, after: request.after, note: input.note, ...(own ? { decidedByRequester: own } : {}) });
     return { id, decision: input.decision };
   }
 

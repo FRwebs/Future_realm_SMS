@@ -40,6 +40,7 @@ import { componentFor } from "../../../../src/lib/modules/allocation-build";
 import { formatNigeriaClassName, normalizeNigeriaClassValue } from "../../../../src/lib/school-options";
 import { flag } from "../../../../src/lib/domain/flag";
 import { payerOf } from "../../common/admission-money";
+import { isFeeStructureRecord } from "../../../../src/lib/domain/allocation";
 
 const moneySchema = z.coerce.number().min(0);
 const dateStringSchema = z.string().min(4).refine((value) => !Number.isNaN(new Date(value).getTime()), "Invalid date");
@@ -528,11 +529,12 @@ export class FinanceService {
   async listFeeStructures(schoolId: string): Promise<FeeStructureView[]> {
     const structures = await prisma.feeStructure.findMany({
       where: { schoolId, deletedAt: null },
-      include: { academicSession: true, term: true, classRoom: true, items: true },
+      include: { academicSession: true, term: true, classRoom: true, items: true, _count: { select: { levels: true, invoices: true } } },
       orderBy: { createdAt: "desc" }
     });
     return structures.map((structure) => ({
       id: structure.id,
+      feeStructure: isFeeStructureRecord({ ref: structure.ref, levels: structure._count.levels, invoices: structure._count.invoices, items: structure.items }),
       name: structure.name,
       currency: structure.currency,
       session: structure.academicSession?.name,
@@ -836,9 +838,12 @@ export class FinanceService {
     const input = allocationSendSchema.parse(payload);
     const structure = await prisma.feeStructure.findFirst({
       where: { schoolId, id: feeStructureId, deletedAt: null },
-      include: { classRoom: true, term: true, items: true }
+      include: { classRoom: true, term: true, items: true, _count: { select: { levels: true, invoices: true } } }
     });
     if (!structure) throw new NotFoundException("Allocation not found.");
+    if (isFeeStructureRecord({ ref: structure.ref, levels: structure._count.levels, invoices: structure._count.invoices, items: structure.items })) {
+      throw new BadRequestException("That is a fee structure, not a list of things to buy. Families are told about fees from Fee Management.");
+    }
     if (structure.listState !== "PUBLISHED") {
       throw new BadRequestException("Only a published list can be sent. Publish it first.");
     }
@@ -854,9 +859,9 @@ export class FinanceService {
       : null;
     const structures = await prisma.feeStructure.findMany({
       where: { schoolId, deletedAt: null, listState: "PUBLISHED", ...(term ? { term: { name: term } } : {}) },
-      include: { classRoom: true, term: true, items: true }
+      include: { classRoom: true, term: true, items: true, _count: { select: { levels: true, invoices: true } } }
     });
-    const sendable = structures.filter((structure) => structure.items.length > 0);
+    const sendable = structures.filter((structure) => structure.items.length > 0 && !isFeeStructureRecord({ ref: structure.ref, levels: structure._count.levels, invoices: structure._count.invoices, items: structure.items }));
     if (!sendable.length) throw new BadRequestException("No published list is waiting to be sent.");
     for (const structure of sendable) {
       const record = await this.announceAllocation(schoolId, actorId, structure, input);

@@ -451,7 +451,9 @@ export class AdmissionsService {
     await this.audit(schoolId, actorId, toStatus === "APPROVED" ? "APPROVE" : toStatus === "REJECTED" ? "REJECT" : "UPDATE", applicationId, {
       fromStatus: existing.status,
       toStatus,
-      note
+      note,
+      // The words given with a step are why it was taken.
+      ...(note ? { reason: note } : {})
     });
     return updated;
   }
@@ -947,7 +949,7 @@ export class AdmissionsService {
     return updated;
   }
 
-  async acceptOffer(schoolId: string, applicationId: string, payload: unknown) {
+  async acceptOffer(schoolId: string, applicationId: string, payload: unknown, actorId?: string) {
     const parsed = offerResponseSchema.parse(payload);
     const application = await this.getAdmission(schoolId, applicationId);
     ensureStatus(application, ["OFFER_SENT"], "Accept offer");
@@ -959,20 +961,21 @@ export class AdmissionsService {
         data: { status: "ACCEPTED", acceptedAt: new Date() }
       });
     }
-    const updated = await this.setStatus(schoolId, undefined, applicationId, "ACCEPTED", parsed.note || "Offer accepted.", {
+    // Whoever recorded the answer — the parent, or the office on their behalf — is named; only a true automatic step is "System".
+    const updated = await this.setStatus(schoolId, actorId, applicationId, "ACCEPTED", parsed.note || "Offer accepted.", {
       acceptedAt: new Date()
     });
     await this.notify(schoolId, updated, "Offer accepted", "Your offer acceptance has been recorded.");
     return updated;
   }
 
-  async declineOffer(schoolId: string, applicationId: string, payload: unknown) {
+  async declineOffer(schoolId: string, applicationId: string, payload: unknown, actorId?: string) {
     const parsed = offerResponseSchema.parse(payload);
     const application = await this.getAdmission(schoolId, applicationId);
     ensureStatus(application, ["OFFER_SENT"], "Decline offer");
     const offer = await prisma.admissionOffer.findFirst({ where: { schoolId, applicationId }, orderBy: { createdAt: "desc" } });
     if (offer) await prisma.admissionOffer.update({ where: { id: offer.id }, data: { status: "DECLINED", declinedAt: new Date() } });
-    return this.setStatus(schoolId, undefined, applicationId, "DECLINED", parsed.note || "Offer declined.");
+    return this.setStatus(schoolId, actorId, applicationId, "DECLINED", parsed.note || "Offer declined.");
   }
 
   async markFinanciallyCleared(schoolId: string, actorId: string, applicationId: string, payload: unknown) {

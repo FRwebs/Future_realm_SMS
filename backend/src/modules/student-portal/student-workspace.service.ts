@@ -17,6 +17,7 @@ import { countedDays, daysHere, tallyCounts } from "../../../../src/lib/domain/a
 import { loadPolicy } from "../attendance-management/attendance.shared";
 import { componentsOfSection } from "../score-results/scores.shared";
 import { ensureUserCode } from "../../../../src/lib/auth/user-code";
+import { schoolIdleMinutes } from "../../common/idle-limit";
 
 /**
  * The student's own workspace: what they are taught, set, marked on and told, read from the school's records as the student is entitled to
@@ -418,7 +419,7 @@ export class StudentWorkspaceService {
   async sessions(session: SessionPayload, currentTokenHash: string | undefined) {
     this.assert(session);
     const rows = await prisma.platformSession.findMany({
-      where: { userId: session.userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      where: { userId: session.userId, revokedAt: null, expiresAt: { gt: new Date() }, lastActivityAt: { gt: new Date(Date.now() - (await schoolIdleMinutes(session.schoolId)) * 60_000) } },
       orderBy: { lastActivityAt: "desc" },
       take: 10,
     });
@@ -534,8 +535,14 @@ export class StudentWorkspaceService {
     if (!recipient) throw new NotFoundException("That person is not at your school.");
     const message = await prisma.internalMessage.create({ data: { schoolId: session.schoolId, senderId: session.userId, recipientId: recipient.id, subject: parsed.data.topic, body: parsed.data.text } });
     await prisma.notificationLog.create({
-      data: { schoolId: session.schoolId, userId: recipient.id, channel: "IN_APP", title: `${student.firstName} ${student.lastName} asked: ${parsed.data.topic}`, body: parsed.data.text.slice(0, 240), status: "SENT", sentAt: new Date(), metadata: { kind: "STUDENT_QUESTION", messageId: message.id } }
+      data: { schoolId: session.schoolId, userId: recipient.id, channel: "IN_APP", title: `${student.firstName} ${student.lastName} asked: ${parsed.data.topic}`, body: parsed.data.text.slice(0, 240), status: "SENT", sentAt: new Date(), metadata: { kind: "STUDENT_QUESTION", messageId: message.id, link: "/student-questions" } }
     });
+    // The form says the form master can read it too; where the school has chosen that, the form master is told it is there.
+    if (formMaster && formMaster.id !== recipient.id && (await loadStudentPolicy(session.schoolId)).formMasterReads) {
+      await prisma.notificationLog.create({
+        data: { schoolId: session.schoolId, userId: formMaster.id, channel: "IN_APP", title: `${student.firstName} ${student.lastName} asked ${fullName(recipient)}: ${parsed.data.topic}`, body: "For you to read, as their form master. The teacher who was asked answers.", status: "SENT", sentAt: new Date(), metadata: { kind: "STUDENT_QUESTION_OBSERVED", messageId: message.id, link: "/student-questions" } }
+      });
+    }
     return { id: message.id, to: fullName(recipient) };
   }
 

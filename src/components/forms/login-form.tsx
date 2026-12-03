@@ -45,7 +45,7 @@ export function LoginForm() {
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
 
   // What is needed is said beside the field it is about — the rules live in `lib/validation/auth`, the form only shows them.
-  const form = useForm<SignInValues>({ resolver: zodResolver(signInSchema), defaultValues: { identifier: "", password: "", trustDevice: true } });
+  const form = useForm<SignInValues>({ resolver: zodResolver(signInSchema), defaultValues: { identifier: "", password: "", trustDevice: false } });
   const codeForm = useForm<SignInCodeValues>({ resolver: zodResolver(signInCodeSchema), defaultValues: { code: "" } });
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export function LoginForm() {
   function notYou() {
     forgetKnownDevice();
     setKnown(null);
-    form.reset({ identifier: "", password: "", trustDevice: true });
+    form.reset({ identifier: "", password: "", trustDevice: false });
     notice.clear();
   }
 

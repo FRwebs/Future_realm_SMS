@@ -6,6 +6,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { getInvoiceStatus, toMoney } from "../../../../src/lib/domain/finance";
 import { FinanceService } from "../finance/finance.service";
+import { RolesManagementService } from "../roles-management/roles-management.service";
 import { PAYMENT_MODE, armName, currentTerm, dayStart, daysSince, fullName, isoDay, num, utcDay } from "./fees.shared";
 
 /**
@@ -19,7 +20,30 @@ const OWNERS = new Set(["SCHOOL_OWNER", "PROPRIETOR", "SUPER_ADMIN", "PRINCIPAL"
 
 @Injectable()
 export class ReviewService {
-  constructor(private readonly finance: FinanceService) {}
+  constructor(private readonly finance: FinanceService, private readonly roles: RolesManagementService) {}
+
+  /** Who else in this school may do a step of the cash-up, so a refusal can name them. */
+  private async othersWho(session: SessionPayload, permission: string): Promise<string[]> {
+    const users = await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { notIn: ["STUDENT", "PARENT"] } }, select: { id: true, firstName: true, lastName: true }, take: 200 });
+    const names: string[] = [];
+    for (const user of users) {
+      const keys = await this.roles.resolveUserPermissions(user.id, session.schoolId);
+      if (keys.includes(permission)) names.push(fullName(user));
+      if (names.length === 4) break;
+    }
+    return names;
+  }
+
+  /**
+   * Two people, because one person who takes the cash, counts it and closes the day can hide a shortfall. Where the school has nobody
+   * else to do the step, it goes through only on a stated reason, and the audit trail says one person did both.
+   */
+  private async secondPerson(session: SessionPayload, permission: string, override: string | undefined, said: string): Promise<string | null> {
+    const others = await this.othersWho(session, permission);
+    if (others.length) throw new ForbiddenException(`${said} ${others.join(", ")} can do it.`);
+    if ((override?.trim().length ?? 0) < 3) throw new BadRequestException(`${said} Nobody else here can do it, so say why you are doing it yourself — it is written to the audit log.`);
+    return override!.trim();
+  }
 
   async ok<T>(dataPromise: Promise<T>, message?: string) {
     return { ok: true, success: true, ...(message ? { message } : {}), data: await dataPromise };
@@ -136,33 +160,35 @@ export class ReviewService {
   /* ───────────────────────── the cash-up ───────────────────────── */
 
   async count(session: SessionPayload, day: string, body: unknown) {
-    const input = z.object({ counted: z.coerce.number().min(0, "A count cannot be negative."), note: z.string().optional() }).parse(body);
+    const input = z.object({ counted: z.coerce.number().min(0, "A count cannot be negative."), note: z.string().optional(), override: z.string().optional() }).parse(body);
     const date = dayStart(day);
     if (Number.isNaN(date.getTime())) throw new BadRequestException("That is not a day.");
     const existing = await prisma.cashUpDay.findUnique({ where: { schoolId_day: { schoolId: session.schoolId, day: date } } });
     if (existing?.closedAt) throw new BadRequestException("That day is already closed. A closed day is a record, not a draft.");
+    const tookCash = await prisma.payment.count({ where: { schoolId: session.schoolId, recordedById: session.userId, status: "SUCCESS", isReversed: false, method: { in: ["CASH", "CHEQUE"] }, paidAt: { gte: date, lt: new Date(date.getTime() + 86_400_000) } } });
+    const ownTakings = tookCash ? await this.secondPerson(session, "fee-management.review.create", input.override, "You recorded money taken that day, so somebody else counts it.") : null;
     await prisma.cashUpDay.upsert({
       where: { schoolId_day: { schoolId: session.schoolId, day: date } },
       update: { countedAmount: input.counted, note: input.note ?? null, countedById: session.userId, countedAt: new Date() },
       create: { schoolId: session.schoolId, day: date, countedAmount: input.counted, note: input.note ?? null, countedById: session.userId, countedAt: new Date() }
     });
-    await this.audit(session, AuditAction.UPDATE, "CashUpDay", day, { summary: `Cash counted · ${day} · ₦${Math.round(input.counted).toLocaleString("en-NG")}` });
+    await this.audit(session, AuditAction.UPDATE, "CashUpDay", day, { summary: `Cash counted · ${day} · ₦${Math.round(input.counted).toLocaleString("en-NG")}${ownTakings ? " · by the person who recorded the takings" : ""}`, ...(ownTakings ? { reason: ownTakings } : {}) });
     return { day };
   }
 
   async close(session: SessionPayload, day: string, body: unknown) {
-    const input = z.object({ note: z.string().optional() }).parse(body);
+    const input = z.object({ note: z.string().optional(), override: z.string().optional() }).parse(body);
     const date = dayStart(day);
     if (Number.isNaN(date.getTime())) throw new BadRequestException("That is not a day.");
     const row = await prisma.cashUpDay.findUnique({ where: { schoolId_day: { schoolId: session.schoolId, day: date } } });
     if (!row || row.countedAmount === null) throw new BadRequestException("Count the day before closing it.");
     if (row.closedAt) throw new BadRequestException("That day is already closed.");
-    if (row.countedById === session.userId && !OWNERS.has(session.role)) throw new ForbiddenException("Whoever counted a day cannot also close it.");
+    const ownCount = row.countedById === session.userId ? await this.secondPerson(session, "fee-management.review.approve", input.override, "Whoever counted a day does not also close it.") : null;
     const recorded = (await prisma.payment.findMany({ where: { schoolId: session.schoolId, status: "SUCCESS", isReversed: false, method: { in: ["CASH", "CHEQUE"] }, paidAt: { gte: date, lt: new Date(date.getTime() + 86_400_000) } }, select: { amount: true } })).reduce((sum, payment) => sum + num(payment.amount), 0);
     const variance = toMoney(num(row.countedAmount) - recorded);
     if (variance !== 0 && !(input.note ?? row.note)?.trim()) throw new BadRequestException(`The count is ₦${Math.abs(Math.round(variance)).toLocaleString("en-NG")} ${variance < 0 ? "short" : "over"}. Say what explains it before closing the day.`);
     await prisma.cashUpDay.update({ where: { id: row.id }, data: { closedAt: new Date(), closedById: session.userId, note: input.note ?? row.note } });
-    await this.audit(session, AuditAction.APPROVE, "CashUpDay", day, { summary: `Cash-up closed · ${day}`, variance });
+    await this.audit(session, AuditAction.APPROVE, "CashUpDay", day, { summary: `Cash-up closed · ${day}${ownCount ? " · by the person who counted it" : ""}`, variance, ...(ownCount ? { reason: ownCount } : {}) });
     return { day, variance };
   }
 

@@ -38,6 +38,13 @@ import {
  * or rated by a named person — never a number somebody simply types.
  */
 
+/** One figure from several, each by its weight; a KPI with no figure is left out and its weight with it. */
+function weighted<T extends { weight: number }>(items: T[], of: (item: T) => number | null): string {
+  const held = items.filter((item) => of(item));
+  const total = held.reduce((sum, item) => sum + item.weight, 0);
+  return total ? (held.reduce((sum, item) => sum + (of(item) as number) * item.weight, 0) / total).toFixed(1) : "—";
+}
+
 export const loadAppraisal = () => apiGet(`${API}/appraisal`, observe<AppraisalOverview>(localContracts["src/lib/modules/live/m7-appraisal.ts#724e07ab"]));
 export const loadModeration = () => apiGet(`${API}/appraisal/moderation`, observe<Moderation>(localContracts["src/lib/modules/live/m7-appraisal.ts#28f3ebe2"]));
 export const loadAppraisalHistory = () => apiGet(`${API}/appraisal/history`, observe<AppraisalHistory>(localContracts["src/lib/modules/live/m7-appraisal.ts#0000history"]));
@@ -396,7 +403,7 @@ export function roleKpiPage(data: AppraisalOverview, role: string) {
     title: `${role} · KPIs`,
     desc: `${auto.length} of ${kpis.length} KPIs read a figure the product already holds. This is the ${setName} set — it applies to every role on it.`,
     crumb: { label: "Back to Appraisal", href: "/staff-access/appraisal" },
-    primary: { label: ok ? `Publish to the ${data.people.length ? plural(sameSet.length, "person", "people") : "staff"}` : "Weights must total 100 to publish", icon: ok ? "M5 12h13M13 6.5l5.5 5.5L13 17.5" : "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z", drawer: publish },
+    primary: { label: ok ? (data.people.length ? `Publish the ${setName} set to ${plural(sameSet.length, "person", "people")}` : "Publish to the staff") : "Weights must total 100 to publish", icon: ok ? "M5 12h13M13 6.5l5.5 5.5L13 17.5" : "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z", drawer: publish },
     launchers: [
       { label: "Define a KPI", drawer: kpiDrawer(setName) },
       { label: "Copy this set to another", drawer: copySetDrawer(setName) },
@@ -426,6 +433,7 @@ export function roleKpiPage(data: AppraisalOverview, role: string) {
               label: `Weights total ${Math.round(total)}% of 100`,
               column: 3,
               target: 100,
+              each: [0, 100] as [number, number],
               unit: "%",
               note: total > 100 ? `Over 100 — somebody’s rating would exceed the scale. Reduce ${Math.round(total - 100)}%.` : `${Math.round(100 - total)}% is unallocated, so part of the rating would come from nowhere.`,
               okNote: "Publishable. Every KPI carries its stated share of the rating.",
@@ -465,8 +473,9 @@ export function appraisalOnePage(one: AppraisalOne) {
   const complete = completeReviewDrawer(one);
   const rated = one.kpis.filter((item) => item.mine || item.auto !== null).length;
   const cards: KpiCard[] = [
-    { label: "Their rating", value: one.kpis.some((item) => item.self) ? (one.kpis.reduce((sum, item) => sum + (item.self ?? 0), 0) / Math.max(1, one.kpis.filter((item) => item.self).length)).toFixed(1) : "—", unit: "of 5", },
-    { label: "The product says", value: one.kpis.some((item) => item.auto !== null) ? (one.kpis.filter((item) => item.auto !== null).reduce((sum, item) => sum + (item.auto as number), 0) / one.kpis.filter((item) => item.auto !== null).length).toFixed(1) : "—", unit: "of 5", },
+    // Weighted like the reviewer's, so the two figures on this page are the same kind of number.
+    { label: "Their rating", value: weighted(one.kpis, (item) => item.self), unit: "of 5", },
+    { label: "The product says", value: weighted(one.kpis, (item) => item.auto), unit: "of 5", },
     { label: "Reviewer’s rating", value: one.overall ? one.overall.toFixed(1) : "—", unit: "of 5", tone: one.overall ? "positive" : "neutral", },
     { label: "KPIs covered", value: `${rated}`, unit: `of ${one.kpis.length}`, tone: rated === one.kpis.length ? "positive" : "attention", },
     { label: "Status", value: draft ? "Draft" : one.status === "ACKNOWLEDGED" ? "Acknowledged" : "Shared", tone: draft ? "attention" : "positive", },
@@ -496,7 +505,7 @@ export function appraisalOnePage(one: AppraisalOne) {
                 text(kpi.target),
                 text(`${kpi.weight}%`, { mono: true }),
                 text(kpi.self ? `${kpi.self} of 5` : "Not yet", { tone: kpi.self ? undefined : "attention" }),
-                text(kpi.auto !== null ? `${kpi.auto.toFixed(1)} of 5` : isAutomaticSource(kpi.source) ? "No figure held yet" : "Not measured", { tone: kpi.auto !== null ? "positive" : undefined }),
+                kpi.auto !== null && kpi.how ? { kind: "name", name: `${kpi.auto.toFixed(1)} of 5`, sub: kpi.how, avatar: false } : text(kpi.auto !== null ? `${kpi.auto.toFixed(1)} of 5` : isAutomaticSource(kpi.source) ? "No figure held yet" : "Not measured", { tone: kpi.auto !== null ? "positive" : undefined }),
                 text(kpi.mine ? `${kpi.mine} of 5` : "Not rated", { strong: Boolean(kpi.mine), tone: kpi.mine ? undefined : "attention" }),
                 text(kpi.source),
               ],

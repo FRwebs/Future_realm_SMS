@@ -7,6 +7,7 @@ import { checkContacts, emailText, phoneRuleFor, phoneText } from "../../common/
 import { emailProblem, phoneProblem } from "../../../../src/lib/domain/contact";
 
 import { hashPassword } from "../../../../src/lib/auth/password";
+import { ENFORCED_SCOPES } from "../../../../src/lib/domain/data-scope";
 import { canAssignRole, canManageRole, getStaffTypeForRole, isPlatformRole, isSchoolStaffRole } from "../../../../src/lib/auth/role-architecture";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -450,6 +451,8 @@ export class StaffAccessService {
     await checkContacts(schoolId, [{ field: "Mobile", phone: input.phone, email: input.email }, { field: "Next of kin's number", phone: input.kinPhone }]);
     const role = ROLE_CHOICES[input.role];
     if (!role) throw new BadRequestException("That role is not offered.");
+    // A department or a campus limits a person who is already on record; it is set from their access map once they are.
+    if (input.scope && ENFORCED_SCOPES[input.scope]) throw new BadRequestException("Add them first, then set a department or campus scope from their access map.");
     if (!isPlatformRole(session.role as never) && !canAssignRole(session.role as never, role as never)) {
       throw new ForbiddenException(`You cannot create a ${input.role}: it is equal to or above your own authority.`);
     }

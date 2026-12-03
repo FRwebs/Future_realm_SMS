@@ -12,6 +12,9 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { STATUTORY_DAYS } from "../guardian-management/submission-intake";
+import { loadConsentTypes } from "../student-records/consent.shared";
+import { returnApplies, schoolShape, type SchoolShape } from "./return-scope";
 
 /**
  * The record-shaped half of M14 Compliance and M15 Audit & Security.
@@ -53,6 +56,15 @@ const dsrDecisionSchema = z.object({
   outcome: z.string().trim().min(4, "Say what was done, in a sentence."),
 });
 
+const breachSchema = z.object({
+  what: z.string().trim().min(8, "Say what happened and whose records it touched."),
+  discoveredOn: z.string().min(1, "Give the day it was found."),
+  affected: z.coerce.number().int().min(0).default(0),
+});
+
+/** What a family asks for from its own portal that is a data subject's request in law. */
+const FAMILY_REQUESTS: Record<string, DataSubjectRequestKind> = { "Data copy request": DataSubjectRequestKind.ACCESS, "Record correction": DataSubjectRequestKind.CORRECTION, "Contact update": DataSubjectRequestKind.CORRECTION };
+
 const flagSchema = z.object({
   action: z.enum(["RESOLVE", "DISMISS"]),
   resolution: z.string().trim().min(4, "Say what was found, or it cannot be audited later."),
@@ -79,7 +91,7 @@ const STANDARD_RETURNS: Array<{
     name: "Annual school census",
     body: "Ministry of Education",
     monthsOut: 2,
-    format: "Ministry template · Excel",
+    format: "CSV · opens in Excel",
     covers: "Enrolment by class, gender and age; staff numbers by qualification; facilities",
     ownerRole: "Registrar",
   },
@@ -87,7 +99,7 @@ const STANDARD_RETURNS: Array<{
     name: "Termly enrolment return",
     body: "State Universal Basic Education Board",
     monthsOut: 1,
-    format: "Board portal · CSV",
+    format: "CSV · opens in Excel",
     covers: "Enrolment, admissions, withdrawals and transfers this term",
     ownerRole: "Registrar",
   },
@@ -95,7 +107,7 @@ const STANDARD_RETURNS: Array<{
     name: "Examination entry file",
     body: "WAEC · West African Examinations Council",
     monthsOut: 3,
-    format: "WAEC schema · fixed width",
+    format: "CSV · key into the council's system",
     covers: "Candidate names, dates of birth, subjects and photographs",
     ownerRole: "Exam Officer",
   },
@@ -103,7 +115,7 @@ const STANDARD_RETURNS: Array<{
     name: "Attendance compliance return",
     body: "Ministry of Education",
     monthsOut: 2,
-    format: "Ministry template · PDF",
+    format: "CSV · opens in Excel",
     covers: "Attendance by class, chronic absence cases and actions taken",
     ownerRole: "Principal",
   },
@@ -111,7 +123,7 @@ const STANDARD_RETURNS: Array<{
     name: "Safeguarding and child protection audit",
     body: "Independent Schools Inspectorate",
     monthsOut: 5,
-    format: "Inspectorate checklist · PDF",
+    format: "CSV · opens in Excel",
     covers: "Safeguarding checks on staff, incident log, policy version and training records",
     ownerRole: "Principal",
   },
@@ -119,7 +131,7 @@ const STANDARD_RETURNS: Array<{
     name: "Data protection register",
     body: "Nigeria Data Protection Commission",
     monthsOut: 7,
-    format: "NDPC form · PDF",
+    format: "CSV · opens in Excel",
     covers: "What personal data is held, on what basis, for how long, and who can reach it",
     ownerRole: "Data Protection Officer",
   },
@@ -127,7 +139,7 @@ const STANDARD_RETURNS: Array<{
     name: "Staff qualification return",
     body: "Teachers Registration Council",
     monthsOut: 1,
-    format: "TRC portal · CSV",
+    format: "CSV · opens in Excel",
     covers: "Every teacher, their qualifications and their registration number",
     ownerRole: "Registrar",
   },
@@ -135,7 +147,7 @@ const STANDARD_RETURNS: Array<{
     name: "Financial statement for the board",
     body: "School Board of Governors",
     monthsOut: 4,
-    format: "Board format · PDF",
+    format: "CSV · opens in Excel",
     covers: "Fees billed, collected and outstanding; waivers and write-offs; subscription costs",
     ownerRole: "Bursar",
   },
@@ -158,16 +170,17 @@ export class GovernanceService {
    * problem that only becomes urgent the week a return is due, which is why
    * this is counted here rather than discovered then.
    */
-  private async gaps(schoolId: string) {
+  private async gaps(schoolId: string, shape: SchoolShape) {
     const [noPhoto, noArm, noConsent, staffNoNumber] = await Promise.all([
-      prisma.student.count({ where: { schoolId, OR: [{ photoUrl: null }, { photoUrl: "" }] } }),
-      prisma.student.count({ where: { schoolId, currentClassId: null } }),
-      prisma.guardian.count({ where: { schoolId, consents: { none: {} } } }),
+      // Only the candidates owe a photograph, and only while they are on roll.
+      shape.senior && shape.finalRoomIds.length ? prisma.student.count({ where: { schoolId, status: "ACTIVE", currentClassId: { in: shape.finalRoomIds }, OR: [{ photoUrl: null }, { photoUrl: "" }] } }) : Promise.resolve(0),
+      prisma.student.count({ where: { schoolId, status: "ACTIVE", currentClassId: null } }),
+      prisma.guardian.count({ where: { schoolId, mergedIntoId: null, students: { some: { student: { status: "ACTIVE" } } }, consents: { none: {} } } }),
       prisma.staffProfile.count({ where: { schoolId, employeeNo: "" } }),
     ]);
 
     return [
-      { what: "Student photographs", count: noPhoto, blocks: "Examination entry file", fix: "Student Records · Registry" },
+      { what: "Candidate photographs", count: noPhoto, blocks: "Examination entry file", fix: "Student Records · Registry" },
       { what: "Students with no class arm", count: noArm, blocks: "Annual school census · enrolment by class", fix: "Student Records · Registry" },
       { what: "Guardians with no consent on file", count: noConsent, blocks: "Data protection register", fix: "Parents & Guardians" },
       { what: "Staff with no employee number", count: staffNoNumber, blocks: "Staff qualification return", fix: "Staff & Access · Directory" },
@@ -200,10 +213,13 @@ export class GovernanceService {
       });
     }
 
-    const [rows, gaps] = await Promise.all([
+    const shape = await schoolShape(schoolId);
+    const [tracked, gaps] = await Promise.all([
       prisma.complianceReturn.findMany({ where: { schoolId }, orderBy: { dueOn: "asc" } }),
-      this.gaps(schoolId),
+      this.gaps(schoolId, shape),
     ]);
+    // A filed return stays on the register whatever the school looks like now.
+    const rows = tracked.filter((row) => row.status === ComplianceReturnStatus.FILED || returnApplies(row.name, shape));
 
     const blockedNames = new Set(gaps.map((gap) => gap.blocks.split(" · ")[0]));
 
@@ -220,7 +236,7 @@ export class GovernanceService {
         period: row.period,
         dueOn: row.dueOn.toISOString(),
         days,
-        format: row.format,
+        format: STANDARD_RETURNS.find((item) => item.name === row.name)?.format ?? row.format,
         covers: row.covers,
         status: blocked ? ComplianceReturnStatus.BLOCKED : row.status,
         filedOn: row.filedOn?.toISOString() ?? null,
@@ -307,17 +323,22 @@ export class GovernanceService {
 
   async dataSubjectRequests(session: SessionPayload) {
     const schoolId = session.schoolId;
-    const [rows, retention, consentHeld, consentTotal, incidents] = await Promise.all([
+    const core = (await loadConsentTypes(schoolId)).filter((type) => type.basis).map((type) => type.code);
+    const [rows, retention, families, breaches, family] = await Promise.all([
       prisma.dataSubjectRequest.findMany({
         where: { schoolId },
         orderBy: [{ status: "asc" }, { receivedOn: "asc" }],
         include: { owner: { select: { firstName: true, lastName: true, role: true } } },
       }),
       this.retention(session),
-      prisma.guardian.count({ where: { schoolId, consents: { some: {} } } }),
-      prisma.guardian.count({ where: { schoolId } }),
-      prisma.integrityFlag.count({ where: { schoolId, monitor: "Data breach", status: IntegrityFlagStatus.OPEN } }),
+      // Core consent as the Consent register counts it: given for every child of the family who is at the school, and still standing.
+      prisma.guardian.findMany({ where: { schoolId, mergedIntoId: null, students: { some: { student: { status: "ACTIVE" } } } }, select: { students: { where: { student: { status: "ACTIVE" } }, select: { studentId: true } }, consents: { where: { typeCode: { in: core }, status: "GIVEN" }, select: { studentId: true } } } }),
+      prisma.integrityFlag.findMany({ where: { schoolId, monitor: "Data breach" }, orderBy: { createdAt: "desc" }, take: 40 }),
+      prisma.guardianSubmission.findMany({ where: { schoolId, type: { in: Object.keys(FAMILY_REQUESTS) } }, include: { guardian: { select: { firstName: true, lastName: true } }, student: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" }, take: 200 }),
     ]);
+
+    const consentTotal = families.length;
+    const consentHeld = families.filter((entry) => entry.students.every((link) => entry.consents.some((consent) => consent.studentId === link.studentId))).length;
 
     const requests = rows.map((row) => {
       const due = new Date(row.receivedOn.getTime() + row.dueDays * DAY);
@@ -337,18 +358,56 @@ export class GovernanceService {
       };
     });
 
-    const open = requests.filter((item) => item.status === DataSubjectRequestStatus.OPEN);
+    // A request a family sends from its portal is a request in law: it is on the register from the moment it is sent, with the same clock.
+    const fromFamilies = family.map((row, index) => {
+      const closed = row.state === "RESOLVED" || row.state === "DECLINED";
+      return {
+        id: row.id,
+        reference: `FAM/${row.createdAt.getUTCFullYear().toString().slice(-2)}/${String(family.length - index).padStart(4, "0")}`,
+        kind: FAMILY_REQUESTS[row.type]!,
+        requesterName: `${row.guardian.firstName} ${row.guardian.lastName}`.trim(),
+        subjectName: row.student ? `${row.student.firstName} ${row.student.lastName}` : null,
+        status: row.state === "RESOLVED" ? DataSubjectRequestStatus.RESPONDED : row.state === "DECLINED" ? DataSubjectRequestStatus.REFUSED : DataSubjectRequestStatus.OPEN,
+        receivedOn: row.createdAt.toISOString(),
+        daysLeft: closed ? null : this.daysUntil(new Date(row.createdAt.getTime() + STATUTORY_DAYS * DAY)),
+        closedOn: row.resolvedAt?.toISOString() ?? null,
+        outcome: row.outcome,
+        ownerName: row.ownerName,
+        ownerRole: row.ownerRole,
+        fromFamily: true,
+      };
+    });
+    const all = [...requests, ...fromFamilies].sort((a, b) => Number(a.status !== "OPEN") - Number(b.status !== "OPEN") || a.receivedOn.localeCompare(b.receivedOn));
+    const open = all.filter((item) => item.status === DataSubjectRequestStatus.OPEN);
     return {
+      breaches: breaches.map((row) => ({
+        id: row.id, detail: row.detail, foundOn: row.createdAt.toISOString(), open: row.status === IntegrityFlagStatus.OPEN,
+        // The regulator is to be told within seventy-two hours of a breach being found.
+        hoursLeft: row.status === IntegrityFlagStatus.OPEN ? Math.floor((row.createdAt.getTime() + 72 * 3_600_000 - Date.now()) / 3_600_000) : null,
+        resolution: row.resolution,
+      })),
       stats: {
         open: open.length,
         closestDays: open.length ? Math.min(...open.map((item) => item.daysLeft ?? 999)) : null,
         consentHeld,
         consentTotal,
-        incidents,
+        incidents: breaches.filter((row) => row.status === IntegrityFlagStatus.OPEN).length,
       },
-      requests,
+      requests: all,
       retention,
     };
+  }
+
+  /** A breach the school has found: it goes on the register with the time it was found, which is when the 72 hours begin. */
+  async recordBreach(session: SessionPayload, payload: unknown) {
+    const parsed = breachSchema.parse(payload);
+    const found = new Date(parsed.discoveredOn);
+    if (Number.isNaN(found.getTime()) || found.getTime() > Date.now()) throw new BadRequestException("Give the day it was found — not a day still to come.");
+    const flag = await prisma.integrityFlag.create({
+      data: { schoolId: session.schoolId, monitor: "Data breach", severity: IntegritySeverity.CRITICAL, createdAt: found, detail: `${parsed.what}${parsed.affected ? ` · about ${parsed.affected} people affected` : ""}` },
+    });
+    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.CREATE, entityType: "DataBreach", entityId: flag.id, metadata: { summary: "Data breach recorded", what: parsed.what, affected: parsed.affected } } });
+    return { id: flag.id };
   }
 
   async createRequest(session: SessionPayload, payload: unknown) {
@@ -407,12 +466,14 @@ export class GovernanceService {
       });
     }
     const rows = await prisma.retentionPolicy.findMany({ where: { schoolId }, orderBy: { dataClass: "asc" } });
+    const account = await prisma.schoolSubscription.findFirst({ where: { schoolId }, select: { hosting: true } });
     return rows.map((row) => ({
       id: row.id,
       dataClass: row.dataClass,
       retention: row.years ? `${row.years} years` : row.untilAge ? `Until ${row.untilAge}th birthday` : "Permanent",
       basis: row.basis,
-      hostedIn: row.hostedIn,
+      // Only what the school's account states, the same as families are told — never a default country.
+      hostedIn: account?.hosting?.trim() || "Not recorded",
     }));
   }
 

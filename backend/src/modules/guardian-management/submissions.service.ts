@@ -122,6 +122,8 @@ export class SubmissionsService {
   }
 
   async resolve(session: SessionPayload, id: string, body: unknown) {
+    // The office's queue is decided by the office. A teacher decides what is routed to them from their own screen, which checks which is which.
+    await refuseTeaching(session, "Deciding an office submission");
     const input = resolveSchema.parse(body);
     const schoolId = session.schoolId;
     const row = await prisma.guardianSubmission.findFirst({ where: { id, schoolId } });
@@ -146,6 +148,7 @@ export class SubmissionsService {
   }
 
   async assign(session: SessionPayload, id: string, body: unknown) {
+    await refuseTeaching(session, "Assigning a submission");
     const input = z.object({ owner: z.string().min(1, "Choose who owns it.") }).parse(body);
     const row = await prisma.guardianSubmission.findFirst({ where: { id, schoolId: session.schoolId } });
     if (!row) throw new NotFoundException("That submission does not exist.");

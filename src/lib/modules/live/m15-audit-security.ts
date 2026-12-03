@@ -65,6 +65,13 @@ function readable(value: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** What an entry is about, in words: the kind of record, and the person or thing it names. The stored id stays in the entry's facts. */
+function recordLabel(entry: { entityType: string; metadata?: unknown }): string {
+  const name = (entry.metadata as { name?: unknown } | null | undefined)?.name;
+  const kind = readable(entry.entityType.replace(/-/g, " "));
+  return typeof name === "string" && name ? `${kind} · ${name}` : kind;
+}
+
 function actionTone(action: string): PanelTone {
   if (SENSITIVE.has(action.toUpperCase())) return "attention";
   if (action.toUpperCase() === "DELETE") return "negative";
@@ -267,7 +274,7 @@ function auditTab(feed: AuditFeed): TabContent {
                       entry.actorRole ? readable(entry.actorRole) : "automated",
                     ),
                     pill(readable(entry.action), actionTone(entry.action)),
-                    text(entry.entityType),
+                    text(recordLabel(entry)),
                     text(entry.ipAddress ?? "—", {
                       mono: Boolean(entry.ipAddress),
                       tone: entry.ipAddress ? undefined : "attention",
@@ -279,7 +286,7 @@ function auditTab(feed: AuditFeed): TabContent {
                       drawer: {
                         kicker: readable(entry.action),
                         title: entry.actor ?? "System",
-                        sub: `${entry.entityType}${entry.entityId ? ` · ${entry.entityId}` : ""}`,
+                        sub: recordLabel(entry),
                         tone: actionTone(entry.action),
                         facts: entryFacts(entry),
                         readOnly: true,
@@ -288,7 +295,7 @@ function auditTab(feed: AuditFeed): TabContent {
                       },
                     },
                   ],
-                  keywords: `${entry.actor ?? "system"} ${entry.action} ${entry.entityType}`,
+                  keywords: `${entry.actor ?? "system"} ${entry.action} ${entry.entityType} ${recordLabel(entry)}`,
                 })),
               }
             : {
@@ -539,20 +546,12 @@ function dataProtectionTab(data: DataProtection): TabContent {
       {
         cols: "1fr",
         panels: [
-          !data.retentionConfigured
-            ? {
-                type: "note",
-                tone: "negative",
-                title: "Nothing in this system expresses how long data is kept",
-                body: `There is no retention period on any record, so the honest answer is that everything above is held indefinitely until somebody deletes it by hand. That includes ${data.specialCategoryRecords} special-category records about children. A retention rule is the one control on this page that cannot be derived — it has to be decided and then enforced, and neither has happened.`,
-              }
-            : {
-                type: "note",
-                tone: "positive",
-                icon: "M20 6 9 17l-5-5",
-                title: "A retention period is configured",
-                body: "Records are removed on a schedule rather than kept indefinitely.",
-              },
+          {
+            type: "note",
+            tone: "attention",
+            title: data.retentionConfigured ? "The retention schedule is policy, not enforced by the system" : "No retention schedule is written down",
+            body: `Nothing is deleted by itself: records, including ${data.specialCategoryRecords} special-category records about children, are kept until somebody removes them. ${data.retentionConfigured ? "The periods in the schedule are what the school has decided to keep to." : "Decide how long each kind of record is kept."}`,
+          },
         ],
       },
       {
@@ -588,7 +587,7 @@ function dataProtectionTab(data: DataProtection): TabContent {
               ["Sign-in attempts recorded", data.loginAttempts.toLocaleString()],
               ["Guardians with a consent record", String(data.guardians - data.guardiansWithoutConsent)],
               ["Guardians never asked", String(data.guardiansWithoutConsent)],
-              ["Retention period", "none configured"],
+              ["Retention schedule", data.retentionConfigured ? "Written down · applied by hand" : "None"],
               [
                 "Deletion on request",
                 "no mechanism — records are removed by hand or not at all",
@@ -647,7 +646,47 @@ type IntegrityPayload = {
   }>;
 };
 
+/** A request made in person, by letter or by phone. */
+function logRequestDrawer(): DrawerSpec {
+  return {
+    mode: "form", kicker: "Data protection", title: "Log a subject request", sub: "The 30-day clock starts today.",
+    commitLabel: "Log it", commitDone: "Request logged", commitDoneBody: "It has a reference, an owner and a deadline.",
+    fields: [
+      { kind: "select", label: "What they ask for", options: ["A copy of the data", "A correction", "Erasure", "Their data to take elsewhere", "To object to its use"], value: "A copy of the data", required: true },
+      { kind: "text", label: "Who is asking", required: true },
+      { kind: "text", label: "Whose data, if not theirs", optional: true },
+    ],
+    submit: { endpoint: "/api/v1/governance/data-subject-requests", method: "POST", map: { "What they ask for": "kind", "Who is asking": "requesterName", "Whose data, if not theirs": "subjectName" }, encode: { "What they ask for": { "A copy of the data": "ACCESS", "A correction": "CORRECTION", "Erasure": "ERASURE", "Their data to take elsewhere": "PORTABILITY", "To object to its use": "OBJECTION" } } },
+  };
+}
+
+function breachDrawer(): DrawerSpec {
+  return {
+    mode: "form", kicker: "Data protection", title: "Record a data breach", sub: "A lost laptop, a list sent to the wrong people, an account someone else used.",
+    commitLabel: "Record it", commitDone: "Breach recorded", commitDoneBody: "The 72-hour clock runs from the day you gave.",
+    fields: [
+      { kind: "area", label: "What happened and whose records", required: true, span: 2 },
+      { kind: "text", label: "Day it was found", type: "date", required: true, value: "" },
+      { kind: "text", label: "People affected", optional: true },
+    ],
+    submit: { endpoint: "/api/v1/governance/breaches", method: "POST", map: { "What happened and whose records": "what", "Day it was found": "discoveredOn", "People affected": "affected" } },
+  };
+}
+
+function decideRequestDrawer(item: { id: string; reference: string; requesterName: string }): DrawerSpec {
+  return {
+    mode: "form", kicker: item.reference, title: `Answer ${item.requesterName}`, sub: "Record what was done.",
+    commitLabel: "Record the answer", commitDone: "Answer recorded", commitDoneBody: "It is on the register.",
+    fields: [
+      { kind: "choice", label: "Answer", options: ["Responded", "Refused", "Closed"], value: "Responded" },
+      { kind: "area", label: "What was done", required: true, span: 2 },
+    ],
+    submit: { endpoint: `/api/v1/governance/data-subject-requests/${item.id}`, method: "PATCH", map: { Answer: "action", "What was done": "outcome" }, encode: { Answer: { Responded: "RESPOND", Refused: "REFUSE", Closed: "CLOSE" } } },
+  };
+}
+
 type DsrPayload = {
+  breaches: Array<{ id: string; detail: string; foundOn: string; open: boolean; hoursLeft: number | null; resolution: string | null }>;
   stats: { open: number; closestDays: number | null; consentHeld: number; consentTotal: number; incidents: number };
   requests: Array<{
     id: string;
@@ -662,6 +701,7 @@ type DsrPayload = {
     outcome: string | null;
     ownerName: string | null;
     ownerRole: string | null;
+    fromFamily?: boolean;
   }>;
   retention: Array<{ id: string; dataClass: string; retention: string; basis: string; hostedIn: string }>;
 };
@@ -851,6 +891,8 @@ function dsrRows(payload: DsrPayload): PanelRow[] {
   ];
 
   const requestRows: TableRow[] = requests.map((item) => ({
+    // A request logged here is decided here; one a family sent is answered under Parents & Guardians, where the family reads the reply.
+    ...(item.status !== "OPEN" ? {} : item.fromFamily ? { href: "/parents-guardians/submissions" } : { drawer: decideRequestDrawer(item) }),
     cells: [
       text(item.reference, { mono: true, strong: true }),
       text(titleCase(item.kind)),
@@ -888,7 +930,31 @@ function dsrRows(payload: DsrPayload): PanelRow[] {
           head: ["Reference", "Type", "Requester", "Owner", "Days left", "State"],
           rows: requestRows,
           per: 8,
-          empty: "No subject request has been logged. The register exists; nothing has been asked yet.",
+          empty: "No subject request yet. What families send from their portal appears here; log one made in person, by letter or by phone.",
+          acts: [{ label: "Log a request", drawer: logRequestDrawer() }],
+        },
+      ],
+    },
+    {
+      cols: "1fr",
+      panels: [
+        {
+          type: "table",
+          title: "Data breaches",
+          sub: "The regulator (NDPC) is to be told within 72 hours of one being found.",
+          meta: `${payload.breaches.filter((item) => item.open).length} open`,
+          head: ["Found", "What happened", "72-hour clock", "State"],
+          rows: payload.breaches.map((item): TableRow => ({
+            cells: [
+              text(formatDay(new Date(item.foundOn), { day: "numeric", month: "short", year: "numeric" }, "en-NG")),
+              text(item.detail, { strong: true }),
+              text(item.hoursLeft === null ? "—" : item.hoursLeft > 0 ? `${item.hoursLeft} hours left to notify` : `Overdue by ${-item.hoursLeft} hours`, { tone: item.hoursLeft !== null && item.hoursLeft <= 24 ? "negative" : "neutral" }),
+              pill(item.open ? "Open" : "Closed", item.open ? "negative" : "positive"),
+            ],
+          })),
+          per: 5,
+          empty: "No breach is recorded.",
+          acts: [{ label: "Record a breach", drawer: breachDrawer() }],
         },
       ],
     },
@@ -898,8 +964,8 @@ function dsrRows(payload: DsrPayload): PanelRow[] {
         {
           type: "table",
           title: "Retention schedule",
-          sub: "How long each class of data is kept, and on what basis.",
-          meta: `${retention.length} classes · hosted in ${retention[0]?.hostedIn ?? "Nigeria"}`,
+          sub: "How long the school has decided to keep each class of data, and on what basis. Policy, not enforced by the system.",
+          meta: `${retention.length} classes · hosting: ${retention[0]?.hostedIn ?? "Not recorded"}`,
           head: ["Data class", "Retention", "Basis", "Hosted"],
           rows: retentionRows,
           per: 8,

@@ -57,6 +57,8 @@ export type Grid = {
   enteredBy: string[];
   /** Who else has entered marks on this sheet — everyone but the person looking. */
   othersEntered?: string[];
+  /** This person may approve sheets and is about to put marks on one that is not theirs. */
+  ownEntryWarning?: boolean;
   submittedAt: string | null;
   returned: { note: string; at: string | null; by?: string | null; byRole?: string | null } | null;
   windows: Array<{ component: string; key: string; opensAt: string; closesAt: string; open: boolean; late: boolean }>;
@@ -123,6 +125,7 @@ export type SheetPage = {
   corrections: { all: number; open: number; changedSince?: number };
   mine: boolean;
   canDecide: boolean;
+  canReturn?: boolean;
   reversible: boolean;
   reverseUntil: string | null;
   published: boolean;

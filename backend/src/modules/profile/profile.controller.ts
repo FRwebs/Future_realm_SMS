@@ -18,6 +18,9 @@ import { SessionGuard } from "../../auth/session.guard";
 import { rememberDevicePreferences, rememberLocale, toLocale } from "../../common/locale";
 import type { Preferences } from "../../../../src/lib/preferences";
 import { ProfileService } from "./profile.service";
+import { schoolIdleMinutes } from "../../common/idle-limit";
+import { dataScopeFor } from "../../common/data-scope";
+import { SCOPED_SCREENS } from "../../../../src/lib/domain/data-scope";
 
 @ApiTags("profiles")
 @Controller("v1")
@@ -42,6 +45,22 @@ export class ProfileController {
       return profile;
     });
     return this.profileService.ok(saved, "Profile updated.");
+  }
+
+  /** Says "still here" while somebody is working on a page without saving, and how long the school lets a sign-in sit idle. */
+  @Get("profile/me/alive")
+  async alive(@CurrentSession() session: SessionPayload) {
+    return this.profileService.ok(schoolIdleMinutes(session.schoolId).then((minutes) => ({ idleMinutes: minutes })));
+  }
+
+  /** Whether this account is limited to a department or a campus, and what it may open. Null for everyone else. */
+  @Get("profile/me/scope")
+  async myScope(@CurrentSession() session: SessionPayload) {
+    return this.profileService.ok(dataScopeFor(session).then((scope) => {
+      if (!scope) return { limited: null };
+      const screens = SCOPED_SCREENS[scope.kind];
+      return { limited: { kind: scope.kind, place: scope.place, home: screens[0]!.href, screens: screens.map((screen) => screen.label) } };
+    }));
   }
 
   @Get("profile/me/access")

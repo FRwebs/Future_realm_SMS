@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException
 } from "@nestjs/common";
@@ -13,8 +14,12 @@ import {
   verifySessionToken
 } from "../../../src/lib/auth/session-core";
 import { isPlatformRole } from "../../../src/lib/auth/role-architecture";
+import { isOwnAccountRequest, scopedScreenFor } from "../../../src/lib/domain/data-scope";
 import { prisma } from "../../../src/lib/db/prisma";
 import { memberships } from "../modules/memberships/memberships.service";
+import { schoolIdleMinutes } from "../common/idle-limit";
+import { dataScopeFor, refusal } from "../common/data-scope";
+import { limitRequestTo } from "../common/request-origin";
 
 type AuthenticatedRequest = Request & {
   user?: Awaited<ReturnType<typeof verifySessionToken>>;
@@ -34,7 +39,7 @@ function getBearerToken(authorization?: string) {
  * those ends the session on the next request, not at the next sign-in.
  */
 const STATE_TTL_MS = 10_000;
-/** Back Office accounts are signed out after this long without a request. 0 turns it off. School accounts keep their full session. */
+/** Back Office accounts are signed out after this long without a request. 0 turns it off. School accounts follow their school's own policy. */
 const IDLE_MINUTES = Number(process.env.PLATFORM_IDLE_MINUTES ?? 30);
 const state = new Map<string, { at: number; ok: boolean; reason: string | null }>();
 
@@ -61,6 +66,8 @@ async function accountStillMatches(userId: string, role: string, tokenHash: stri
     prisma.platformSession.findFirst({ where: { tokenHash }, select: { revokedAt: true, lastActivityAt: true } }),
     schoolId ? prisma.school.findUnique({ where: { id: schoolId }, select: { status: true, deletedAt: true } }) : Promise.resolve(null)
   ]);
+  // The limit this sign-in is held to: the Back Office's own, or the school's Session timeout policy.
+  const idle = user && platformSession ? (isPlatformRole(user.role) ? IDLE_MINUTES : schoolId ? await schoolIdleMinutes(schoolId) : 0) : 0;
   const result = !user || user.deletedAt || !user.isActive
     ? { ok: false, reason: "This account has been switched off." }
     : !isPlatformRole(user.role) && school && (school.deletedAt || school.status === "SUSPENDED" || school.status === "DELETED")
@@ -75,11 +82,23 @@ async function accountStillMatches(userId: string, role: string, tokenHash: stri
       ? { ok: false, reason: "Your access has changed. Sign in again." }
       : platformSession?.revokedAt
         ? { ok: false, reason: "This session was signed out." }
-        : platformSession && IDLE_MINUTES > 0 && isPlatformRole(user.role) && Date.now() - platformSession.lastActivityAt.getTime() > IDLE_MINUTES * 60_000
-          ? { ok: false, reason: `Signed out after ${IDLE_MINUTES} minutes without activity. Sign in again.` }
+        : platformSession && idle > 0 && Date.now() - platformSession.lastActivityAt.getTime() > idle * 60_000
+          ? { ok: false, reason: `Signed out after ${idle} minutes without activity. Sign in again.` }
           : { ok: true, reason: null };
   state.set(key, { at: Date.now(), ...result });
   return result;
+}
+
+/**
+ * A person limited to a department or a campus reads the screens that are filtered for it, and nothing else changes in their
+ * hands: their own account aside, anything else is refused here, before the page's own rules are asked.
+ */
+async function holdToScope(session: { userId: string; schoolId: string; role: unknown }, request: Request) {
+  const path = request.originalUrl ?? request.url ?? "";
+  if (isOwnAccountRequest(request.method, path)) return;
+  const scope = await dataScopeFor(session as never);
+  if (!scope) return;
+  if (!scopedScreenFor(scope.kind, request.method, path) || !limitRequestTo(scope)) throw new ForbiddenException(refusal(scope));
 }
 
 @Injectable()
@@ -103,6 +122,7 @@ export class SessionGuard implements CanActivate {
 
     request.user = session;
     request.sessionTokenHash = tokenHash;
+    await holdToScope(session, request);
     // Fire-and-forget so request latency is unaffected; keeps "online now" widgets and
     // session-based suspicious-activity detection working off real activity data.
     prisma.platformSession
