@@ -28,7 +28,7 @@ jobs:
       APP_URL: http://localhost:3000
       NEST_API_URL: http://127.0.0.1:4000
       API_PORT: 4000
-      JWT_SECRET: ci-secret-key
+      JWT_SECRET: ci-only-test-secret-not-for-real-use
       DEMO_MODE: false
     steps:
       - uses: actions/checkout@v4
@@ -82,7 +82,7 @@ jobs:
       APP_URL: http://127.0.0.1:3000
       NEST_API_URL: http://127.0.0.1:4000
       API_PORT: 4000
-      JWT_SECRET: ci-secret-key
+      JWT_SECRET: ci-only-test-secret-not-for-real-use
       DEMO_MODE: false
     steps:
       - uses: actions/checkout@v4

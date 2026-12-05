@@ -447,7 +447,7 @@ describe("service flows", () => {
 
       // You cannot approve your own request, and a refusal must say why.
       await expect(service.decide(session, high.id, { action: "APPROVE" })).rejects.toThrow(
-        "You cannot approve a request you raised yourself.",
+        "You raised this yourself, so someone else must decide it.",
       );
       await expect(service.decide(session, high.id, { action: "RETURN" })).rejects.toThrow(
         /Say why/,
