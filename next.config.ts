@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // The font files carry their version in the name, so a browser may keep one for good.
+      { source: "/fonts/:name*.woff2", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // The service worker must always be fetched fresh, or an update could never reach a device that already has it.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }] },
     ];

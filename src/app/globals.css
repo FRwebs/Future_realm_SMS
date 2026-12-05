@@ -1,6 +1,5 @@
-/* Web fonts. A remote @import must come before every other rule, so it lives here and not inside the layered tokens file. */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Nunito:wght@400;500;600;700;800;900&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap");
+/* Web fonts, from this site's own files. */
+@import '../styles/fonts.css';
 
 @import '../styles/tokens.css' layer(base);
 

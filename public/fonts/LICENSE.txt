@@ -1,0 +1,7 @@
+These fonts are used under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+Each file also carries its own copyright and licence notice.
+
+Inter           Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+JetBrains Mono  Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+Manrope         Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+Nunito          Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)

@@ -95,7 +95,7 @@ self.addEventListener("sync", (event) => {
 });
 
 const isStaticAsset = (url) =>
-  url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/images/") || url.hostname === "fonts.gstatic.com" || url.hostname === "fonts.googleapis.com";
+  url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/images/") || url.pathname.startsWith("/fonts/");
 
 self.addEventListener("message", (event) => {
   if (event.data === "fr:wipe-pages") event.waitUntil(caches.delete(PAGES_CACHE));

@@ -69,8 +69,8 @@ function contentSecurityPolicy(nonce: string) {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com data:",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     "img-src 'self' data: blob: https:",
     `connect-src ${["'self'", api, sentry, analytics, dev ? "ws://localhost:3000 ws://127.0.0.1:3000" : ""].filter(Boolean).join(" ")}`,
     "worker-src 'self'",
@@ -159,5 +159,5 @@ async function decideAccess(request: NextRequest): Promise<NextResponse | null> 
 
 export const config = {
   // Every page, so every page gets a nonce — but not the API, the framework's own files, or static assets, which are not pages.
-  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico|sw.js|offline.html|manifest.webmanifest|pwa-icon/|images/).*)", "/(api/v1/auth/.*)"],
+  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico|sw.js|offline.html|manifest.webmanifest|pwa-icon/|images/|fonts/).*)", "/(api/v1/auth/.*)"],
 };
