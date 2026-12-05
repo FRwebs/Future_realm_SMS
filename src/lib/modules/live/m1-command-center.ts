@@ -1,3 +1,6 @@
+import { roleLabels } from "@/lib/auth/roles";
+import type { Role } from "@/lib/domain/types";
+import { formatDay } from "@/lib/date-format";
 import { sampleRow, trialRow } from "@/lib/modules/live/m1-trial";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
@@ -99,14 +102,22 @@ function kindLabel(kind: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** What each kind of entry did, as a verb a person would use. */
+const DID: Record<string, string> = { CREATE: "added", UPDATE: "changed", DELETE: "removed", APPROVE: "approved", REJECT: "declined", PUBLISH: "published", EXPORT: "exported", SETTINGS_UPDATE: "changed the settings for", PAYMENT: "recorded a payment on", IMPORT: "imported", RESTORE: "restored" };
+
 function auditSentence(entry: ApiToday["activity"][number]): string {
   const who = entry.actor ?? "Someone";
-  const what = entry.action.replace(/_/g, " ").toLowerCase();
+  const times = entry.count > 1 ? ` ${entry.count} times` : "";
+  if (entry.action === "LOGIN") return `${who} signed in${times}`;
+  if (entry.action === "LOGOUT") return `${who} signed out${times}`;
   const subject = entry.entityType
-    .replace(/([A-Z])/g, (char) => ` ${char.toLowerCase()}`)
+    .replace(/[-_]/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase()
     .trim();
-  const plural = entry.count > 1 ? `${entry.count} ${subject} records` : `a ${subject} record`;
-  return `${who} ${what} ${plural}`;
+  const verb = DID[entry.action] ?? entry.action.replace(/_/g, " ").toLowerCase();
+  const many = /(s|x|ch|sh)$/.test(subject) ? `${subject}es` : /[^aeiou]y$/.test(subject) ? `${subject.slice(0, -1)}ies` : `${subject}s`;
+  return `${who} ${verb} ${entry.count > 1 ? `${entry.count} ${many}` : `${/^[aeiou]/.test(subject) ? "an" : "a"} ${subject}`}`;
 }
 
 function kpiCards(data: ApiToday): KpiCard[] {
@@ -120,9 +131,9 @@ function kpiCards(data: ApiToday): KpiCard[] {
     },
     {
       label: "Attendance today",       // Nothing marked is not 0% — it is a register nobody has opened.
-      value: attendance.closed ? "School closed" : attendance.ratePct === null ? "Not marked" : `${attendance.ratePct}%`,
+      value: attendance.closed === "Not a school day" ? "Not a school day" : attendance.closed ? "School closed" : attendance.ratePct === null ? "Not marked" : `${attendance.ratePct}%`,
       tone: attendance.classesUnmarked > 0 ? "attention" : undefined,
-      link: "See unmarked",
+      link: attendance.closed ? "Open the register" : "See unmarked",
       href: "/attendance/register",
     },
     {
@@ -243,7 +254,7 @@ function activityList(data: ApiToday): Panel {
     readOnly: true,
     items: data.activity.map((entry) => ({
       label: auditSentence(entry),
-      sub: `${entry.actorRole ?? "system"} · ${sinceText(entry.at)}`,
+      sub: `${entry.actorRole ? roleLabels[entry.actorRole as Role] ?? "Member of staff" : "The system"} · ${sinceText(entry.at)}`,
       facts: [
         ["Action", entry.action],
         ["Record type", entry.entityType],
@@ -283,6 +294,34 @@ type ReportCardRow = { id: string; studentName: string; className: string; statu
  * the class teacher is. A dedicated endpoint would recompute what this one
  * already returns.
  */
+/** SA-030: the four things most often started from Today. One that is switched off for this school is not offered. */
+function quickActions(off: Set<string>): Panel | null {
+  const tiles = [
+    { label: "Mark attendance", sub: "Today’s register", href: "/attendance/mark", icon: "M4 5h16v15H4zM4 9.5h16M8 14l2.5 2.5L16 11" },
+    { label: "Review submissions", sub: "Score sheets handed in", href: "/score-entry-results/review", icon: "M5 12.5l4.5 4.5L19 7" },
+    { label: "Generate report cards", sub: "Where each arm stands", href: "/report-cards/completion", icon: "M6.5 3.5h8L18.5 8v12.5h-12zM9 12.5h6M9 16h4" },
+    { label: "Send a message", sub: "To families or staff", href: "/communication-center/compose", icon: "M4 5.5h16v10.5H9l-5 4z" },
+  ].filter((tile) => linkIsOpen(off, tile.href));
+  return tiles.length ? { type: "tiles", title: "Quick actions", per: 4, tiles } : null;
+}
+
+/** How far through the term the school is, from the term's own dates. */
+function termProgress(term: ApiToday["term"]): Panel | null {
+  if (!term?.startsOn || !term.endsOn) return null;
+  const [start, end] = [new Date(term.startsOn).getTime(), new Date(term.endsOn).getTime()];
+  const pct = end > start ? Math.round(Math.min(1, Math.max(0, (Date.now() - start) / (end - start))) * 100) : 0;
+  const day = (value: string) => formatDay(new Date(value), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const left = Math.ceil((end - Date.now()) / 86_400_000);
+  return {
+    type: "list", title: "Term progress", sub: term.name, readOnly: true,
+    acts: [{ label: "Open the calendar", href: "/school-configuration/calendar" }],
+    items: [
+      { label: "Term began", sub: day(term.startsOn), pill: Date.now() >= start ? "Done" : "Ahead", tone: Date.now() >= start ? "positive" : "neutral" },
+      { label: "Term ends", sub: `${day(term.endsOn)}${left > 0 ? ` · ${left} ${left === 1 ? "day" : "days"} to go` : ""}`, pill: left > 0 ? "Ahead" : "Done", tone: left > 0 ? "progress" : "positive", bar: { pct, label: `${pct}% through`, tone: "progress" } },
+    ],
+  };
+}
+
 export function oversightTab(
   sheets: BroadsheetRow[],
   cards: ReportCardRow[],
@@ -503,6 +542,7 @@ export async function commandCenterLiveTab(
           { type: "kpi", title: "Where the school stands today", per: 6, cards: kpiCards(data).filter((card) => !card.href || linkIsOpen(off, card.href)) },
         ]),
         row("1.55fr 1fr", [queueTable(queue), activityList(data)]),
+        ...[quickActions(off), termProgress(data.term)].flatMap((panel) => (panel ? [row("1fr", [panel])] : [])),
       ],
     };
   }

@@ -250,6 +250,11 @@ export function AllocationBuilder({
       setError("A list with no items cannot be created. Add at least one.");
       return;
     }
+    const blank = items.find((item) => item.qty < 1);
+    if (blank) {
+      setError(`Give a quantity for ${blank.item.trim() || "every item"}.`);
+      return;
+    }
     setDrawer({
       mode: "commit",
       kicker: `${className || "Every class"} · ${termLabel}`,
@@ -490,10 +495,15 @@ export function AllocationBuilder({
                         onChange={(event) => patch(index, { item: event.target.value })}
                         className={cn(CELL, "font-semibold")}
                       />
+                      {/* Left empty while it is being retyped — never snapped back to 1, which turned a typed 3 into 13. */}
                       <input
-                        value={item.qty}
-                        onChange={(event) => patch(index, { qty: Math.max(1, Math.round(num(event.target.value))) })}
-                        className={cn(CELL, "text-right")}
+                        value={item.qty || ""}
+                        inputMode="numeric"
+                        aria-label={`Quantity of ${item.item || "this item"}`}
+                        aria-invalid={item.qty < 1}
+                        onChange={(event) => patch(index, { qty: Math.max(0, Math.round(num(event.target.value))) })}
+                        className={cn(CELL, "text-right", item.qty < 1 && "border-[#B23B3B] bg-[#FBEFEF]")}
+                        placeholder="Qty"
                       />
                       <input
                         value={item.unit}

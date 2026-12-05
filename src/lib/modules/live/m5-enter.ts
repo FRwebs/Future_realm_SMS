@@ -269,7 +269,7 @@ export function broadsheetPage(b: BroadsheetEnter): { content: TabContent & Crum
             type: "table", title: `Broadsheet · ${b.arm.name}`, tag: "Ranked by average", tagTone: "neutral", sub: "A dash is a mark nobody has entered. It is never a zero, and it is not averaged in.",
             meta: `${b.rows.length} children · ${subjects.length} subjects · ${missing} cells still empty`, search: "Find a child by name or admission number",
             filters: [{ label: "Standing", value: "All", options: ["All", "Complete", "Marks missing"], match: { Complete: "standing:Complete", "Marks missing": "standing:Missing" } }],
-            acts: [{ label: "Export to Excel", primary: true, export: true }],
+            acts: [{ label: "Export CSV", primary: true, export: true }],
             head: ["#", "Child", "Admission no", ...subjects.map((subject) => subject.code), "Avg", "Grade", "Done"], noun: "child", nounPlural: "children", per: 15, noRowOpen: true,
             rows: ordered.map((row, index) => ({
               keywords: `${row.name} ${row.adm} standing:${row.live.length === subjects.length ? "Complete" : "Missing"}`,

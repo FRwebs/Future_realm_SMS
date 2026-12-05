@@ -1,3 +1,4 @@
+import { schoolModules } from "@/lib/modules/school-modules";
 import { scopeShown } from "@/lib/domain/access-choices";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
@@ -347,7 +348,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
           pill(item.kind, "neutral"),
           text(item.where),
           text(item.load),
-          text(item.since ? dayLabel(item.since) : "—"),
+          text(item.since ? dayLabel(item.since) : "Not recorded"),
           pill(item.state, item.state === "Active" ? "positive" : "neutral"),
         ],
         drawer,
@@ -429,7 +430,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
   const absent = access.modules.filter((module) => module.level === 0);
   const tabsOn = open.reduce((sum, module) => sum + module.tabs.filter((tab) => tab.a.View).length, 0);
   const cards: KpiCard[] = [
-    { label: "Modules", value: String(open.length), unit: "of 16", },
+    { label: "Modules", value: String(open.length), unit: `of ${schoolModules.length}`, },
     { label: "Tabs", value: String(tabsOn), },
     { label: "Data scope", value: scopeShown(access.scope), },
     { label: "Fee amounts", value: access.fees, },
@@ -541,7 +542,7 @@ export function moduleGridTable(person: PersonAccess, o: { limit?: number; edita
     type: "table" as const,
     title: "Modules and what they may do in each",
     sub: "A tick is every tab of the module; “Some” is some of them. Open a module for the tabs.",
-    meta: `${person_.modules.filter((module) => module.level > 0).length} of 16 open`,
+    meta: `${person_.modules.filter((module) => module.level > 0).length} of ${schoolModules.length} open`,
     noun: "module",
     nounPlural: "modules",
     filters: [{ label: "Reach", value: "All modules", options: ["All modules", "Open", "Absent"], match: { Open: "open", Absent: "absent" } }],
@@ -562,7 +563,7 @@ export async function personPage(userId: string): Promise<PersonPage | null> {
   const tabsOn = open.reduce((sum, module) => sum + module.tabs.filter((tab) => tab.a.View).length, 0);
   const mapDrawer = permMapDrawer({ kind: "person", person });
   const cards: KpiCard[] = [
-    { label: "Modules", value: String(open.length), unit: "of 16", },
+    { label: "Modules", value: String(open.length), unit: `of ${schoolModules.length}`, },
     { label: "Tabs", value: String(tabsOn), },
     { label: "Data scope", value: scopeShown(person.scope), link: "Change", drawer: scopeDrawer(person) },
     { label: "Fee amounts", value: person.fees, },

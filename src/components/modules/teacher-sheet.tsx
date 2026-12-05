@@ -138,7 +138,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
 
   async function save(quiet = false): Promise<boolean> {
     if (stats.bad) {
-      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark is" : "marks are"} above the maximum for its column. Correct ${stats.bad === 1 ? "it" : "them"} first.` });
+      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark needs" : "marks need"} correcting: above the column maximum, or more than two decimal places.` });
       return false;
     }
     const pending = changes();
@@ -196,7 +196,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
     k("Class average", stats.avg === null ? "—" : String(stats.avg), "Recomputes as you type", undefined, stats.ranked ? `/ ${maxTotal}` : undefined),
     k("Blank rows", String(stats.blankRows), "Blank is not zero", stats.blankRows ? "attention" : "neutral"),
     k("Absent", String(stats.abs), absenceWords(props.absence), stats.abs ? "withheld" : "neutral", stats.abs === 1 ? "mark" : "marks"),
-    k("Out of range", String(stats.bad), stats.bad ? "Above the column maximum" : "Every mark is within its maximum", stats.bad ? "negative" : "positive"),
+    k("Out of range", String(stats.bad), stats.bad ? "Over the maximum, or more than two decimals" : "Every mark is within its maximum", stats.bad ? "negative" : "positive"),
   ];
 
   const tableRows: TableRow[] = read.map((entry) => {

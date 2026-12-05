@@ -1,3 +1,4 @@
+import { schoolModules } from "@/lib/modules/school-modules";
 import { customRoleDrawer, recertifyDrawer, sensitiveGroupDrawer } from "@/lib/modules/live/m7-forms";
 import type { AccessOverview, GroupRow, Person } from "@/lib/modules/live/m7-types";
 import { text, type ListItem, type TabContent, type TableRow } from "@/lib/modules/panels";
@@ -127,7 +128,7 @@ export function templatesPage(overview: AccessOverview): TabContent {
     cells: [
       { kind: "name", name: template.name, sub: template.custom ? "Custom role" : "Built in", avatar: false },
       text(String(template.people)),
-      text(`${template.reach} of 16`),
+      text(`${template.reach} of ${schoolModules.length}`),
       text(template.scope),
       text(template.approve === "Nothing" ? "—" : template.approve),
       { kind: "action", label: "Open", href: roleHref(template.name) },

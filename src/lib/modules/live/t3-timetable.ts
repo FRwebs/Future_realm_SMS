@@ -88,7 +88,7 @@ function timetableTab(v: TimetableView, me: TeacherWorkspaceView, schoolName: st
   // When this class is taught, day by day. The class's own record belongs to the office, so the list answers here rather than linking there.
   const whenTaught = (arm: string): PanelFact[] => {
     const days = v.published
-      ? v.days.map((day, index): PanelFact => [day, v.week.flatMap((line) => { const entry = line.cells[index]; return entry?.arm === arm ? [`${line.time} ${entry.short}${entry.room ? ` · ${entry.room}` : ""}`] : []; }).join(", ")]).filter((fact) => fact[1])
+      ? v.days.map((day, index): PanelFact => [day, v.week.flatMap((line) => { const entry = line.cells[index]; return entry?.arm === arm ? [`${line.time} ${entry.subject}${entry.room ? ` · ${entry.room}` : ""}`] : []; }).join(", ")]).filter((fact) => fact[1])
       : [];
     return days.length ? days : [["This week", v.published ? "No period of yours in this class" : "The school has not published its timetable yet"]];
   };
@@ -153,7 +153,7 @@ function timetableTab(v: TimetableView, me: TeacherWorkspaceView, schoolName: st
     cells: [
       cell(String(line.n), { mono: true, tone: "neutral" }),
       cell(line.time, { mono: true }),
-      ...line.cells.map((entry): TableCellKind => (entry ? cell(`${entry.short} · ${entry.arm}`, { strong: true }) : cell("—", { tone: "neutral" }))),
+      ...line.cells.map((entry): TableCellKind => (entry ? cell(`${entry.subject} · ${entry.arm}`, { strong: true }) : cell("—", { tone: "neutral" }))),
     ],
   }));
 
@@ -164,7 +164,7 @@ function timetableTab(v: TimetableView, me: TeacherWorkspaceView, schoolName: st
       heading: "Timetable preview", state: { label: "Published", tone: "positive" }, letterhead: { name: schoolName || "Your school" },
       kicker: "Staff timetable", title: me.person.name, ref: me.person.employeeNo ?? undefined,
       idents: [["Teacher", me.person.name], ["Role", me.personaLabel], ["Department", me.department?.name ?? "—"], ["Term", me.term ? `${me.term.name} ${me.term.session}` : "—"]],
-      tables: [{ title: "Week", heads: [{ label: "#" }, { label: "Time" }, ...v.days.map((day) => ({ label: day }))], rows: v.week.map((line) => [String(line.n), line.time, ...line.cells.map((entry) => (entry ? `${entry.short} · ${entry.arm}` : "—"))]) }],
+      tables: [{ title: "Week", heads: [{ label: "#" }, { label: "Time" }, ...v.days.map((day) => ({ label: day }))], rows: v.week.map((line) => [String(line.n), line.time, ...line.cells.map((entry) => (entry ? `${entry.subject} · ${entry.arm}` : "—"))]) }],
       footNote: "Read from the published timetable. A blank is free — not a period nobody told you about.", acts: [{ label: "Print", print: true, primary: true }],
     },
   };

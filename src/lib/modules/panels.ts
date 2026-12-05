@@ -58,6 +58,8 @@ export type PanelFact = [label: string, value: string, hint?: string, tone?: Pan
  */
 export type DrawerSubmit = {
   endpoint: string;
+  /** The page being looked at is about the record this removes: once the person has read that it is done, go here. */
+  leaveTo?: string;
   method?: "POST" | "PATCH" | "PUT" | "DELETE";
   /** Sent as-is, so the drawer never has to know what the record is. */
   body?: Record<string, unknown>;
@@ -246,6 +248,8 @@ export type DrawerSpec = {
     warn?: string;
     done?: string;
     doneBody?: string;
+    /** As on `DrawerSubmit`: where to go once the record this page was about is deleted. */
+    leaveTo?: string;
   };
 };
 

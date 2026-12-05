@@ -24,7 +24,10 @@ export function unknownFields(body: string): string[] {
 
 /** The text one family reads: every known field replaced with their own words. */
 export function mergeBody(body: string, context: MergeContext): string {
-  return body.replace(FIELD, (whole, name: string) => {
+  // "{Child} has a quiz" for a family with two children reads "Ada and Chidi have a quiz".
+  const many = / and /.test(context.Child);
+  const agreed = many ? body.replace(/(\{\s*child\s*\}\s+)(has|is|was)\b/gi, (_whole, before: string, verb: string) => `${before}${({ has: "have", is: "are", was: "were" } as Record<string, string>)[verb.toLowerCase()]}`) : body;
+  return agreed.replace(FIELD, (whole, name: string) => {
     const field = MERGE_FIELDS.find((entry) => entry.toLowerCase() === name.toLowerCase());
     return field ? context[field] : whole;
   });

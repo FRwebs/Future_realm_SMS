@@ -70,9 +70,9 @@ describe("date format", () => {
     const at = "2026-09-04T14:05:00Z";
     document.cookie = `${PREFS_COOKIE}=${encodeDevicePreferences({ density: "Compact", confirmLeave: true, keepOffline: true, dateFormat: "04/09/2026" })}; path=/`;
     expect(formatDay(at, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })).toBe("04/09/2026");
-    expect(formatDay(at, { day: "numeric", month: "short", timeZone: "UTC" })).toBe("04/09");
-    expect(formatDay(at, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })).toBe("Fri, 04/09");
-    expect(formatDay(at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })).toBe("04/09 14:05");
+    expect(formatDay(at, { day: "numeric", month: "short", timeZone: "UTC" })).toBe("04/09/2026");
+    expect(formatDay(at, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })).toBe("Fri, 04/09/2026");
+    expect(formatDay(at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })).toBe("04/09/2026 14:05");
     document.cookie = `${PREFS_COOKIE}=${encodeDevicePreferences({ density: "Compact", confirmLeave: true, keepOffline: true, dateFormat: "2026-09-04" })}; path=/`;
     expect(formatDay(at, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })).toBe("2026-09-04");
     document.cookie = `${PREFS_COOKIE}=${encodeDevicePreferences({ density: "Compact", confirmLeave: true, keepOffline: true, dateFormat: "09/04/2026" })}; path=/`;

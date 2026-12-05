@@ -72,7 +72,7 @@ export async function meetingsPage(child: string): Promise<ParentContent> {
           type: "list", title: "Meetings you asked for", sub: "Each one is a request, with an owner and an answer.", empty: "You have not asked for a meeting.",
           items: data.asked.map((entry): ListItem => ({
             label: `Meeting request${entry.child ? ` · ${entry.child}` : ""}`,
-            sub: `${entry.detail.length > 80 ? `${entry.detail.slice(0, 78)}…` : entry.detail} · ${entry.owner ? `With ${entry.owner}${entry.role ? `, ${entry.role}` : ""}` : "Not yet with anyone"} · sent ${dShort(entry.opened)}`,
+            sub: `${entry.detail.length > 80 ? `${entry.detail.slice(0, 78)}…` : entry.detail} · ${entry.owner ? `With ${entry.owner}${entry.role ? `, ${entry.role}` : ""}` : /resolved|declined/i.test(entry.state) ? "Answered by the school" : "Not yet with anyone"} · sent ${dShort(entry.opened)}`,
             pill: entry.state, tone: "progress", href: "/portals/parent/requests",
           })),
         },

@@ -247,6 +247,9 @@ function sumJsonAmounts(payload: Prisma.JsonValue | null | undefined) {
   return Object.values(payload as Record<string, unknown>).reduce<number>((sum, value) => sum + Number(value ?? 0), 0);
 }
 
+/** An amount as a family reads it: "₦500", with kobo only where there is some. The audit keeps its own currency-code form. */
+const familyMoney = (value: number) => `₦${toMoney(value).toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+
 @Injectable()
 export class FinanceService {
   private static readonly dashboardCache = new Map<string, { expiresAt: number; value: FinanceDashboardView }>();
@@ -1162,7 +1165,7 @@ export class FinanceService {
       }
     });
     await this.audit(schoolId, createdById, "CREATE", "Invoice", invoice.id, { total: totals.total, studentId: parsed.studentId });
-    await this.notifyStudentGuardians(schoolId, parsed.studentId, "Invoice issued", `${invoice.invoiceNumber} has been issued for ${formatMoneyForAudit(totals.total)}.`);
+    await this.notifyStudentGuardians(schoolId, parsed.studentId, "Invoice issued", `${invoice.invoiceNumber} has been issued for ${familyMoney(totals.total)}.`);
     return this.mapInvoice(invoice);
   }
 
@@ -1223,7 +1226,7 @@ export class FinanceService {
         }
       });
       created.push(this.mapInvoice(invoice));
-      await this.notifyStudentGuardians(schoolId, student.id, "Invoice issued", `${invoice.invoiceNumber} has been issued for ${formatMoneyForAudit(totals.total)}.`);
+      await this.notifyStudentGuardians(schoolId, student.id, "Invoice issued", `${invoice.invoiceNumber} has been issued for ${familyMoney(totals.total)}.`);
     }
     await this.audit(schoolId, createdById, "CREATE", "Invoice", structure.id, { generated: created.length, feeStructureId: structure.id });
     return created;
@@ -2488,7 +2491,7 @@ export class FinanceService {
     });
     await this.allocatePayment(schoolId, payment.id);
     await this.audit(schoolId, recordedById, "PAYMENT", "Payment", payment.id, { amount: input.amount, method: input.method });
-    await this.notifyStudentGuardians(schoolId, invoice.studentId, "Payment received", `${formatMoneyForAudit(input.amount)} was recorded for ${invoice.invoiceNumber}.`);
+    await this.notifyStudentGuardians(schoolId, invoice.studentId, "Payment received", `${familyMoney(input.amount)} was recorded for ${invoice.invoiceNumber}.`);
     return this.generateReceipt(schoolId, recordedById, payment.id);
   }
 

@@ -256,7 +256,7 @@ export class ReviewService {
       await prisma.scoreSheet.update({ where: { id: sheet.id }, data: { status: "APPROVED", decidedById: session.userId, decidedAt: stamp, decisionNote: input.reason ?? null } });
       const synced = await syncResultSheets(session.schoolId, term, classId, session.userId);
       await this.audit(session, AuditAction.APPROVE, sheet.id, { summary: `Score sheet approved · ${subject.name} · ${arm.room.name}${own ? ` · ${own}` : ""}`, scored: subject.scored });
-      if (input.tell && subject.teacherId) await notifyStaff(session.schoolId, session.userId, [subject.teacherId], { title: "Score review · sheet approved", body: `${subject.name} · ${arm.room.name} is approved. Its ${subject.scored} scores are final.`, channels: ["In-app inbox"], link: `/score-entry-results/enter/${classId}/${subjectId}` });
+      if (input.tell && subject.teacherId) await notifyStaff(session.schoolId, session.userId, [subject.teacherId], { title: "Score review · sheet approved", body: `${subject.name} · ${arm.room.name} is approved. ${subject.scored === 1 ? "Its 1 score is" : `Its ${subject.scored} scores are`} final.`, channels: ["In-app inbox"], link: `/score-entry-results/enter/${classId}/${subjectId}` });
       return { state: "Approved", classReady: synced.ready, fields: [["Sheet", `${subject.name} · ${arm.room.name}`], ["Scores now final", String(subject.scored)], ["Every sheet in the arm approved", synced.ready ? "Yes — its report cards can be generated" : "Not yet"], ["Reversible until", (() => { const until = new Date(stamp.getTime() + REVERSIBLE_HOURS * 3_600_000); return `${dayAt(until)} ${timeAt(until)}`; })()]] };
     }
     if (kind === "rework") {

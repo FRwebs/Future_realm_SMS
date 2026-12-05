@@ -142,7 +142,7 @@ export class LearningService {
   private certView(cert: { id: string; name: string; issuedBy: string; issuedAt: Date; expiresAt: Date | null; hours: number; code: string; state: string; external: boolean; courseId: string | null; note: string | null }) {
     const days = cert.expiresAt ? Math.ceil((cert.expiresAt.getTime() - Date.now()) / DAY) : null;
     const state = cert.state === "PENDING" ? "Pending" : cert.state === "REJECTED" ? "Not accepted" : days !== null && days < 0 ? "Expired" : days !== null && days <= 60 ? "Expiring" : "Valid";
-    return { id: cert.id, name: cert.name, by: cert.issuedBy, issued: dateLabel(cert.issuedAt), issuedAt: cert.issuedAt.toISOString(), expires: cert.expiresAt ? dateLabel(cert.expiresAt) : "Does not expire", expiresAt: cert.expiresAt?.toISOString() ?? null, days, hours: cert.hours, code: cert.code, state, external: cert.external, courseId: cert.courseId, note: cert.note };
+    return { id: cert.id, name: cert.name, by: cert.issuedBy, issued: dateLabel(cert.issuedAt), issuedAt: cert.issuedAt.toISOString(), expires: cert.expiresAt ? dateLabel(cert.expiresAt) : "Does not expire", expiresAt: cert.expiresAt?.toISOString() ?? null, days, hours: cert.hours, code: cert.external && cert.state !== "VALID" && cert.state !== "SUPERSEDED" ? "" : cert.code, state, external: cert.external, courseId: cert.courseId, note: cert.note };
   }
 
   private async cpd(schoolId: string, certificates: Array<{ issuedAt: Date; hours: number; state: string }>) {
@@ -455,6 +455,7 @@ export class LearningService {
     if (Number.isNaN(issuedAt.getTime()) || issuedAt > new Date()) throw new BadRequestException("A certificate cannot be issued in the future.");
     const expiresAt = input.expiresOn ? new Date(input.expiresOn) : null;
     if (expiresAt && Number.isNaN(expiresAt.getTime())) throw new BadRequestException("Give a real expiry date, or leave it blank.");
+    if (expiresAt && expiresAt <= issuedAt) throw new BadRequestException("A certificate cannot expire on or before the day it was issued.");
     const evidence = input.evidence && input.evidence.startsWith("data:") && input.evidence.length < 2_500_000 ? input.evidence : null;
     const created = await prisma.trainingCertificate.create({ data: { schoolId: session.schoolId, userId: session.userId, name: input.name, issuedBy: input.issuedBy, issuedAt, expiresAt, hours: input.hours ?? 0, code: code(), state: "PENDING", external: true, evidence } });
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.CREATE, entityType: "TrainingCertificate", entityId: created.id, metadata: { summary: `Outside certificate filed · ${input.name}` } } });

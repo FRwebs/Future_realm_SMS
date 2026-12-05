@@ -1,6 +1,6 @@
 import { acceptedWords, admitCollector, type CollectorRequest } from "../../common/collectors";
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { refuseTeaching } from "../../common/teaching-scope";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { TEACHING_ROLES, refuseTeaching } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
 
@@ -123,7 +123,7 @@ export class SubmissionsService {
 
   async resolve(session: SessionPayload, id: string, body: unknown) {
     // The office's queue is decided by the office. A teacher decides what is routed to them from their own screen, which checks which is which.
-    await refuseTeaching(session, "Deciding an office submission");
+    if (TEACHING_ROLES.has(session.role)) throw new ForbiddenException("The office decides this submission. You can decide the ones sent to a form master, under your own Submissions.");
     const input = resolveSchema.parse(body);
     const schoolId = session.schoolId;
     const row = await prisma.guardianSubmission.findFirst({ where: { id, schoolId } });

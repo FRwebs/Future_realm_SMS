@@ -290,7 +290,7 @@ export class StudentWorkspaceService {
         const next = open.filter((a) => a.dueAt.getTime() >= now - 7 * DAY).sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
         return {
           id: row.subjectId, name: row.subject.name, code: row.subject.code, core: row.subject.isCore, teacher: row.teacherId ? teachers.get(row.teacherId) ?? "" : "",
-          periods: own.length || row.subject.periodsPerWeek || 0, labs: own.filter((slot) => /lab/i.test(slot.venue ?? "")).length,
+          periods: row.periodsPerWeek ?? row.subject.periodsPerWeek ?? own.length, labs: own.filter((slot) => /lab/i.test(slot.venue ?? "")).length,
           topic: topicOf.get(row.subjectId) ?? null, open: open.length, nextDue: next[0] ? isoDay(next[0].dueAt) : null, late: open.filter((a) => a.dueAt.getTime() < now).length,
           released: released.has(row.subjectId),
           parts: componentsOfSection(components, student.currentClass?.classLevel?.schoolSection).map((component) => ({ code: component.code, name: component.name, max: component.maxScore, score: released.has(row.subjectId) && opened(component.id) ? scoreOf.get(`${row.subjectId}|${component.id}`) ?? null : null, releaseOn: opened(component.id) || !releaseOf.has(component.id) ? null : isoDay(new Date(releaseOf.get(component.id)!)) }))
@@ -380,7 +380,10 @@ export class StudentWorkspaceService {
       student.currentClassId ? prisma.examTimetableEntry.findMany({ where: { schoolId: session.schoolId, classId: student.currentClassId }, include: { subject: true }, orderBy: { examDate: "asc" } }) : Promise.resolve([]),
       term ? prisma.assessmentWindow.findMany({ where: { schoolId: session.schoolId, termId: term.id }, include: { component: true } }) : Promise.resolve([])
     ]);
+    const termDates = term ? await prisma.term.findUnique({ where: { id: term.id }, select: { name: true, startDate: true, endDate: true } }) : null;
     const mine = events.filter((event) => {
+      // A day the school is closed concerns every student, whoever the notice was addressed to.
+      if (event.schoolClosed) return true;
       // The school's own "visible to" list is the answer when it has one; the words of the audience only when it does not.
       return event.visibleTo.length ? event.visibleTo.includes("Students") : isForStudents(event.audience, arm);
     });
@@ -388,6 +391,7 @@ export class StudentWorkspaceService {
     return {
       events: [
         ...mine.map((event) => ({ id: event.id, date: isoDay(event.startsAt), end: isoDay(event.endsAt), title: event.title, cat: event.schoolClosed ? "Holiday" : cat(event.type), time: event.allDay ? "All day" : [event.startTime, event.endTime].filter(Boolean).join(" – "), where: event.location ?? "", note: event.description ?? "" })),
+        ...(termDates ? [["start", termDates.startDate, "begins"] as const, ["end", termDates.endDate, "ends"] as const].map(([key, when, words]) => ({ id: `t-${key}-${term!.id}`, date: isoDay(when), end: isoDay(when), title: `${termDates.name} ${words}`, cat: "Event", time: "", where: "", note: "" })) : []),
         ...exams.map((exam) => ({ id: `x-${exam.id}`, date: isoDay(exam.examDate), end: isoDay(exam.examDate), title: `${exam.subject.name} examination`, cat: "Assessment", time: `${exam.startsAt} – ${exam.endsAt}`, where: exam.venue ?? "", note: "" })),
         ...windows.filter((window) => window.releaseAt).map((window) => ({ id: `r-${window.id}`, date: isoDay(window.releaseAt!), end: isoDay(window.releaseAt!), title: `${window.component.name} results released`, cat: "Results", time: "", where: "", note: "" }))
       ].sort((a, b) => a.date.localeCompare(b.date))
@@ -657,7 +661,7 @@ export class StudentWorkspaceService {
             const field = peers[index]!.filter((row) => row.subjectId === subject.id).map((row) => row._sum.score ?? 0);
             return {
               ...subject, total, grade: resolveGradeLabel(total).label, position: field.length ? 1 + field.filter((value) => value > total).length : null, of: field.length,
-              classAverage: field.length ? Math.round((field.reduce((sum, value) => sum + value, 0) / field.length) * 10) / 10 : null
+              classAverage: field.length ? Math.round((field.reduce((sum, value) => sum + value, 0) / field.length) * 100) / 100 : null
             };
           })
         };

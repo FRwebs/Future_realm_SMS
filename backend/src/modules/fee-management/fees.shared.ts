@@ -60,6 +60,8 @@ export type LedgerChild = {
   levelId: string | null;
   section: string;
   boarding: boolean;
+  /** Every guardian on record, by name: a bursar handed money usually knows the parent before the child. */
+  parents: string;
   invoices: Array<{
     id: string;
     number: string;
@@ -154,6 +156,7 @@ export async function loadFamilies(schoolId: string, o: { termId?: string | null
       levelId: student.currentClass?.classLevelId ?? null,
       section: String(student.currentClass?.classLevel?.schoolSection ?? student.currentClass?.classLevel?.section ?? "Other"),
       boarding: student.hostelAllocation.length > 0,
+      parents: student.guardians.map((link) => fullName(link.guardian)).join(", "),
       invoices: [row],
       billed: 0,
       paid: 0,

@@ -17,7 +17,7 @@ const shortName = (name: string) => name.split(" ").slice(0, 2).map((part, index
  * The card in its modal: the paper, the rest of the arm to walk through, and the one decision that
  * fits where the card stands — publish it, send it again, or release it.
  */
-export async function cardDocument(view: CardView): Promise<DocumentSpec> {
+export async function cardDocument(view: CardView, may: { decide: boolean } = { decide: true }): Promise<DocumentSpec> {
   const card = view.card;
   const arm = await loadCompletionArm(card.classId).catch(() => null);
   const term = `${view.term.name} ${view.term.session}`;
@@ -44,8 +44,8 @@ export async function cardDocument(view: CardView): Promise<DocumentSpec> {
     acts: [
       { label: "Open the full record", href: `/student-records/registry/${card.studentId}` },
       { label: "Print", print: true },
-      ...(view.state === "Draft" ? [{ label: "Withhold this card", drawer: withholdDrawer({ id: card.studentId, name: card.studentName }, card.arm) }] : []),
-      primary,
+      ...(may.decide && view.state === "Draft" ? [{ label: "Withhold this card", drawer: withholdDrawer({ id: card.studentId, name: card.studentName }, card.arm) }] : []),
+      ...(may.decide ? [primary] : []),
     ],
   };
 }

@@ -82,7 +82,23 @@ function contentSecurityPolicy(nonce: string) {
   ].join("; ");
 }
 
+/**
+ * Sign-in is passed on to the API through this service, whose own address is what the API's network edge then reports. So the country the
+ * person's request really came from is copied into a header of our own before it is passed on.
+ */
+function withClientPlace(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  headers.delete("x-client-country");
+  headers.delete("x-client-city");
+  const country = request.headers.get("cf-ipcountry") ?? request.headers.get("x-vercel-ip-country") ?? request.headers.get("cloudfront-viewer-country");
+  const city = request.headers.get("cf-ipcity") ?? request.headers.get("x-vercel-ip-city") ?? request.headers.get("cloudfront-viewer-city");
+  if (country) headers.set("x-client-country", country);
+  if (city) headers.set("x-client-city", city);
+  return NextResponse.next({ request: { headers } });
+}
+
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/api/")) return withClientPlace(request);
   const nonce = btoa(crypto.randomUUID());
   const policy = contentSecurityPolicy(nonce);
   const requestHeaders = new Headers(request.headers);
@@ -143,5 +159,5 @@ async function decideAccess(request: NextRequest): Promise<NextResponse | null> 
 
 export const config = {
   // Every page, so every page gets a nonce — but not the API, the framework's own files, or static assets, which are not pages.
-  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico|sw.js|offline.html|manifest.webmanifest|pwa-icon/|images/).*)"],
+  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico|sw.js|offline.html|manifest.webmanifest|pwa-icon/|images/).*)", "/(api/v1/auth/.*)"],
 };

@@ -6,6 +6,7 @@ import { endOfDay, startOfDay } from "date-fns";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { closedDays } from "../../common/school-calendar";
+import { currentTerm, isSchoolDay, today } from "../attendance-management/attendance.shared";
 
 /**
  * The figures behind M01 Command Center · Today.
@@ -147,7 +148,9 @@ export class CommandCenterService {
 
     // The calendar is kept in days, and today is the day it is in Lagos — not the server's midnight read in UTC.
     const lagosToday = new Date(Date.now() + 3_600_000);
-    const closedToday = Object.values(await closedDays(schoolId, lagosToday, lagosToday))[0] ?? null;
+    // A weekend or a mid-term break owes no register any more than a closure does, so neither reads as "not marked".
+    const calendar = await currentTerm(schoolId);
+    const closedToday = Object.values(await closedDays(schoolId, lagosToday, lagosToday))[0] ?? (calendar && !isSchoolDay(calendar, today()) ? "Not a school day" : null);
     const marked = attendanceToday.reduce((sum, row) => sum + row._count._all, 0);
     const present = attendanceToday
       .filter((row) => row.status === "PRESENT" || row.status === "LATE")

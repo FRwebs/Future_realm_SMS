@@ -5,6 +5,7 @@
 const PARENT: Array<[RegExp, string]> = [
   [/attendance alert|absence|absent|late arrival/i, "/portals/parent/attendance"],
   [/explanation|request|submission|correction|concern|collect/i, "/portals/parent/requests"],
+  [/form needs your answer/i, "/portals/parent/consents?tab=Forms%20to%20sign"],
   [/fee|invoice|payment|receipt|balance|bill/i, "/portals/parent/fees"],
   [/result|report card|score/i, "/portals/parent/results"],
   [/consent|permission/i, "/portals/parent/consents"],

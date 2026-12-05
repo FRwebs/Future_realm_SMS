@@ -728,10 +728,10 @@ export const remindDrawer = (): DrawerSpec => ({
   mode: "form",
   kicker: "Appraisal",
   title: "Send a reminder",
-  sub: "An in-app notice goes to staff, naming who is still open.",
+  sub: "An in-app notice goes to each person whose appraisal is still open. Nobody else sees it.",
   commitLabel: "Send it",
   commitDone: "Reminder sent",
-  commitDoneBody: "It is on the staff notice board. Nothing is sent by SMS or email from here.",
+  commitDoneBody: "Each has it in their notifications. Nothing is sent by SMS or email from here.",
   fields: [area("Message", { span: 2, optional: true, placeholder: "Your appraisal is still open. Please complete it this week." })],
   submit: { endpoint: `${API}/appraisal/remind`, method: "POST", map: { Message: "note" } },
 });

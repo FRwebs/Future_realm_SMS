@@ -94,7 +94,7 @@ export function bandDrawer(arms: Array<{ id: string; name: string }>, preset: st
     fields: [
       checks("Arms", arms.map((arm) => arm.name), preset, { span: 2, required: true }),
       select("Band", bands, { required: true, value: bands[0], hint: "By term average: Excellent 75+, Very good 70+, Good 65+, Fair 50+, Weak 40+." }),
-      area("Wording", { span: 2, required: true, value: "An excellent result. {first} has earned it, and the school is proud of the standard set this term." }),
+      area("Wording", { span: 2, required: true, value: "", placeholder: "Write it for the band chosen above. {first} becomes each child’s own first name." }),
       choice("Tone", ["Encouraging", "Plain", "Firm"], { span: 2, value: "Encouraging" }),
       toggle("Only children with no review yet", true, "Anything already written is left as it is", "Overwrite what is there", { span: 2 }),
     ],
@@ -109,14 +109,15 @@ export const notifyBehind = (people: Array<{ id: string; name: string }>, school
 
 type Scope = { arms?: string[]; level?: string; everything?: boolean; students?: string[] };
 
-export function publishDrawer(o: { label: string; ready: number; total: number; skipped?: Array<[string, number]>; scope: Scope; reversibleMinutes: number; withholdForDebt: boolean; term: string }): DrawerSpec {
+export function publishDrawer(o: { label: string; ready: number; total: number; skipped?: Array<[string, number]>; scope: Scope; reversibleMinutes: number; withholdForDebt: boolean; term: string; skippedNames?: string[] }): DrawerSpec {
   const left = o.total - o.ready;
+  const named = o.skippedNames?.length ? `${o.skippedNames.slice(0, 8).join(", ")}${o.skippedNames.length > 8 ? ` and ${o.skippedNames.length - 8} more` : ""}` : "";
   return {
     mode: "commit", kicker: `Report cards · ${o.term}`, title: o.ready === o.total ? `Publish ${o.total === 1 ? "the" : "all"} ${plural(o.total, "card")} · ${o.label}` : `Publish ${plural(o.ready, "card")} · ${o.label}`,
     sub: "Publishing puts the card in the student portal and the guardian portal at the same time.",
     facts: [
       ["Scope", `${o.label} · ${o.ready} of ${plural(o.total, "card")}`, "Only cards with scores, a remark and a review"],
-      ["Skipped", left ? `${plural(left, "child", "children")}` : "None", left ? (o.skipped ?? []).filter(([, count]) => count).map(([name, count]) => `${count} ${name}`).join(" · ") || "Something on their row is still outstanding — never published half-finished" : "Every card is final"],
+      ["Skipped", left ? `${plural(left, "child", "children")}` : "None", left ? [named, (o.skipped ?? []).filter(([, count]) => count).map(([name, count]) => `${count} ${name}`).join(" · ")].filter(Boolean).join(" · ") || "Something on their row is still outstanding — never published half-finished" : "Every card is final"],
       ["Goes to", "Student portal and guardian portal", "Both at once, free, instantly"],
       ["Families notified", "Yes · in-app", "SMS, email and WhatsApp are a separate send"],
       ["Fee balances", o.withholdForDebt ? "A child with an unpaid balance is left out" : "Not withheld", o.withholdForDebt ? "Your policy — changeable in the school's report card policy" : "Your policy publishes cards regardless of debt"],

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { apiGet, observe } from "@/lib/api/server";
+import { getServerSession } from "@/lib/auth/session";
+import { hasServerPermission } from "@/lib/auth/server-access";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { invoicePaper, receiptPaper, structurePaper } from "@/lib/modules/live/documents";
 import { FEES } from "@/lib/modules/live/m10-forms";
@@ -21,7 +23,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ kind
   const { kind, id } = await params;
   const query = new URL(request.url).searchParams;
   try {
-    if (kind === "card") return NextResponse.json({ mode: "document", doc: await cardDocument(await loadCard(id, query.get("term") ?? undefined)) } satisfies Partial<DrawerSpec>);
+    if (kind === "card") {
+      const session = await getServerSession();
+      const decide = session ? await hasServerPermission(session, "report-cards.completion.approve") : false;
+      return NextResponse.json({ mode: "document", doc: await cardDocument(await loadCard(id, query.get("term") ?? undefined), { decide }) } satisfies Partial<DrawerSpec>);
+    }
     if (kind === "receipt") {
       const receipt = await apiGet(`${FEES}/payments/${encodeURIComponent(id)}/receipt`, observe<ReceiptDoc>(localContracts["src/app/(app)/documents/[kind]/[id]/route.ts#49018a3d"]));
       return NextResponse.json({ mode: "document", doc: receiptPaper(receipt, query.get("duplicate") === "1" || receipt.receipts > 1) } satisfies Partial<DrawerSpec>);

@@ -1,3 +1,5 @@
+import { roleLabels } from "../../../../src/lib/auth/roles";
+import type { Role } from "../../../../src/lib/domain/types";
 import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -65,7 +67,7 @@ export const OWNERS = new Set(["SCHOOL_OWNER", "PROPRIETOR", "SUPER_ADMIN", "PRI
 /** Who sees every decision in flight, not only their own. */
 export const OVERSIGHT = new Set([...OWNERS, "ADMINISTRATOR", "VICE_PRINCIPAL_ACADEMICS", "VICE_PRINCIPAL_ADMINISTRATION"]);
 
-export const roleLabel = (role: string) => role.toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+export const roleLabel = (role: string) => roleLabels[role as Role] ?? role.toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 export const labelOfRole = (role: string) => Object.entries(ROLES_OF).find(([, roles]) => roles.includes(role))?.[0] ?? roleLabel(role);
 
 export type Route = RouteDefault & RouteConfig & { overridden: boolean };

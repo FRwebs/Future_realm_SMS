@@ -1057,6 +1057,7 @@ export const API_ROUTES = [
   "POST /api/v1/class-structure/timetables/{id}/publish",
   "POST /api/v1/class-structure/timetables/{id}/unschedule",
   "POST /api/v1/class-structure/timetables/publish",
+  "POST /api/v1/class-structure/timetables/publish/preview",
   "POST /api/v1/classes",
   "POST /api/v1/communication-center/campaigns",
   "POST /api/v1/communication-center/campaigns/preview",

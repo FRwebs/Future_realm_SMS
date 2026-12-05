@@ -200,14 +200,14 @@ export function changeRoleDrawer(person: PersonAccess, overview: AccessOverview)
       return [
         template.name,
         {
-          value: `${gained.length ? `${gained.length} modules gained` : "No new modules"} · ${lost.length ? `${lost.length} removed` : "nothing removed"} · ${template.moduleSlugs.length} of 16 after the change`,
+          value: `${gained.length ? `${gained.length} modules gained` : "No new modules"} · ${lost.length ? `${lost.length} removed` : "nothing removed"} · ${template.moduleSlugs.length} of ${schoolModules.length} after the change`,
           hint: `${gained.length ? `Gains: ${gained.join(", ")}. ` : ""}${lost.length ? `Loses: ${lost.join(", ")} — these become absent from their navigation, not greyed out.` : "They keep every module they can reach today."}`,
         },
       ];
     }),
   );
   const fields: FormField[] = [
-    fixed("Role today", person.role, { span: 2, hint: `${person.department} · ${person.modules.filter((module) => module.level > 0).length} of 16 modules · ${person.scope.toLowerCase()}${person.above ? ` · plus ${person.above} actions held individually` : ""}` }),
+    fixed("Role today", person.role, { span: 2, hint: `${person.department} · ${person.modules.filter((module) => module.level > 0).length} of ${schoolModules.length} modules · ${person.scope.toLowerCase()}${person.above ? ` · plus ${person.above} actions held individually` : ""}` }),
     select("Change their role to", [PICK, ...targets.map((template) => template.name)], { required: true, span: 2, hint: "Every role in this school, including any custom role you have created" }),
     {
       label: "What changes for them",
@@ -601,7 +601,7 @@ export function deleteRoleDrawer(grid: { id: string; name: string; people: numbe
       sub: "Nobody is on it. It disappears from the role picker.",
       tone: "neutral",
       facts: [["Role", grid.name], ["People on it", "0"]],
-      remove: { endpoint: `${API}/access/roles/${grid.id}`, noun: "role", warn: "It cannot be brought back; make it again if you need it." },
+      remove: { endpoint: `${API}/access/roles/${grid.id}`, noun: "role", warn: "It cannot be brought back; make it again if you need it.", leaveTo: "/staff-access/permissions" },
     };
   }
   return {
@@ -614,7 +614,7 @@ export function deleteRoleDrawer(grid: { id: string; name: string; people: numbe
     commitLabel: `Delete and take it off ${people}`,
     commitDone: "Role deleted",
     commitDoneBody: "Whatever only this role gave them is gone from their next screen.",
-    submit: { endpoint: `${API}/access/roles/${grid.id}/delete`, method: "POST", body: { takeOff: true }, reasonKey: "reason", reasonRequired: true, reasonLabel: "Why it is being taken off them" },
+    submit: { endpoint: `${API}/access/roles/${grid.id}/delete`, method: "POST", leaveTo: "/staff-access/permissions", body: { takeOff: true }, reasonKey: "reason", reasonRequired: true, reasonLabel: "Why it is being taken off them" },
   };
 }
 
@@ -684,7 +684,7 @@ export function simulateDrawer(o: { name: string; role: string; modules: ModuleG
     sub: "Their navigation exactly as it will render — what is absent is absent, not locked.",
     tone: "progress",
     facts: [
-      ["Modules visible", `${on.length} of 16`],
+      ["Modules visible", `${on.length} of ${schoolModules.length}`],
       ["Modules absent entirely", `${off.length}`, off.length ? "Not locked — absent" : "None"],
       ["Tabs they can open", String(on.reduce((sum, module) => sum + module.tabs.filter((tab) => tab.a.View).length, 0))],
       ["Data scope", o.scope],
@@ -1055,7 +1055,7 @@ export function addStaffDrawer(o: {
                 o.roles.map((role) => [
                   role.label,
                   {
-                    value: `The ${role.template} template · ${moduleSets[role.label].length} of 16 modules`,
+                    value: `The ${role.template} template · ${moduleSets[role.label].length} of ${schoolModules.length} modules`,
                     hint: "A template is a starting point, never the answer. Confirm every line below — what you leave unticked is absent from their navigation, not greyed out.",
                   },
                 ]),

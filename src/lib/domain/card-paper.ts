@@ -90,7 +90,7 @@ export function cardPaperOf(view: CardView, day: (iso: string) => string = longD
       { label: "Principal’s signature", ...(view.school.signature ? { image: view.school.signature } : {}) },
       { label: "School stamp", ...(view.school.stamp ? { image: view.school.stamp } : {}) },
     ],
-    footNote: `${card.resumption ? `Next term begins ${day(card.resumption)}. ` : "The date the next term begins has not been set. "}${card.frameworkNote} ${card.traits.length ? "" : "No character record was entered for this term. "}This card is invalid without the school stamp. A dash is a component nobody entered; ABS is an absence — excluded, never scored zero.`,
+    footNote: `${card.resumption ? `Next term begins ${day(card.resumption)}. ` : "The date the next term begins has not been set. "}${card.frameworkNote} ${card.traits.length ? "" : "No character record was entered for this term. "}This card is invalid without the school stamp. A dash is a component nobody entered; ABS is an absence, counted the way the school’s absence rule says.`,
     footRef: `${view.published ? `Issued ${day(view.published)}` : "Issued on publication"}\n${view.school.name}`,
   };
 }

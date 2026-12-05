@@ -78,7 +78,9 @@ export function familyFormsTab(data: FormsOverview): TabContent {
     { label: "Answers waiting", value: String(waiting), tone: waiting ? "attention" : "positive" },
     { label: "Sent in all", value: String(data.forms.length), tone: "neutral" },
   ];
+  const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
   const rows: TableRow[] = data.forms.map((form) => {
+    const late = form.status === "OPEN" && Boolean(form.due) && form.due!.slice(0, 10) < today;
     const answered = form.yesCount + form.noCount;
     return {
       id: form.id, drawer: detail(form), keywords: `${form.title} ${form.kind} ${form.audience}`,
@@ -88,7 +90,7 @@ export function familyFormsTab(data: FormsOverview): TabContent {
         { kind: "text", text: form.due ? day(form.due) : "—" },
         { kind: "text", text: `${answered} of ${form.families}`, mono: true },
         { kind: "text", text: `${form.yesCount} · ${form.noCount}`, mono: true },
-        pill(form.status === "OPEN" ? "Open" : "Closed", form.status === "OPEN" ? "progress" : "neutral"),
+        pill(late ? "Past its date" : form.status === "OPEN" ? "Open" : "Closed", late ? "attention" : form.status === "OPEN" ? "progress" : "neutral"),
         form.status === "OPEN" ? { kind: "action", label: "Close", drawer: closeDrawer(form) } : { kind: "text", text: "" },
       ],
     };

@@ -113,7 +113,7 @@ export function completionArmPage(a: CompletionArmPage, school: string): { conte
   const sum = a.sum;
   const term = `${a.term.name} ${a.term.session}`;
   const todo = sum.roll - sum.published;
-  const publish = publishDrawer({ label: a.arm.name, ready: sum.ready, total: todo, scope: { arms: [a.arm.id] }, reversibleMinutes: a.policy.reversibleMinutes, withholdForDebt: a.policy.withholdForDebt, skipped: [["blocked on scores", sum.blocked], ["remarks owed", sum.owed], ["awaiting review", sum.inReview]], term });
+  const publish = publishDrawer({ label: a.arm.name, ready: sum.ready, total: todo, scope: { arms: [a.arm.id] }, reversibleMinutes: a.policy.reversibleMinutes, withholdForDebt: a.policy.withholdForDebt, skipped: [["blocked on scores", sum.blocked], ["remarks owed", sum.owed], ["awaiting review", sum.inReview]], skippedNames: a.children.filter((child) => !child.published && child.state !== "Ready").map((child) => `${child.name} (${child.state.toLowerCase()})`), term });
   const print = printDrawer({ label: a.arm.name, total: sum.roll - sum.blocked, drafts: sum.roll - sum.blocked - sum.published, scope: { arms: [a.arm.id] } });
   const send = sendDrawer({ label: a.arm.name, ready: sum.published, total: sum.roll, scope: { arms: [a.arm.id] }, school, term: a.term.name });
   const notify = a.master ? notifyBehind([{ id: a.master.id, name: a.master.name }], school, `Notify ${a.master.name}`) : undefined;

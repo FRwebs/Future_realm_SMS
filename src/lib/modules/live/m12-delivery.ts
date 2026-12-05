@@ -32,15 +32,12 @@ export function deliveryRow(d: DeliveryStatus): PanelRow {
       }],
     };
   }
-  const anyKeys = d.carriers.some((carrier) => carrier.configured);
   return {
     cols: "1fr",
     panels: [{
       type: "note", tone: "attention", icon: WARN,
       title: "Messages are queued, not yet leaving the system",
-      body: anyKeys
-        ? "A carrier is configured, but delivery is switched off. Switch DELIVERY_ENABLED on for the API and queued messages go out."
-        : "No SMS or email carrier has its keys set on this system, so a send queues the message and records it. Guardians who use the app still see it in-app. Add the carrier keys (Termii for SMS, an SMTP login for email) and switch delivery on to send for real.",
+      body: "SMS and email delivery is not switched on yet, which is Future Realm’s to do. A send is queued and recorded, and guardians who use the app still see it in-app.",
     }],
   };
 }

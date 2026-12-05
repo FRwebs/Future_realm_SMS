@@ -425,7 +425,7 @@ function certificatesTab(v: Certificates): TabContent {
   const rows: TableRow[] = v.certificates.map((cert) => ({
     keywords: `${cert.name} ${cert.by} st:${cert.state}| by:${cert.by}|`,
     cells: [
-      { kind: "name", name: cert.name, sub: `${length(cert.hours)} of CPD${cert.external ? " · from elsewhere" : ""}`, avatar: false }, cell(cert.by), cell(cert.issued), cell(cert.expires), cell(cert.code, { mono: true }), pill(cert.state, certTone(cert.state)),
+      { kind: "name", name: cert.name, sub: `${length(cert.hours)} of CPD${cert.external ? " · from elsewhere" : ""}`, avatar: false }, cell(cert.by), cell(cert.issued), cell(cert.expires), cell(cert.code || "—", { mono: true }), pill(cert.state, certTone(cert.state)),
       cert.state === "Pending"
         ? { kind: "action", label: "Details", drawer: { mode: "view", readOnly: true, kicker: "Certificate", title: cert.name, facts: [["Issued by", cert.by, cert.issued], ["State", "Waiting for the office to verify", "It counts towards your CPD once it is verified"]] } as DrawerSpec }
         : cert.state === "Not accepted"

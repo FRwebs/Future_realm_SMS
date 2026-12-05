@@ -121,6 +121,13 @@ export class ClassStructureController {
     );
   }
 
+  @Post("timetables/publish/preview")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("timetable.publish")
+  timetablePublishPreview(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
+    return this.timetables.ok(this.timetables.publishPreview(session, body));
+  }
+
   @Post("timetables/:id/publish")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("timetable.publish")

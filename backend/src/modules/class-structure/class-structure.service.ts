@@ -377,10 +377,17 @@ export class ClassStructureService {
 
   /* ───────────────────────────── classes & arms ───────────────────────────── */
 
+  /** A class whose name reads the same, ignoring case, spaces and punctuation. */
+  private async classNamedLike(schoolId: string, name: string, except?: string) {
+    const bare = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    const levels = await prisma.classLevel.findMany({ where: { schoolId, ...(except ? { id: { not: except } } : {}) }, select: { name: true } });
+    return levels.find((level) => bare(level.name) === bare(name)) ?? null;
+  }
+
   async createClass(session: SessionPayload, body: unknown) {
     const parsed = addClassSchema.parse(body);
     const schoolId = session.schoolId;
-    const clash = await prisma.classLevel.findFirst({ where: { schoolId, name: { equals: parsed.name, mode: "insensitive" } } });
+    const clash = await this.classNamedLike(schoolId, parsed.name);
     if (clash) throw new BadRequestException(`There is already a class called ${clash.name}.`);
 
     const stage = stageSections[parsed.stage];
@@ -462,9 +469,7 @@ export class ClassStructureService {
     const level = await prisma.classLevel.findFirst({ where: { id: levelId, schoolId: session.schoolId } });
     if (!level) throw new NotFoundException("Class not found.");
     if (parsed.name && parsed.name.toLowerCase() !== level.name.toLowerCase()) {
-      const clash = await prisma.classLevel.findFirst({
-        where: { schoolId: session.schoolId, name: { equals: parsed.name, mode: "insensitive" }, id: { not: levelId } }
-      });
+      const clash = await this.classNamedLike(session.schoolId, parsed.name, levelId);
       if (clash) throw new BadRequestException(`There is already a class called ${clash.name}.`);
     }
     const stage = parsed.stage ? stageSections[parsed.stage] : null;
@@ -942,13 +947,17 @@ export class ClassStructureService {
     if (parsed.teacherId && parsed.teacherId === parsed.assistantTeacherId) {
       throw new BadRequestException("The primary and the second teacher must be different people.");
     }
-    if (parsed.teacherId && parsed.teacherId !== existing.teacherId) {
+    const held = existing.periodsPerWeek ?? existing.subject.periodsPerWeek;
+    const periodsNext = parsed.periodsPerWeek ?? held;
+    const teacherNext = parsed.teacherId === undefined ? existing.teacherId : parsed.teacherId || null;
+    const changedHands = teacherNext !== existing.teacherId;
+    if (teacherNext && (changedHands || periodsNext > held)) {
       const teaching = await this.teaching(session);
-      const teacher = teaching.teachers.find((item) => item.id === parsed.teacherId);
-      const periods = parsed.periodsPerWeek ?? existing.periodsPerWeek ?? existing.subject.periodsPerWeek;
-      const after = (teacher?.periods ?? 0) + periods;
+      const teacher = teaching.teachers.find((item) => item.id === teacherNext);
+      // Their load already includes this subject-arm where it was theirs before.
+      const after = (teacher?.periods ?? 0) - (changedHands ? 0 : held) + periodsNext;
       const ceiling = teacher?.ceiling ?? teaching.schoolCeiling;
-      if (after > ceiling && !parsed.overCeilingReason) {
+      if (after > ceiling && !(parsed.overCeilingReason || parsed.reason)) {
         throw new BadRequestException(
           `${teacher?.name ?? "That teacher"} would be at ${after} periods a week, past the ceiling of ${ceiling}. Say why in the reason box, or raise their ceiling first.`
         );

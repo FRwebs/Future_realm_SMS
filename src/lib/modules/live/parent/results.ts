@@ -37,7 +37,7 @@ type Results = {
 
 const TABS = ["Report card", "Progress over time"];
 const attendanceText = (a: { days: number; present: number; pct: number | null }) => (a.days ? `${a.present} of ${a.days} days` : a.pct !== null ? `${num(a.pct)}% present` : "—");
-const num = (value: number | null | undefined, places = 1) => (value === null || value === undefined ? "—" : String(Math.round(value * 10 ** places) / 10 ** places));
+const num = (value: number | null | undefined, places = 2) => (value === null || value === undefined ? "—" : String(Math.round(value * 10 ** places) / 10 ** places));
 const place = (position: number | null, outOf: number) => (position ? (outOf ? `${ord(position)} of ${outOf}` : ord(position)) : "Not ranked");
 const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 >= 11 && n % 100 <= 13) ? 0 : Math.min(n % 10, 4) % 4] ?? "th"}`;
 const gradeTone = (total: number | null): PanelTone => (total === null ? "neutral" : total >= 70 ? "positive" : total >= 50 ? "progress" : "attention");

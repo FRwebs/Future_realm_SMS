@@ -115,7 +115,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
 
   async function save(quiet = false): Promise<boolean> {
     if (stats.bad) {
-      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark is" : "marks are"} above the maximum for its column. Correct ${stats.bad === 1 ? "it" : "them"} first.` });
+      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark needs" : "marks need"} correcting: above the column maximum, or more than two decimal places.` });
       return false;
     }
     const rows = changes();
@@ -162,7 +162,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
         {kpi("Class average", stats.average === null ? "—" : String(stats.average), "Recomputes as you type")}
         {kpi("Blank", String(stats.blankRows), "Blank is not zero", stats.blankRows ? "attention" : "neutral")}
         {kpi("Absent", String(stats.absent), absenceWords(panel.absence), "withheld")}
-        {kpi("Out of range", String(stats.bad), stats.bad ? "Above the column maximum" : "Every entry is within its maximum", stats.bad ? "negative" : "positive")}
+        {kpi("Out of range", String(stats.bad), stats.bad ? "Over the maximum, or more than two decimals" : "Every entry is within its maximum", stats.bad ? "negative" : "positive")}
       </div>
 
       {panel.whyNot ? (

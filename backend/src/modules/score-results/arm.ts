@@ -4,7 +4,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { isRanked } from "../../../../src/lib/domain/score-total";
 import {
   ABSENT, type Band, type CellValue, type Column, type Flag, type FlagOutcome, type SectionName, armName, flagsFor, fullName, gradeOf, liveFramework, loadBands, mean, rank, ratingOf, readFramework,
-  round1, round2, totalOf, CREDIT_MARK
+  round2, totalOf, CREDIT_MARK
 } from "./scores.shared";
 import { absenceRuleFor } from "../../common/absence-rule";
 import type { AbsenceRule } from "../../../../src/lib/domain/score-total";
@@ -180,7 +180,7 @@ export async function loadArm(schoolId: string, term: Term, classId: string, sha
       return {
         csId: entry.id, subjectId: entry.subjectId, name: entry.subject.name, code: entry.subject.code, category: entry.subject.subjectCategory?.name ?? (entry.subject.isCore ? "Core" : "Elective"),
         teacherId: entry.teacherId, teacher, assistantId: entry.assistantTeacherId, coverIds: covers.filter((cover) => cover.subjectId === entry.subjectId).map((cover) => cover.coverUserId), passMark: entry.passMark, counts: entry.countsToAverage, state, sheet, columns, pinned: pinned.length > 0, rows,
-        scored: scoredRows.length, roll: rows.length, mean: average === null ? null : round1(average),
+        scored: scoredRows.length, roll: rows.length, mean: average === null ? null : round2(average),
         high: sorted[0] ? { name: sorted[0].name, total: sorted[0].total as number } : null,
         low: sorted.length ? { name: sorted[sorted.length - 1].name, total: sorted[sorted.length - 1].total as number } : null,
         passed: scoredRows.filter((row) => (row.total as number) >= CREDIT_MARK).length, failed: scoredRows.filter((row) => (row.total as number) < entry.passMark).length,
@@ -275,7 +275,7 @@ export function withMark(arm: ArmData, subjectId: string, studentId: string, col
       const ranks = rank(scored.map((row) => ({ id: row.id, value: row.total as number })));
       for (const row of rows) row.pos = ranks.get(row.id) ?? null;
       const average = mean(scored.map((row) => row.total as number));
-      return { ...subject, rows, scored: scored.length, mean: average === null ? null : round1(average) };
+      return { ...subject, rows, scored: scored.length, mean: average === null ? null : round2(average) };
     })
   };
 }
@@ -296,14 +296,14 @@ export function placesOf(arm: ArmData, studentId: string) {
 export function armAverage(arm: ArmData): number | null {
   const averages = studentResults(arm).filter((result) => result.average !== null).map((result) => result.average as number);
   const value = mean(averages);
-  return value === null ? null : round1(value);
+  return value === null ? null : round2(value);
 }
 
 /** The school's average: the mean of every child's approved average, across all the arms given. The same rule as an arm's, so the two never disagree. */
 export function schoolAverage(arms: ArmData[]): number | null {
   const averages = arms.flatMap((arm) => studentResults(arm).filter((result) => result.average !== null).map((result) => result.average as number));
   const value = mean(averages);
-  return value === null ? null : round1(value);
+  return value === null ? null : round2(value);
 }
 
 /** Every arm that has children and subjects, read together so the school-wide pages cost one pass. */

@@ -132,30 +132,15 @@ describe("role-aware navigation and route access", () => {
 });
 
 describe("sidebar chrome", () => {
-  it("carries the mockup's badges and dots", () => {
+  it("carries the mockup's dots, and no count that was typed in rather than counted", () => {
     const items = getVisibleWorkflowNavGroups("SCHOOL_OWNER").flatMap((group) => group.items);
-    const byLabel = new Map(items.map((item) => [item.label, item]));
-
-    // Straight from the mockup's NAV table.
-    const badges: Record<string, string> = {
-      "Command Center": "3",
-      Attendance: "2",
-      "Score Entry & Results": "7",
-      "Report Cards": "4",
-      "Parents & Guardians": "5",
-      "Approvals & Workflow": "9",
-    };
-    for (const [label, badge] of Object.entries(badges)) {
-      expect(byLabel.get(label)?.badge, label).toBe(badge);
-    }
 
     // An unresolved problem sits on exactly these two modules.
     const dotted = items.filter((item) => item.dot).map((item) => item.label).sort();
     expect(dotted).toEqual(["Audit & Security", "Class & Timetable"]);
 
-    // Everything else is unadorned.
-    const badged = items.filter((item) => item.badge).map((item) => item.label).sort();
-    expect(badged).toEqual(Object.keys(badges).sort());
+    // A number beside a module must be one the product counted; the registry states none.
+    expect(items.filter((item) => item.badge).map((item) => item.label)).toEqual([]);
   });
 
   it("orders the sections as the mockup's rail does", () => {

@@ -18,10 +18,11 @@ export function formatDayAs(format: DateFormat, input: Date | string | number, r
   const numeric = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: options.timeZone }).formatToParts(date);
   const pick = (type: string) => numeric.find((part) => part.type === type)?.value ?? "";
   const [day, month, year] = [pick("day"), pick("month"), pick("year")];
+  // In figures a date always carries its year, whether or not the page asked for one: "12-02" alone reads as 12 February.
   const core =
-    format === "04/09/2026" ? (options.year ? `${day}/${month}/${year}` : `${day}/${month}`)
-    : format === "09/04/2026" ? (options.year ? `${month}/${day}/${year}` : `${month}/${day}`)
-    : options.year ? `${year}-${month}-${day}` : `${month}-${day}`;
+    format === "04/09/2026" ? `${day}/${month}/${year}`
+    : format === "09/04/2026" ? `${month}/${day}/${year}`
+    : `${year}-${month}-${day}`;
 
   const parts = written.formatToParts(date);
   const weekday = parts.find((part) => part.type === "weekday")?.value;

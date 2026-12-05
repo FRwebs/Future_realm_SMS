@@ -1,6 +1,6 @@
 import type { Role } from "@/lib/domain/types";
 import { isSchoolStaffRole, schoolPermissionsForRole } from "@/lib/modules/school-access";
-import { getSchoolModule, schoolPermissionKey } from "@/lib/modules/school-modules";
+import { getSchoolModule, getSchoolModuleTab, schoolPermissionKey } from "@/lib/modules/school-modules";
 import { systemRolePermissionKeys } from "@/lib/permissions/catalog";
 
 export type PortalType = "school" | "super_admin";
@@ -202,7 +202,6 @@ export const NAV_REGISTRY: NavigationRegistryItem[] = [
   },
   {
     id: "m1_command_center",
-    badge: "3",
     label: "Command Center",
     icon: "Activity",
     path: "/command-center/today",
@@ -234,7 +233,6 @@ export const NAV_REGISTRY: NavigationRegistryItem[] = [
   },
   {
     id: "m4_attendance",
-    badge: "2",
     label: "Attendance",
     icon: "ClipboardCheck",
     path: "/attendance/register",
@@ -245,7 +243,6 @@ export const NAV_REGISTRY: NavigationRegistryItem[] = [
   },
   {
     id: "m5_score_entry_results",
-    badge: "7",
     label: "Score Entry & Results",
     icon: "FileText",
     path: "/score-entry-results/review",
@@ -256,7 +253,6 @@ export const NAV_REGISTRY: NavigationRegistryItem[] = [
   },
   {
     id: "m6_report_cards",
-    badge: "4",
     label: "Report Cards",
     icon: "Award",
     path: "/report-cards/remarks",
@@ -287,7 +283,6 @@ export const NAV_REGISTRY: NavigationRegistryItem[] = [
   },
   {
     id: "m9_parents_guardians",
-    badge: "5",
     label: "Parents & Guardians",
     icon: "Handshake",
     path: "/parents-guardians/guardians",
@@ -328,7 +323,6 @@ export const NAV_REGISTRY: NavigationRegistryItem[] = [
   },
   {
     id: "m13_approvals_workflow",
-    badge: "9",
     label: "Approvals & Workflow",
     icon: "ListChecks",
     path: "/approvals-workflow/queue",
@@ -984,6 +978,17 @@ function isOwnAccountPath(path: string) {
 /** The questions students have put to a teacher are the teacher's own, like their account: no module grants them, and the page itself checks that the person teaches. */
 function isStudentQuestionsPath(path: string) {
   return path === "/student-questions" || path === "/student-work";
+}
+
+/** Pages that sit under a module's address without being one of its tabs. A new one is added here and to the check below. */
+const OWN_PAGES_UNDER_A_MODULE = new Set(["/communication-center/emergency", "/fee-management/reversals", "/student-records/safeguarding", "/subscription-billing/pay"]);
+
+/** `/module/something` where the module has no such tab and no such page: there is nothing there to be refused, only "page not found". */
+export function isUnknownModuleAddress(path: string): boolean {
+  const [slug, tab, more] = path.split("/").filter(Boolean);
+  if (!slug || !tab || more || OWN_PAGES_UNDER_A_MODULE.has(path)) return false;
+  const module = getSchoolModule(slug);
+  return Boolean(module) && !getSchoolModuleTab(module!, tab);
 }
 
 export function canAccessPathWithPermissions(

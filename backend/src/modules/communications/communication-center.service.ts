@@ -208,6 +208,8 @@ export type AudienceSnapshot = {
   credits: number;
   naira: number;
   description: string;
+  /** Staff left out of the count, each by name and why. */
+  leftOut?: string[];
 };
 
 @Injectable()
@@ -282,11 +284,16 @@ export class CommunicationCenterService {
       };
     };
 
+    const staffLeft = staffInactive
+      ? (await prisma.staffProfile.findMany({ where: { schoolId, user: { accountStatus: { not: "ACTIVE" } } }, take: 12, select: { user: { select: { firstName: true, lastName: true, accountStatus: true } } } }))
+          .map((row) => `${row.user.firstName} ${row.user.lastName} (account ${String(row.user.accountStatus).toLowerCase().replace(/_/g, " ")})`)
+      : [];
+
     const all: AudienceSnapshot[] = [
       make("One person", 1, 0, "A single guardian or staff member, by name."),
       make("Selected people", 0, 0, "A handful you pick by hand."),
       make("Guardians", guardians, guardiansNoPhone, "Every family, or a filtered group of them.", noConsent),
-      make("Staff", staff, staffInactive, "Teaching and non-teaching staff."),
+      { ...make("Staff", staff, staffInactive, "Teaching and non-teaching staff."), leftOut: staffLeft },
       make(
         "Everyone",
         guardians + staff,

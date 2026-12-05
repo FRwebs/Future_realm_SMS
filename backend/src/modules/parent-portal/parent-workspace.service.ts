@@ -277,7 +277,7 @@ export class ParentWorkspaceService {
         items.push({
           kind: "fee", childId: invoice.studentId, child: firstOf.get(invoice.studentId) ?? "",
           label: `Balance · ${moneyIn(at(invoice.studentId).site?.currency ?? "NGN", Number(invoice.balance))}`,
-          sub: over > 0 ? `${over} ${over === 1 ? "day" : "days"} overdue on ${invoice.invoiceNumber}. Pay, report a transfer, or ask for a plan.` : `Due ${isoDay(invoice.dueOn)} on ${invoice.invoiceNumber}.`,
+          sub: over > 0 ? `${over} ${over === 1 ? "day" : "days"} overdue on ${invoice.invoiceNumber}. Pay, report a transfer, or ask for a plan.` : `Due ${longDay(isoDay(invoice.dueOn))} on ${invoice.invoiceNumber}.`,
           pill: over > 0 ? "Overdue" : `Due ${shortDay(isoDay(invoice.dueOn))}`, tone: over > 0 ? "negative" : "progress",
           action: "Pay", href: `/portals/parent/fees?child=${invoice.studentId}`, due: isoDay(invoice.dueOn),
         });

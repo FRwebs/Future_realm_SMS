@@ -128,7 +128,7 @@ export class ReversalService {
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.APPROVE, entityType: "Payment", entityId: payment.id, metadata: { summary: `${request.kind === "REVERSAL" ? "Payment reversed" : "Refund approved"} · ${number} · ${naira(request.amount)}${own ? ` · ${own}` : ""}`, reason: request.reason } } });
     const guardian = payment.student?.guardians[0]?.guardianId;
     if (guardian) {
-      await notifyGuardian(session.schoolId, guardian, request.kind === "REVERSAL" ? "A payment was reversed" : "A refund was approved", request.kind === "REVERSAL" ? `Receipt ${original} for ${naira(num(payment.amount))} was reversed (${number}): ${request.reason}. What it paid is owed again.` : `${naira(request.amount)} paid over on receipt ${original} is to be refunded (${number}): ${request.reason}.`, ["In-app", "SMS"]);
+      await notifyGuardian(session.schoolId, guardian, request.kind === "REVERSAL" ? "A payment was reversed" : "A refund was approved", request.kind === "REVERSAL" ? `Receipt ${original} for ${naira(num(payment.amount))} was reversed (${number}). What it paid is owed again. Ask the bursary if you have a question about it.` : `${naira(request.amount)} paid over on receipt ${original} is to be refunded (${number}). Ask the bursary if you have a question about it.`, ["In-app", "SMS"]);
     }
     return { state: "Approved", number };
   }

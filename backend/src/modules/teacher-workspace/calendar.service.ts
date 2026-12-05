@@ -103,14 +103,16 @@ export class TeacherCalendarService {
   /** The same dates as a file a phone's calendar can take — all-day entries, each with what it means for the reader. */
   async ics(session: SessionPayload) {
     const view = await this.calendar(session);
+    const term = await prisma.term.findFirst({ where: { schoolId: session.schoolId, isCurrent: true }, select: { id: true } });
+    const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
     const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
     const day = (value: string) => value.replace(/-/g, "");
     const escape = (value: string) => value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
     const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//FutureRealm//Teacher calendar//EN", "CALSCALE:GREGORIAN", `X-WR-CALNAME:${escape(`${view.term.name} ${view.term.session}`)}`];
-    view.dates.forEach((entry, index) => {
+    view.dates.forEach((entry) => {
       const last = new Date(`${entry.to ?? entry.from}T00:00:00Z`);
       last.setUTCDate(last.getUTCDate() + 1);
-      lines.push("BEGIN:VEVENT", `UID:${index}-${day(entry.from)}@futurerealm`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${day(entry.from)}`, `DTEND;VALUE=DATE:${day(iso(last))}`, `SUMMARY:${escape(entry.what)}`, `DESCRIPTION:${escape(entry.means)}`, "END:VEVENT");
+      lines.push("BEGIN:VEVENT", `UID:${session.schoolId}-${term?.id ?? "term"}-${slug(`${entry.kind} ${entry.what}`)}-${day(entry.from)}@futurerealm`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${day(entry.from)}`, `DTEND;VALUE=DATE:${day(iso(last))}`, `SUMMARY:${escape(entry.what)}`, `DESCRIPTION:${escape(entry.means)}`, "END:VEVENT");
     });
     lines.push("END:VCALENDAR");
     return lines.join("\r\n");

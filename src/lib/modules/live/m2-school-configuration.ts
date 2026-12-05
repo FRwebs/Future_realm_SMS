@@ -1470,7 +1470,7 @@ function addEventDrawer(): DrawerSpec {
     commitLabel: "Create event",
     commitDone: "Event added to the calendar",
     commitDoneBody:
-      "Everyone you made it visible to sees it in their calendar, and the reminder is scheduled.",
+      "Everyone you made it visible to sees it in their calendar. A reminder goes only if you chose one.",
     reviewNote: "Check the dates and who will see this before it goes onto everyone’s calendar.",
     fields: eventFields(null),
     submit: { endpoint: `${CONFIG}/school-calendar`, method: "POST", map: EVENT_MAP, preview: { endpoint: `${CONFIG}/school-calendar/closure-preview` } },

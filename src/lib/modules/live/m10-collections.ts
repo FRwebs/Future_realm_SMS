@@ -265,7 +265,7 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
       text(naira(child.paid), { mono: true }),
       text(naira(child.owing), { mono: true, strong: true, tone: child.owing ? "attention" : "positive" }),
       pill(child.state, child.state === "Paid" ? "positive" : "attention"),
-      { kind: "action", label: "Open", href: `/student-records/registry` },
+      { kind: "action", label: "Open", href: `/student-records/registry/${child.id}` },
     ],
   }));
   const totalsRow: TableCellKind[] = [text("Total", { strong: true }), text(""), text(""), text(naira(family.billed), { mono: true, strong: true }), text(naira(family.paid), { mono: true, strong: true }), text(naira(owing), { mono: true, strong: true, tone: owing ? "attention" : "positive" }), pill(owing ? family.bucket : "Settled", owing ? BUCKET_TONE[family.bucket] : "positive"), text("")];

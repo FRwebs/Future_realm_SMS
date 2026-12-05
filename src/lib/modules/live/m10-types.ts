@@ -42,7 +42,7 @@ export type Collections = {
   recent: { amount: number };
   debtors: FamilyRow[];
   bars: { sections: Array<{ name: string; billed: number; paid: number }>; methods: Array<{ name: string; amount: number }>; items: Array<{ name: string; expected: number; collected: number }> };
-  payers: Array<{ id: string; name: string; adm: string; arm: string; owing: number; billed: number; paid: number; family: string; guardian: string }>;
+  payers: Array<{ id: string; name: string; adm: string; arm: string; owing: number; billed: number; paid: number; family: string; guardian: string; parents?: string }>;
   options: { levels: string[]; arms: string[]; methods: string[] };
   receiptPrefix: string;
 };

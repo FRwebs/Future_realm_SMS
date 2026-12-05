@@ -366,7 +366,7 @@ export const roleLabels: Record<Role, string> = {
   EXAM_OFFICER: "Exam Officer",
   EXAMINATION_OFFICER: "Examination Officer",
   HEAD_OF_DEPARTMENT: "Head of Department",
-  CLASS_TEACHER: "Class Teacher / Form Teacher",
+  CLASS_TEACHER: "Form Master",
   SUBJECT_TEACHER: "Subject Teacher",
   TEACHING_ASSISTANT: "Teaching Assistant",
   COVER_TEACHER: "Cover / Substitute",

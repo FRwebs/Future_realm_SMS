@@ -63,7 +63,7 @@
     },
     "forgot": {
       "label": "Work email",
-      "placeholder": "principal@greenfieldcollege.ng",
+      "placeholder": "you@yourschool.com",
       "submit": "Send reset link",
       "submitting": "Preparing link...",
       "checkEmail": "Check your email",
@@ -338,7 +338,7 @@
     "collapseSidebar": "Collapse sidebar",
     "closeMobileSidebar": "Close mobile sidebar",
     "searchEverything": "Search everything",
-    "searchStudentsStaff": "Search students, staff",
+    "searchStudentsStaff": "Search pages",
     "clearSearch": "Clear search",
     "unresolvedProblem": "Unresolved problem",
     "noPagesMatch": "No pages match “{query}”.",
@@ -372,7 +372,7 @@
       "language": "Language",
       "languageSub": "The language you read the product in. It is saved to your account and follows you onto any device you sign in from.",
       "languageHint": "So far the sign-in, password-recovery and sign-up screens, the menus and the sidebar are translated; the pages themselves stay in English until they are.",
-      "languageHintOff": "So far the sign-in, password-recovery and sign-up screens, the menus and the sidebar are translated; the pages themselves stay in English until they are. Yorùbá, Hausa and Igbo are drafts that are switched off on this server, so choosing one is saved but still shows English.",
+      "languageHintOff": "So far the sign-in screens, menus and sidebar are translated; the pages themselves stay in English. Yorùbá, Hausa and Igbo are not switched on yet, so choosing one is saved but still shows English.",
       "savedLanguage": "Saved to your account.",
       "saveLanguage": "Save language"
     },

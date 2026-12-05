@@ -1,5 +1,5 @@
 import { formatDay } from "@/lib/date-format";
-import { ALL_LOCALES, DEFAULT_LOCALE, LOCALE_NAMES, type Locale } from "@/i18n/locales";
+import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, type Locale } from "@/i18n/locales";
 import { DATE_FORMATS, DENSITIES, NOTIFY_ABOUT, NOTIFY_BY, OPEN_ON_CHOICES, QUIET_HOURS, devicePreferencesFrom, type Preferences } from "@/lib/preferences";
 import { systemRoleLabels } from "@/lib/permissions/catalog";
 import { schoolModules, schoolTemplateReach } from "@/lib/modules/school-modules";
@@ -323,8 +323,8 @@ export function languagePanel(profile: Pick<MyProfile, "locale">, words: Account
       {
         kind: "select",
         label: words.language,
-        value: LOCALE_NAMES[(ALL_LOCALES as readonly string[]).includes(profile.locale ?? "") ? (profile.locale as Locale) : DEFAULT_LOCALE],
-        options: ALL_LOCALES.map((code) => LOCALE_NAMES[code]),
+        value: LOCALE_NAMES[(LOCALES as readonly string[]).includes(profile.locale ?? "") ? (profile.locale as Locale) : DEFAULT_LOCALE],
+        options: LOCALES.map((code) => LOCALE_NAMES[code]),
         hint: words.languageHint,
       },
     ],

@@ -112,7 +112,7 @@ function uploadDrawer(kids: Kid[], chosen?: Kid): DrawerSpec {
 
 const requestItem = (item: Pending, kid: Kid, withChild: boolean): ListItem => ({
   label: `${withChild ? `${kid.first} · ` : ""}${item.type}`,
-  sub: `${item.detail.length > 90 ? `${item.detail.slice(0, 88)}…` : item.detail} · ${item.owner ? `With ${item.owner}${item.role ? `, ${item.role}` : ""}` : "Not yet with anyone"} · sent ${dLong(item.opened)}`,
+  sub: `${item.detail.length > 90 ? `${item.detail.slice(0, 88)}…` : item.detail} · ${item.owner ? `With ${item.owner}${item.role ? `, ${item.role}` : ""}` : /resolved|declined/i.test(item.state) ? "Answered by the school" : "Not yet with anyone"} · sent ${dLong(item.opened)}`,
   pill: item.state, tone: "progress",
   href: "/portals/parent/requests",
 });
@@ -148,7 +148,7 @@ function familyProfile(data: Profile): ParentContent {
             cells: [
               nameCell(kid.name, kid.admissionNumber, { avatar: false }),
               nameCell(kid.arm, kid.tutor ? `Form master · ${kid.tutor}` : kid.level, { avatar: false }),
-              nameCell(school.short, school.place, { avatar: false }),
+              nameCell(school.name, school.place, { avatar: false }),
               nameCell(kid.boarding.boarder ? "Boarder" : "Day student", kid.boarding.boarder ? kid.boarding.where : kid.house ?? "", { avatar: false }),
               nameCell(dLong(kid.dob), dobAsked ? "Correction requested" : "", { avatar: false }),
               text(`${kid.collectors.length} ${kid.collectors.length === 1 ? "person" : "people"}`),
@@ -169,9 +169,9 @@ function familyProfile(data: Profile): ParentContent {
 function childProfile(kid: Kid, school: Profile["school"], query: Record<string, string | undefined>): ParentContent {
   const tab = TABS.includes(query.tab ?? "") ? query.tab! : TABS[0]!;
   const head = {
-    eyebrow: `${kid.admissionNumber} · ${school.short}`, title: kid.title,
+    eyebrow: `${kid.admissionNumber} · ${school.name}`, title: kid.title,
     tabs: TABS.map((label) => ({ label })), tab,
-    desc: `What ${school.short} holds about ${kid.first}. To change it, send a request.`,
+    desc: `What ${school.name} holds about ${kid.first}. To change it, send a request.`,
     primary: { label: "Request a correction", drawer: correctionDrawer([kid], kid) },
   };
 
@@ -188,7 +188,7 @@ function childProfile(kid: Kid, school: Profile["school"], query: Record<string,
       rows: [
         row("1fr", [h
           ? { type: "facts", title: "Health and welfare", sub: "As the school’s health record stands today.", per: 3, facts }
-          : { type: "note", tone: "neutral", title: "No health record is held yet", body: `${school.short} has not recorded anything about ${kid.first}’s health. If something should be known, send a correction so the nurse can add it.` }]),
+          : { type: "note", tone: "neutral", title: "No health record is held yet", body: `${school.name} has not recorded anything about ${kid.first}’s health. If something should be known, send a correction so the nurse can add it.` }]),
         row("1fr", [{ type: "note", tone: "sensitive", icon: SHIELD, title: "Sensitive information", body: `This is health information about ${kid.first}. You cannot edit it here — send a request and the school changes its own record.` }]),
       ],
     };

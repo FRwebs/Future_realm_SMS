@@ -442,7 +442,7 @@ export function TimetableBuilder({
                           )}
                         >
                           <span className={cn("max-w-full truncate text-[11px] font-bold leading-[1.1]", clash ? "text-[#B23B3B]" : cell ? "text-[#17714F]" : "text-[#B4C4BB]")}>
-                            {cell ? subject?.code ?? "?" : selected ? "+" : ""}
+                            {cell ? subject?.name ?? subject?.code ?? "?" : selected ? "+" : ""}
                           </span>
                           {cell ? <span className="max-w-full truncate text-[8.5px] leading-[1.1] text-[#5E6D64]">{(subject?.teacher ?? "No teacher").replace(/^(Mrs|Mr|Miss|Dr)\s/, "")}</span> : null}
                         </button>

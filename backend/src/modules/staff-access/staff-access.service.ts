@@ -1,3 +1,4 @@
+import { deviceLabel } from "../../../../src/lib/utils/device";
 import { createHash, randomBytes } from "crypto";
 
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -321,8 +322,8 @@ export class StaffAccessService {
         : null,
       access: { scope: access.scope, fees: access.fees, approve: access.approve, above: access.above },
       mfa: user.mfaEnabled,
-      sessions: sessions.map((item) => ({ id: item.id, device: item.device ?? "Unknown device", ip: item.ipAddress, lastActivityAt: item.lastActivityAt.toISOString(), startedAt: item.createdAt.toISOString() })),
-      signIns: attempts.map((item) => ({ id: item.id, ok: item.success, reason: item.reason, device: item.device, ip: item.ipAddress, at: item.createdAt.toISOString() }))
+      sessions: sessions.map((item) => ({ id: item.id, device: item.device ? deviceLabel(item.device) : "Unknown device", ip: item.ipAddress, lastActivityAt: item.lastActivityAt.toISOString(), startedAt: item.createdAt.toISOString() })),
+      signIns: attempts.map((item) => ({ id: item.id, ok: item.success, reason: item.reason, device: item.device ? deviceLabel(item.device) : null, ip: item.ipAddress, at: item.createdAt.toISOString() }))
     };
   }
 
@@ -692,7 +693,7 @@ export class StaffAccessService {
     return {
       id: profile.id,
       name: fullName(profile.user),
-      formClasses: arms.map((arm) => ({ id: arm.id, name: arm.name, roll: arm._count.students })),
+      formClasses: arms.map((arm) => ({ id: arm.id, name: `${arm.name}${arm.arm && !arm.name.endsWith(arm.arm) ? ` ${arm.arm}` : ""}`, roll: arm._count.students })),
       subjects: subjects.map((row) => ({ id: row.id, subject: row.subject, arm: row.arm, classId: row.classId })),
       unsubmittedSheets: owed.length,
       delegations: delegations.length,

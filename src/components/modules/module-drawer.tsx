@@ -2,6 +2,7 @@
 
 import { readOnlyView, useReadOnly, writes } from "@/components/layout/read-only";
 import { ArrowLeft, X } from "lucide-react";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -640,10 +641,17 @@ function DrawerPanel({
     reason.trim().length > 0 ||
     allFields.some((field) => asText(values[field.label]) !== before[field.label]);
 
+  /** Closing after a record was removed takes the person off its page. */
+  function finish() {
+    const to = committed ? (doneKind === "deleted" ? spec.remove?.leaveTo : spec.submit?.leaveTo) : undefined;
+    onClose();
+    if (to) router.replace(to as Route);
+  }
+
   // Anything with something to lose asks before it closes.
   function requestClose() {
     if (!committed && dirty && readDevicePreferences().confirmLeave) setConfirm("discard");
-    else onClose();
+    else finish();
   }
 
   // The key listener reads the latest requestClose (it closes over dirty/committed) from a ref, so it is bound once per open state.
@@ -778,8 +786,8 @@ function DrawerPanel({
       setCommitted(true);
       // The page is a server component reading live figures, so the decision
       // has to be re-read rather than patched in — the queue, the counts above
-      // it and the activity list all move together.
-      router.refresh();
+      // it and the activity list all move together. A page whose record has just gone is not re-read: it is left, once this is read.
+      if (!submit.leaveTo) router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "That did not go through.");
       // The answer is in the form and the sheet is closed; take them back to it.
@@ -798,7 +806,7 @@ function DrawerPanel({
       await sendJson(spec.remove.endpoint, "DELETE", {});
       setDoneKind("deleted");
       setCommitted(true);
-      router.refresh();
+      if (!spec.remove.leaveTo) router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "That could not be deleted.");
     } finally {
@@ -811,7 +819,7 @@ function DrawerPanel({
     (staged && /^(add|create|new)\s/i.test(spec.title) && !isEdit
       ? `Create this ${noun}?`
       : staged
-        ? "Save these changes?"
+        ? spec.commitLabel ? `${spec.commitLabel}?` : "Save these changes?"
         : "Run this now?");
 
   const confirmView: Record<ConfirmKind, Parameters<typeof ConfirmSheet>[0]> = {
@@ -889,7 +897,7 @@ function DrawerPanel({
         onUndo={undo}
         undoing={undoing}
         error={error}
-        onDone={onClose}
+        onDone={finish}
       />
     );
   }
@@ -1047,7 +1055,7 @@ function DrawerPanel({
               >
                 <p className="text-[10.5px] leading-normal" style={{ color: MUTED }}>
                   {spec.readOnlyNote ??
-                    "This is a record of what happened. It is read-only, and cannot be edited or deleted."}
+                    "This is a view only: nothing is changed from here."}
                 </p>
               </div>
             ) : null}

@@ -1,3 +1,5 @@
+import { roleLabels } from "@/lib/auth/roles";
+import type { Role } from "@/lib/domain/types";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { plural } from "@/lib/modules/live/m7-format";
@@ -36,7 +38,7 @@ export function reviewTab(data: Review): TabContent {
         text(naira(day.recorded), { mono: true }),
         day.counted === null ? text("Not counted", { tone: day.state === "Unreconciled" ? "negative" : undefined, strong: day.state === "Unreconciled" }) : text(naira(day.counted), { mono: true }),
         day.variance === null ? text("—") : text(day.variance === 0 ? "₦0" : `${day.variance < 0 ? "−" : "+"}${naira(Math.abs(day.variance))}`, { mono: true, strong: day.variance !== 0, tone: day.variance ? "negative" : undefined }),
-        nameCell(day.by, day.byRole || undefined),
+        nameCell(day.by, day.byRole ? roleLabels[day.byRole as Role] ?? undefined : undefined),
         pill(day.state, STATE_TONE[day.state]),
         open && drawer ? { kind: "action", label: day.counted === null ? "Count" : "Close", drawer } : { kind: "action", label: "View", drawer: { mode: "view", kicker: "Review · cash-up", title: dayText(day.day), facts: [["Recorded", naira(day.recorded)], ["Counted", day.counted === null ? "—" : naira(day.counted)], ["Variance", day.variance === null ? "—" : naira(day.variance)], ["Note", day.note ?? "None"]], readOnly: true, readOnlyNote: "A closed day is a record, not a draft." } },
       ],

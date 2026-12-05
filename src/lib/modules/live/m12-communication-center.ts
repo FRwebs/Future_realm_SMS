@@ -1,3 +1,5 @@
+import { roleLabels } from "@/lib/auth/roles";
+import type { Role } from "@/lib/domain/types";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { deliveryRow, type DeliveryStatus } from "@/lib/modules/live/m12-delivery";
@@ -36,6 +38,7 @@ type Audience = {
   credits: number;
   naira: number;
   description: string;
+  leftOut?: string[];
 };
 
 type Campaign = {
@@ -237,8 +240,8 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
             tone: chosen.reach > 500 ? "attention" : "progress",
             icon: ICON.coins,
             title: oneTo ? (already.length ? `${already.slice(0, 3).join(", ")}${already.length > 3 ? ` and ${already.length - 3} more` : ""} chosen` : "Only the people you choose") : `${chosen.reach} ${chosen.reach === 1 ? "person" : "people"} will receive this`,
-            body: oneTo ? "Only the people ticked under “Who it goes to” are written to. “Check before it goes” names who receives it, anyone left out and why, and what it costs." : `${chosen.matched} match, ${chosen.unreachable} cannot be reached${chosen.noConsent ? ` and ${chosen.noConsent} have not agreed to notifications` : ""} and are excluded before this count, so ${chosen.reach} will actually receive it.${chosen.noConsent ? ` Switched to "Ignore consent" in the message below, for an emergency, it would reach ${chosen.reach + chosen.noConsent}.` : ""} What it costs depends on the channel you choose below — shown there, and again in "Check before it goes". The number you approve is the number that gets delivered — never an optimistic one.`,
-            acts: chosen.unreachable ? [{ label: `See the ${chosen.unreachable} who cannot be reached`, href: "/parents-guardians/guardians" }] : [],
+            body: oneTo ? "Only the people ticked under “Who it goes to” are written to. “Check before it goes” names who receives it, anyone left out and why, and what it costs." : `${chosen.matched} match, ${chosen.unreachable} cannot be reached${chosen.noConsent ? ` and ${chosen.noConsent} have not agreed to notifications` : ""} and are excluded before this count, so ${chosen.reach} will actually receive it.${staffTo && chosen.leftOut?.length ? ` Left out: ${chosen.leftOut.slice(0, 4).join(", ")}${chosen.leftOut.length > 4 ? " and others" : ""}.` : ""}${chosen.noConsent ? ` Switched to "Ignore consent" in the message below, for an emergency, it would reach ${chosen.reach + chosen.noConsent}.` : ""} What it costs depends on the channel you choose below — shown there, and again in "Check before it goes". The number you approve is the number that gets delivered — never an optimistic one.`,
+            acts: chosen.unreachable ? [{ label: `See the ${chosen.unreachable} who cannot be reached`, href: staffTo ? "/staff-access/directory" : "/parents-guardians/guardians" }] : [],
           },
         ],
       },
@@ -271,7 +274,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
                         label: "Cannot be reached",
                         kind: "static",
                         value: `${chosen.unreachable} excluded before the count`,
-                        hint: "An account that is not active is never sent to.",
+                        hint: "An account that is switched off, suspended or still waiting to be activated is never sent to.",
                       },
                     ]
                   : [
@@ -323,13 +326,13 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
               {
                 label: "What it costs",
                 kind: "static",
-                value: staffTo ? "Free — nothing is charged" : oneTo ? "Worked out in the check before it goes" : `${chosen.credits} SMS credits · ${naira(chosen.naira)}`,
+                value: staffTo ? "Free — nothing is charged" : oneTo ? "Worked out in the check before it goes" : `${chosen.credits} SMS credit${chosen.credits === 1 ? "" : "s"} · ${naira(chosen.naira)}`,
                 by: oneTo ? undefined : {
                   field: "Channel",
                   and: "Only families who consented to notifications",
                   cases: {
                     "In-app · free": { value: "Free — nothing is charged" },
-                    "SMS · ₦3.80 each": { value: `${chosen.credits} SMS credits · ${naira(chosen.naira)}`, hint: `For the ${chosen.reach} who have agreed to notifications.` },
+                    "SMS · ₦3.80 each": { value: `${chosen.credits} SMS credit${chosen.credits === 1 ? "" : "s"} · ${naira(chosen.naira)}`, hint: `For the ${chosen.reach} who have agreed to notifications.` },
                     // With the consent rule switched off (an emergency) the families who have not agreed are reached too, so the cost is theirs added.
                     "SMS · ₦3.80 each|off": {
                       value: `About ${everyoneCredits} SMS credits · ${naira(everyoneNaira)}`,
@@ -441,7 +444,7 @@ function campaignDrawer(campaign: Campaign, threshold: number | null): DrawerSpe
       ["Failed", String(campaign.failedCount)],
       ["Credits used", String(campaign.creditsUsed)],
       ["Cost", naira(Math.round(campaign.creditsUsed * 3.8 * 100) / 100)],
-      ["Sender", `${campaign.senderName}${campaign.senderRole ? ` · ${campaign.senderRole}` : ""}`],
+      ["Sender", `${campaign.senderName}${campaign.senderRole ? ` · ${roleLabels[campaign.senderRole as Role] ?? ""}` : ""}`],
       ["Raised", whenLabel(campaign.createdAt)],
       ["Scheduled", whenLabel(campaign.scheduledAt)],
       ["Sent", whenLabel(campaign.sentAt)],
@@ -513,7 +516,7 @@ function sentTab(payload: CampaignsPayload): TabContent {
       text(String(campaign.recipientCount), { mono: true }),
       text(String(campaign.creditsUsed), { mono: true }),
       pill(statusLabel(campaign.status), STATUS_TONE[campaign.status] ?? "neutral"),
-      nameCell(campaign.senderName, campaign.senderRole ?? ""),
+      nameCell(campaign.senderName, campaign.senderRole ? roleLabels[campaign.senderRole as Role] ?? "" : ""),
       {
         kind: "action" as const,
         label: campaign.status === "AWAITING_APPROVAL" ? "Decide" : "Open",

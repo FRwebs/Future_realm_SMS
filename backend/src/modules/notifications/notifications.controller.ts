@@ -8,6 +8,7 @@ import { CurrentSession } from "../../auth/current-session.decorator";
 import { SessionGuard } from "../../auth/session.guard";
 import { ok } from "../student-records/records.shared";
 import { decideNotice } from "../../../../src/lib/staff-notices";
+import { noticeDestination } from "../../common/notice-destinations";
 import type { Preferences } from "../../../../src/lib/preferences";
 
 /** Where each kind of notice opens. Matched on the title, so every service that writes one stays a one-liner. */
@@ -48,7 +49,7 @@ export class NotificationsController {
         const chosen = (me?.preferences as Preferences | null) ?? null;
         return all.filter((row) => decideNotice(chosen, { channel: "IN_APP", title: row.title, urgency: typeof (row.metadata as { urgency?: unknown } | null)?.urgency === "string" ? (row.metadata as { urgency: string }).urgency : null }) !== "suppress");
       }).then((rows) =>
-        rows.map((row) => ({ id: row.id, title: row.title, body: row.body, status: row.status, sentAt: row.sentAt?.toISOString() ?? null, href: (typeof (row.metadata as { link?: unknown } | null)?.link === "string" ? (row.metadata as { link: string }).link : null) ?? DESTINATIONS.find(([pattern]) => pattern.test(row.title))?.[1] ?? null }))
+        rows.map((row) => ({ id: row.id, title: row.title, body: row.body, status: row.status, sentAt: row.sentAt?.toISOString() ?? null, href: (typeof (row.metadata as { link?: unknown } | null)?.link === "string" ? (row.metadata as { link: string }).link : null) ?? (session.role === "PARENT" || session.role === "STUDENT" ? noticeDestination(session.role === "PARENT" ? "parent" : "student", row.title) : DESTINATIONS.find(([pattern]) => pattern.test(row.title))?.[1] ?? null) }))
       )
     );
   }

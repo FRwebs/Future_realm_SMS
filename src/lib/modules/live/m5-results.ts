@@ -101,7 +101,7 @@ export function armResultPage(a: ArmBroadsheet, corrections: Correction[], optio
     content: {
       crumb: { label: "Back to the whole school", href: "/score-entry-results/results" },
       title: `${a.arm.name} · broadsheet`, desc: "Every child against every subject, with totals and positions.",
-      primary: { label: "Export to Excel", icon: DOWNLOAD, href: `${resultArmHref(a.arm.id)}/export` },
+      primary: { label: "Export CSV", icon: DOWNLOAD, href: `${resultArmHref(a.arm.id)}/export` },
       launchers: [{ label: "Request a correction", drawer: request }, { label: "Open the review queue", href: armReviewHref(a.arm.id) }],
       rows: [
         {
@@ -123,8 +123,8 @@ export function armResultPage(a: ArmBroadsheet, corrections: Correction[], optio
             type: "table", title: `Broadsheet · ${a.arm.name}`, tag: s.incomplete ? "Not every sheet is approved" : "Every sheet approved", tagTone: s.incomplete ? "attention" : "positive",
             sub: "A blocked subject is excluded until it arrives — never a zero.", meta: `${s.roll} children · ${subjects.length} subjects · arm average ${num(s.average)}`, search: "Find a child by name or admission number",
             filters: [{ label: "Result", value: "All", options: ["All", "Computed", "Blocked"], match: { Computed: "result:Computed", Blocked: "result:Blocked" } }],
-            acts: [{ label: "Export to Excel", primary: true, export: true }],
-            head: ["Child", ...subjects.map((subject) => subject.code), "Total", "Average", "Pos", ""], noun: "child", nounPlural: "children", per: 15, noRowOpen: true,
+            acts: [{ label: "Export CSV", primary: true, export: true }],
+            head: ["Child", ...subjects.map((subject) => subject.name), "Total", "Average", "Pos", ""], noun: "child", nounPlural: "children", per: 15, noRowOpen: true,
             rows: a.students.map((student) => ({
               keywords: `${student.name} ${student.adm} result:${student.ready ? "Computed" : "Blocked"}`,
               cells: student.ready

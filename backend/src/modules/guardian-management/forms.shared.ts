@@ -37,11 +37,21 @@ export const answerCode = (formId: string, guardianId: string) => `${formId}:${g
 export const reaches = (form: Pick<FormData, "classIds">, childClassIds: Array<string | null>) =>
   form.classIds.length === 0 || childClassIds.some((id) => id !== null && form.classIds.includes(id));
 
-/** "Date: Friday 6 November\nWhere: Zuma Rock" → [["Date","Friday 6 November"],["Where","Zuma Rock"]]; a paragraph with no labels is one line. */
+/**
+ * "Date: Friday 6 November\nWhere: Zuma Rock" → [["Date","Friday 6 November"],["Where","Zuma Rock"]]. Every line the school typed stays a
+ * line: one without a label is shown under "Details" (numbered where there are several, since a family's form keys each line by its label).
+ */
 export function factsFrom(text: string): Array<[string, string, string?]> {
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const labelled = lines.every((line) => /^[^:]{1,40}:\s*\S/.test(line));
-  return labelled && lines.length > 0
-    ? lines.map((line) => { const at = line.indexOf(":"); return [line.slice(0, at).trim(), line.slice(at + 1).trim()] as [string, string]; })
-    : [["Details", lines.join(" ")]];
+  const used = new Set<string>();
+  const unique = (label: string) => {
+    let next = label;
+    for (let n = 2; used.has(next); n += 1) next = `${label} ${n}`;
+    used.add(next);
+    return next;
+  };
+  return lines.map((line): [string, string] => {
+    const match = /^([^:]{1,40}):\s*(\S.*)$/.exec(line);
+    return match ? [unique(match[1]!.trim()), match[2]!] : [unique("Details"), line];
+  });
 }

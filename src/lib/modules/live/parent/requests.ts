@@ -90,7 +90,7 @@ export async function requestsPage(child: string, query: Record<string, string |
 }
 
 export function requestItem(item: Item, withChild: boolean, data: Requests): ListItem {
-  const where = item.owner ? `With ${item.owner}${item.role ? `, ${item.role}` : ""}` : "Not yet with anyone";
+  const where = item.owner ? `With ${item.owner}${item.role ? `, ${item.role}` : ""}` : item.closed ? "Answered by the school" : "Not yet with anyone";
   return {
     label: `${item.type}${withChild && item.child ? ` · ${item.child}` : ""}`,
     sub: `${where} · sent ${dShort(item.opened)}${item.open && item.due ? ` · answer by ${dShort(item.due)}` : item.closed ? ` · closed ${dShort(item.closed)}` : ""}`,
@@ -102,8 +102,8 @@ export function requestItem(item: Item, withChild: boolean, data: Requests): Lis
 /** Every step the school's records hold: sent, who has it, and — once closed — the written answer. */
 function detailDrawer(item: Item, data: Requests): DrawerSpec {
   const facts: PanelFact[] = [
-    ["With", item.owner ?? "Not yet with anyone", item.role ?? ""],
-    ["Sent", dLong(item.opened), `${age(item.opened, item.closed ?? data.today)} ${item.closed ? "from sent to closed" : "ago"}`],
+    ["With", item.owner ?? (item.closed ? "Answered by the school" : "Not yet with anyone"), item.role ?? ""],
+    ["Sent", dLong(item.opened), item.closed ? `${age(item.opened, item.closed)} from sent to closed` : age(item.opened, data.today) === "today" ? "Today" : `${age(item.opened, data.today)} ago`],
     item.closed
       ? ["Closed", dLong(item.closed), item.state]
       : ["Answer promised by", item.due ? dLong(item.due) : "No date promised", item.late ? "That date has passed" : "The school’s own reply time", item.late ? "negative" : ""],

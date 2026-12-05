@@ -170,8 +170,20 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       return;
     }
     const exceptions = panel.students.filter((student) => marks[student.id]?.status && marks[student.id].status !== "PRESENT");
+    // Correcting a register already in: each child whose mark or reason changes, named, with what it was and what it will be.
+    const changed: PanelFact[] = submitted
+      ? panel.students.flatMap((student): PanelFact[] => {
+          const now = marks[student.id];
+          if (!now?.status) return [];
+          const was = student.status ? LABEL[student.status] : "Unmarked";
+          const reasonOf = (entry: { reason?: string | null; reasonCode?: string | null }) => entry.reasonCode || entry.reason || "";
+          if (now.status !== student.status) return [[`Changed · ${toldApart(panel.students)(student)}`, `${was} → ${LABEL[now.status]}`, reasonOf(now)]];
+          return reasonOf(now) !== reasonOf(student) ? [[`Changed · ${toldApart(panel.students)(student)}`, `${was} · reason ${reasonOf(student) || "none"} → ${reasonOf(now) || "none"}`, ""]] : [];
+        })
+      : [];
     const facts: PanelFact[] = [
       ["Arm", panel.arm, panel.label],
+      ...(submitted ? (changed.length ? changed : ([["Changed", "Nothing differs from what is on the register", ""]] as PanelFact[])) : []),
       ["Children", String(total), "Every one of them is marked"],
       ["Present", String(counts.PRESENT), ""],
       ["Absent", String(counts.ABSENT), counts.noReason ? (reasonRequired ? `${counts.noReason} with no reason — add one before submitting` : `${counts.noReason} with no reason — allowed, but recorded as unexplained`) : counts.ABSENT ? "All with a reason" : "Nobody absent"],

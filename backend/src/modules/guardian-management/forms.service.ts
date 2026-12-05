@@ -1,3 +1,4 @@
+import { formatDay } from "../../common/date-format";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
@@ -67,6 +68,8 @@ export class FormsService {
 
   async create(session: SessionPayload, body: unknown) {
     const input = createSchema.parse(body);
+    // Families answer a form by its date; one already past when it arrives cannot be answered in time.
+    if (input.due && input.due < new Date(Date.now() + 3_600_000).toISOString().slice(0, 10)) throw new BadRequestException("The reply-by date has passed. Choose today or a later day.");
     const rooms = await prisma.classRoom.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null }, select: { id: true, name: true, arm: true } });
     const chosen = input.who === "Chosen classes" ? rooms.filter((room) => input.classes.includes(armName(room))) : [];
     if (input.who === "Chosen classes" && !chosen.length) throw new BadRequestException("Choose at least one class this form goes to.");
@@ -83,7 +86,8 @@ export class FormsService {
     const audience = await this.audience(session.schoolId, data);
     const rowsToTell = audience.filter((family) => family.userId).map((family) => ({
       schoolId: session.schoolId, userId: family.userId!, channel: "IN_APP" as const, status: "SENT" as const, sentAt: new Date(),
-      title: `A form needs your answer: ${data.title}`, body: `${data.due ? `Please reply by ${data.due}. ` : ""}Open Forms and consents in the parent portal.`,
+      title: `A form needs your answer: ${data.title}`, body: `${data.due ? `Please reply by ${formatDay(new Date(`${data.due}T00:00:00Z`), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}. ` : ""}Open Forms and consents in the parent portal.`,
+      metadata: { link: "/portals/parent/consents?tab=Forms%20to%20sign" },
     }));
     if (rowsToTell.length) await prisma.notificationLog.createMany({ data: rowsToTell });
     await this.audit(session, AuditAction.CREATE, id, `Form sent · ${data.title} · ${data.audience} · ${audience.length} families`);

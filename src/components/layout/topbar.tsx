@@ -680,7 +680,7 @@ function canBroadcast(session: SessionUser) {
  * connectivity, and it counts what this device is actually holding to send: "All work saved" is only said when nothing is waiting, and
  * "kept on this device" only when something really is.
  */
-function SyncPill() {
+function SyncPill({ href }: { href: string }) {
   const t = useTranslations("shell");
   const { online, queued: waiting } = useDeviceSync();
 
@@ -692,7 +692,7 @@ function SyncPill() {
 
   return (
     <Link
-      href="/sync-support/sync"
+      href={href as Route}
       title={t("syncStatus")}
       className="hidden flex-none items-center gap-[6px] whitespace-nowrap rounded-full border px-[12px] py-[6px] text-[11px] font-semibold lg:flex"
       style={{ background: tone.bg, borderColor: tone.bd, color: tone.fg }}
@@ -1155,7 +1155,7 @@ export function Topbar({
             </div>
           ) : null}
 
-          {portalType !== "super_admin" ? <SyncPill /> : null}
+          {portalType !== "super_admin" ? <SyncPill href={session.role === "PARENT" ? "/portals/parent/sync" : session.role === "STUDENT" ? "/portals/student/sync" : "/sync-support/sync"} /> : null}
 
           {portalType !== "super_admin" && canBroadcast(session) ? (
             <Link

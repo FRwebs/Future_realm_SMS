@@ -53,6 +53,13 @@ async function configureNestApp(app: INestApplication) {
   // A family attaches a document (a scan or a photo, up to about 1.5 MB) in the same JSON request as its description, so the default 100 KB is too small.
   (app as NestExpressApplication).useBodyParser("json", { limit: "3mb" });
   app.use(cookieParser());
+  // Answers carry children's records, so no browser or proxy may keep a copy: a shared office computer must hold nothing after sign-out.
+  // A route that means to be cached sets its own header afterwards.
+  app.use("/api", (_request: express.Request, response: express.Response, next: express.NextFunction) => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    next();
+  });
   app.use(dateFormatContext);
   app.use(requestOrigin);
   app.setGlobalPrefix("api");

@@ -12,6 +12,16 @@ export function NavigationNoticeListener() {
   const searchParams = useSearchParams();
   const banner = useNotice();
   const handledNoticeRef = useRef<string | null>(null);
+  const shownOnRef = useRef<string | null>(null);
+
+  // The notice belongs to the page it was raised on: moving to another page puts it away, read or not.
+  useEffect(() => {
+    if (shownOnRef.current && shownOnRef.current !== pathname) {
+      shownOnRef.current = null;
+      banner.clear();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the notice hook's setters never change
+  }, [pathname]);
 
   useEffect(() => {
     const notice = searchParams.get("notice");
@@ -20,6 +30,7 @@ export function NavigationNoticeListener() {
     const noticeKey = `${pathname}:${notice}:${from ?? ""}`;
     if (handledNoticeRef.current === noticeKey) return;
     handledNoticeRef.current = noticeKey;
+    shownOnRef.current = pathname;
 
     if (notice === "not-authorized") {
       banner.warning(
@@ -50,6 +61,6 @@ export function NavigationNoticeListener() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the notice hook's setters never change
   }, [pathname, router, searchParams]);
 
-  // Said at the top of the page you were returned to — where you were looking when it happened — and kept until you dismiss it.
+  // Said at the top of the page you were returned to — where you were looking when it happened — until you dismiss it or move on.
   return <InlineNotice notice={banner.notice} onDismiss={banner.clear} className="mb-4" />;
 }

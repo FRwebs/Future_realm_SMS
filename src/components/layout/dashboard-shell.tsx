@@ -27,7 +27,7 @@ import type { PlatformSyncView, SessionUser } from "@/lib/domain/types";
 import { getDefaultPathForRole } from "@/lib/auth/roles";
 import type { PortalType } from "@/lib/navigation/registry";
 import type { TeacherRail } from "@/lib/navigation/workflows";
-import { canAccessPathWithPermissions } from "@/lib/navigation/registry";
+import { canAccessPathWithPermissions, isUnknownModuleAddress } from "@/lib/navigation/registry";
 
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
@@ -92,7 +92,8 @@ export function DashboardShell({
   const pathname = usePathname();
   const router = useRouter();
   const { theme: activeTheme, toggleTheme } = useTheme();
-  const canOpenRoute = canAccessPathWithPermissions(session.role, pathname, permissions);
+  // A wrong address is left to say "page not found"; only a real page somebody may not open is a refusal.
+  const canOpenRoute = isUnknownModuleAddress(pathname) || canAccessPathWithPermissions(session.role, pathname, permissions);
   const theme = activeTheme === "light" ? "finance-light" : "finance-dark";
 
   // A module the Back Office has switched off is gone for everyone, so say that, rather than "not authorised".

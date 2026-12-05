@@ -902,7 +902,7 @@ function dsrRows(payload: DsrPayload): PanelRow[] {
       text(item.reference, { mono: true, strong: true }),
       text(titleCase(item.kind)),
       nameCell(item.requesterName, item.subjectName ?? ""),
-      text(item.ownerRole ? `${item.ownerName} · ${item.ownerRole}` : (item.ownerName ?? "Not assigned")),
+      text([item.ownerName, item.ownerRole].filter(Boolean).join(" · ") || "Not assigned"),
       text(
         item.closedOn ? "Closed" : item.daysLeft === null ? "—" : `${item.daysLeft} days`,
         { tone: item.daysLeft !== null && item.daysLeft <= 7 ? "negative" : "neutral" },

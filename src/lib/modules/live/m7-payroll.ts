@@ -606,9 +606,10 @@ export function paymentsSection(person: PayPerson, record: StaffRecord, head: Om
   const map = mapStaffDrawer(overview.rows, overview.bands, { people: [row] });
   const cards: KpiCard[] = [
     { label: "Band and step", value: mapped ? `${row.band} · ${row.step}` : "Not mapped", tone: mapped ? "neutral" : "attention", ...(mapped ? {} : { link: "Map them", drawer: map }) },
-    { label: "Gross", value: mask ? "Held back" : naira(row.gross), },
-    { label: "Allowances", value: mask ? "Held back" : naira(row.allowances), },
-    { label: "Net this month", value: mask ? "Held back" : naira(row.net), tone: "progress", },
+    // Somebody with no band has no figures to hold back: say so, rather than imply there are some.
+    { label: "Gross", value: !mapped ? "Not on a band" : mask ? "Held back" : naira(row.gross), },
+    { label: "Allowances", value: !mapped ? "Not on a band" : mask ? "Held back" : naira(row.allowances), },
+    { label: "Net this month", value: !mapped ? "Not on a band" : mask ? "Held back" : naira(row.net), tone: "progress", },
     { label: "Payments on record", value: String(person.payments.length), },
   ];
   const payRows: TableRow[] = person.payments.map((item) => ({
@@ -651,7 +652,7 @@ export function paymentsSection(person: PayPerson, record: StaffRecord, head: Om
             title: "Changes to their pay",
             sub: "Every move between bands and steps.",
             items: person.changes.map((change) => ({ label: `${change.from ? `${change.from} → ` : ""}${change.to}`, sub: `${dayLong(change.at)}${change.reason ? ` · ${change.reason}` : ""}`, pill: "Changed", tone: "neutral" as PanelTone })),
-            foot: person.changes.length ? undefined : "Their pay has not been changed since it was set.",
+            foot: person.changes.length ? undefined : mapped ? "Their pay has not been changed since it was set." : "No pay has been set for them yet.",
           },
         ],
       },

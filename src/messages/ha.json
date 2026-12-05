@@ -67,7 +67,7 @@
     },
     "forgot": {
       "label": "Imel na aiki",
-      "placeholder": "principal@greenfieldcollege.ng",
+      "placeholder": "you@yourschool.com",
       "submit": "Aika hanyar sake saitawa",
       "submitting": "Ana shirya hanyar...",
       "checkEmail": "Duba imel ɗinka",
@@ -342,7 +342,7 @@
     "collapseSidebar": "Rufe mashigin gefe",
     "closeMobileSidebar": "Rufe mashigin gefen waya",
     "searchEverything": "Bincika komai",
-    "searchStudentsStaff": "Bincika ɗalibai, ma'aikata",
+    "searchStudentsStaff": "Nemi shafuka",
     "clearSearch": "Share bincike",
     "unresolvedProblem": "Matsalar da ba a warware ba",
     "noPagesMatch": "Babu shafin da ya dace da “{query}”.",

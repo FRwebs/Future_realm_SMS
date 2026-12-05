@@ -218,7 +218,7 @@ export class CollectionsService {
         items: Array.from(items.entries()).map(([name, value]) => ({ name, expected: value.expected, collected: Math.round(value.collected) }))
       },
       payers: open
-        .flatMap((family) => family.children.filter((child) => child.owing > 0).map((child) => ({ id: child.studentId, name: child.name, adm: child.adm, arm: child.arm, owing: child.owing, billed: child.billed, paid: child.paid, family: family.name, guardian: family.id })))
+        .flatMap((family) => family.children.filter((child) => child.owing > 0).map((child) => ({ id: child.studentId, name: child.name, adm: child.adm, arm: child.arm, owing: child.owing, billed: child.billed, paid: child.paid, family: family.name, guardian: family.id, parents: child.parents })))
         .slice(0, 400),
       options: { levels: levels.map((level) => level.name), arms: Array.from(new Set(arms.map(armName))), methods: Array.from(new Set(payments.map((payment) => PAYMENT_MODE[String(payment.method)] ?? String(payment.method)))) },
       receiptPrefix: settings?.receiptPrefix ?? "RCP"

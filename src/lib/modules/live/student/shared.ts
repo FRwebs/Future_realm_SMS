@@ -79,7 +79,7 @@ export const dDow = (iso: string) => `${WEEKDAYS[dayOf(iso).getUTCDay()]!.slice(
 export const dFull = (iso: string) => `${WEEKDAYS[dayOf(iso).getUTCDay()]} ${dShort(iso)}`;
 export const monday = (iso: string) => addDays(iso, -((dayOf(iso).getUTCDay() + 6) % 7));
 export const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
-export const num = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
+export const num = (value: number) => String(Math.round(value * 100) / 100);
 /** A mark as it stands on a card: a figure, an absence, or nothing entered. */
 export const mark = (value: number | "ABS" | null | undefined) => (value === "ABS" ? "ABS" : value === null || value === undefined ? "—" : num(value));
 /** Every component any subject on a card carries, in the order first met — so each mark is drawn under its own column. */

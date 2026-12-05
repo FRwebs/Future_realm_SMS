@@ -94,7 +94,7 @@ export async function todayPage(): Promise<StudentContent> {
         cards: [
           { label: "Attendance this term", value: pctText(pct), tone: attTone(pct), href: "/portals/student/attendance", icon: "calendar" },
           { label: "Due by Friday", value: String(week.length), tone: late.length ? "negative" : week.length ? "attention" : "positive", href: "/portals/student/assignments", icon: "check" },
-          { label: first ? `${first.name} average` : "First CA average", value: caAvg === null ? "Pending" : `${num(Math.round(caAvg * 10) / 10)} / ${first!.max}`, tone: "progress", href: "/portals/student/results", icon: "bars" },
+          { label: first ? `Class score · ${first.name}` : "First CA average", value: caAvg === null ? "Pending" : `${num(Math.round(caAvg * 10) / 10)} / ${first!.max}`, tone: "progress", href: "/portals/student/results", icon: "bars" },
           { label: "Last report card", value: card ? mark(card.average) : "—", tone: card ? "positive" : "neutral", href: "/portals/student/results?tab=Progress+over+time", icon: "trophy" },
         ],
       }]),

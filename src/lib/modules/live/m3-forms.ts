@@ -769,6 +769,7 @@ export function publishTimetableDrawer(list: TimetableList, clashes: number): Dr
     ],
     submit: {
       endpoint: `${API}/timetables/publish`,
+      preview: { endpoint: `${API}/timetables/publish/preview` },
       method: "POST",
       map: {
         "Timetable to publish": "timetableId",

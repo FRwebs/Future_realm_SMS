@@ -207,7 +207,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
         { label: "Grade", value: "All", options: ["All", ...s.distribution.map((band) => band.label)], match: Object.fromEntries(s.distribution.map((band) => [band.label, `grade:${band.label}`])) },
         { label: "Standing", value: "All", options: ["All", "Well above the class", "Above the class", "Around the class", "Below the class"] },
       ],
-      acts: [{ label: "Export to Excel", primary: true, href: `${sheetHref(s.arm.id, s.subject.id)}/export` }, ...(s.state !== "Approved" && s.state !== "Submitted" ? [{ label: "Enter or correct scores", href: gridHref(s.arm.id, s.subject.id) }] : [])],
+      acts: [{ label: "Export CSV", primary: true, href: `${sheetHref(s.arm.id, s.subject.id)}/export` }, ...(s.state !== "Approved" && s.state !== "Submitted" ? [{ label: "Enter or correct scores", href: gridHref(s.arm.id, s.subject.id) }] : [])],
       head: ["Pos", "Child", "Admission no", ...s.columns.map((column) => column.short), "Total", "Grade", "Rating", "Standing", ""], noun: "child", nounPlural: "children", per: 12, selectable: true,
       bulkActs: [{ label: "Export selected", primary: true, export: true }],
       rows: ranked.map((row) => ({

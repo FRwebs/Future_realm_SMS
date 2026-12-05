@@ -2,6 +2,7 @@ import { APPROVES, KEEP, LEGACY_SCOPES, SCOPES, scopeShown } from "@/lib/domain/
 import { ENFORCED_SCOPES } from "@/lib/domain/data-scope";
 import { forgetDataScopes, scopesOpenTo } from "../../common/data-scope";
 import { forgetTeachingScope } from "../../common/teaching-scope";
+import { notifyStaff } from "../attendance-management/attendance.shared";
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { AuditAction, PermissionOverrideType, Prisma, UserRole } from "@prisma/client";
 import { z } from "zod";
@@ -935,9 +936,8 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       { old: was, new: now }
     );
     if (input.tell) {
-      await prisma.announcement.create({
-        data: { schoolId, createdById: session.userId, channel: "IN_APP", audience: "Teachers and staff", title: `Your role is now ${input.role}`, body: `${fullName(user)}, your access matches the ${input.role} role from your next screen. Reason: ${input.reason}` }
-      });
+      // A change to one person's role, and why, is that person's to read — never an announcement to the whole staff room.
+      await notifyStaff(schoolId, session.userId, [user.id], { title: `Your role is now ${input.role}`, body: `Your access matches the ${input.role} role from your next screen. Reason: ${input.reason}`, channels: ["In-app inbox"] });
     }
     return { userId: user.id, role: input.role };
   }
@@ -1070,9 +1070,8 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       mapped += 1;
     }
     if (mapped && input.tell) {
-      await prisma.announcement.create({
-        data: { schoolId, createdById: session.userId, channel: "IN_APP", audience: "Teachers and staff", title: `You are now on the ${role.name} role`, body: `${mapped} ${mapped === 1 ? "person has" : "people have"} been put on the ${role.name} role. Your access follows from your next screen.` }
-      });
+      // To the people put on it, and nobody else.
+      await notifyStaff(schoolId, session.userId, input.people, { title: `You are now on the ${role.name} role`, body: "Your access follows from your next screen.", channels: ["In-app inbox"] });
     }
     const given = await prisma.user.findMany({ where: { id: { in: input.people }, schoolId }, select: { firstName: true, lastName: true } });
     await this.audit(session, AuditAction.CREATE, "Role", role.id, { name: role.name, summary: `Role created · ${role.name}`, reason: input.purpose, "Given to": given.map((person) => fullName(person)).join(", ") || "Nobody yet", "Access": Array.from(keys).map((key) => key.replace(/\./g, " · ")).slice(0, 30).join("; "), "Fee amounts": input.fees, "Data scope": input.scope, actions: keys.size });
@@ -1154,9 +1153,8 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     await store(schoolId, "sensitive-groups").put(code, input.name, { ...input, createdAt: existing?.createdAt ?? new Date().toISOString() });
     await this.audit(session, AuditAction.UPDATE, "SensitiveGroup", code, { summary: `${slug ? "Saved" : "Created"} sensitive group · ${input.name}`, holders: input.holders.length });
     if (input.tellHolders && input.holders.length) {
-      await prisma.announcement.create({
-        data: { schoolId, createdById: session.userId, channel: "IN_APP", audience: "Teachers and staff", title: `You hold a sensitive group: ${input.name}`, body: `Every time you open these records, your name, the record and the time are written to the audit log.` }
-      });
+      // Who may open sensitive records is told to those people, and announced to nobody else.
+      await notifyStaff(schoolId, session.userId, input.holders, { title: `You hold a sensitive group: ${input.name}`, body: "Every time you open these records, your name, the record and the time are written to the audit log.", channels: ["In-app inbox"] });
     }
     return { slug: code };
   }

@@ -359,7 +359,7 @@ export class CardService {
     const links = await prisma.studentGuardian.findMany({ where: { studentId }, select: { guardianId: true } });
     let told = 0;
     for (const link of links) {
-      const sent = await notifyGuardian(schoolId, link.guardianId, "A revised report card", `${data.studentName}'s ${term.name} report card was revised (revision ${card.revision}): ${reason}. The earlier version is kept on record.`, ["In-app", "SMS"]);
+      const sent = await notifyGuardian(schoolId, link.guardianId, "A revised report card", `${data.studentName}'s ${term.name} report card was revised (revision ${card.revision}): ${reason.replace(/[.!?\s]+$/, "")}. The earlier version is kept on record.`, ["In-app", "SMS"]);
       if (sent.sent.length) told += 1;
     }
     await prisma.reportCardRevision.create({ data: { schoolId, cardId: card.id, studentId, termId, revision: card.revision, kind, reason, data: json, createdById: actorId, notified: told > 0 } });

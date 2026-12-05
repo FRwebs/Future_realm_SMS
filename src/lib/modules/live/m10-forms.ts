@@ -1,3 +1,4 @@
+import { formatDay } from "@/lib/date-format";
 import { area, checks, choice, fixed, pair, select, text, toggle, withCurrent } from "@/lib/modules/live/m7-forms";
 import type {
   CashUpRow,
@@ -27,7 +28,7 @@ const KINDS = ["Day", "Boarding supplement", "Concession", "Transport", "One-off
 /* ───────────────────────── recording money ───────────────────────── */
 
 export function recordPaymentDrawer(data: Collections, pre?: { studentId?: string }): DrawerSpec {
-  const options: PickerOption[] = data.payers.map((payer) => ({ value: payer.id, label: payer.name, sub: `${payer.arm} · owes ${naira(payer.owing)} of ${naira(payer.billed)}`, group: payer.arm.split(" ")[0] }));
+  const options: PickerOption[] = data.payers.map((payer) => ({ value: payer.id, label: payer.name, sub: `${payer.arm} · owes ${naira(payer.owing)} of ${naira(payer.billed)}${payer.parents ? ` · ${payer.parents}` : ""}`, group: payer.arm.split(" ")[0] }));
   return {
     mode: "form",
     kicker: "Collections",
@@ -38,7 +39,7 @@ export function recordPaymentDrawer(data: Collections, pre?: { studentId?: strin
     commitDoneBody: "The receipt is issued, the balance is restated, and the family can see both.",
     reviewNote: "Nothing is written until you confirm. A recorded payment carries its method, its reference and your name permanently, and is reversed — never edited.",
     fields: [
-      { label: "Who is paying for", kind: "picker", required: true, span: 2, options, checked: pre?.studentId ? [pre.studentId] : [], placeholder: "Search by name, class or admission number", groupAll: "All classes", noun: "student", nounPlural: "students", hint: "Only students with something outstanding are offered. Their balance is beside their name." } as FormField,
+      { label: "Who is paying for", kind: "picker", required: true, span: 2, options, checked: pre?.studentId ? [pre.studentId] : [], placeholder: "Search by child, parent, class or admission number", groupAll: "All classes", noun: "student", nounPlural: "students", hint: "Only students with something outstanding are offered. Their balance is beside their name." } as FormField,
       choice("Paying", ["In full", "Part payment"], { span: 2, required: true, value: "Part payment", hint: "In full must equal what is owed; a part payment leaves a balance on the account." }),
       text("Amount received", { required: true, unit: "₦", placeholder: "150000" }),
       text("Date received", { type: "date", value: new Date().toISOString().slice(0, 10), required: true }),
@@ -434,7 +435,7 @@ export function deleteStructureDrawer(detail: StructureDetail): DrawerSpec {
     commitLabel: "Delete the structure",
     commitDone: "Structure deleted",
     commitDoneBody: "It is off the list. Every invoice already raised on it is kept.",
-    submit: { endpoint: `${FEES}/structures/${detail.id}/delete`, method: "POST", reasonKey: "reason", reasonRequired: true, reasonLabel: "Why it is being deleted — required" },
+    submit: { endpoint: `${FEES}/structures/${detail.id}/delete`, method: "POST", leaveTo: "/fee-management/structures", reasonKey: "reason", reasonRequired: true, reasonLabel: "Why it is being deleted — required" },
   };
 }
 
@@ -478,11 +479,13 @@ export function publishDrawer(preview: PublishPreview): DrawerSpec {
 
 const ONLY_ME = "If only you can do this, why";
 
+const cashDay = (iso: string) => formatDay(new Date(`${iso}T00:00:00Z`), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
 export function countDrawer(day: CashUpRow): DrawerSpec {
   return {
     mode: "form",
     kicker: "Review · cash-up",
-    title: `Count ${day.day}`,
+    title: `Count ${cashDay(day.day)}`,
     sub: "Count the cash and cheques in the till and say what you found.",
     commitLabel: "Save the count",
     commitDone: "Cash counted",
@@ -503,7 +506,7 @@ export function closeDayDrawer(day: CashUpRow): DrawerSpec {
   return {
     mode: "commit",
     kicker: "Review · cash-up",
-    title: `Close ${day.day}`,
+    title: `Close ${cashDay(day.day)}`,
     sub: "A closed day is a record, not a draft.",
     facts: [
       ["Recorded", naira(day.recorded)],

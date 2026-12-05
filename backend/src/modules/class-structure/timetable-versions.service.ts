@@ -572,6 +572,29 @@ export class TimetableVersionsService {
     return { id, scheduled: true, scheduledFor: at.toISOString(), periodsMoved: 0, teachersTold: 0, arms: armsIn(grid).length, announced: false, saturdayNotPublished: false };
   }
 
+  /** Said before a timetable is published: what it still lacks. Changes nothing. */
+  async publishPreview(session: SessionPayload, body: unknown) {
+    const id = String((body as { timetableId?: unknown } | null)?.timetableId ?? "");
+    const version = await prisma.timetableVersion.findFirst({ where: { id, schoolId: session.schoolId } });
+    if (!version) throw new NotFoundException("That timetable does not exist.");
+    const grid = (version.grid ?? {}) as Grid;
+    const clashes = clashesIn(grid).length;
+    const mappings = await prisma.classSubject.findMany({ where: { schoolId: session.schoolId, isActive: true, classId: { in: armsIn(grid) } }, select: { classId: true, subjectId: true, periodsPerWeek: true, subject: { select: { name: true, periodsPerWeek: true } }, classRoom: { select: { name: true, arm: true } } } });
+    const short = mappings.flatMap((row) => {
+      const wanted = row.periodsPerWeek ?? row.subject.periodsPerWeek;
+      const placed = Object.values(grid[row.classId] ?? {}).filter((cell) => cell.subjectId === row.subjectId).length;
+      return wanted && placed !== wanted ? [`${row.subject.name} · ${armDisplayName(row.classRoom.name, row.classRoom.arm)} ${placed} of ${wanted}`] : [];
+    });
+    return {
+      facts: [
+        ["Clashes", clashes ? String(clashes) : "None", clashes ? "A timetable with a clash is refused" : ""],
+        ["Subjects not at their weekly count", short.length ? String(short.length) : "None", short.slice(0, 8).join(" · ") + (short.length > 8 ? ` and ${short.length - 8} more` : "")]
+      ],
+      canSend: !clashes,
+      note: short.length ? "Some subjects have fewer or more periods than the school set for them. You can still publish; families and teachers will see the week as it is here." : "Every subject has the periods a week the school set for it."
+    };
+  }
+
   async unschedule(session: SessionPayload, id: string) {
     const version = await prisma.timetableVersion.findFirst({ where: { id, schoolId: session.schoolId } });
     if (!version) throw new NotFoundException("That timetable does not exist.");

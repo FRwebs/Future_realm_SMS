@@ -67,7 +67,7 @@
     },
     "forgot": {
       "label": "Ímeèlì iṣẹ́",
-      "placeholder": "principal@greenfieldcollege.ng",
+      "placeholder": "you@yourschool.com",
       "submit": "Fi ọ̀nà ìtúntò ránṣẹ́",
       "submitting": "Ó ń pèsè ọ̀nà...",
       "checkEmail": "Ṣàyẹ̀wò ímeèlì rẹ",
@@ -342,7 +342,7 @@
     "collapseSidebar": "Pa àtẹ̀gùn ẹ̀gbẹ́ mọ́",
     "closeMobileSidebar": "Pa àtẹ̀gùn ẹ̀gbẹ́ fóònù mọ́",
     "searchEverything": "Wá gbogbo nǹkan",
-    "searchStudentsStaff": "Wá àwọn akẹ́kọ̀ọ́, òṣìṣẹ́",
+    "searchStudentsStaff": "Wá ojú-ìwé",
     "clearSearch": "Pa ìwádìí rẹ́",
     "unresolvedProblem": "Ìṣòro tí kò tíì yanjú",
     "noPagesMatch": "Kò sí ojú-ìwé tó bá “{query}” mu.",

@@ -9,6 +9,7 @@ import { FlowsService } from "./flows.service";
 import { StaffAccessService } from "./staff-access.service";
 import { fullName, store, templateName } from "./staff-access.shared";
 import { flag } from "../../../../src/lib/domain/flag";
+import { notifyStaff } from "../attendance-management/attendance.shared";
 import { currentTerm, loadArms, loadPolicy, termCalendar, today } from "../attendance-management/attendance.shared";
 import { buildLedger, teacherRecord } from "../attendance-management/ledger";
 
@@ -392,12 +393,10 @@ export class AppraisalService {
     const cycle = await this.cycleName(session.schoolId);
     const appraisals = await prisma.staffAppraisal.findMany({ where: { schoolId: session.schoolId, cycle: cycle.name, ...(input.people.length ? { staffId: { in: input.people } } : {}), status: "DRAFT" }, include: { staff: { include: { user: true } } } });
     if (!appraisals.length) throw new BadRequestException("Nobody in the cycle is waiting.");
-    const names = appraisals.map((item) => fullName(item.staff.user));
-    await prisma.announcement.create({
-      data: { schoolId: session.schoolId, createdById: session.userId, channel: "IN_APP", audience: "Teachers and staff", title: `Reminder · ${cycle.name} appraisal`, body: `${input.note ?? "Your appraisal is still open."} Waiting: ${names.slice(0, 8).join(", ")}${names.length > 8 ? ` and ${names.length - 8} more` : ""}.` }
-    });
-    await this.audit(session, AuditAction.CREATE, "AppraisalReminder", cycle.name, { summary: `Appraisal reminder sent · ${names.length} people` });
-    return { reminded: names.length };
+    // To each person who is still open, and only to them: who is behind on an appraisal is not the staff room's business.
+    await notifyStaff(session.schoolId, session.userId, appraisals.map((item) => item.staff.userId), { title: `Reminder · ${cycle.name} appraisal`, body: input.note?.trim() || "Your appraisal is still open.", channels: ["In-app inbox"] });
+    await this.audit(session, AuditAction.CREATE, "AppraisalReminder", cycle.name, { summary: `Appraisal reminder sent · ${appraisals.length} people` });
+    return { reminded: appraisals.length };
   }
 
   /* ───────────────────────── one appraisal ───────────────────────── */

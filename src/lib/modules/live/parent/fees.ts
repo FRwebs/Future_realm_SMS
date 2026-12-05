@@ -375,8 +375,8 @@ function childFees(entry: FeeChild, data: Fees, query: Record<string, string | u
     return {
       ...head,
       rows: [row("1fr", [{
-        type: "table", title: "Every receipt", sub: `${plural(payments.length, "receipt", "receipts")}${payments.length ? ` · ${money(total)}` : ""}. Open one to view or print it.`,
-        noun: "receipt", nounPlural: "receipts", dense: true, per: 10, search: "Receipt no., bank reference or amount",
+        type: "table", title: "Every receipt", sub: `${plural(payments.length, "receipt", "receipts")}${payments.length ? ` · ${money(total)}` : ""}${reportedRows.length ? ` · ${reportedRows.length} reported by you, waiting for a receipt` : ""}. Open one to view or print it.`,
+        noun: reportedRows.length ? "entry" : "receipt", nounPlural: reportedRows.length ? "entries" : "receipts", dense: true, per: 10, search: "Receipt no., bank reference or amount",
         filters: [
           ...(termsOf.length > 1 ? [{ label: "Term", value: "All terms", options: ["All terms", ...termsOf], match: Object.fromEntries(termsOf.map((term) => [term, `term:${term}`])) }] : []),
           ...(methods.length > 1 ? [{ label: "Method", value: "All methods", options: ["All methods", ...methods], match: Object.fromEntries(methods.map((method) => [method, `method:${method}`])) }] : []),

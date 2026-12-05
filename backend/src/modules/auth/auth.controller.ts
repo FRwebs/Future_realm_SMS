@@ -45,8 +45,10 @@ function clientLocation(request: Request) {
     const value = request.headers[name];
     return typeof value === "string" && value.trim() ? decodeURIComponent(value.trim()) : null;
   };
-  const country = header("cf-ipcountry") ?? header("x-vercel-ip-country") ?? header("cloudfront-viewer-country");
-  const city = header("cf-ipcity") ?? header("x-vercel-ip-city") ?? header("cloudfront-viewer-city");
+  // Passed on by our web service, which saw the person's own request (src/proxy.ts); this edge's own headers describe the web service.
+  const passed = header("x-client-country");
+  const country = passed ?? header("cf-ipcountry") ?? header("x-vercel-ip-country") ?? header("cloudfront-viewer-country");
+  const city = passed ? header("x-client-city") : header("cf-ipcity") ?? header("x-vercel-ip-city") ?? header("cloudfront-viewer-city");
   const place = [city, country && country !== "XX" ? country : null].filter(Boolean).join(", ");
   return place || undefined;
 }
