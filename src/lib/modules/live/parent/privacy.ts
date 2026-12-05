@@ -14,8 +14,10 @@ type Notice = {
     hostedIn: string | null; regime: string | null;
     retention: Array<{ dataClass: string; kept: string; basis: string; hostedIn: string }>;
     permissions: Array<{ name: string; covers: string; basis: string; version: string | null }>;
-    /** How many school days the school promises to answer a request for a copy of what it holds about the children. */
+    /** How many days the law gives the school to answer a request for a copy of what it holds about the children. */
     copyWithinDays: number | null;
+    /** Who at this school holds a safeguarding concern, in words that read mid-sentence. */
+    concernHolder?: string;
   }>;
 };
 
@@ -26,13 +28,13 @@ const ABOUT_YOU: PanelFact[] = [
   ["What you told the school", "The permissions you gave or withdrew, the requests you made, any concern you raised, and the messages you replied to", "So the school can show what was agreed, and when"],
   ["How you use this portal", "When and from which device you signed in", "To keep your account safe"],
 ];
-const ABOUT_CHILDREN: PanelFact[] = [
+const aboutChildren = (holder: string): PanelFact[] => [
   ["Who the child is", "Name, date of birth, admission details, class and arm", "To run the school and report to the authorities that require it"],
   ["How the child is doing", "Attendance, scores and report cards", "To teach, assess and tell you how your child is doing"],
   ["Fees", "What was billed, what was paid and when", "To keep the school's accounts, which the law requires"],
   ["Health and welfare", "Notes the school keeps about your child's health and wellbeing — only where you have agreed", "To look after your child"],
   ["Photographs", "Photographs of your child — only where you have agreed", "As you permitted"],
-  ["Safeguarding", "A concern about a child's safety, held by the safeguarding lead alone. It is not shown in this portal", "To protect your child"],
+  ["Safeguarding", `A concern about a child's safety, held by ${holder} alone. It is not shown in this portal`, "To protect your child"],
 ];
 
 export async function privacyPage(): Promise<ParentContent> {
@@ -51,7 +53,7 @@ export async function privacyPage(): Promise<ParentContent> {
       submit: { endpoint: `${PW}/account/requests`, method: "POST", body: { kind: "copy" } },
     };
     return [
-      { label: "Ask for the records held about your children", sub: `Results, attendance, fees and the rest.${days ? ` The school answers within ${days} school ${days === 1 ? "day" : "days"}; the date is on the request.` : ""}`, viewLabel: "Request", drawer: copy },
+      { label: "Ask for the records held about your children", sub: `Results, attendance, fees and the rest.${days ? ` The school answers within ${days} days; the date is on the request.` : ""}`, viewLabel: "Request", drawer: copy },
       { label: "Correct something", sub: "The school corrects its own record and keeps the history.", viewLabel: "Start", href: "/portals/parent/profile" },
       { label: "Change or withdraw a permission", sub: "Photographs, health information, sharing results. Recorded at once.", viewLabel: "Open", href: "/portals/parent/consents" },
     ];
@@ -72,7 +74,7 @@ export async function privacyPage(): Promise<ParentContent> {
       row("1fr", [{ type: "facts" as const, title: `Who is responsible${where}`, sub: "Two parties handle your family's information. Only one decides what to do with it.", per: 1, facts: responsible }]),
       row("minmax(0,1fr) minmax(0,1fr)", [
         { type: "facts" as const, title: `What is held about you${where}`, per: 1, facts: ABOUT_YOU },
-        { type: "facts" as const, title: `What is held about your children${where}`, per: 1, facts: ABOUT_CHILDREN },
+        { type: "facts" as const, title: `What is held about your children${where}`, per: 1, facts: aboutChildren(entry.concernHolder ?? "the safeguarding lead") },
       ]),
       row("1fr", [{ type: "table" as const, title: `How long it is kept${where}`, sub: "The school's own schedule. When the time is up, the record is removed, not kept 'just in case'.", head: ["What", "Kept", "Why"], rows: kept, noun: "kind of record", nounPlural: "kinds of record", dense: true, noRowOpen: true, per: 12 }]),
       row("1fr", [{ type: "list" as const, title: `What the school asks your permission for${where}`, sub: "Each is yours to give or withdraw under Forms and consents. Core records are the one thing the school cannot hold a child's record without.", empty: "The school has not listed any permission.", items: asked }]),

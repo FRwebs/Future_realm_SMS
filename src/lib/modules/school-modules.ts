@@ -383,7 +383,7 @@ export type SchoolRoleTemplate = {
 export const schoolRoleTemplates: SchoolRoleTemplate[] = [
   {
     name: "Proprietor",
-    dataScope: "The whole school, every campus",
+    dataScope: "The whole school",
     canApprove: "Everything",
   },
   {
@@ -393,7 +393,7 @@ export const schoolRoleTemplates: SchoolRoleTemplate[] = [
   },
   {
     name: "Exam Officer",
-    dataScope: "Every arm, results only",
+    dataScope: "The whole school",
     canApprove: "Score sheets and cards",
   },
   {
@@ -433,12 +433,12 @@ export const schoolRoleTemplates: SchoolRoleTemplate[] = [
   },
   {
     name: "School Nurse",
-    dataScope: "Health records only",
+    dataScope: "The whole school",
     canApprove: "Nothing",
   },
   {
     name: "Counsellor",
-    dataScope: "Guidance records only",
+    dataScope: "The whole school",
     canApprove: "Nothing",
   },
   {

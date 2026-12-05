@@ -485,12 +485,13 @@ function PhoneRows({
         // What leads the row: a person if the table names one, else its first cell.
         const lead = row.cells.find((cell): cell is Extract<TableCellKind, { kind: "name" }> => cell.kind === "name") ?? null;
         const leadAt = lead ? row.cells.indexOf(lead) : -1;
-        const action = row.cells.find((cell): cell is Extract<TableCellKind, { kind: "action" }> => cell.kind === "action" && Boolean(cell.href || cell.drawer)) ?? null;
-        const actionAt = action ? row.cells.indexOf(action) : -1;
+        // Every action the row offers: a row that asks "give or decline" must offer both on a phone too. The first is what tapping the row does.
+        const actions = row.cells.filter((cell): cell is Extract<TableCellKind, { kind: "action" }> => cell.kind === "action" && Boolean(cell.href || cell.drawer));
+        const action = actions[0] ?? null;
         // Everything else becomes a labelled pair under the title.
         const facts = row.cells
           .map((cell, at) => ({ cell, at }))
-          .filter(({ cell, at }) => at !== leadAt && at !== actionAt && cell.kind !== "action")
+          .filter(({ cell, at }) => at !== leadAt && cell.kind !== "action")
           .filter(({ cell }) => !(cell.kind === "text" && !cell.text.trim()));
         const title = lead ? lead.name : facts[0] && facts[0].cell.kind === "text" ? facts[0].cell.text : (head[0] ?? "");
         const rest = lead ? facts : facts.slice(1);
@@ -543,9 +544,9 @@ function PhoneRows({
                   </span>
                 ) : null}
               </span>
-              {action ? (
-                <span className="flex-none">
-                  <Cell cell={action} openDrawer={openDrawer} />
+              {actions.length ? (
+                <span className="flex flex-none flex-col items-end gap-[6px]">
+                  {actions.map((entry, at) => <Cell key={at} cell={entry} openDrawer={openDrawer} />)}
                 </span>
               ) : null}
             </div>

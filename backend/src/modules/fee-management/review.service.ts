@@ -63,7 +63,8 @@ export class ReviewService {
       prisma.feeWaiver.findMany({ where: { schoolId, status: "PENDING" }, include: { student: { include: { currentClass: true, guardians: { include: { guardian: true } } } }, invoice: { select: { invoiceNumber: true, balance: true, total: true } }, requestedBy: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: "asc" } }),
       prisma.paymentAllocation.findMany({ where: { schoolId }, select: { paymentId: true } }),
       prisma.payment.findMany({ where: { schoolId, isReversed: true }, include: { student: { select: { firstName: true, lastName: true } }, reversedBy: { select: { firstName: true, lastName: true } } }, orderBy: { reversedAt: "desc" }, take: 30 }),
-      prisma.payment.findMany({ where: { schoolId, status: "SUCCESS", isReversed: false, invoiceId: null }, include: { student: { select: { firstName: true, lastName: true } } } })
+      // Admission money has no invoice by design until the child is enrolled; it is not a payment that lost one.
+      prisma.payment.findMany({ where: { schoolId, status: "SUCCESS", isReversed: false, invoiceId: null, admissionApplicationId: null }, include: { student: { select: { firstName: true, lastName: true } } } })
     ]);
 
     // Cash-up: only money that can be counted by hand — cash and cheques.

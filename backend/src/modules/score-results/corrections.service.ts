@@ -45,6 +45,8 @@ export function movedBy(before: ArmData, after: ArmData, published: Set<string>,
     const was = placesOf(before, student.id);
     const now = placesOf(after, student.id);
     const changes: string[] = [];
+    if (was.outOf !== now.outOf && now.position !== null) changes.push(`class size ${was.outOf} → ${now.outOf}`);
+    if (was.average !== now.average && was.average !== null && now.average !== null) changes.push(`average ${was.average} → ${now.average}`);
     if (was.position !== now.position) changes.push(`overall ${was.position ? ordinal(was.position) : "—"} → ${now.position ? ordinal(now.position) : "—"}`);
     for (const [subject, place] of now.subjects) {
       const earlier = was.subjects.get(subject)?.pos ?? null;
@@ -196,7 +198,7 @@ export class ScoreCorrectionsService {
     }
     if (row.reachedParent && !second) {
       await prisma.scoreCorrection.update({ where: { id }, data: { status: "IN_REVIEW", stepOneById: session.userId, stepOneAt: stamp, stepOneNote: input.note ?? null } });
-      await this.audit(session, AuditAction.APPROVE, id, { summary: `Score correction · first step agreed${selfPass ? " · self-approved under exception" : ""}`, selfPass });
+      await this.audit(session, AuditAction.APPROVE, id, { summary: `Score correction · first step agreed${selfPass ? " · self-approved under exception" : ""}`, selfPass, ...(input.note ? { reason: input.note } : {}) });
       return { state: "In review", fields: [["First step", "Agreed"], ["Next", "The Principal decides — the result has already reached a family"]] };
     }
     const term = await this.term(session.schoolId);
@@ -245,7 +247,7 @@ export class ScoreCorrectionsService {
       }
     }
     await prisma.scoreCorrection.update({ where: { id }, data: { effect: { avgBefore: before.average, avgAfter: now.average, posBefore: before.pos, posAfter: now.pos, moved: revised } as unknown as Prisma.InputJsonValue } });
-    await this.audit(session, AuditAction.APPROVE, id, { summary: `Score correction approved · ${subject.name} · ${row.fromScore ?? "blank"} → ${absent ? "absent" : row.toScore}`, revision: issued, selfPass });
+    await this.audit(session, AuditAction.APPROVE, id, { summary: `Score correction approved · ${subject.name} · ${row.fromScore ?? "blank"} → ${absent ? "absent" : row.toScore}`, revision: issued, selfPass, ...(input.note ? { reason: input.note } : {}) });
     return { state: "Approved", fields: [["The mark", `${row.fromScore ?? "blank"} → ${absent ? "absent" : row.toScore}`], ["Average", `${before.average ?? "—"} → ${now.average ?? "—"}`], ["Position", `${before.pos ? ordinal(before.pos) : "—"} → ${now.pos ? ordinal(now.pos) : "—"}`], ...(row.reachedParent ? [["Revision", `Revision ${issued ?? "—"} issued · ${told} ${told === 1 ? "family" : "families"} told · the earlier version is kept`]] : []), ...(revised.length ? [["Other cards revised", `${revised.length} · places moved: ${movedLine(revised)}`]] : [])] };
   }
 }

@@ -2,7 +2,7 @@ import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
 import { area, choice, fixed, select, text } from "@/lib/modules/live/m7-forms";
-import type { DrawerSpec, PanelRow, PanelTone, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
+import type { DrawerSpec, PanelFact, PanelRow, PanelTone, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { pill, row, text as cell } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
 
@@ -85,6 +85,13 @@ function timetableTab(v: TimetableView, me: TeacherWorkspaceView, schoolName: st
   const rank = (entry: Cls) => (entry.form && !entry.cover ? 0 : entry.cover ? 2 : 1);
   classes.sort((a, b) => rank(a) - rank(b));
   const inWeek = (arm: string) => (v.published ? v.week.reduce((sum, line) => sum + line.cells.filter((entry) => entry?.arm === arm).length, 0) : 0);
+  // When this class is taught, day by day. The class's own record belongs to the office, so the list answers here rather than linking there.
+  const whenTaught = (arm: string): PanelFact[] => {
+    const days = v.published
+      ? v.days.map((day, index): PanelFact => [day, v.week.flatMap((line) => { const entry = line.cells[index]; return entry?.arm === arm ? [`${line.time} ${entry.short}${entry.room ? ` · ${entry.room}` : ""}`] : []; }).join(", ")]).filter((fact) => fact[1])
+      : [];
+    return days.length ? days : [["This week", v.published ? "No period of yours in this class" : "The school has not published its timetable yet"]];
+  };
   const nextOne = v.periods.find((period) => period.state === "next" || period.state === "now");
   const phoneTitle = "Your classes";
   const phoneRows: PanelRow[] = classes.length
@@ -104,7 +111,7 @@ function timetableTab(v: TimetableView, me: TeacherWorkspaceView, schoolName: st
         {
           ...row("1fr", [{
             type: "list", title: "Choose a class", tag: `${classes.length} ${classes.length === 1 ? "class" : "classes"}`, tagTone: "neutral",
-            sub: "Tap one to see when you teach it, where, and what is due for it.",
+            sub: "Tap one to see when you teach it and where.",
             items: classes.map((entry) => {
               const week = inWeek(entry.arm) || entry.periods;
               return {
@@ -112,7 +119,7 @@ function timetableTab(v: TimetableView, me: TeacherWorkspaceView, schoolName: st
                 tone: entry.cover ? ("attention" as const) : entry.form ? ("positive" as const) : ("progress" as const),
                 label: entry.arm,
                 sub: `${entry.subjects.length ? `${entry.subjects.length > 2 ? `${entry.subjects.length} subjects` : entry.subjects.join(", ")}${entry.form ? " · form class" : ""}` : entry.form ? "Form class" : "Timetabled"} · ${week} ${week === 1 ? "period" : "periods"} a week`,
-                pill: entry.cover ? "Cover" : entry.form ? "Form class" : "Subject", href: `/class-timetable/classes/${entry.id}`,
+                pill: entry.cover ? "Cover" : entry.form ? "Form class" : "Subject", facts: whenTaught(entry.arm),
               };
             }),
             foot: classes.some((entry) => entry.cover) ? "A cover class leaves this list on the day the cover ends." : "Your classes are set by the office. Something wrong? Ask from Teaching.",

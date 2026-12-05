@@ -1,4 +1,5 @@
-import { anotherDecider, assertSubmission, loadHolders, loadRoutes } from "../approvals/hub.shared";
+import { ROLES_OF, anotherDecider, assertSubmission, loadHolders, loadRoutes } from "../approvals/hub.shared";
+import { isOwnerRole } from "../../../../src/lib/auth/role-architecture";
 import { ruleFor } from "../approvals/standing-rules";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
@@ -192,6 +193,38 @@ export class ChangesService {
       return { id: created.id, field, before, autoApproved: rule.name };
     }
     return { id: created.id, field, before };
+  }
+
+  /** Said before a request is sent: who would decide it. Changes nothing. */
+  async preview(session: SessionPayload) {
+    const [routes, holders] = await Promise.all([loadRoutes(session.schoolId), loadHolders(session.schoolId)]);
+    const route = routes.find((entry) => entry.type === "RECORD_CHANGE");
+    const roles = new Set(ROLES_OF[route?.approver ?? ""] ?? []);
+    const others = holders.filter((holder) => holder.id !== session.userId && (roles.has(holder.role) || isOwnerRole(holder.role)));
+    if (others.length) {
+      const names = await this.names(others.map((holder) => holder.id));
+      const people = others.map((holder) => names.get(holder.id)).filter((person): person is { name: string; role: string } => Boolean(person));
+      return { facts: [["Who can decide it", people.slice(0, 4).map((person) => `${person.name} (${person.role})`).join(", "), people.length > 4 ? `and ${people.length - 4} more` : "Anyone but you"]], canSend: true, note: "It waits until one of them decides. You can withdraw it until then." };
+    }
+    const excepted = Boolean(await standingException(session.schoolId));
+    return {
+      facts: [["Who can decide it", "Nobody but you", excepted ? "A standing exception is recorded" : "No standing exception is recorded"]],
+      canSend: true,
+      note: excepted
+        ? "Nobody else here can decide this, so you will decide it yourself under the standing exception. The record and the audit log will say so."
+        : "Nobody else here can decide this. It will wait until you give another person the right to approve (Staff & Access), or the Proprietor records a standing exception (Approvals & Workflow › Workflow). You can withdraw it meanwhile.",
+    };
+  }
+
+  /** Whoever asked may take it back while it is still waiting. */
+  async withdraw(session: SessionPayload, id: string) {
+    const request = await prisma.studentChangeRequest.findFirst({ where: { id, schoolId: session.schoolId } });
+    if (!request) throw new NotFoundException("That request does not exist.");
+    if (request.status !== "PENDING") throw new BadRequestException("That request has already been decided.");
+    if (request.requestedById !== session.userId) throw new BadRequestException("Only the person who asked can withdraw it. Decline it instead.");
+    await prisma.studentChangeRequest.update({ where: { id }, data: { status: "WITHDRAWN", decidedById: session.userId, decidedAt: new Date(), decisionNote: "Withdrawn by the person who asked" } });
+    await this.audit(session, AuditAction.UPDATE, "Student", request.studentId, { summary: `Record change withdrawn · ${request.field}`, before: request.before, after: request.after });
+    return { id, state: "Withdrawn" };
   }
 
   async decide(session: SessionPayload, id: string, body: unknown) {

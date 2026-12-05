@@ -185,12 +185,40 @@ export class AppraisalService {
     return term ? { name: `${term.name} ${term.academicSession?.name ?? ""}`.trim(), term } : { name: "The current cycle", term: null };
   }
 
+  /**
+   * While an appraisal is still a draft, the product's own figures are the records as they stand now, worked out by the current rule,
+   * each with the sum behind it. A completed appraisal is a signed record and keeps the figures it was completed with.
+   */
+  private async refreshFigures(session: SessionPayload, appraisal: { id: string; status: string; termId: string | null; staff: { userId: string }; ratings: Array<{ id: string; criterion: string; autoScore: number | null }> }, kpis: KpiDefinition[]) {
+    if (appraisal.status !== "DRAFT") return;
+    const [records, activity, cpd] = await Promise.all([
+      appraisalRecords(session.schoolId, appraisal.termId),
+      this.access.activity(session),
+      kpis.some((item) => /Training/.test(item.source)) ? this.cpd(session.schoolId, appraisal.staff.userId) : Promise.resolve(undefined)
+    ]);
+    const row = activity.rows.find((entry) => entry.userId === appraisal.staff.userId);
+    const workings: Record<string, string> = {};
+    for (const kpi of kpis) {
+      const rating = appraisal.ratings.find((entry) => entry.criterion === kpi.name);
+      if (!rating) continue;
+      const figure = this.autoScore(kpi, appraisal.staff.userId, records, row, cpd);
+      if (figure.how) workings[kpi.name] = figure.how;
+      else if (isAutomaticSource(kpi.source)) workings[kpi.name] = "Nothing on record to work it out from, so it is left out and its weight is shared across the rest";
+      if (figure.score !== rating.autoScore) {
+        await prisma.staffAppraisalRating.update({ where: { id: rating.id }, data: { autoScore: figure.score } });
+        rating.autoScore = figure.score;
+      }
+    }
+    await store(session.schoolId, "appraisal-workings").put(appraisal.id, appraisal.id, workings);
+  }
+
   private weightedScore(ratings: Array<{ score: number; autoScore: number | null; weight: number | null }>): number | null {
     let total = 0;
     let weights = 0;
     for (const rating of ratings) {
-      const value = rating.score > 0 ? rating.score : rating.autoScore ?? 0;
-      if (!value) continue;
+      // A figure of nought is a figure; only a KPI with no rating and nothing to work from is left out.
+      const value = rating.score > 0 ? rating.score : rating.autoScore;
+      if (value === null) continue;
       const weight = rating.weight ?? 1;
       total += value * weight;
       weights += weight;
@@ -389,6 +417,7 @@ export class AppraisalService {
       prisma.staffAppraisal.findFirst({ where: { staffId: profile.id, cycle: { not: cycle.name }, status: { in: ["SHARED", "ACKNOWLEDGED"] } }, orderBy: { sharedAt: "desc" }, select: { cycle: true, overallScore: true } }),
       this.set(schoolId, setName)
     ]);
+    if (appraisal) await this.refreshFigures(session, { ...appraisal, staff: { userId: session.userId } }, set.kpis);
     const byName = new Map((appraisal?.ratings ?? []).map((rating) => [rating.criterion, rating]));
     const kpis = set.kpis.map((kpi) => {
       const rating = byName.get(kpi.name);
@@ -451,6 +480,7 @@ export class AppraisalService {
     if (!appraisal) throw new NotFoundException("That appraisal does not exist.");
     const setName = kpiSetFor(templateName(appraisal.staff.user.role));
     const kpis = (await this.set(session.schoolId, setName)).kpis;
+    await this.refreshFigures(session, appraisal, kpis);
     const byName = new Map(appraisal.ratings.map((rating) => [rating.criterion, rating]));
     const workings = (await store(session.schoolId, "appraisal-workings").get<Record<string, string>>(appraisal.id))?.data ?? {};
     return {

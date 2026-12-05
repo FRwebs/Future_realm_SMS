@@ -237,9 +237,10 @@ export class StaffAccessService {
 
   /* ───────────────────────── one person ───────────────────────── */
 
+  /** A person's staff record, by the record's own id or by their account's: registers, arms and sheets name the person by account. */
   private async profileOrThrow(schoolId: string, staffId: string) {
     const profile = await prisma.staffProfile.findFirst({
-      where: { id: staffId, schoolId, user: { deletedAt: null } },
+      where: { OR: [{ id: staffId }, { userId: staffId }], schoolId, user: { deletedAt: null } },
       include: { user: true, department: true, campus: true, payBand: true }
     });
     if (!profile) throw new NotFoundException("That staff member does not exist.");

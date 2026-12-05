@@ -8,7 +8,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { fullName } from "../attendance-management/attendance.shared";
 import { notifyGuardian } from "../guardian-management/guardians.shared";
 import { SMS_NAIRA } from "../communications/family-dispatch.service";
-import { type ArmData, loadAll, loadArm, loadStaffNames } from "../score-results/arm";
+import { type ArmData, loadAll, loadArm, loadStaffNames, placesOf } from "../score-results/arm";
 import { syncResultSheets } from "../score-results/sync";
 import { portalOf } from "../student-records/records.shared";
 import { mean, round1 } from "../score-results/scores.shared";
@@ -141,6 +141,7 @@ export class CompletionService {
     const policy = await loadPolicy(schoolId);
     const only = new Set(scope.students);
     let published = 0;
+    let revised = 0;
     const skipped = { blocked: 0, owed: 0, inReview: 0, withheld: 0, already: 0, fees: 0 };
     const cardIds: string[] = [];
     const studentNotices: StudentNotice[] = [];
@@ -182,6 +183,13 @@ export class CompletionService {
           armPublished += 1;
         }
       }
+      // Cards issued earlier are brought level with the class as it now stands, so no two cards of one class disagree.
+      if (armPublished) {
+        for (const child of children.filter((entry) => entry.state === "Published")) {
+          const result = await this.cards.reposition(schoolId, session.userId, child.id, term.id, placesOf(fresh, child.id), false, "More of the class's report cards were published, which changed the class figures.");
+          if (result) revised += 1;
+        }
+      }
       if (armPublished) await prisma.resultPublication.create({ data: { schoolId, termId: term.id, classId: arm.room.id, publishedById: session.userId, resultCount: armPublished, note: "Report cards published" } });
     }
     await notifyStudents(schoolId, studentNotices);
@@ -192,7 +200,7 @@ export class CompletionService {
     await this.audit(session, AuditAction.APPROVE, batch.id, { summary: `Report cards published · ${label} · ${published}`, skipped });
     return {
       published, skipped: skippedTotal, batch: batch.id, reversibleMinutes: policy.reversibleMinutes,
-      fields: [["Published", `${published} ${published === 1 ? "card" : "cards"}`], ["Left out", skippedTotal ? `${skippedTotal} — something on their row is outstanding` : "None"], ["Reversible for", `${policy.reversibleMinutes} minutes`], ["Families told", "In-app · SMS, email and WhatsApp are a separate send"]]
+      fields: [["Published", `${published} ${published === 1 ? "card" : "cards"}`], ["Left out", skippedTotal ? `${skippedTotal} — something on their row is outstanding` : "None"], ...(revised ? [["Earlier cards revised", `${revised} — class size, places or averages had changed; their families are told`]] : []), ["Reversible for", `${policy.reversibleMinutes} minutes`], ["Families told", "In-app · SMS, email and WhatsApp are a separate send"]]
     };
   }
 

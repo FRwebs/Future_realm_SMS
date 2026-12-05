@@ -175,7 +175,7 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
         const sound = !each || values.every((row, r) => { const text = String(shown(r, panel.meter!.column)).trim(); const value = toNumber(text); return !text || (Number.isInteger(value) && value >= each[0] && value <= each[1]); });
         const ok = sound && Math.round(total) === panel.meter!.target;
         const pct = Math.min(100, Math.max(0, (total / panel.meter!.target) * 100));
-        return { total, ok, pct, over: total > panel.meter!.target };
+        return { total, ok, sound, pct, over: total > panel.meter!.target };
       })()
     : null;
 
@@ -296,7 +296,7 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
             <span className="block h-full rounded-full" style={{ width: `${meter.pct}%`, background: meter.ok ? "#17714F" : meter.over ? "#B23B3B" : "#C9972B" }} />
           </span>
           <p className="mt-[6px] text-[10.5px] leading-normal" style={{ color: MUTED }}>
-            {meter.ok ? panel.meter.okNote : panel.meter.note}
+            {meter.ok ? panel.meter.okNote : !meter.sound && panel.meter.each ? `Each line is a whole number from ${panel.meter.each[0]} to ${panel.meter.each[1]}.` : panel.meter.note}
           </p>
         </div>
       ) : null}

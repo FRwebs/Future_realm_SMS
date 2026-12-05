@@ -161,6 +161,8 @@ export type Row = {
   bar?: { pct: number; label: string; tone?: PanelTone };
   quote?: string;
   act?: { label: string; icon?: string; run?: () => void; href?: string };
+  /** A row that asks for one of several things ("Decline" or "Give") shows each; tapping the row itself then does nothing. */
+  choices?: Array<{ label: string; run: () => void }>;
   open?: () => void;
 };
 
@@ -193,6 +195,13 @@ function RowView({ row, last }: { row: Row; last: boolean }) {
               <span className="block h-full rounded-full" style={{ width: `${Math.max(2, Math.min(100, row.bar.pct))}%`, background: toneOf(row.bar.tone ?? "attention").dot }} />
             </span>
             <span className="flex-none text-[12.5px] font-semibold tabular-nums text-[#5C6B62]">{row.bar.label}</span>
+          </span>
+        ) : null}
+        {row.choices ? (
+          <span className="mt-[9px] flex flex-wrap gap-[8px]">
+            {row.choices.map((choice) => (
+              <button key={choice.label} type="button" onClick={choice.run} className="flex h-[40px] items-center rounded-[12px] bg-[#EEF4F0] px-[14px] text-[13px] font-extrabold text-[#0D2315]">{choice.label}</button>
+            ))}
           </span>
         ) : null}
       </span>
@@ -259,7 +268,10 @@ function tableRow(row: TableRow, head: string[], index: number, router: ReturnTy
   const cells = row.cells;
   const lead = cells.find((cell): cell is Extract<TableCellKind, { kind: "name" }> => cell.kind === "name") ?? null;
   const pill = cells.find((cell): cell is Extract<TableCellKind, { kind: "pill" }> => cell.kind === "pill") ?? null;
-  const action = cells.find((cell): cell is Extract<TableCellKind, { kind: "action" }> => cell.kind === "action" && Boolean(cell.href || cell.drawer)) ?? null;
+  const actions = cells.filter((cell): cell is Extract<TableCellKind, { kind: "action" }> => cell.kind === "action" && Boolean(cell.href || cell.drawer));
+  const action = actions[0] ?? null;
+  // More than one thing to choose from: each is a button on the row, so none is hidden behind a tap on the row.
+  const choices = actions.length > 1 && !row.href && !row.drawer ? actions.map((entry) => ({ label: entry.label, run: () => (entry.drawer ? openDrawer(entry.drawer) : router.push(entry.href as Route)) })) : undefined;
   const first = lead ?? cells.find((cell) => cell.kind === "text" && cell.text.trim()) ?? null;
   const others = cells
     .filter((cell) => cell !== lead && cell !== pill && cell !== action && cell !== first && cell.kind !== "action")
@@ -273,7 +285,8 @@ function tableRow(row: TableRow, head: string[], index: number, router: ReturnTy
     title: plain(first ?? undefined) || head[0] || "—",
     sub: sub || undefined,
     pill: pill ? { label: pill.label, tone: pill.tone } : undefined,
-    open: target ? () => openDrawer(target) : href ? () => router.push(href as Route) : undefined,
+    choices,
+    open: choices ? undefined : target ? () => openDrawer(target) : href ? () => router.push(href as Route) : undefined,
   };
 }
 

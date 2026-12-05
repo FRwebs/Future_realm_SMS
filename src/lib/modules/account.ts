@@ -511,8 +511,8 @@ function securityTab(session: SessionUser, schoolName: string, profile: MyProfil
           cards: [
             {
               label: "Two-factor",
-              value: profile.mfaEnabled ? "Enabled" : "Not enabled",
-              tone: profile.mfaEnabled ? "positive" : "negative",
+              value: profile.mfaEnabled ? "Enabled" : profile.twoStep?.required && profile.twoStep.byEmail ? "Code by email" : "Not enabled",
+              tone: profile.mfaEnabled || (profile.twoStep?.required && profile.twoStep.byEmail) ? "positive" : "negative",
               link: profile.mfaEnabled ? undefined : "Enable it",
               drawer: profile.mfaEnabled ? undefined : enableTwoFactor,
             },

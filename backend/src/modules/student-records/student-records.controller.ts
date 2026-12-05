@@ -181,6 +181,20 @@ export class StudentRecordsController {
     return ok(this.changes.request(session, body), "Change requested.");
   }
 
+  @Post("changes/preview")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("student-records.changes.create")
+  previewChange(@CurrentSession() session: SessionPayload) {
+    return ok(this.changes.preview(session));
+  }
+
+  @Post("changes/:id/withdraw")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("student-records.changes.create")
+  withdrawChange(@CurrentSession() session: SessionPayload, @Param("id") id: string) {
+    return ok(this.changes.withdraw(session, id), "Request withdrawn.");
+  }
+
   @Post("changes/:id/decide")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("student-records.changes.approve")

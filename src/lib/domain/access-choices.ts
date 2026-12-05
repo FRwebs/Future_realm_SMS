@@ -26,7 +26,10 @@ export const APPROVES = [
 export const KEEP = "As the new template has it";
 
 /** Scope wordings older records and custom roles already carry; they are read, and may be saved back unchanged. */
-export const LEGACY_SCOPES = ["Only what they are assigned", "Only what they have been assigned", "Their whole department", "A single campus", "The whole school, money only"] as const;
+export const LEGACY_SCOPES = ["Only what they are assigned", "Only what they have been assigned", "Their whole department", "A single campus", "The whole school, money only", "The whole school, every campus", "Every arm, results only", "Health records only", "Guidance records only"] as const;
+
+/** Wordings that named a limit on whose records are read which nothing applies: what such a person can open is decided by their role's areas. */
+const NEVER_A_LIMIT = new Set<string>(["The whole school, money only", "The whole school, every campus", "Every arm, results only", "Health records only", "Guidance records only"]);
 
 /** A scope as a screen should say it. "Money only" was never a limit on whose records are read: what a bursar sees of money is their role's. */
-export const scopeShown = (scope: string): string => (scope === "The whole school, money only" ? "The whole school" : scope);
+export const scopeShown = (scope: string): string => (NEVER_A_LIMIT.has(scope) ? "The whole school" : scope);

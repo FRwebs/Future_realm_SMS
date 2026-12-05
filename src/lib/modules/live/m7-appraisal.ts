@@ -430,7 +430,7 @@ export function roleKpiPage(data: AppraisalOverview, role: string) {
               add: { endpoint: `${API}/appraisal/sets/${setName}/kpis`, method: "POST" as const, keys: ["name", "measure", "source", "weight", "target"] },
             },
             meter: {
-              label: `Weights total ${Math.round(total)}% of 100`,
+              label: "Weights total {total}% of 100",
               column: 3,
               target: 100,
               each: [0, 100] as [number, number],

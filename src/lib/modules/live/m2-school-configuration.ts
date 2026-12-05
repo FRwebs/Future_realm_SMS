@@ -1473,7 +1473,7 @@ function addEventDrawer(): DrawerSpec {
       "Everyone you made it visible to sees it in their calendar, and the reminder is scheduled.",
     reviewNote: "Check the dates and who will see this before it goes onto everyone’s calendar.",
     fields: eventFields(null),
-    submit: { endpoint: `${CONFIG}/school-calendar`, method: "POST", map: EVENT_MAP },
+    submit: { endpoint: `${CONFIG}/school-calendar`, method: "POST", map: EVENT_MAP, preview: { endpoint: `${CONFIG}/school-calendar/closure-preview` } },
   };
 }
 
@@ -1522,6 +1522,7 @@ function eventItem(event: CalendarRecord): ListItem {
       endpoint: `${CONFIG}/school-calendar/${event.id}`,
       method: "PATCH",
       map: EVENT_MAP,
+      preview: { endpoint: `${CONFIG}/school-calendar/closure-preview` },
       reasonKey: "reason",
       reasonRequired: true,
     },
@@ -2296,7 +2297,7 @@ function curriculumLayers(
       label: "Report Card",
       set: false,
       sub: "Not set here — the layout is owned by Report Cards, not this module",
-      href: "/report-cards/templates",
+      href: "/report-cards/completion",
     },
     {
       key: "versions" as const,
@@ -3059,7 +3060,7 @@ export function curriculumDetailContent(
             icon: REPORT_ICON,
             title: "The report card layer is owned by Report Cards, not this module",
             body: "What a parent receives — behavioural domains, position by arm and class, the printed layout — is set there and previewed against real scores before it saves.",
-            acts: [{ label: "Open Report Cards", href: "/report-cards/templates" }],
+            acts: [{ label: "Open Report Cards", href: "/report-cards/completion" }],
           },
         ],
       },

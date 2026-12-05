@@ -141,7 +141,8 @@ function startItems(data: Requests, chosen?: string): ListItem[] {
   items.push(...KINDS.map((kind): ListItem => {
     const type = data.types.find((entry) => entry.name === kind.type);
     if (!type?.accepted) return { label: kind.label, sub: "Not offered here — the school handles this in person.", pill: "In person", tone: "neutral" };
-    const reply = type.days ? ` Answer within ${type.days} school ${type.days === 1 ? "day" : "days"}.` : "";
+    // A data copy request runs on the law's clock, in calendar days; every other kind on the school's own promise, in school days.
+    const reply = type.days ? ` Answer within ${type.days} ${type.name === "Data copy request" ? "" : "school "}${type.days === 1 ? "day" : "days"}.` : "";
     const drawer = kind.type === "Record correction" ? correctionDrawer(kids, kids.find((entry) => entry.id === chosen)) : askDrawer(kind.type, data, chosen);
     return { label: kind.label, sub: `${kind.sub}${reply}`, viewLabel: "Start", drawer };
   }));

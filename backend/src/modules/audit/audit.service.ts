@@ -186,8 +186,10 @@ export class AuditService {
       prisma.loginAttempt.count({ where: { schoolId } })
     ]);
 
-    // "Never asked" is read from the same consent register the Consent tab shows.
-    const askedGuardians = await prisma.guardian.count({ where: { schoolId, mergedIntoId: null, consents: { some: {} } } });
+    // "Never asked" is read from the same consent register the Consent tab shows, over the same families "core consent held" counts:
+    // those with a child at the school now. A guardian of a child who has left is not somebody the school still has to ask.
+    const family = { schoolId, mergedIntoId: null, students: { some: { student: { status: "ACTIVE" as const } } } };
+    const [families, askedFamilies] = await Promise.all([prisma.guardian.count({ where: family }), prisma.guardian.count({ where: { ...family, consents: { some: {} } } })]);
     const schedule = await prisma.retentionPolicy.count({ where: { schoolId } });
 
     const first = auditBounds._min.createdAt;
@@ -209,7 +211,8 @@ export class AuditService {
       /** Special-category data needs a lawful basis beyond "we run a school". */
       specialCategoryRecords: withReligion + medical,
       guardians,
-      guardiansWithoutConsent: Math.max(0, guardians - askedGuardians),
+      families,
+      guardiansWithoutConsent: Math.max(0, families - askedFamilies),
       audit: {
         entries: auditTotal,
         firstAt: first?.toISOString() ?? null,

@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 
 import { bumpCtxVersion, changesWhoSomeoneIs } from "../cache/ctx-version";
 import { installSampleFilter } from "./sample-filter";
+import { installClosureFilter } from "./closure-filter";
 import { installScopeFilter } from "./scope-filter";
 
 declare global {
@@ -160,6 +161,8 @@ if (!global.__prismaAuditOrigin__) {
 
 // The sample class is never counted among the school's real figures (see ./sample-filter).
 installSampleFilter(prisma);
+// A day the school was closed counts for nothing in attendance (see ./closure-filter).
+installClosureFilter(prisma);
 // A person limited to a department or a campus reads only those records (see ./scope-filter).
 installScopeFilter(prisma);
 

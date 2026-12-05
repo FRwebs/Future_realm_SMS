@@ -1,4 +1,4 @@
-import { APPROVES, KEEP, LEGACY_SCOPES, SCOPES } from "@/lib/domain/access-choices";
+import { APPROVES, KEEP, LEGACY_SCOPES, SCOPES, scopeShown } from "@/lib/domain/access-choices";
 import { ENFORCED_SCOPES } from "@/lib/domain/data-scope";
 import { forgetDataScopes, scopesOpenTo } from "../../common/data-scope";
 import { forgetTeachingScope } from "../../common/teaching-scope";
@@ -328,7 +328,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     const info = schoolRoleTemplates.find((item) => item.name === template);
     return {
       ...stored,
-      scope: stored.scope ?? info?.dataScope ?? "Only what they have been assigned",
+      scope: scopeShown(stored.scope ?? info?.dataScope ?? "Only what they have been assigned"),
       fees: stored.fees ?? (template ? TEMPLATE_FEES[template] ?? "None" : "None"),
       approve: stored.approve ?? info?.canApprove ?? "Nothing"
     };

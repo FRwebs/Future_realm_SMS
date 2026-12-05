@@ -1,4 +1,5 @@
 import type { Cell } from "../../common/xlsx";
+import { keepingClosedDays } from "../../../../src/lib/db/closure-filter";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { isFeeStructureRecord } from "../../../../src/lib/domain/allocation";
 
@@ -130,9 +131,10 @@ export const EXPORTS: ExportDataset[] = [
   },
   {
     name: "Attendance",
-    count: (schoolId) => prisma.studentAttendance.count({ where: { schoolId } }),
+    // The school's own raw record: every mark it holds, including those on days later declared closed.
+    count: (schoolId) => keepingClosedDays(() => prisma.studentAttendance.count({ where: { schoolId } })),
     rows: async (schoolId) => {
-      const [rows, rooms] = await Promise.all([prisma.studentAttendance.findMany({ where: { schoolId }, include: { student: { select: { admissionNumber: true } } }, orderBy: { date: "asc" } }), roomsOf(schoolId)]);
+      const [rows, rooms] = await Promise.all([keepingClosedDays(() => prisma.studentAttendance.findMany({ where: { schoolId }, include: { student: { select: { admissionNumber: true } } }, orderBy: { date: "asc" } })), roomsOf(schoolId)]);
       return { head: ["Admission number", "Date", "Arm", "Mark", "Reason"], rows: rows.map((r) => [r.student.admissionNumber, day(r.date), rooms.get(r.classId) ?? "", words(r.status), r.reason]) };
     },
   },

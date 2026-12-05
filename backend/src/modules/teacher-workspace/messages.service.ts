@@ -88,20 +88,23 @@ export class TeacherMessagesService {
     const gist = mergeBody(input.body, { Guardian: "parent", Child: "your child", Class: "the class" });
     const name = `${label} · ${gist.slice(0, 40)}`;
 
+    // One rule for a draft and a send: a family that has not agreed to notifications is left out, exactly as on the office's screen
+    // (an emergency is not a teacher's to send). The campaign carries it, so whatever later dispatches it applies it too.
+    meta.consent = true;
+    const plan = this.dispatcher.plan(channelOf(input.channel), input.body, chosen, name, { requireConsent: true });
+    const nobodyAgreed = "Nobody in that audience has agreed to notifications, so there is nothing to send. The office can ask them for consent (Parents & Guardians > Consent).";
+
     if (input.draft) {
-      const data = { name: `Draft · ${gist.slice(0, 40)}`, channel: input.channel, audienceLabel: label, audience: meta as Prisma.InputJsonObject, body: input.body, recipientCount: chosen.length };
+      if (!plan.reach && plan.noConsent) throw new BadRequestException(nobodyAgreed);
+      const data = { name: `Draft · ${gist.slice(0, 40)}`, channel: input.channel, audienceLabel: label, audience: meta as Prisma.InputJsonObject, body: input.body, recipientCount: plan.reach };
       const existing = input.draftId ? await prisma.messageCampaign.findFirst({ where: { id: input.draftId, schoolId: session.schoolId, createdById: session.userId, status: MessageCampaignStatus.DRAFT } }) : null;
       const saved = existing
         ? await prisma.messageCampaign.update({ where: { id: existing.id }, data })
         : await prisma.messageCampaign.create({ data: { ...data, schoolId: session.schoolId, status: MessageCampaignStatus.DRAFT, createdById: session.userId } });
-      return { id: saved.id, draft: true, reach: chosen.length, credits: 0, needsApproval: false, threshold: null, label, channel: input.channel };
+      return { id: saved.id, draft: true, reach: plan.reach, credits: 0, needsApproval: false, threshold: null, label, channel: input.channel };
     }
 
-    // The same arithmetic the composer showed: who can be reached on this channel, and what each family's own message costs. A family
-    // that has not agreed to notifications is left out, exactly as on the office's screen; an emergency is not a teacher's to send.
-    meta.consent = true;
-    const plan = this.dispatcher.plan(channelOf(input.channel), input.body, chosen, name, { requireConsent: true });
-    if (!plan.reach) throw new BadRequestException(plan.noConsent ? "Nobody in that audience has agreed to notifications, so there is nothing to send. The office can ask them for consent (Parents & Guardians > Consent)." : "Nobody in that audience can be reached on this channel, so there is nothing to send. Fix the contact details first.");
+    if (!plan.reach) throw new BadRequestException(plan.noConsent ? nobodyAgreed : "Nobody in that audience can be reached on this channel, so there is nothing to send. Fix the contact details first.");
     const [wallet, threshold] = await Promise.all([prisma.notificationWallet.findUnique({ where: { schoolId: session.schoolId } }), ConfigStoreThreshold(session.schoolId)]);
     if (input.channel === "WHATSAPP") {
       const allowed = await plansFeatures.entitled(session.schoolId, "communications.whatsapp");

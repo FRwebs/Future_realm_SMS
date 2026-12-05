@@ -182,7 +182,7 @@ export class CorrectionsService {
     if (term && approve) {
       await this.cases.syncCases(schoolId, term, await loadPolicy(schoolId));
     }
-    await this.audit(session, approve ? AuditAction.APPROVE : AuditAction.REJECT, id, { summary: `Register correction ${approve ? "approved" : "declined"} · ${iso(row.date)}`, selfApproved });
+    await this.audit(session, approve ? AuditAction.APPROVE : AuditAction.REJECT, id, { summary: `Register correction ${approve ? "approved" : "declined"} · ${iso(row.date)}`, selfApproved, ...(input.note ? { reason: input.note } : {}) });
     return { id, state: approve ? "Approved" : "Declined", selfApproved };
   }
 

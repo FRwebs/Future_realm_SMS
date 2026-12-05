@@ -7,6 +7,7 @@ import { z } from "zod";
 import { hashPassword } from "../../../../src/lib/auth/password";
 import { canAssignRole, getStaffTypeForRole, isOwnerRole, isPlatformRole } from "../../../../src/lib/auth/role-architecture";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
+import { keepingClosedDays } from "../../../../src/lib/db/closure-filter";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { admissionPrefixFor, formatAdmission } from "../../../../src/lib/domain/admission-number";
 import { birthDateProblem } from "../../../../src/lib/domain/birth-date";
@@ -549,7 +550,7 @@ export class SchoolImportService {
     const count = async (label: string, query: Promise<number>) => { const total = await query; if (total) used.push(`${total} ${label}`); };
     if (created.students.length) {
       const where = { studentId: { in: created.students } };
-      await count("attendance marks", prisma.studentAttendance.count({ where }));
+      await count("attendance marks", keepingClosedDays(() => prisma.studentAttendance.count({ where })));
       await count("scores", prisma.scoreEntry.count({ where }));
       await count("invoices", prisma.invoice.count({ where }));
       await count("payments", prisma.payment.count({ where }));

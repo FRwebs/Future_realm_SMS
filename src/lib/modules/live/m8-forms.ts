@@ -167,8 +167,8 @@ export function requestChangeDrawer(fields: string[], students: Registry["rows"]
     sub: "What is wrong, the correct value, evidence, and why it matters.",
     commitLabel: "Send for a decision",
     commitDone: "Change requested",
-    commitDoneBody: "It is waiting for a decision from someone other than you. Nothing on the record has changed yet.",
-    reviewNote: "A change to a student's record is never made quietly: it is asked for with the before and the after, and decided by someone who did not ask.",
+    commitDoneBody: "It is waiting for a decision. Nothing on the record has changed yet.",
+    reviewNote: "A change to a student's record is never made quietly: it is asked for with the before and the after, and then decided.",
     fields: [
       picker("Student", options, { required: true, checked: pre ? [pre.id] : [], placeholder: "Search by name, admission number or arm", noun: "student", nounPlural: "students", groupAll: "All classes" }),
       select("What is wrong", fields, { required: true, span: 2 }),
@@ -176,7 +176,7 @@ export function requestChangeDrawer(fields: string[], students: Registry["rows"]
       area("Why it matters", { span: 2, required: true, placeholder: "What goes wrong if it stays as it is." }),
       text("Evidence", { optional: true, span: 2, placeholder: "Birth certificate, transfer letter, a guardian's note…" }),
     ],
-    submit: { endpoint: `${SR}/changes`, method: "POST", map: { Student: "student", "What is wrong": "field", "The correct value": "after", "Why it matters": "reason", Evidence: "evidence" } },
+    submit: { endpoint: `${SR}/changes`, method: "POST", map: { Student: "student", "What is wrong": "field", "The correct value": "after", "Why it matters": "reason", Evidence: "evidence" }, preview: { endpoint: `${SR}/changes/preview` } },
   };
 }
 
@@ -192,7 +192,14 @@ export function decideChangeDrawer(item: ChangeItem): DrawerSpec {
     ["Evidence", item.evidence ?? "None attached"],
   ];
   if (item.ownRequest && !item.selfDecidable) {
-    return { mode: "view", kicker: "Changes · yours", title: `${item.field} · ${item.student}`, sub: "You asked for this, so someone else has to decide it.", tone: "attention", facts, readOnly: true, readOnlyNote: item.needsException ? "Nobody else here can decide it. The Proprietor can record a standing exception under Approvals & Workflow › Workflow, or give another person the right to approve." : "Whoever asked for a change cannot also decide it — the Proprietor or another approver will." };
+    return {
+      mode: "commit", kicker: "Changes · yours", title: `${item.field} · ${item.student}`,
+      sub: item.needsException ? "Nobody else here can decide it. The Proprietor can record a standing exception under Approvals & Workflow › Workflow, or give another person the right to approve." : "Whoever asked for a change cannot also decide it — the Proprietor or another approver will.",
+      tone: "attention", facts,
+      confirmTitle: "Withdraw this request?",
+      commitLabel: "Withdraw the request", commitDone: "Request withdrawn", commitDoneBody: "Nothing on the record changed. The request is kept as withdrawn.",
+      submit: { endpoint: `${SR}/changes/${item.id}/withdraw`, method: "POST" },
+    };
   }
   return {
     mode: "form",

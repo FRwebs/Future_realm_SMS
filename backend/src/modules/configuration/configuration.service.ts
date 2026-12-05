@@ -4,6 +4,7 @@ import { z } from "zod";
 import { checkContacts, emailText, phoneText } from "../../common/contact-check";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
+import { closureOf, keepingClosedDays } from "../../../../src/lib/db/closure-filter";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { policyDefinition, validatePolicyValues } from "../../../../src/lib/modules/school-policies";
 import { changeOf, reasonOf } from "../../common/audit-diff";
@@ -1105,6 +1106,26 @@ export class ConfigurationService {
     return parsed.visibleTo?.length ? parsed.visibleTo.join(", ") : parsed.audience ?? "ALL";
   }
 
+  /** What closing the school on these days would do to attendance already taken. Changes nothing. */
+  async closurePreview(session: SessionPayload, body: Record<string, unknown>) {
+    await this.assertPermission(session, "school-calendar", "create");
+    const parsed = calendarSchema.partial().parse(body);
+    if (!parsed.schoolClosed || !parsed.startsAt) return { facts: [], canSend: true, note: "A normal school day: attendance is not affected." };
+    const startsAt = new Date(parsed.startsAt);
+    const { from, until } = closureOf({ schoolId: session.schoolId, startsAt, endsAt: parsed.endsAt ? new Date(parsed.endsAt) : startsAt });
+    const [registers, marks] = await Promise.all([
+      prisma.attendanceRegister.count({ where: { schoolId: session.schoolId, status: "SUBMITTED", date: { gte: from, lt: until } } }),
+      keepingClosedDays(() => prisma.studentAttendance.count({ where: { schoolId: session.schoolId, date: { gte: from, lt: until } } }))
+    ]);
+    return {
+      facts: registers || marks ? [["Registers already taken", String(registers), `${marks} ${marks === 1 ? "mark" : "marks"}`]] : [],
+      canSend: true,
+      note: registers || marks
+        ? "Attendance has already been taken for these days. Closing them leaves those marks out of every rate and every screen. Nothing is deleted: removing the closure brings them back."
+        : "No register has been taken for these days. None will be due."
+    };
+  }
+
   private async createCalendarEvent(session: SessionPayload, body: Record<string, unknown>) {
     const parsed = calendarSchema.parse(body);
     const { startsAt, endsAt } = this.calendarData(parsed);
@@ -1129,6 +1150,7 @@ export class ConfigurationService {
         reminderChannels: parsed.reminderChannels ?? []
       }
     });
+    globalThis.__forgetClosures__?.();
     await this.audit(session, AuditAction.CREATE, "CalendarEvent", created.id, { title: created.title });
     return created;
   }
@@ -1161,6 +1183,7 @@ export class ConfigurationService {
         reminderChannels: parsed.reminderChannels
       }
     });
+    globalThis.__forgetClosures__?.();
     await this.audit(session, AuditAction.UPDATE, "CalendarEvent", id, this.about(updated.title, body), changeOf(existing, updated));
     return updated;
   }
@@ -1169,6 +1192,7 @@ export class ConfigurationService {
     const existing = await prisma.calendarEvent.findFirst({ where: { id, schoolId: session.schoolId } });
     if (!existing) throw new NotFoundException("Calendar event not found.");
     await prisma.calendarEvent.delete({ where: { id } });
+    globalThis.__forgetClosures__?.();
     await this.audit(session, AuditAction.DELETE, "CalendarEvent", id);
     return { id };
   }

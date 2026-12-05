@@ -297,8 +297,8 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
     primary: { label: "Record a payment", drawer: record },
     launchers: [
       { label: "Send a reminder", drawer: reminderFor(family) },
+      { label: "Request a waiver or discount", drawer: adjustDrawer(detail) },
       { label: "Agree a payment plan", drawer: planDrawer(detail) },
-      { label: "Apply an adjustment or waiver", drawer: adjustDrawer(detail) },
       { label: "Reversals and refunds", href: "/fee-management/reversals" },
       { label: "Open the family record", href: "/parents-guardians/guardians" },
     ],
@@ -380,7 +380,7 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
             tagTone: "neutral",
             sub: "The decisions available, and the ones this school has chosen not to take.",
             per: 1,
-            acts: [{ label: "Agree a payment plan", drawer: planDrawer(detail) }, { label: "Request a meeting", primary: true, drawer: meetingDrawer({ family }) }],
+            acts: [{ label: "Request a waiver or discount", primary: true, drawer: adjustDrawer(detail) }, { label: "Agree a payment plan", drawer: planDrawer(detail) }, { label: "Request a meeting", drawer: meetingDrawer({ family }) }],
             facts,
           },
         ],

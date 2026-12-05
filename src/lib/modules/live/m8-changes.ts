@@ -28,7 +28,7 @@ export function changesTab(data: Changes, registry: Registry | null): TabContent
   }));
   const approved: TableRow[] = data.approved.map((item) => ({
     href: studentHref(item.studentId, "/records"),
-    cells: [nameCell(item.student, item.adm), text(item.field, { strong: true }), text(item.before), text(item.after), nameCell(item.decidedBy.name, item.decidedBy.role, { avatar: false }), pill(item.status === "APPROVED" ? "Approved" : "Declined", item.status === "APPROVED" ? "positive" : "neutral"), text(item.decidedAt ? dayLabel(item.decidedAt) : "—")],
+    cells: [nameCell(item.student, item.adm), text(item.field, { strong: true }), text(item.before), text(item.after), nameCell(item.decidedBy.name, item.decidedBy.role, { avatar: false }), pill(item.status === "APPROVED" ? "Approved" : item.status === "WITHDRAWN" ? "Withdrawn" : "Declined", item.status === "APPROVED" ? "positive" : "neutral"), text(item.decidedAt ? dayLabel(item.decidedAt) : "—")],
     keywords: `${item.student} ${item.field} ${item.before} ${item.after}`,
   }));
   const approvedCount = data.approved.filter((item) => item.status === "APPROVED").length;

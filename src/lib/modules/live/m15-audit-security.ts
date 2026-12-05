@@ -147,9 +147,12 @@ function entryFacts(entry: AuditEntry): PanelFact[] {
   // A label already written for a person ("Exam · Weight") is kept as written; a field name (`startDate`) is made readable. A record that was deleted has only a "was".
   const label = (key: string) => (/\s/.test(key) ? key : readable(key));
   const changes = Array.from(new Set([...Object.keys(was), ...Object.keys(now)])).map((key) => [label(key), `${shown(was[key])} → ${shown(now[key])}`, "Was → now"] as PanelFact);
+  // A decision's note is its reason: entries that carry it under that name are read the same way.
+  const whyKey = typeof meta.reason === "string" && meta.reason ? "reason" : "note";
+  const why = typeof meta[whyKey] === "string" && meta[whyKey] ? String(meta[whyKey]) : null;
   // What the entry says beyond the lines above, in the words it was written with.
   const rest = Object.entries(meta)
-    .filter(([key]) => !["reason", "device", "name"].includes(key))
+    .filter(([key]) => !["reason", "device", "name", ...(why ? [whyKey] : [])].includes(key))
     .slice(0, 6)
     .map(([key, value]) => [readable(key), shown(value)] as PanelFact);
   const where = [entry.ipAddress, typeof meta.device === "string" ? meta.device : null].filter(Boolean).join(" · ");
@@ -163,7 +166,7 @@ function entryFacts(entry: AuditEntry): PanelFact[] {
     ["Email", entry.actorEmail ?? "—"],
     ["From", where || "not recorded"],
     ["When", whenLabel(entry.createdAt)],
-    ["Why", typeof meta.reason === "string" && meta.reason ? meta.reason : "No reason recorded"],
+    ["Why", why ?? "No reason recorded"],
     ...changes,
     ...rest,
   ];
@@ -483,6 +486,8 @@ type DataProtection = {
   holdings: Array<{ category: string; count: number; special: boolean }>;
   specialCategoryRecords: number;
   guardians: number;
+  /** Guardians with a child at the school now: what both consent figures are counted over. */
+  families?: number;
   guardiansWithoutConsent: number;
   audit: { entries: number; firstAt: string | null; lastAt: string | null; spanDays: number };
   loginAttempts: number;
@@ -585,7 +590,7 @@ function dataProtectionTab(data: DataProtection): TabContent {
                 data.audit.spanDays ? `${data.audit.spanDays} days` : "no entries",
               ],
               ["Sign-in attempts recorded", data.loginAttempts.toLocaleString()],
-              ["Guardians with a consent record", String(data.guardians - data.guardiansWithoutConsent)],
+              ["Guardians with a consent record", String((data.families ?? data.guardians) - data.guardiansWithoutConsent)],
               ["Guardians never asked", String(data.guardiansWithoutConsent)],
               ["Retention schedule", data.retentionConfigured ? "Written down · applied by hand" : "None"],
               [
@@ -603,7 +608,7 @@ function dataProtectionTab(data: DataProtection): TabContent {
             ? {
                 type: "note",
                 tone: "attention",
-                title: `${data.guardiansWithoutConsent} guardians have no consent record of any kind`,
+                title: `${data.guardiansWithoutConsent} ${data.guardiansWithoutConsent === 1 ? "guardian has" : "guardians have"} no consent record of any kind`,
                 body: "Holding a phone number is not the same as being allowed to use it. Those guardians were never asked, so every message sent to them rests on an assumption rather than a decision they made.",
               }
             : {

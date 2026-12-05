@@ -94,8 +94,9 @@ describe("M8 enrolment and record forms", () => {
 
   it("will not let someone decide a change they asked for", () => {
     const spec = decideChangeDrawer({ id: "c-2", studentId: "s-1", student: "Daniel", adm: "A", field: "Surname", before: "a", after: "b", reason: null, evidence: null, by: { name: "You", role: "Principal" }, byId: "u-1", ownRequest: true, age: 0, hours: 3, at: "" });
-    expect(spec.submit).toBeUndefined();
-    expect(spec.readOnly).toBe(true);
+    // Withdrawing is the one thing the asker may do: there is no decision to record.
+    expect(spec.submit?.endpoint).toBe("/api/v1/student-records/changes/c-2/withdraw");
+    expect(spec.fields).toBeUndefined();
   });
 
   it("makes a collector without a photograph impossible", () => {

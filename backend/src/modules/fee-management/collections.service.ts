@@ -249,8 +249,10 @@ export class CollectionsService {
     recordedBy: { firstName: string; lastName: string } | null;
     invoice: { invoiceNumber: string; total: Prisma.Decimal; balance: Prisma.Decimal; status: string } | null;
     receipts: Array<{ receiptNumber: string }>;
+    admissionApplicationId?: string | null;
   }) {
-    const settled = payment.invoice ? num(payment.invoice.balance) <= 0 : false;
+    // An admission fee or deposit not yet on a bill was asked for in that sum and paid in it: the receipt says settled, and so does this.
+    const settled = payment.invoice ? num(payment.invoice.balance) <= 0 : Boolean(payment.admissionApplicationId);
     return {
       id: payment.id,
       ref: payment.receipts[0]?.receiptNumber ?? payment.receiptNumber ?? payment.paymentNumber ?? payment.reference,

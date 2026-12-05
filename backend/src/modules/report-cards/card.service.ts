@@ -84,7 +84,7 @@ function fromFirstRelease(
   };
 }
 
-export type Places = { position: number | null; outOf: number; subjects: Map<string, { pos: number | null; outOf: number; classAvg: number | null }> };
+export type Places = { position: number | null; average?: number | null; outOf: number; subjects: Map<string, { pos: number | null; outOf: number; classAvg: number | null }> };
 
 @Injectable()
 export class CardService {
@@ -277,19 +277,24 @@ export class CardService {
   }
 
   /**
-   * Revises a card whose places moved because someone else's mark was corrected. Only the places and class figures change; every mark,
-   * remark and rating stays exactly as issued. Two cards of one class must never claim the same place.
+   * Revises a card whose class figures moved because of somebody else: a corrected mark, or more of the class being computed and
+   * published. Places, class size, average and subject class figures change; every mark, remark and rating stays exactly as issued.
+   * Two cards of one class must never claim the same place, or disagree about how many are in it.
    * Returns null where the card says nothing that has moved.
    */
   async reposition(schoolId: string, actorId: string, studentId: string, termId: string, places: Places, movedByThis: boolean, reason: string) {
     const card = await prisma.reportCard.findFirst({ where: { schoolId, studentId, termId, publishedAt: { not: null } } });
     if (!card) return null;
-    const held = card.data as unknown as CardData & { position?: number | null; subjects?: Array<{ subject: string; pos?: number | null; outOf?: number; classAvg?: number | null }> };
+    const held = card.data as unknown as CardData & { position?: number | null; average?: number | null; outOf?: number; subjects?: Array<{ subject: string; pos?: number | null; outOf?: number; classAvg?: number | null }> };
     const current = held.version === 2;
     const changes: string[] = [];
     // A card that prints no position (an unranked layout) has none to correct.
     if (typeof held.position === "number" && places.position !== null && held.position !== places.position) changes.push(`overall position ${held.position} → ${places.position}`);
+    const average = places.average ?? null;
+    const averageMoved = current && typeof held.average === "number" && average !== null && held.average !== average;
     if (current) {
+      if (typeof held.position === "number" && places.position !== null && typeof held.outOf === "number" && held.outOf !== places.outOf) changes.push(`class size ${held.outOf} → ${places.outOf}`);
+      if (averageMoved) changes.push(`average ${held.average} → ${average}`);
       for (const subject of held.subjects ?? []) {
         const next = places.subjects.get(subject.subject);
         if (typeof subject.pos === "number" && next?.pos != null && subject.pos !== next.pos) changes.push(`${subject.subject} position ${subject.pos} → ${next.pos}`);
@@ -309,6 +314,7 @@ export class CardService {
               if (!next) return subject;
               return { ...subject, pos: typeof subject.pos === "number" ? next.pos : subject.pos, outOf: next.outOf, classAvg: typeof subject.classAvg === "number" ? next.classAvg : subject.classAvg };
             }),
+            ...(averageMoved ? { average } : {}),
             issuedAt: stamp.toISOString()
           }
         : {})
@@ -328,7 +334,7 @@ export class CardService {
       if (sent.sent.length) told += 1;
     }
     await prisma.reportCardRevision.create({ data: { schoolId, cardId: card.id, studentId, termId, revision, kind: "CORRECTION", reason: `${reason} (${changes.join("; ")})`, data: json, createdById: actorId, notified: told > 0 } });
-    await prisma.auditLog.create({ data: { schoolId, actorId, action: AuditAction.UPDATE, entityType: "ReportCard", entityId: card.id, metadata: { summary: `Report card revised · ${name} · revision ${revision} · places moved`, reason, changes } } });
+    await prisma.auditLog.create({ data: { schoolId, actorId, action: AuditAction.UPDATE, entityType: "ReportCard", entityId: card.id, metadata: { summary: `Report card revised · ${name} · revision ${revision} · class figures changed`, reason, changes } } });
     return { revision, told, name, changes };
   }
 

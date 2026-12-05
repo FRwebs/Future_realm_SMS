@@ -280,7 +280,7 @@ export function withMark(arm: ArmData, subjectId: string, studentId: string, col
   };
 }
 
-/** One child's places in an arm: the overall position their card prints, and the position in each subject. */
+/** What a card prints that other people's marks can change: the average, the place and class size, and each subject's place and figures. */
 export function placesOf(arm: ArmData, studentId: string) {
   const results = studentResults(arm, true);
   const subjects = new Map<string, { pos: number | null; outOf: number; classAvg: number | null }>();
@@ -288,7 +288,8 @@ export function placesOf(arm: ArmData, studentId: string) {
     const approved = subject.state === "Approved";
     subjects.set(subject.name, { pos: approved ? subject.rows.find((row) => row.id === studentId)?.pos ?? null : null, outOf: subject.scored, classAvg: approved ? subject.mean : null });
   }
-  return { position: results.find((entry) => entry.id === studentId)?.pos ?? null, outOf: results.filter((entry) => entry.pos !== null).length, subjects };
+  const mine = results.find((entry) => entry.id === studentId);
+  return { position: mine?.pos ?? null, average: mine?.average ?? null, outOf: results.filter((entry) => entry.pos !== null).length, subjects };
 }
 
 /** The arm's average: the mean of its children's approved averages. Every screen that shows an arm average reads this one. */

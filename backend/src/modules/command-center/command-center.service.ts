@@ -153,6 +153,14 @@ export class CommandCenterService {
       .filter((row) => row.status === "PRESENT" || row.status === "LATE")
       .reduce((sum, row) => sum + row._count._all, 0);
 
+    // Admission money taken before there is a bill for it — an application fee or deposit from an applicant — is money collected.
+    // Once the child is enrolled it is on an invoice and counted there, so only what is still unbilled is added.
+    const admission = await prisma.payment.aggregate({
+      where: { schoolId, status: "SUCCESS", isReversed: false, invoiceId: null, admissionApplicationId: { not: null }, ...(termStart ? { paidAt: { gte: termStart } } : {}) },
+      _sum: { amount: true },
+    });
+    const unbilled = Number(admission._sum.amount ?? 0);
+
     const total = Number(invoiceAgg._sum.total ?? 0);
     const balance = Number(invoiceAgg._sum.balance ?? 0);
 
@@ -176,7 +184,7 @@ export class CommandCenterService {
         classesUnmarked: closedToday ? 0 : Math.max(0, classesTotal - markedClasses.length),
         closed: closedToday,
       },
-      collection: { collected: total - balance, expected: total },
+      collection: { collected: total - balance + unbilled, expected: total + unbilled },
       results: {
         submitted,
         expected,

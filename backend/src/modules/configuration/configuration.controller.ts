@@ -77,6 +77,13 @@ export class ConfigurationController {
     );
   }
 
+  // Before a day is closed: how much attendance already taken it would take out of the figures.
+  @Post("school-calendar/closure-preview")
+  @UseGuards(SessionGuard, CsrfGuard)
+  closurePreview(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
+    return this.configurationService.ok(this.configurationService.closurePreview(session, body));
+  }
+
   @Post(":resource")
   @UseGuards(SessionGuard, CsrfGuard)
   create(

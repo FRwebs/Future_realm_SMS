@@ -701,7 +701,7 @@ export function publishCycleDrawer(overview: AppraisalOverview): DrawerSpec {
     fields: [
       fixed("The cycle", overview.cycle.name, { span: 2, hint: overview.cycle.published ? `Published ${overview.cycle.publishedAt ? formatDay(new Date(overview.cycle.publishedAt), { day: "numeric", month: "long" }) : ""} by ${overview.cycle.publishedBy ?? "someone"}` : "The current term" }),
       checks("Publish to", options, options.filter((_, index) => !bad.includes(sets[index][0])), { required: true, span: 2, hint: bad.length ? `Not publishable yet: ${bad.join(", ")} — weights do not total 100.` : "Every set totals 100." }),
-      text("Staff complete theirs by", { type: "date", value: overview.cycle.deadline ? overview.cycle.deadline.slice(0, 10) : "", required: true }),
+      text("Staff complete theirs by", { type: "date", value: overview.cycle.deadline && overview.cycle.deadline.slice(0, 10) >= new Date().toISOString().slice(0, 10) ? overview.cycle.deadline.slice(0, 10) : "", required: true }),
       area("A note to staff", { span: 2, optional: true, placeholder: "Anything you want them to read before they begin." }),
       toggle("Tell them", true, "Everyone is told in-app, and reminded", "Silent — they find it when they sign in", { span: 2 }),
     ],

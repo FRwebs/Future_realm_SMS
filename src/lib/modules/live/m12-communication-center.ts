@@ -184,6 +184,9 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
   const staffTo = chosen.key === "Staff";
   const alone = Boolean(direct) && staffTo;
   const oneTo = chosen.key === "One person" || chosen.key === "Selected people";
+  // Who is already ticked when the page opens ("Message the guardian" on a child). A list picked by hand has no count of its own, so
+  // nothing on the page claims one: who of them receives it, and the cost, are worked out in the check before it goes.
+  const already = named.options.filter((entry) => named.picked.includes(entry.value)).map((entry) => entry.label);
   // What the same send would use if the consent rule were switched off: the families who have not agreed are added, at the same
   // credits each as the families already counted (one each where none is yet counted).
   const everyone = chosen.reach + (chosen.noConsent ?? 0);
@@ -233,8 +236,8 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
             type: "note",
             tone: chosen.reach > 500 ? "attention" : "progress",
             icon: ICON.coins,
-            title: oneTo ? "Only the people you choose" : `${chosen.reach} ${chosen.reach === 1 ? "person" : "people"} will receive this`,
-            body: `${chosen.matched} match, ${chosen.unreachable} cannot be reached${chosen.noConsent ? ` and ${chosen.noConsent} have not agreed to notifications` : ""} and are excluded before this count, so ${chosen.reach} will actually receive it.${chosen.noConsent ? ` Switched to "Ignore consent" in the message below, for an emergency, it would reach ${chosen.reach + chosen.noConsent}.` : ""} What it costs depends on the channel you choose below — shown there, and again in "Check before it goes". The number you approve is the number that gets delivered — never an optimistic one.`,
+            title: oneTo ? (already.length ? `${already.slice(0, 3).join(", ")}${already.length > 3 ? ` and ${already.length - 3} more` : ""} chosen` : "Only the people you choose") : `${chosen.reach} ${chosen.reach === 1 ? "person" : "people"} will receive this`,
+            body: oneTo ? "Only the people ticked under “Who it goes to” are written to. “Check before it goes” names who receives it, anyone left out and why, and what it costs." : `${chosen.matched} match, ${chosen.unreachable} cannot be reached${chosen.noConsent ? ` and ${chosen.noConsent} have not agreed to notifications` : ""} and are excluded before this count, so ${chosen.reach} will actually receive it.${chosen.noConsent ? ` Switched to "Ignore consent" in the message below, for an emergency, it would reach ${chosen.reach + chosen.noConsent}.` : ""} What it costs depends on the channel you choose below — shown there, and again in "Check before it goes". The number you approve is the number that gets delivered — never an optimistic one.`,
             acts: chosen.unreachable ? [{ label: `See the ${chosen.unreachable} who cannot be reached`, href: "/parents-guardians/guardians" }] : [],
           },
         ],
@@ -301,7 +304,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
             title: "Message",
             tag: "Cost shown before it sends",
             sub: "Merge fields resolve against a real record before you can send.",
-            meta: chosen.noConsent ? `Sent as ${chosen.key} · ${chosen.reach} have agreed, ${chosen.reach + chosen.noConsent} if consent is ignored` : `Sent as ${chosen.key} · ${chosen.reach} will receive`,
+            meta: oneTo ? `Sent as ${chosen.key} · the check before it goes says who receives it` : chosen.noConsent ? `Sent as ${chosen.key} · ${chosen.reach} have agreed, ${chosen.reach + chosen.noConsent} if consent is ignored` : `Sent as ${chosen.key} · ${chosen.reach} will receive`,
             per: 1,
             fields: [
               // Named people: chosen by search, shown as chosen, and sent as the whole audience.
@@ -320,8 +323,8 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
               {
                 label: "What it costs",
                 kind: "static",
-                value: staffTo ? "Free — nothing is charged" : `${chosen.credits} SMS credits · ${naira(chosen.naira)}`,
-                by: {
+                value: staffTo ? "Free — nothing is charged" : oneTo ? "Worked out in the check before it goes" : `${chosen.credits} SMS credits · ${naira(chosen.naira)}`,
+                by: oneTo ? undefined : {
                   field: "Channel",
                   and: "Only families who consented to notifications",
                   cases: {

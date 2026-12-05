@@ -3,8 +3,9 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { STANDARD_RETENTION, keptFor } from "../../common/retention-schedule";
+import { safeguardingHolders } from "../../common/safeguarding-leads";
 import { loadConsentTypes } from "../student-records/consent.shared";
-import { submissionTypes } from "../guardian-management/submission-intake";
+import { STATUTORY_DAYS, submissionTypes } from "../guardian-management/submission-intake";
 
 const PRODUCT = "FutureRealm";
 const iso = (date: Date | null | undefined) => (date ? date.toISOString() : null);
@@ -59,7 +60,9 @@ export class ParentPrivacyService {
         regime: regimes.find((entry) => entry.country === school.country)?.dataProtectionRegime ?? null,
         retention: schedule,
         permissions: types.map((type) => ({ name: type.name, covers: type.covers, basis: type.basis ? "Needed to hold the record at all" : type.required ? "Required" : "Your choice, withdrawable any time", version: type.version ?? null })),
-        copyWithinDays: copy?.accepted ? copy.target : null,
+        // Calendar days, the same clock the school's register of subject requests runs.
+        copyWithinDays: copy?.accepted ? STATUTORY_DAYS : null,
+        concernHolder: (await safeguardingHolders(schoolId)).who,
       });
     }
     return { controller: "the school", processor: PRODUCT, schools: out };
