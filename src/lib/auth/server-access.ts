@@ -45,15 +45,18 @@ export async function refreshServerPermissions(session: SessionUser) {
 
 export type Limited = { kind: "department" | "campus"; place: string; home: string; screens: string[] };
 
-/** Whether this account is limited to a department or a campus. A page that cannot find out says nothing: the API refuses what is not theirs. */
-export const getServerScope = cache(async (schoolId: string, userId: string): Promise<Limited | null> => {
+/** What the app's frame needs to say about this account. A page that cannot find out says nothing: the API refuses what is not theirs. */
+export const getServerAccount = cache(async (schoolId: string, userId: string): Promise<{ limited: Limited | null; secondStepMissing: boolean }> => {
   try {
-    const payload = await ttlCached(`scope:${schoolId}:${userId}`, 60_000, () => apiGet<{ limited: Limited | null }>("/api/v1/profile/me/scope"), { stamped: true });
-    return payload.limited;
+    const payload = await ttlCached(`scope:${schoolId}:${userId}`, 60_000, () => apiGet<{ limited: Limited | null; secondStepMissing?: boolean }>("/api/v1/profile/me/scope"), { stamped: true });
+    return { limited: payload.limited, secondStepMissing: Boolean(payload.secondStepMissing) };
   } catch {
-    return null;
+    return { limited: null, secondStepMissing: false };
   }
 });
+
+/** Whether this account is limited to a department or a campus. */
+export const getServerScope = async (schoolId: string, userId: string): Promise<Limited | null> => (await getServerAccount(schoolId, userId)).limited;
 
 export async function getServerPermissions(session: SessionUser) {
   return getResolvedPermissions(session.schoolId, session.userId, session.role);

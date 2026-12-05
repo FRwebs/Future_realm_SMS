@@ -1,3 +1,4 @@
+import { notifyStaff } from "../attendance-management/attendance.shared";
 import { deviceLabel } from "../../../../src/lib/utils/device";
 import { createHash, randomBytes } from "crypto";
 
@@ -18,7 +19,7 @@ import { RolesManagementService } from "../roles-management/roles-management.ser
 import { AccessService } from "./access.service";
 import { accountState, daysSince, fullName, monthYear, roleTitle, store, templateName, type AccountState } from "./staff-access.shared";
 import { flag } from "../../../../src/lib/domain/flag";
-import { linkHours, mailAccessLink, maskedEmail } from "../../common/access-link";
+import { canHandOver, linkHours, mailAccessLink, maskedEmail } from "../../common/access-link";
 
 /**
  * The staff directory, the record behind each name, and the three things that happen to a
@@ -421,10 +422,29 @@ export class StaffAccessService {
     return `/reset-password?token=${token}`;
   }
 
+  /**
+   * Somebody other than the person has been shown the link that sets their password. It is written to the audit by name, and the
+   * school's owner is told, so a hand-over is never something only the sender knows about. The link itself goes in neither.
+   */
+  private async recordHandOver(session: SessionPayload, names: string[]) {
+    await this.audit(session, AuditAction.RESET_PASSWORD, "User", session.userId, { summary: `Activation ${names.length === 1 ? "link" : "links"} shown to the sender because mail cannot reach the person · ${names.join(", ")}` });
+    const [owners, sender] = await Promise.all([
+      prisma.user.findMany({ where: { schoolId: session.schoolId, role: { in: ["SCHOOL_OWNER", "PROPRIETOR"] }, isActive: true, deletedAt: null, id: { not: session.userId } }, select: { id: true } }),
+      prisma.user.findUnique({ where: { id: session.userId }, select: { firstName: true, lastName: true } })
+    ]);
+    if (!owners.length) return;
+    await notifyStaff(session.schoolId, session.userId, owners.map((owner) => owner.id), {
+      title: "An activation link was handed over",
+      body: `${sender ? fullName(sender) : "A member of staff"} was shown the activation link for ${names.join(", ")}, because email cannot reach them. If a person did not receive their link from the sender, issue a new one.`,
+      channels: ["In-app inbox"]
+    });
+  }
+
   async invite(session: SessionPayload, body: unknown) {
     const input = z.object({ userIds: z.array(z.string()).min(1, "Choose who to send it to.") }).parse(body);
     const out: Array<{ userId: string; name: string; link: string; phone: string | null; email: string }> = [];
     const emailed: string[] = [];
+    const failed: string[] = [];
     for (const userId of input.userIds) {
       const user = await prisma.user.findFirst({ where: { id: userId, schoolId: session.schoolId, deletedAt: null } });
       if (!user) continue;
@@ -432,11 +452,17 @@ export class StaffAccessService {
       const link = await this.issueLink(user.id, session.schoolId, hours);
       // Sent to the person where it can be; the sender never sees it.
       if (await mailAccessLink(user, link, hours, "welcome")) emailed.push(`${fullName(user)} (${maskedEmail(user.email)})`);
-      else out.push({ userId, name: fullName(user), link, phone: user.phone, email: user.email });
+      else if (canHandOver(user)) out.push({ userId, name: fullName(user), link, phone: user.phone, email: user.email });
+      else failed.push(`${fullName(user)} (${maskedEmail(user.email)})`);
     }
     const count = out.length + emailed.length;
     await this.audit(session, AuditAction.RESET_PASSWORD, "User", input.userIds[0], { summary: `Activation ${count === 1 ? "link" : "links"} issued to ${count} · ${emailed.length} emailed to the person, ${out.length} handed to the sender` });
-    return { links: out, ...(emailed.length ? { note: `Emailed to ${emailed.join(", ")}. Only they can use it.` } : {}) };
+    if (out.length) await this.recordHandOver(session, out.map((entry) => entry.name));
+    const words = [
+      emailed.length ? `Emailed to ${emailed.join(", ")}. Only they can use it.` : "",
+      failed.length ? `The email to ${failed.join(", ")} did not go. Check the address, then send again.` : ""
+    ].filter(Boolean).join(" ");
+    return { links: out, ...(words ? { note: words } : {}) };
   }
 
   /* ───────────────────────── onboarding ───────────────────────── */
@@ -573,9 +599,13 @@ export class StaffAccessService {
     }
     this.roles.invalidatePermissionCache(created.user.id, schoolId);
     await this.audit(session, AuditAction.CREATE, "StaffProfile", created.staff.id, { summary: `Staff member created · ${input.role}`, employeeNo, warnings: warnings.length });
+    const handOver = !emailed && canHandOver(created.user);
+    if (handOver) await this.recordHandOver(session, [fullName(created.user)]);
     return {
       id: created.staff.id, userId: created.user.id, name: fullName(created.user), employeeNo, warnings,
-      ...(emailed ? { note: `The activation link was emailed to ${maskedEmail(created.user.email)}. It works once, for ${hours} hours.` } : { link })
+      ...(emailed
+        ? { note: `The activation link was emailed to ${maskedEmail(created.user.email)}. It works once, for ${hours} hours.` }
+        : handOver ? { link } : { note: `The account is made, but the email to ${maskedEmail(created.user.email)} did not go. Check the address, then use Resend invite on their record.` })
     };
   }
 

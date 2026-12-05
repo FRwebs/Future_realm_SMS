@@ -134,10 +134,13 @@ export class PlansFeaturesService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** What a school may use: its tier's column of the matrix, then any approved exception that grants or restricts the same key. */
+  /**
+   * What a school may use: any approved exception that grants or restricts the key; otherwise everything while its free trial runs (what
+   * the trial promises); otherwise its tier's column of the matrix.
+   */
   async entitled(schoolId: string, featureKey: string): Promise<{ allowed: boolean; why: string }> {
     await this.seedMatrix();
-    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { plan: true } });
+    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { plan: true, status: true, trialEndsAt: true } });
     if (!school) return { allowed: false, why: "School not found." };
     const feature = await prisma.tierFeature.findFirst({ where: { featureKey } });
     const tierAllows = feature ? Boolean(feature[TIER_COLUMN[tierOfPlan(school.plan)]]) : false;
@@ -146,6 +149,8 @@ export class PlansFeaturesService implements OnModuleInit, OnModuleDestroy {
       orderBy: { createdAt: "desc" }
     });
     if (override) return override.overrideStatus === "RESTRICTED" ? { allowed: false, why: "Restricted for this school by an approved exception." } : { allowed: true, why: "Granted to this school by an approved exception." };
+    // Checked every time it is asked, so what the trial opened (an API key, say) stops working the day the trial ends.
+    if (school.status === "TRIAL" && school.trialEndsAt && school.trialEndsAt > new Date()) return { allowed: true, why: "Included while the free trial runs." };
     return tierAllows ? { allowed: true, why: `Included in the ${school.plan.toLowerCase()} plan.` } : { allowed: false, why: `Not included in the ${school.plan.toLowerCase()} plan.` };
   }
 

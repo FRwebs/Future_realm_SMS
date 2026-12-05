@@ -1,3 +1,5 @@
+import { prisma } from "../../../../src/lib/db/prisma";
+import { twoStepFor } from "../../common/two-step";
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, UseGuards, Req } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { ApiTags } from "@nestjs/swagger";
@@ -56,10 +58,15 @@ export class ProfileController {
   /** Whether this account is limited to a department or a campus, and what it may open. Null for everyone else. */
   @Get("profile/me/scope")
   async myScope(@CurrentSession() session: SessionPayload) {
-    return this.profileService.ok(dataScopeFor(session).then((scope) => {
-      if (!scope) return { limited: null };
+    const step = twoStepFor(String(session.role));
+    // Their role needs a second step, no code can be emailed, and they have no authenticator app: every page asks them to add one.
+    const unprotected = step.required && !step.byEmail
+      ? prisma.user.findUnique({ where: { id: session.userId }, select: { mfaEnabled: true } }).then((user) => Boolean(user) && !user!.mfaEnabled)
+      : Promise.resolve(false);
+    return this.profileService.ok(Promise.all([dataScopeFor(session), unprotected]).then(([scope, secondStepMissing]) => {
+      if (!scope) return { limited: null, secondStepMissing };
       const screens = SCOPED_SCREENS[scope.kind];
-      return { limited: { kind: scope.kind, place: scope.place, home: screens[0]!.href, screens: screens.map((screen) => screen.label) } };
+      return { limited: { kind: scope.kind, place: scope.place, home: screens[0]!.href, screens: screens.map((screen) => screen.label) }, secondStepMissing };
     }));
   }
 

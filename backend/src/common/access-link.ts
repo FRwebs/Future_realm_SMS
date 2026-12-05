@@ -12,6 +12,13 @@ export const maskedEmail = (email: string) => email.replace(/^(.{1,2})[^@]*(@.*)
 
 const absolute = (path: string) => `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}${path}`;
 
+/**
+ * May the link be shown to the person who issued it? Only where mail could never have carried it: no mail service is connected, or the
+ * account has no address that mail reaches. Once mail is connected a send that fails is tried again, never handed over instead — so
+ * connecting mail closes the hand-over by itself.
+ */
+export const canHandOver = (person: { email: string | null }) => !smtpIsConfigured() || !person.email || /\.local$|@example\./i.test(person.email);
+
 /** True when it went by mail. */
 export async function mailAccessLink(person: { email: string | null; firstName: string }, path: string, hours: number, why: "welcome" | "reset"): Promise<boolean> {
   if (!smtpIsConfigured() || !person.email || /\.local$|@example\./i.test(person.email)) return false;

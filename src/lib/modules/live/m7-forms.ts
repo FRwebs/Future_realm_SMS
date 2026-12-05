@@ -779,7 +779,7 @@ export function inviteDrawer(rows: Array<Pick<DirectoryRow, "userId" | "name" | 
     commitLabel: only ? "Issue the link" : `Issue ${rows.length} links`,
     commitDone: "Activation link issued",
     commitDoneBody: "It works once, and the one before it no longer does.",
-    reviewNote: "Only the newest link can be used. It is emailed to the person; it is shown to you only where no email service is connected.",
+    reviewNote: "Only the newest link can be used. It is emailed to the person; it is shown to you only where email cannot reach them, and then the Proprietor is told.",
     fields: [
       ...(only
         ? [
@@ -1097,7 +1097,7 @@ export function addStaffDrawer(o: {
         hint: "The person, the role, the assignment and the access — all of it, before the account exists.",
         fields: [
           fixed("What happens when you create this", "The account exists, the access is live, and an activation link is issued", { span: 2, hint: "Until they use that link they cannot sign in, and anything routed to their role waits unread — which is why the link is resendable from their record." }),
-          fixed("The link", "Emailed to them", { span: 2, hint: "It is shown to you only where the school has no email service connected." }),
+          fixed("The link", "Emailed to them", { span: 2, hint: "It is shown to you only where email cannot reach them. That is written to the audit and the Proprietor is told." }),
           fixed("Link valid for", "72 hours · 24 for the Proprietor and Principal"),
           toggle("Announce them to the staff directory", true, "Existing staff are told who joined and in what role", "No announcement", { span: 2 }),
         ],

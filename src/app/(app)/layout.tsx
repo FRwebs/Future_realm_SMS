@@ -1,6 +1,7 @@
 import { schoolContextContract } from "@/lib/api/contracts";
 import { cache } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DashboardShell } from "@/components/layout/dashboard-shell";
@@ -15,7 +16,7 @@ import { STUDENT_PHONE_TABS, studentHref, studentNavigation, studentPages, stude
 import { teacherNavigation, teacherPhoneTabLabelFor, teacherPhoneTabOrder } from "@/lib/modules/teacher-workspace";
 import { SCHOOL_MODULE_SLUG, SCHOOL_PHONE_ICON, SCHOOL_PHONE_LABEL, schoolPhoneTabs } from "@/lib/modules/school-phone";
 import { getVisibleWorkflowNavGroups } from "@/lib/navigation/workflows";
-import { getServerPermissions, getServerScope } from "@/lib/auth/server-access";
+import { getServerAccount, getServerPermissions } from "@/lib/auth/server-access";
 import { getServerSession } from "@/lib/auth/session";
 import { getDefaultPermissionsForRole, isPlatformRole } from "@/lib/navigation/registry";
 
@@ -134,7 +135,8 @@ export default async function AppLayout({
   const navBadgeTones = session.role === "STUDENT" ? studentBadges.tones : session.role === "PARENT" ? parentRail?.tones : undefined;
 
   // A person limited to a department or a campus is told so on every page, so a short list is never read as the whole school.
-  const limited = adminGroups.length ? await getServerScope(session.schoolId, session.userId) : null;
+  const account = adminGroups.length ? await getServerAccount(session.schoolId, session.userId) : null;
+  const limited = account?.limited ?? null;
 
   return (
     <DashboardShell
@@ -158,6 +160,11 @@ export default async function AppLayout({
       {limited ? (
         <p role="note" className="mb-[12px] rounded-[10px] border border-[#E5D3A8] bg-[#FBF5E6] px-[14px] py-[9px] text-[12px] font-semibold text-[#6B4E0E]">
           Limited to {limited.place} · view only. You can open: {limited.screens.join(", ")}.
+        </p>
+      ) : null}
+      {account?.secondStepMissing ? (
+        <p role="note" className="mb-[12px] rounded-[10px] border border-[#E5D3A8] bg-[#FBF5E6] px-[14px] py-[9px] text-[12px] font-semibold text-[#6B4E0E]">
+          Your role needs a second step at sign-in, and email codes are not connected yet. <Link href="/account/security" className="underline">Turn on an authenticator app</Link>
         </p>
       ) : null}
       {children}
