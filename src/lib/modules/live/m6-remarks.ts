@@ -56,9 +56,9 @@ export function remarksTab(o: RemarksOverview, school: string): TabContent {
 
   const tableRows: TableRow[] = o.students.map((student) => ({
     id: student.id,
-    keywords: `${student.name} ${student.adm} ${student.arm} teacher:${student.teacher} review:${student.reviewed ? "Reviewed" : "Not reviewed"}`,
+    keywords: `${student.name} ${student.adm} ${student.arm} teacher:${student.teacher} review:${student.reviewed ? "Reviewed" : "Not reviewed"} ${(student.flags ?? []).join(" ")}`,
     cells: [
-      nameCell(student.name, student.arm), text(student.adm, { mono: true }), text(student.arm), text(num(student.average), { mono: true, strong: true }),
+      nameCell(student.name, student.flags?.length ? `${student.arm} · Flagged: ${student.flags.join(", ")}` : student.arm), text(student.adm, { mono: true }), text(student.arm), text(num(student.average), { mono: true, strong: true }),
       pill(student.band, bandTone(student.band)), text(student.attendance === null ? "—" : `${student.attendance}%`, { mono: true, strong: true, tone: student.attendance === null ? undefined : student.attendance < 75 ? "negative" : student.attendance < 92 ? "attention" : "positive" }),
       pill(student.teacher, stateTone(student.teacher)), pill(student.reviewed ? "Reviewed" : "Not reviewed", student.reviewed ? "positive" : "attention"),
       { kind: "action" as const, label: "View", href: remarkHref(student.classId, student.id) },
@@ -133,6 +133,9 @@ export function remarkPage(p: RemarkPage, school: string): { content: TabContent
       quotes: [{ label: "Form master's remark", text: p.teacher.text, by: p.teacher.by ?? "Form master", role: p.teacher.role, when: p.teacher.when, pill: p.teacher.state, tone: stateTone(p.teacher.state), emptyText: `No remark has been submitted for ${p.student.first}. You can still write your review — the card will wait for the form master.`, act: p.teacher.state !== "Submitted" && notifyFm ? `Notify ${p.teacher.by}` : unlocked && p.canWriteFormMaster ? (p.teacher.state === "Submitted" ? "Change it" : "Write it") : undefined, trigger: p.teacher.state !== "Submitted" && notifyFm ? { drawer: notifyFm } : unlocked && p.canWriteFormMaster ? { drawer: fm } : undefined }],
     }],
   });
+  if (p.teacher.state === "Submitted" && p.teacher.flags?.length) {
+    rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: "The form master flagged this child", body: `${p.teacher.flags.join(", ")}.` }] });
+  }
   rows.push({
     cols: "1fr",
     panels: [{

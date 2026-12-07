@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { attendanceRate, countedDays, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
-import { Access, TEACHING_ROLES, fullName, iso, loadPolicy as loadAttendancePolicy, shortDay } from "../attendance-management/attendance.shared";
+import { Access, TEACHING_ROLES, fullName, iso, loadPolicy as loadAttendancePolicy, notifyStaff, shortDay } from "../attendance-management/attendance.shared";
 import { loadAll, loadArm, loadStaffNames, studentResults } from "../score-results/arm";
 import { gradeOf, mean, ordinal, round1 } from "../score-results/scores.shared";
 import { BANDS, REVIEW_FLAGS, TONES, bandOf, childCards, loadPolicy, remarkState, suggestion, toneFor, type RemarkRow } from "./cards.shared";
@@ -67,6 +67,8 @@ export class RemarksService {
     const policy = await loadPolicy(schoolId);
     const names = await loadStaffNames(schoolId, arms.map((arm) => arm.room.classTeacherId ?? ""));
     const attendance = await prisma.studentAttendance.groupBy({ by: ["studentId", "status"], where: { schoolId, termId: term.id, subjectId: null, studentId: { in: inScope.flatMap((arm) => arm.students.map((student) => student.id)) } }, _count: { _all: true } });
+    // What a form master flagged beside a submitted remark: the reviewer sees it on the list, not only if they happen to open the child.
+    const flagged = new Map((await prisma.reportRemark.findMany({ where: { schoolId, termId: term.id, author: "FORM_MASTER", state: "SUBMITTED", studentId: { in: inScope.flatMap((arm) => arm.students.map((student) => student.id)) }, NOT: { flags: { isEmpty: true } } }, select: { studentId: true, flags: true } })).map((row) => [row.studentId, row.flags]));
     const att = new Map<string, { counted: number; ok: number }>();
     for (const row of attendance) {
       if (row.status === "EXCUSED") continue;
@@ -75,13 +77,13 @@ export class RemarksService {
       if (row.status !== "ABSENT") entry.ok += row._count._all;
       att.set(row.studentId, entry);
     }
-    const students: Array<{ id: string; classId: string; arm: string; name: string; adm: string; average: number | null; band: string; attendance: number | null; teacher: string; reviewed: boolean; state: string }> = [];
+    const students: Array<{ id: string; classId: string; arm: string; name: string; adm: string; average: number | null; band: string; attendance: number | null; teacher: string; reviewed: boolean; state: string; flags: string[] }> = [];
     const tracker: Array<{ classId: string; arm: string; owner: string | null; ownerId: string | null; written: number; roll: number; state: string }> = [];
     for (const arm of inScope) {
       const cards = await childCards(schoolId, term.id, arm, undefined, policy);
       for (const card of cards) {
         const a = att.get(card.id);
-        students.push({ id: card.id, classId: arm.room.id, arm: arm.room.name, name: card.name, adm: card.adm, average: card.average, band: bandOf(card.average), attendance: a?.counted ? Math.round((a.ok / a.counted) * 1000) / 10 : null, teacher: card.remark, reviewed: card.review, state: card.state });
+        students.push({ id: card.id, classId: arm.room.id, arm: arm.room.name, name: card.name, adm: card.adm, average: card.average, band: bandOf(card.average), attendance: a?.counted ? Math.round((a.ok / a.counted) * 1000) / 10 : null, teacher: card.remark, reviewed: card.review, state: card.state, flags: flagged.get(card.id) ?? [] });
       }
       const written = cards.filter((card) => card.remark === "Submitted").length;
       tracker.push({ classId: arm.room.id, arm: arm.room.name, owner: arm.room.classTeacherId ? names.get(arm.room.classTeacherId) ?? null : null, ownerId: arm.room.classTeacherId, written, roll: cards.length, state: written === cards.length ? "Complete" : written ? "In progress" : "Not started" });
@@ -178,8 +180,13 @@ export class RemarksService {
       onBehalf = true;
     }
     if (input.final && input.text.length < policy.minRemark) throw new BadRequestException(`A remark of ${input.text.length} characters is not a remark. Write at least a sentence.`);
-    const sheet = await prisma.resultSheet.findFirst({ where: { schoolId, studentId: student.id, termId: term.id }, select: { id: true, status: true } });
+    const sheet = await prisma.resultSheet.findFirst({ where: { schoolId, studentId: student.id, termId: term.id }, select: { id: true, status: true, teacherComment: true } });
     if (sheet?.status === "PUBLISHED") throw new BadRequestException("That card has already been published. A change reaches the family as a correction, not as an edit.");
+    if (author === "PRINCIPAL" && input.final) {
+      const written = await prisma.reportRemark.findUnique({ where: { studentId_termId_author: { studentId: student.id, termId: term.id, author: "FORM_MASTER" } } });
+      if (remarkState((written ?? undefined) as RemarkRow | undefined, sheet?.teacherComment).state !== "Submitted") throw new BadRequestException(`The form master has not submitted ${student.firstName}'s remark yet, so there is nothing to review. Save yours as a draft until they have.`);
+    }
+    const flaggedBefore = author === "FORM_MASTER" && input.final && input.flags.length ? (await prisma.reportRemark.findUnique({ where: { studentId_termId_author: { studentId: student.id, termId: term.id, author } }, select: { flags: true, state: true } })) : null;
     const stamp = new Date();
     const data = { text: input.text, tone: input.tone ?? null, flags: input.flags, state: input.final ? "SUBMITTED" : "DRAFT", authorId: session.userId, onBehalf, submittedAt: input.final ? stamp : null };
     const row = await prisma.reportRemark.upsert({
@@ -187,8 +194,20 @@ export class RemarksService {
       update: data, create: { schoolId, studentId: student.id, termId: term.id, classId: student.currentClassId, author, ...data }
     });
     if (input.final && sheet) await prisma.resultSheet.update({ where: { id: sheet.id }, data: author === "PRINCIPAL" ? { principalComment: input.text } : { teacherComment: input.text } });
+    const newFlags = author === "FORM_MASTER" && input.final ? input.flags.filter((flag) => flaggedBefore?.state !== "SUBMITTED" || !flaggedBefore.flags.includes(flag)) : [];
+    if (newFlags.length) await this.tellOfFlags(session, student.currentClassId, { id: student.id, name: fullName(student) }, newFlags);
     await this.audit(session, AuditAction.UPDATE, row.id, { summary: `${author === "PRINCIPAL" ? "Principal's review" : "Form master's remark"} ${input.final ? "submitted" : "saved as a draft"} · ${fullName(student)}`, onBehalf });
     return { id: row.id, state: input.final ? "Submitted" : "Draft", onBehalf, fields: [["Child", fullName(student)], ["Saved as", input.final ? "Final · on the card" : "Draft · not on the card yet"], ...(onBehalf ? [["Written for the form master", "Logged under your name"]] : [])] };
+  }
+
+  /** The Principal (or the Proprietor where there is none) is told what was flagged; a counsellor too when counselling is asked for. */
+  private async tellOfFlags(session: SessionPayload, classId: string, child: { id: string; name: string }, flags: string[]) {
+    const people = await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, role: { in: ["PRINCIPAL", "HEAD_TEACHER", "PROPRIETOR", "SCHOOL_OWNER", "GUIDANCE_COUNSELOR", "GUIDANCE_COUNSELLOR"] as never[] } }, select: { id: true, role: true } });
+    const principals = people.filter((person) => person.role === "PRINCIPAL" || person.role === "HEAD_TEACHER");
+    const leaders = principals.length ? principals : people.filter((person) => person.role === "PROPRIETOR" || person.role === "SCHOOL_OWNER");
+    const counsellors = flags.some((flag) => /counselling/i.test(flag)) ? people.filter((person) => /COUNSEL/.test(person.role)) : [];
+    const to = Array.from(new Set([...leaders, ...counsellors].map((person) => person.id))).filter((id) => id !== session.userId);
+    if (to.length) await notifyStaff(session.schoolId, session.userId, to, { title: "A form master flagged a child", body: `${child.name}: ${flags.join(", ")}.`, channels: ["In-app inbox"], link: `/report-cards/remarks/${encodeURIComponent(classId)}/${encodeURIComponent(child.id)}` });
   }
 
   /** The Principal's review for everyone in a band, in one go — wording to start from, never to be left unread. */
@@ -208,7 +227,7 @@ export class RemarksService {
       for (const result of results) {
         if (bandOf(result.average) !== input.band) continue;
         const card = cards.find((entry) => entry.id === result.id);
-        if (card?.published || (input.onlyEmpty && card?.review)) {
+        if (card?.published || card?.remark !== "Submitted" || (input.onlyEmpty && card?.review)) {
           skipped += 1;
           continue;
         }
@@ -225,7 +244,7 @@ export class RemarksService {
         touched.push(result.id);
       }
     }
-    if (!written) throw new BadRequestException(skipped ? `Nobody in that band needed one — ${skipped} already have a review or a published card.` : `Nobody in ${input.arms.length === 1 ? "that arm" : "those arms"} is in the ${input.band} band.`);
+    if (!written) throw new BadRequestException(skipped ? `Nobody in that band needed one — ${skipped} already have a review, a published card, or no form master's remark yet.` : `Nobody in ${input.arms.length === 1 ? "that arm" : "those arms"} is in the ${input.band} band.`);
     await this.audit(session, AuditAction.UPDATE, touched[0], { summary: `Band review applied · ${input.band} · ${written} children`, skipped });
     return { written, skipped, fields: [["Band", input.band], ["Reviews written", String(written)], ...(skipped ? [["Left as they were", String(skipped)]] : [])], note: "Each one is on the child's card now. Open any of them to refine the wording." };
   }

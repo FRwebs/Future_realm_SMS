@@ -266,6 +266,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
       ["Joined", dayLong(record.since)],
       ["Reports to", record.reportsTo?.name ?? "Nobody named", "Where approvals and escalations about them go"],
       ["Campus", record.campus],
+      ["Safeguarding check", record.safeguarding?.onFile ? "On file" : record.safeguarding?.needed ? "Missing" : "Not on file", record.safeguarding?.needed && !record.safeguarding.onFile ? "They work with children. Record it with Edit once it is seen." : undefined, record.safeguarding?.needed && !record.safeguarding.onFile ? "attention" : ""],
       ["Likely cover", record.cover?.name ?? "Nobody in the department", "Someone in the same department; not a formal cover"],
     ];
     const about: PanelFact[] = [

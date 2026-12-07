@@ -380,6 +380,10 @@ export function withSeeds(allFields: FormField[], current: Record<string, unknow
       const set = other.seeds.sets[String(next)];
       if (set) updated[other.label] = [...set];
     }
+    if (other.kind === "select" && other.seeds?.field === field.label) {
+      const value = other.seeds.sets[String(next)];
+      if (value) updated[other.label] = value;
+    }
   }
   return updated;
 }

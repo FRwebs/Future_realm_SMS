@@ -82,7 +82,7 @@ export type Person = {
   scheduled?: { to: string; due: string } | null;
 };
 
-export type TemplateRow = { name: string; custom: boolean; id: string | null; people: number; reach: number; moduleSlugs: string[]; scope: string; approve: string };
+export type TemplateRow = { name: string; custom: boolean; id: string | null; people: number; reach: number; moduleSlugs: string[]; scope: string; approve: string; grantable?: boolean };
 export type GroupRow = { id: string; slug: string; name: string; holders: string[]; holderIds: string[]; covers: string[] };
 
 export type AccessOverview = {
@@ -201,6 +201,7 @@ export type StaffRecord = {
   accountDays: number;
   lastLoginAt: string | null;
   reportsTo: { id: string; name: string } | null;
+  safeguarding?: { onFile: boolean; needed: boolean };
   cover: { id: string; name: string } | null;
   personal: {
     gender: string | null;

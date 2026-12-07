@@ -67,7 +67,7 @@ export async function loadActivity() {
   return apiGet(`${API}/activity`, observe<Activity>(localContracts["src/lib/modules/live/m7-staff-access.ts#81c0d915"]));
 }
 
-type TeachingLite = { schoolCeiling: number; catalogue: Array<{ id: string; name: string; code?: string; category?: string }> };
+type TeachingLite = { schoolCeiling: number; catalogue: Array<{ id: string; name: string; code?: string; category?: string; offers?: string }> };
 type OverviewLite = { arms: Array<{ id: string; name: string }> };
 
 /** Two subjects can share a name; a form that pairs names with ids cannot, so the second is told apart. */
@@ -95,7 +95,8 @@ export async function loadDirectoryContext(): Promise<DirectoryContext> {
   ]);
   return {
     roles,
-    subjects: uniqueLabels(teaching.catalogue.map((subject) => ({ id: subject.id, label: subject.name, extra: subject.code ?? subject.category }))),
+    // Subjects kept once per section are told apart by the classes they are for ("JSS 1–3"), not by a code nobody knows.
+    subjects: uniqueLabels(teaching.catalogue.map((subject) => ({ id: subject.id, label: subject.name, extra: subject.offers || (subject.code ?? subject.category) }))),
     arms: uniqueLabels(structure.arms.map((arm) => ({ id: arm.id, label: arm.name }))),
     groups: access?.groups.map((group) => group.name) ?? [],
     ceiling: teaching.schoolCeiling,

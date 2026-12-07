@@ -14,7 +14,9 @@ import { canAssignRole, canManageRole, getStaffTypeForRole, isPlatformRole, isSc
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
-import { ClassStructureService } from "../class-structure/class-structure.service";
+import { ClassStructureService, refuseWrongSubject } from "../class-structure/class-structure.service";
+import { offeredAtLevel } from "../../../../src/lib/domain/subject-offering";
+import { WORKS_WITH_CHILDREN, safeguardingOf, withSafeguarding } from "../../../../src/lib/domain/safeguarding-check";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { AccessService } from "./access.service";
 import { accountState, daysSince, fullName, monthYear, roleTitle, store, templateName, type AccountState } from "./staff-access.shared";
@@ -126,6 +128,7 @@ const updateSchema = z.object({
   reportsTo: z.string().optional(),
   staffNo: z.string().trim().optional(),
   address: z.string().optional(),
+  safeguarding: z.enum(["On file", "Not on file"]).optional(),
   reason: z.string().trim().optional()
 });
 
@@ -294,6 +297,7 @@ export class StaffAccessService {
       designation: profile.designation,
       role: templateName(user.role),
       roleCode: user.role,
+      safeguarding: safeguardingOf(profile.notes, getStaffTypeForRole(user.role) === "ACADEMIC"),
       department: profile.department?.name ?? "No department",
       campus: profile.campus?.name ?? "Main campus",
       employment: profile.employmentType ?? "Full time",
@@ -496,6 +500,20 @@ export class StaffAccessService {
     const supervisor = input.reportsTo ? await prisma.user.findFirst({ where: { id: input.reportsTo, schoolId, deletedAt: null } }) : null;
     const start = new Date(input.startDate);
     if (Number.isNaN(start.getTime())) throw new BadRequestException("The start date is not a date.");
+    // What they will teach is checked before the account exists: each subject goes to the chosen classes it is for, and one that is for
+    // none of them stops here.
+    const teaches: Array<{ subjectId: string; arms: string[] }> = [];
+    if (TEACHING_CHOICES.has(input.role) && input.subjects.length && input.arms.length) {
+      const [subjects, arms] = await Promise.all([
+        prisma.subject.findMany({ where: { schoolId, id: { in: input.subjects }, deletedAt: null } }),
+        prisma.classRoom.findMany({ where: { schoolId, id: { in: input.arms }, deletedAt: null }, include: { classLevel: true } })
+      ]);
+      for (const subject of subjects) {
+        const fits = arms.filter((arm) => offeredAtLevel(subject, arm.classLevel ?? { name: arm.name }));
+        if (!fits.length) refuseWrongSubject(subject, arms);
+        teaches.push({ subjectId: subject.id, arms: fits.map((arm) => arm.id) });
+      }
+    }
 
     const created = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -530,7 +548,10 @@ export class StaffAccessService {
           employmentType: input.employment,
           employmentDate: start,
           supervisorId: supervisor?.id ?? null,
-          notes: input.documents.length ? `On file: ${input.documents.join(", ")}` : null
+          notes: (() => {
+            const list = [...input.documents, ...(/^yes/i.test(input.children ?? "") ? [WORKS_WITH_CHILDREN] : [])];
+            return list.length ? `On file: ${list.join(", ")}` : null;
+          })()
         }
       });
       return { user, staff };
@@ -538,11 +559,12 @@ export class StaffAccessService {
 
     const warnings: string[] = [];
     // What they teach, and who they answer for: each is a real mapping, refused if it breaks a rule.
-    if (TEACHING_CHOICES.has(input.role) && input.subjects.length && input.arms.length) {
-      const perWeek = input.periods === "" || input.periods === undefined ? undefined : Math.max(1, Math.round(Number(input.periods) / Math.max(1, input.subjects.length * input.arms.length)));
-      for (const subjectId of input.subjects) {
+    if (teaches.length) {
+      const pairs = teaches.reduce((sum, entry) => sum + entry.arms.length, 0);
+      const perWeek = input.periods === "" || input.periods === undefined ? undefined : Math.max(1, Math.round(Number(input.periods) / Math.max(1, pairs)));
+      for (const { subjectId, arms } of teaches) {
         try {
-          await this.structure.mapSubject(session, { teacherId: created.user.id, subjectId, classIds: input.arms, role: "PRIMARY", periodsPerWeek: perWeek, overCeilingReason: "Assigned when they were added" });
+          await this.structure.mapSubject(session, { teacherId: created.user.id, subjectId, classIds: arms, role: "PRIMARY", periodsPerWeek: perWeek, overCeilingReason: "Assigned when they were added" });
         } catch (cause) {
           warnings.push(cause instanceof Error ? cause.message : "A subject could not be assigned.");
         }
@@ -638,7 +660,8 @@ export class StaffAccessService {
           ...(input.employmentType ? { employmentType: input.employmentType } : {}),
           ...(input.staffNo ? { employeeNo: input.staffNo } : {}),
           ...(input.reportsTo !== undefined ? { supervisorId: input.reportsTo || null } : {}),
-          ...(input.department !== undefined ? { departmentId: department?.id ?? null } : {})
+          ...(input.department !== undefined ? { departmentId: department?.id ?? null } : {}),
+          ...(input.safeguarding ? { notes: withSafeguarding(profile.notes, input.safeguarding === "On file") } : {})
         }
       })
     ]);
@@ -688,6 +711,24 @@ export class StaffAccessService {
       .parse(body);
     const profile = await this.profileOrThrow(session.schoolId, staffId);
     await this.assertCanManage(session, profile.user, input.lift ? "restore" : "suspend");
+    // Where their waiting work goes is settled before the account is touched, so it never goes to nobody.
+    let takes: string | null = null;
+    if (!input.lift && /line manager/i.test(input.routed ?? "")) {
+      takes = profile.supervisorId;
+      if (!takes) throw new BadRequestException(`${fullName(profile.user)} has no line manager named, so their work cannot move to one. Name a person to take it, or leave it queued.`);
+    }
+    if (!input.lift && /named person/i.test(input.routed ?? "")) {
+      takes = input.moveTo && input.moveTo !== "Nobody in particular" ? input.moveTo : null;
+      if (!takes) throw new BadRequestException("Choose who takes their waiting work.");
+    }
+    const receiver = takes ? await prisma.user.findFirst({ where: { id: takes, schoolId: session.schoolId, isActive: true, deletedAt: null, NOT: { id: profile.userId } }, select: { id: true, firstName: true, lastName: true, role: true } }) : null;
+    if (takes && !receiver) throw new BadRequestException("The person chosen to take their work is not an active member of staff.");
+    if (receiver) {
+      await prisma.$transaction([
+        prisma.approvalRequest.updateMany({ where: { schoolId: session.schoolId, assigneeId: profile.userId, status: "PENDING" }, data: { assigneeId: receiver.id } }),
+        prisma.guardianSubmission.updateMany({ where: { schoolId: session.schoolId, ownerUserId: profile.userId, state: { notIn: ["RESOLVED", "DECLINED"] } }, data: { ownerUserId: receiver.id, ownerName: fullName(receiver), ownerRole: templateName(receiver.role) } })
+      ]);
+    }
     await prisma.user.update({
       where: { id: profile.userId },
       data: input.lift ? { accountStatus: "ACTIVE", isActive: true, suspendedAt: null } : { accountStatus: "SUSPENDED", isActive: false, suspendedAt: new Date() }

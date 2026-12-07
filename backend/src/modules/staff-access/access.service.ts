@@ -414,7 +414,9 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
         reach: schoolModules.filter((module) => this.templateReach(template.name, module) > 0).length,
         moduleSlugs: schoolModules.filter((module) => this.templateReach(template.name, module) > 0).map((module) => module.slug),
         scope: template.dataScope,
-        approve: template.canApprove
+        approve: template.canApprove,
+        // Whether the person asking may put somebody on it: a form never offers a role that would be refused.
+        grantable: !ROLE_FOR_TEMPLATE[template.name] || isPlatformRole(session.role as never) || canManageRole(session.role as never, ROLE_FOR_TEMPLATE[template.name] as never)
       }))
     ];
     const customRoles = await prisma.role.findMany({
@@ -433,7 +435,8 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
         reach: schoolModules.filter((module) => this.grantsOf(keys, module).level > 0).length,
         moduleSlugs: schoolModules.filter((module) => this.grantsOf(keys, module).level > 0).map((module) => module.slug),
         scope: profile.scope ?? "Only what they are assigned",
-        approve: profile.approve ?? "Nothing"
+        approve: profile.approve ?? "Nothing",
+        grantable: true
       });
     }
 

@@ -190,7 +190,7 @@ const PICK = "Choose the new role";
 export function changeRoleDrawer(person: PersonAccess, overview: AccessOverview): DrawerSpec {
   const current = overview.people.find((item) => item.userId === person.userId);
   const nowOn = new Set(current?.moduleSlugs ?? person.modules.filter((module) => module.level > 0).map((module) => module.slug));
-  const targets = overview.templates.filter((template) => template.name !== person.role);
+  const targets = overview.templates.filter((template) => template.name !== person.role && template.grantable !== false);
   const moduleName = (slug: string) => schoolModules.find((module) => module.slug === slug)?.name ?? slug;
   const cases = Object.fromEntries(
     targets.map((template) => {
@@ -295,7 +295,7 @@ export function scopeDrawer(person: PersonAccess): DrawerSpec {
 }
 
 export function applyTemplateDrawer(overview: AccessOverview, o: { userIds?: string[]; names?: string; role?: string } = {}): DrawerSpec {
-  const templates = overview.templates.map((template) => template.name);
+  const templates = overview.templates.filter((template) => template.grantable !== false).map((template) => template.name);
   return {
     mode: "form",
     kicker: "Permissions",
@@ -305,14 +305,15 @@ export function applyTemplateDrawer(overview: AccessOverview, o: { userIds?: str
     commitDoneBody: "Their access matches the template exactly from their next screen. Sensitive groups are untouched — those are granted person by person.",
     reviewNote: "Everything they hold individually on top of the template is removed — single grants and refusals, added roles and a fee level of their own — so they are exactly what the template says.",
     fields: [
-      select("Template", templates, { value: o.role && templates.includes(o.role) ? o.role : templates[0], required: true, span: 2 }),
-      area("Why", { span: 2, optional: true, placeholder: "Reset after recertification…" }),
+      select("Template", [PICK, ...templates], { value: o.role && templates.includes(o.role) ? o.role : PICK, required: true, span: 2 }),
+      area("Why", { span: 2, required: true, placeholder: "Reset after recertification…" }),
     ],
     submit: {
       endpoint: `${API}/access/apply-template`,
       method: "POST",
       ...(o.userIds ? { body: { userIds: o.userIds } } : {}),
       map: { Template: "role", Why: "reason" },
+      encode: { Template: { [PICK]: "" } },
     },
   };
 }
@@ -491,7 +492,9 @@ export function delegationDrawer(overview: { people: Array<{ userId: string; nam
 /* ───────────────────────── custom roles ───────────────────────── */
 
 export function customRoleDrawer(overview: AccessOverview, from?: string): DrawerSpec {
-  const templates = overview.templates.map((template) => template.name);
+  // Only a built-in template can be copied exactly: its ticks are known here.
+  const builtIn = overview.templates.filter((template) => !template.custom);
+  const templates = builtIn.map((template) => template.name);
   const start = from && templates.includes(from) ? from : "An empty role";
   const moduleNames = schoolModules.map((module) => module.name);
   const seedFor = (name: string) => {
@@ -501,6 +504,9 @@ export function customRoleDrawer(overview: AccessOverview, from?: string): Drawe
   };
   const seeded = start === "An empty role" ? { ticks: [`${schoolModules[0].slug}.${schoolModules[0].tabs[0].slug}|View`], modules: [schoolModules[0].name] } : seedFor(start);
   const sets = Object.fromEntries(["An empty role", ...templates].map((name) => [name, name === "An empty role" ? [`${schoolModules[0].slug}.${schoolModules[0].tabs[0].slug}|View`] : templateTicks(name)]));
+  const moduleSets = Object.fromEntries(["An empty role", ...templates].map((name) => [name, name === "An empty role" ? [schoolModules[0].name] : seedFor(name).modules]));
+  const follows = (pick: (template: (typeof builtIn)[number]) => string, allowed: readonly string[]) => Object.fromEntries(builtIn.filter((template) => allowed.includes(pick(template))).map((template) => [template.name, pick(template)]));
+  const startedFrom = builtIn.find((template) => template.name === start);
   return {
     mode: "form",
     kicker: "Permissions · role templates",
@@ -514,7 +520,7 @@ export function customRoleDrawer(overview: AccessOverview, from?: string): Drawe
       text("Role name", { required: true, span: 2, placeholder: "Head of Boarding", hint: "What an administrator will pick from a list two years from now" }),
       area("What this role is for", { required: true, span: 2, placeholder: "One sentence. The next administrator reads exactly this when choosing it." }),
       select("Start from", ["An empty role", ...templates], { value: start, required: true, span: 2, hint: "What it inherits: the grid below arrives from this template; change any tick afterwards." }),
-      checks("Modules this role can open", moduleNames, seeded.modules, { required: true, span: 2, hint: "What you leave unticked is absent from their navigation, not greyed out." }),
+      { ...checks("Modules this role can open", moduleNames, seeded.modules, { required: true, span: 2, hint: "What you leave unticked is absent from their navigation, not greyed out." }), seeds: { field: "Start from", sets: moduleSets } } as FormField,
       {
         label: "Tabs inside those modules, and what they may do in each",
         kind: "matrix",
@@ -532,9 +538,9 @@ export function customRoleDrawer(overview: AccessOverview, from?: string): Drawe
         ],
         hint: "Tick a module above and its tabs arrive here — then adjust any tick.",
       } as FormField,
-      select("Default data scope", SCOPES, { required: true, span: 2, hint: "Scope decides whose records every tick above operates on." }),
+      { ...select("Default data scope", SCOPES, { required: true, span: 2, hint: "Scope decides whose records every tick above operates on.", ...(startedFrom && SCOPES.includes(startedFrom.scope) ? { value: startedFrom.scope } : {}) }), seeds: { field: "Start from", sets: follows((template) => template.scope, SCOPES) } } as FormField,
       select("Default fee visibility", FEES, { required: true }),
-      select("Can approve", APPROVES, { required: true }),
+      { ...select("Can approve", APPROVES, { required: true, ...(startedFrom && APPROVES.includes(startedFrom.approve) ? { value: startedFrom.approve } : {}) }), seeds: { field: "Start from", sets: follows((template) => template.approve, APPROVES) } } as FormField,
       toggle("Is a teaching role", false, "Asked for subjects and arms on onboarding", "Asked for duties instead", { span: 2 }),
       {
         label: "Map existing staff onto this role now",
@@ -872,11 +878,12 @@ export function editRecordDrawer(record: StaffRecord, o: { departments: string[]
       text("Email", { value: record.email }),
       select("Reports to", [NOBODY, ...o.people.map((person) => person.name)], { value: record.reportsTo?.name ?? NOBODY, span: 2, hint: "Where approvals and escalations about them go" }),
       text("Home address", { value: record.personal.address ?? "", optional: true, span: 2 }),
+      select("Safeguarding check", ["On file", "Not on file"], { value: record.safeguarding?.onFile ? "On file" : "Not on file", span: 2, hint: "Police clearance or the school's own safeguarding check, seen and filed" }),
     ],
     submit: {
       endpoint: `${API}/staff/${record.id}`,
       method: "PATCH",
-      map: { "Staff number": "staffNo", Designation: "designation", Department: "department", Employment: "employmentType", Phone: "phone", Email: "email", "Reports to": "reportsTo", "Home address": "address" },
+      map: { "Staff number": "staffNo", Designation: "designation", Department: "department", Employment: "employmentType", Phone: "phone", Email: "email", "Reports to": "reportsTo", "Home address": "address", "Safeguarding check": "safeguarding" },
       encode: { "Reports to": { [NOBODY]: "", ...Object.fromEntries(o.people.map((person) => [person.name, person.id])) } },
       reasonKey: "reason",
       reasonRequired: true,

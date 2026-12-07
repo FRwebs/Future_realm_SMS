@@ -81,7 +81,11 @@ export default async function SchoolModuleTabPage({ params, searchParams }: Page
     // On a remembered answer, "no" is asked once more afresh: somebody who has just been given access should not be told no for a while.
     if (!held) return <AccessDenied backHref="/command-center/today" />;
     held = new Set(await refreshServerPermissions(session));
-    if (!module.tabs.some((moduleTab) => canViewTab(moduleTab.slug)) || !canViewTab(tab.slug)) return <AccessDenied backHref="/command-center/today" />;
+    // The sidebar opens a module's first tab. Someone who holds other tabs of it (a leader reviews lesson notes but writes none) is taken
+    // to the first of theirs instead of being refused at the door.
+    const theirs = module.tabs.find((moduleTab) => canViewTab(moduleTab.slug));
+    if (theirs && !canViewTab(tab.slug) && tab.slug === module.tabs[0]?.slug && (await canOpenModule(session, module.code))) redirect(`/${module.slug}/${theirs.slug}` as never);
+    if (!theirs || !canViewTab(tab.slug)) return <AccessDenied backHref="/command-center/today" />;
   }
 
   // A module that has graduated to the API builds its tab from this school's

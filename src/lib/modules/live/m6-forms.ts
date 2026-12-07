@@ -30,6 +30,7 @@ export function reviewDrawer(p: RemarkPage): DrawerSpec {
     next: next ? { label: `Open ${next.name}`, href: remarkHref(p.arm.id, next.id) } : { label: `Back to reports`, href: "/report-cards/remarks" },
     fields: [
       fixed("This term", s.average === null ? "No result yet" : `${s.average} average · position ${s.pos ?? "—"} of ${s.outOf} · grade ${s.grade ?? "—"}`, { hint: `Band: ${s.band} · best ${s.best?.name ?? "—"} · weakest ${s.weakest?.name ?? "—"}` }),
+      ...(p.teacher.state === "Submitted" && p.teacher.flags?.length ? [fixed("Flagged by the form master", p.teacher.flags.join(", "), { span: 2 })] : []),
       area(`Review of ${p.student.first}`, { span: 2, required: true, value: preset, placeholder: "Write it in your own words — two or three sentences is plenty.", hint: p.mine.text ? "What you saved is here." : "The suggestion for this band is pre-filled. Edit it into your own words." }),
       choice("Tone", p.tones, { span: 2, value: p.mine.tone }),
       checks("Also flag to the school", p.flagOptions, p.mine.flags, { span: 2 }),

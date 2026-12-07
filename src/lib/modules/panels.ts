@@ -577,7 +577,7 @@ export type FormField = {
       notAfter?: { day: string; says: string };
     }
   | { kind: "area"; value?: string; placeholder?: string }
-  | { kind: "select"; value?: string; options: string[]; /** The options depend on another field: what that field holds picks the list, and the field falls back to the list's first option when its answer is no longer in it. */ optionsBy?: { field: string; options: Record<string, string[]> } }
+  | { kind: "select"; value?: string; options: string[]; /** Takes this value whenever another field changes to the key. */ seeds?: { field: string; sets: Record<string, string> }; /** The options depend on another field: what that field holds picks the list, and the field falls back to the list's first option when its answer is no longer in it. */ optionsBy?: { field: string; options: Record<string, string[]> } }
   | { kind: "toggle"; on?: boolean; onLabel?: string; offLabel?: string }
   | { kind: "choice"; value?: string; options: string[] }
   | {

@@ -527,10 +527,12 @@ export class ClassStructureService {
   }
 
   private async assertTeacher(schoolId: string, userId: string) {
-    const found = await prisma.user.count({
-      where: { id: userId, schoolId, deletedAt: null, role: { in: TEACHING_ROLES } }
+    const found = await prisma.user.findFirst({
+      where: { id: userId, schoolId, deletedAt: null, role: { in: TEACHING_ROLES } },
+      select: { isActive: true }
     });
     if (!found) throw new BadRequestException("That person is not on this school's teaching staff.");
+    if (!found.isActive) throw new BadRequestException("That account is suspended, so it cannot be given a class or a subject. Restore it first, or choose someone else.");
   }
 
   async updateArm(session: SessionPayload, armId: string, body: unknown) {
@@ -540,7 +542,7 @@ export class ClassStructureService {
       include: { classLevel: true }
     });
     if (!arm) throw new NotFoundException("Arm not found.");
-    if (parsed.formMasterId) await this.assertTeacher(session.schoolId, parsed.formMasterId);
+    if (parsed.formMasterId && parsed.formMasterId !== arm.classTeacherId) await this.assertTeacher(session.schoolId, parsed.formMasterId);
     if (parsed.arm && parsed.arm.toLowerCase() !== arm.arm.toLowerCase()) {
       const clash = await prisma.classRoom.findFirst({
         where: {
@@ -942,8 +944,8 @@ export class ClassStructureService {
       include: { subject: true, classRoom: { select: { name: true, arm: true } } }
     });
     if (!existing) throw new NotFoundException("That subject-arm mapping does not exist.");
-    if (parsed.teacherId) await this.assertTeacher(session.schoolId, parsed.teacherId);
-    if (parsed.assistantTeacherId) await this.assertTeacher(session.schoolId, parsed.assistantTeacherId);
+    if (parsed.teacherId && parsed.teacherId !== existing.teacherId) await this.assertTeacher(session.schoolId, parsed.teacherId);
+    if (parsed.assistantTeacherId && parsed.assistantTeacherId !== existing.assistantTeacherId) await this.assertTeacher(session.schoolId, parsed.assistantTeacherId);
     if (parsed.teacherId && parsed.teacherId === parsed.assistantTeacherId) {
       throw new BadRequestException("The primary and the second teacher must be different people.");
     }

@@ -83,8 +83,9 @@ export class ClassStructureExtrasService {
   }
 
   private async assertTeacher(schoolId: string, userId: string) {
-    const found = await prisma.user.count({ where: { id: userId, schoolId, deletedAt: null, role: { in: TEACHING_ROLES } } });
+    const found = await prisma.user.findFirst({ where: { id: userId, schoolId, deletedAt: null, role: { in: TEACHING_ROLES } }, select: { isActive: true } });
     if (!found) throw new BadRequestException("That person is not on this school's teaching staff.");
+    if (!found.isActive) throw new BadRequestException("That account is suspended, so it cannot be given a class or a subject. Restore it first, or choose someone else.");
   }
 
   /* ───────────────────────── bulk teaching ───────────────────────── */

@@ -11,7 +11,7 @@ export type RemarksOverview = {
   arms: Array<{ id: string; name: string; level: string }>;
   arm: string | null;
   label: string;
-  students: Array<{ id: string; classId: string; arm: string; name: string; adm: string; average: number | null; band: string; attendance: number | null; teacher: string; reviewed: boolean; state: string }>;
+  students: Array<{ id: string; classId: string; arm: string; name: string; adm: string; average: number | null; band: string; attendance: number | null; teacher: string; reviewed: boolean; state: string; flags?: string[] }>;
   tracker: Array<{ classId: string; arm: string; owner: string | null; ownerId: string | null; written: number; roll: number; state: string }>;
   kpis: { students: number; teacherIn: number; waiting: number; reviewed: number; firstWaiting: { classId: string; id: string } | null; first: { classId: string; id: string } | null };
   publishDate: PublishDate;
