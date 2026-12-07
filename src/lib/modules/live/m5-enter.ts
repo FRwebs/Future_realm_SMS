@@ -74,7 +74,7 @@ export function enterTab(c: Chooser): TabContent {
       ...(showArm ? [text(sheet.arm)] : []),
       sheet.teacher ? nameCell(sheet.teacher, sheet.mine ? "You" : "Subject teacher") : text("Unassigned", { tone: "negative", strong: true }),
       text(sheet.state === "Not started" || sheet.state === "Unassigned" ? `0 of ${sheet.roll}` : `${sheet.entered} of ${sheet.roll}`, { mono: true }),
-      pill(sheet.state, stateTone(sheet.state)),
+      sheet.state === "Approved" && sheet.entered < sheet.roll ? pill(`Approved · ${sheet.roll - sheet.entered} with no mark`, "attention") : pill(sheet.state, stateTone(sheet.state)),
       sheet.state === "Unassigned"
         ? { kind: "action" as const, label: "Assign", href: "/class-timetable/teaching" }
         : { kind: "action" as const, label: sheet.state === "Approved" || sheet.state === "Submitted" ? "Open" : "Enter", href: gridHref(sheet.classId, sheet.subjectId) },

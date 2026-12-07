@@ -150,6 +150,7 @@ export type MarkState = {
   label: string;
   term: { id: string; name: string };
   mode: string;
+  version?: string | null;
   startedAt: string | null;
   markedAt: string | null;
   backdated: boolean;

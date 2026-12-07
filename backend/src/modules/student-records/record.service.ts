@@ -348,7 +348,7 @@ export class RecordService {
     const have = new Set(student.documents.filter((document) => document.declinedAt === null).map((document) => document.label));
     if (student.photoUrl) have.add("Photograph");
     const documents = [
-      ...student.documents.map((document) => ({ id: document.id, label: document.label, source: document.source ?? "School upload", on: isoDate(document.createdAt), state: stateOfDoc(document), reason: document.declinedReason ?? null, file: document.fileName })),
+      ...student.documents.map((document) => ({ id: document.id, label: document.label, source: document.source ?? "School upload", on: isoDate(document.createdAt), state: stateOfDoc(document), reason: document.declinedReason ?? null, file: document.fileName, hasFile: document.fileUrl.startsWith("data:") })),
       ...REQUIRED_DOCUMENTS.filter((label) => !have.has(label)).map((label) => ({ id: `missing-${label}`, label, source: "—", on: null, state: "Missing", file: "" }))
     ];
     const portal = portalOf(student.user);
@@ -381,7 +381,7 @@ export class RecordService {
       age: ageOf(student.dateOfBirth),
       nationality: student.nationality,
       stateOfOrigin: student.stateOfOrigin,
-      language: student.languageAtHome ?? "English",
+      language: student.languageAtHome ?? "",
       address: student.address ?? null,
       house,
       admitted: isoDate(student.admissionDate),
@@ -583,6 +583,16 @@ export class RecordService {
   }
 
   /** The registrar's decision on a document a family uploaded: accept it onto the record, or decline it with the reason the family reads. */
+  /** The file a family attached, for whoever decides on it. Opening it is written down, as any other look at a child's papers is. */
+  async documentFile(session: SessionPayload, id: string, documentId: string) {
+    const student = await this.studentOrThrow(session.schoolId, id);
+    const doc = await prisma.studentDocument.findFirst({ where: { id: documentId, studentId: id } });
+    const match = /^data:([^;]+);base64,(.+)$/s.exec(doc?.fileUrl ?? "");
+    if (!doc || !match) throw new NotFoundException("There is no file on that document.");
+    await this.audit(session, AuditAction.EXPORT, "StudentDocument", documentId, { summary: `Document opened · ${doc.label} · ${fullName(student)}` });
+    return { mime: match[1]!, bytes: Buffer.from(match[2]!, "base64"), name: doc.fileName };
+  }
+
   async decideDocument(session: SessionPayload, id: string, documentId: string, body: unknown) {
     const input = z.object({ decision: z.string().min(1), reason: z.string().trim().optional() }).parse(body);
     await this.studentOrThrow(session.schoolId, id);

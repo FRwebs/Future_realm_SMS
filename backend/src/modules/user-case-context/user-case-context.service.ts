@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { msisdn } from "../../../../src/lib/integrations/carriers";
+import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 const platformRoles = new Set<UserRole>([
   "PLATFORM_OWNER",
@@ -244,7 +245,7 @@ export class UserCaseContextService {
     assertPlatformRole(session);
     const guardians = await prisma.guardian.findMany({ where: { schoolId: { in: schoolIds } }, select: { firstName: true, lastName: true, phone: true, email: true, canReceiveSms: true, canReceiveEmail: true, school: { select: { name: true } } }, take: 50000 });
     const bad = guardians.filter((g) => (g.canReceiveSms && !msisdn(g.phone)) || (g.canReceiveEmail && g.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g.email)));
-    const esc = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+    const esc = (v: unknown) => `"${safeCell(v).replaceAll('"', '""')}"`;
     await prisma.auditLog.create({ data: { actorId: session.userId, action: AuditAction.EXPORT, entityType: "GuardianContacts", entityId: "repair-queue", metadata: { rowCount: bad.length, schools: schoolIds.length } as Prisma.InputJsonValue } });
     return ["School,Guardian,Phone,Email,Problem", ...bad.map((g) => [g.school.name, `${g.firstName} ${g.lastName}`, g.phone, g.email ?? "", g.canReceiveSms && !msisdn(g.phone) ? "Phone no carrier can reach" : "Invalid email address"].map(esc).join(","))].join("\n");
   }

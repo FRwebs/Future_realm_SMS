@@ -149,6 +149,7 @@ function todayTab(d: DayView, me: TeacherWorkspaceView, permissions: string[]): 
     quick.push({ label: "Mark a register", sub: `${target.arm} · about 60 seconds`, icon: ICON.reg, href: `/attendance/mark/${target.classId}`, tone: open.length ? "attention" : undefined });
   }
   if (d.sheets.length && held.has("score-entry-results.enter.view")) quick.push({ label: early ? "Add an observation" : "Enter scores", sub: `${d.sheets.length} sheet${d.sheets.length === 1 ? "" : "s"} · keyboard only`, icon: ICON.score, href: "/score-entry-results/enter" });
+  if (d.sheets.length) quick.push({ label: "Set homework", sub: "Student work for the classes you teach", icon: ICON.score, href: "/student-work" });
   if (d.registers.length && held.has("communication-center.compose.view")) quick.push({ label: `Message ${d.registers[0].arm} guardians`, sub: "Cost shown before it sends", icon: ICON.msg, href: "/communication-center/compose" });
   if (held.has("class-timetable.timetable.view")) quick.push({ label: "My timetable", sub: nextPeriod ? `Next: ${nextPeriod.what.split(" · ")[0]} at ${nextPeriod.from}` : "Your week at a glance", icon: ICON.clock, href: "/class-timetable/timetable" });
 

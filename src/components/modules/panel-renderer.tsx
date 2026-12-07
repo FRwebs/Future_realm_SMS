@@ -55,6 +55,7 @@ import { onDevice, useHeldCounts } from "@/lib/offline/use-held";
 import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import { columnWidths, planColumns } from "@/lib/ui/table-columns";
 import { deskTrim } from "@/lib/ui/tight-copy";
+import { safeCell } from "@/lib/domain/spreadsheet-safe";
 
 /*
  * The large interactive panels only some tabs draw are fetched when a tab draws one, not with every page: a register marker or a score grid is not part of
@@ -1473,7 +1474,7 @@ const TRACKER_STATE_TONE: Record<string, PanelTone> = {
 };
 
 /** A row is finished when nothing more is owed on it. */
-const TRACKER_DONE = new Set(["Complete", "Resolved", "Declined", "Signed"]);
+const TRACKER_DONE = new Set(["Complete", "Resolved", "Declined", "Signed", "Marked", "School closed"]);
 
 /**
  * A tracker: one row per thing that has to be true before the school can go on,
@@ -2507,7 +2508,7 @@ function PanelViewDesktop({
           acts={panel.acts}
           openDrawer={openDrawer}
           onExport={() => {
-            const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+            const escape = (value: string) => `"${safeCell(value).replace(/"/g, '""')}"`;
             const lines = [["Item", "Detail"].map(escape).join(","), ...panel.items.map((item) => [item.title, item.detail].map(escape).join(","))];
             const blob = new Blob([`\uFEFF${lines.join("\n")}`], { type: "text/csv;charset=utf-8" });
             const url = URL.createObjectURL(blob);

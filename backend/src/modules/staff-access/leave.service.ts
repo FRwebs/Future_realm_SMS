@@ -258,7 +258,7 @@ export class LeaveService {
   /* ───────────────────────── deciding ───────────────────────── */
 
   async decide(session: SessionPayload, id: string, body: unknown) {
-    const input = z.object({ decision: z.enum(["approve", "decline", "return"]), note: z.string().trim().optional() }).parse(body);
+    const input = z.object({ decision: z.enum(["approve", "decline", "return"]), note: z.string().trim().optional(), cover: z.string().trim().optional() }).parse(body);
     const [stages, types, request] = await Promise.all([
       this.flows.stages(session.schoolId, "leave"),
       this.types(session.schoolId),
@@ -274,31 +274,41 @@ export class LeaveService {
     if (input.decision !== "approve" && !input.note) throw new BadRequestException("A refusal or a return carries a reason the requester can read.");
     const policy = types.find((item) => item.name === request.type);
 
+    const notifiedOnly = (does: string | undefined) => /Notified only|Comments only/.test(does ?? "");
+    // Nobody is asked twice for the same request: later stages that the same person holds are decided along with this one.
+    let position = flow.indexOf(current);
+    if (input.decision === "approve" && !/Confirms cover only/.test(current.does)) {
+      while (position + 1 < flow.length && !notifiedOnly(flow[position + 1].does) && !/Confirms cover only/.test(flow[position + 1].does) && this.holds(flow[position + 1], session, request.staff.supervisorId)) position += 1;
+    }
+    const last = position === flow.length - 1 || notifiedOnly(flow[position + 1]?.does);
+    const coverOnly = /Confirms cover only/.test(current.does);
+    // Cover named here, or by the person asking, is cover arranged.
+    const cover = input.cover || (coverOnly ? input.note : "") || request.cover || "";
+    const arranged = cover ? { cover, coverState: "Arranged" } : {};
+
     if (input.decision === "decline") {
       await prisma.leaveRequest.update({ where: { id }, data: { status: "REJECTED", reviewedAt: new Date(), decisionNote: input.note, decidedById: session.userId, stage: current.name } });
     } else if (input.decision === "return") {
       await prisma.leaveRequest.update({ where: { id }, data: { stage: flow[0].name, decisionNote: `Returned: ${input.note}`, decidedById: session.userId } });
     } else {
-      const position = flow.indexOf(current);
-      const last = position === flow.length - 1 || /Notified only|Comments only/.test(flow[position + 1]?.does ?? "");
-      const coverOnly = /Confirms cover only/.test(current.does);
       if (coverOnly && last) throw new BadRequestException("A cover check cannot grant the request; the sequence needs a stage that decides.");
       if (coverOnly) {
-        await prisma.leaveRequest.update({ where: { id }, data: { cover: input.note || request.cover, coverState: input.note || request.cover ? "Arranged" : request.coverState, stage: flow[position + 1].name, decisionNote: input.note ?? request.decisionNote, decidedById: session.userId } });
+        await prisma.leaveRequest.update({ where: { id }, data: { ...arranged, stage: flow[position + 1].name, decisionNote: input.note ?? request.decisionNote, decidedById: session.userId } });
       } else if (last) {
-        if (policy?.coverRequired && request.coverState === "Not arranged") throw new BadRequestException("Cover must exist before this is granted: its leave type refuses leave without it.");
-        await prisma.leaveRequest.update({ where: { id }, data: { status: "APPROVED", reviewedAt: new Date(), decisionNote: input.note ?? null, decidedById: session.userId, stage: current.name } });
+        if (policy?.coverRequired && request.coverState === "Not arranged" && !cover) throw new BadRequestException("This kind of leave is granted only with cover. Name who covers, then approve.");
+        await prisma.leaveRequest.update({ where: { id }, data: { ...arranged, status: "APPROVED", reviewedAt: new Date(), decisionNote: input.note ?? null, decidedById: session.userId, stage: flow[position].name } });
       } else {
-        await prisma.leaveRequest.update({ where: { id }, data: { stage: flow[position + 1].name, decisionNote: input.note ?? null, decidedById: session.userId } });
+        await prisma.leaveRequest.update({ where: { id }, data: { ...arranged, stage: flow[position + 1].name, decisionNote: input.note ?? null, decidedById: session.userId } });
       }
     }
+    const advancedTo = input.decision === "approve" && (coverOnly || !last) ? flow[position + 1]?.name ?? null : null;
     // The person who asked hears the outcome — approved, declined or returned — with the reason, and it opens their assignments.
-    if (input.decision !== "approve" || (!/Confirms cover only/.test(current.does) && (flow.indexOf(current) === flow.length - 1 || /Notified only|Comments only/.test(flow[flow.indexOf(current) + 1]?.does ?? "")))) {
+    if (!advancedTo) {
       const word = input.decision === "approve" ? "approved" : input.decision === "decline" ? "declined" : "returned to you";
       await notifyStaff(session.schoolId, session.userId, [request.staff.userId], { title: `Your leave was ${word}`, body: `${request.type} · ${request.startDate.toISOString().slice(0, 10)} to ${request.endDate.toISOString().slice(0, 10)}${input.note ? ` — ${input.note}` : ""}`, channels: ["In-app"], link: "/my-employment/leave" });
     }
     await this.audit(session, input.decision === "approve" ? AuditAction.APPROVE : AuditAction.UPDATE, "LeaveRequest", id, { summary: `Leave ${input.decision} · ${fullName(request.staff.user)} · ${request.type}`, note: input.note ?? null, stage: current.name });
-    return { id, decision: input.decision };
+    return { id, decision: input.decision, ...(advancedTo ? { state: `Sent on to ${advancedTo}` } : {}) };
   }
 
   async decideMany(session: SessionPayload, body: unknown) {

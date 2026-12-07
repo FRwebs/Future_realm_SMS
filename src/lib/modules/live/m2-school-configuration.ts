@@ -2101,7 +2101,7 @@ function bandDrawer(scheme: GradingScheme | undefined, band: GradingBand | null,
 /** Whether this term's scoring rules are locked, and what has been asked for from next term. */
 type Framework = {
   locked: { marks: number; term: string } | null;
-  items: Array<{ id: string; summary: string; reason: string; status: "PENDING" | "APPROVED" | "DECLINED" | "APPLIED" | "FAILED"; term: string; requestedBy: string; requestedAt: string; decidedBy: string | null; note: string | null; failure: string | null; canDecide: boolean }>;
+  items: Array<{ id: string; summary: string; reason: string; status: "PENDING" | "APPROVED" | "DECLINED" | "APPLIED" | "FAILED"; term: string; requestedBy: string; requestedAt: string; decidedBy: string | null; note: string | null; failure: string | null; canDecide: boolean; yours?: boolean }>;
 };
 
 const NEXT_TERM = "Apply from next term";
@@ -2154,6 +2154,12 @@ function nextTermRows(framework: Framework | null): PanelRow[] {
     commitLabel: "Record the decision", commitDone: "Decision recorded", commitDoneBody: "The person who asked has been told.",
     submit: { endpoint: `/api/v1/academics/framework-changes/${item.id}/decide`, method: "POST", map: { Decision: "decision", Note: "note" } },
   });
+  const withdraw = (item: Framework["items"][number]): DrawerSpec => ({
+    mode: "form", kicker: "Curriculum change", title: `Withdraw · ${item.summary}`, sub: "You asked for this. Taking it back changes nothing in the curriculum.",
+    fields: [{ kind: "area", label: "Why you are withdrawing it", span: 2, optional: true }],
+    commitLabel: "Withdraw it", commitDone: "Request withdrawn", commitDoneBody: "Nothing will change next term because of it.",
+    submit: { endpoint: `/api/v1/academics/framework-changes/${item.id}/decide`, method: "POST", body: { decision: "Decline" }, map: { "Why you are withdrawing it": "note" } },
+  });
   const waiting = framework.items.filter((item) => item.status === "PENDING").length;
   return [{ cols: "1fr", panels: [{
     type: "table", title: "Changes for next term", tag: waiting ? `${waiting} waiting` : "None waiting", tagTone: waiting ? "attention" : "positive",
@@ -2162,7 +2168,7 @@ function nextTermRows(framework: Framework | null): PanelRow[] {
       cells: [
         { kind: "text", text: item.summary, strong: true }, { kind: "text", text: item.failure ?? item.note ?? item.reason }, { kind: "text", text: item.requestedBy },
         { kind: "pill", label: STATE[item.status][0], tone: STATE[item.status][1] },
-        item.canDecide ? { kind: "action", label: "Decide", drawer: decide(item) } : { kind: "text", text: item.decidedBy ?? "" },
+        item.canDecide ? { kind: "action", label: "Decide", drawer: decide(item) } : item.yours ? { kind: "action", label: "Withdraw", drawer: withdraw(item) } : { kind: "text", text: item.decidedBy ?? "" },
       ],
     })),
   }] }];

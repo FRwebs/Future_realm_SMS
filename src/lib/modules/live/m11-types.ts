@@ -80,6 +80,7 @@ export type Account = {
 };
 
 export type InvoiceDoc = {
+  payTo?: string;
   id: string;
   no: string;
   kind: string;

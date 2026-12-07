@@ -57,10 +57,11 @@ export class ReversalService {
     const rows = await store(session.schoolId).list<MoneyRequest>();
     const payments = await prisma.payment.findMany({ where: { schoolId: session.schoolId, id: { in: rows.map((row) => row.data.paymentId) } }, select: { id: true, receiptNumber: true, amount: true, student: { select: { firstName: true, lastName: true } }, receipts: { select: { receiptNumber: true } } } });
     const people = new Map((await prisma.user.findMany({ where: { id: { in: rows.map((row) => row.data.requestedById) } }, select: { id: true, firstName: true, lastName: true } })).map((user) => [user.id, fullName(user)]));
+    const others = await prisma.user.count({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] } } });
     return {
       items: rows.map((row) => {
         const payment = payments.find((entry) => entry.id === row.data.paymentId);
-        return { id: row.id, code: row.code ?? row.id, ...row.data, receipt: payment?.receipts[0]?.receiptNumber ?? payment?.receiptNumber ?? "—", student: payment?.student ? fullName(payment.student) : "—", requestedBy: people.get(row.data.requestedById) ?? "A member of staff", yours: row.data.requestedById === session.userId };
+        return { id: row.id, code: row.code ?? row.id, ...row.data, receipt: payment?.receipts[0]?.receiptNumber ?? payment?.receiptNumber ?? "—", student: payment?.student ? fullName(payment.student) : "—", requestedBy: people.get(row.data.requestedById) ?? "A member of staff", yours: row.data.requestedById === session.userId, canDecide: DECIDERS.includes(session.role) && (row.data.requestedById !== session.userId || others === 0) };
       }),
       mayDecide: DECIDERS.includes(session.role)
     };
@@ -87,11 +88,17 @@ export class ReversalService {
 
   async decide(session: SessionPayload, code: string, body: unknown) {
     const input = decideSchema.parse(body);
-    if (!DECIDERS.includes(session.role)) throw new ForbiddenException("A reversal or refund is decided by the Proprietor or the Principal.");
     const item = await store(session.schoolId).get<MoneyRequest>(code);
     if (!item) throw new NotFoundException("That request does not exist.");
     const request = item.data;
     if (request.status !== "PENDING") throw new BadRequestException("That request has already been decided.");
+    // Whoever asked may always take their own request back; deciding it is somebody else's.
+    if (input.decision === "decline" && request.requestedById === session.userId) {
+      await store(session.schoolId).put(code, code, { ...request, status: "DECLINED", decidedById: session.userId, note: `Withdrawn${input.note ? ` · ${input.note}` : ""}` } satisfies MoneyRequest);
+      await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "MoneyRequest", entityId: code, metadata: { summary: `${request.kind === "REVERSAL" ? "Reversal" : "Refund"} request withdrawn`, reason: input.note ?? "" } } });
+      return { state: "Withdrawn" };
+    }
+    if (!DECIDERS.includes(session.role)) throw new ForbiddenException("A reversal or refund is decided by the Proprietor or the Principal.");
     const own = request.requestedById === session.userId
       ? await assertMayDecideOwn(session.schoolId, (await prisma.user.count({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] } } })) > 0, "You asked for this")
       : null;

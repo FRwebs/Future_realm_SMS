@@ -47,7 +47,7 @@ export type Grid = {
   columns: Column[];
   pinned: boolean;
   frameworkAt: string | null;
-  rows: Array<SheetRow & { others: number | null }>;
+  rows: Array<SheetRow & { others: number | null; roll?: number }>;
   stats: { scored: number; roll: number; mean: number | null; high: { name: string; total: number } | null; low: { name: string; total: number } | null; passed: number; failed: number; armMean: number | null; blanks: number; absences: number };
   bands: Band[];
   passMark: number;
@@ -226,4 +226,4 @@ export type CorrectionOptions = { reasons: string[]; subjects: string[]; compone
 
 export type Explain =
   | { kind: "result"; student: { id: string; name: string; adm: string }; arm: string; term: string; lines: Array<{ name: string; total: number | null; counted: boolean; why: string }>; sum: number; count: number; average: number | null; grade: string | null; pos: number | null; outOf: number; scheme: string; bands: Band[] }
-  | { kind: "subject"; student: { id: string; name: string; adm: string }; arm: string; term: string; subject: string; total: number | null; lines: Array<{ name: string; max: number; weight: number; value: string | null; at: string | null; by: string | null; corrected: number }>; grade: { label: string; remark: string; min: number; max: number; gpa: number | null } | null; bands?: Array<{ min: number }>; pos: number | null; outOf: number; levelPos: number | null; levelOutOf: number; level: string; teacher: string | null; state: State; approvedBy: string | null; approvedAt: string | null; frameworkAt: string | null; corrections: Array<{ component: string; from: number | null; to: number; status: string; at: string }>; rating: string; ordinal: string | null };
+  | { kind: "subject"; student: { id: string; name: string; adm: string }; arm: string; term: string; subject: string; total: number | null; lines: Array<{ name: string; max: number; weight: number; value: string | null; at: string | null; by: string | null; corrected: number }>; grade: { label: string; remark: string; min: number; max: number; gpa: number | null } | null; bands?: Array<{ min: number }>; changes?: Array<{ component: string; from: string; to: string; at: string; by: string | null }>; pos: number | null; outOf: number; levelPos: number | null; levelOutOf: number; level: string; teacher: string | null; state: State; approvedBy: string | null; approvedAt: string | null; frameworkAt: string | null; corrections: Array<{ component: string; from: number | null; to: number; status: string; at: string }>; rating: string; ordinal: string | null };

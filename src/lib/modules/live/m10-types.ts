@@ -37,7 +37,7 @@ export type FamilyRow = {
 export type Collections = {
   term: { id: string; name: string; session: string; label: string } | null;
   school: string;
-  totals: { expected: number; collected: number; outstanding: number; families: number; over90: number; over90Families: number; discount: number; lastTermRate: number | null; receipts: number };
+  totals: { expected: number; collected: number; admissionUnbilled?: number; outstanding: number; families: number; over90: number; over90Families: number; discount: number; lastTermRate: number | null; receipts: number };
   payments: PaymentRow[];
   recent: { amount: number };
   debtors: FamilyRow[];
@@ -95,6 +95,7 @@ export type Structures = {
   totals: { count: number; published: number; draft: number; expected: number; classesMapped: number; classes: number; placements: number; boarders: number; rules: number; discount: number };
   rules: RuleRow[];
   levels: Array<{ id: string; name: string }>;
+  items?: string[];
   unmappedStructures: number;
 };
 

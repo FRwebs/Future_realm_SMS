@@ -32,7 +32,14 @@ export const VISIBILITY = ["Results and report cards", "Attendance", "Fee amount
 
 export const RELATIONS = ["Mother", "Father", "Grandparent", "Aunt", "Uncle", "Sponsor", "Legal guardian", "Sibling over 18"];
 
-/** Queue a message on every channel that reaches a family, and say which did. */
+/**
+ * Queue a message on every channel that reaches a family, and say which did.
+ *
+ * This sender is for one family, about their own child or their own account: an absence alert, a published card, a
+ * balance, a decision on something they asked for. It does not read notification consent, and must not start to —
+ * consent governs the broadcasts, which go through `FamilyDispatchService.plan`. See `common/duty-to-tell.ts`.
+ * Their own channel choices are still honoured: a family who turned SMS off is written to in-app instead.
+ */
 export async function notifyGuardian(schoolId: string, guardianId: string, title: string, body: string, channels: string[]) {
   const guardian = await prisma.guardian.findFirst({ where: { id: guardianId, schoolId } });
   if (!guardian) return { sent: [] as string[], skipped: ["No guardian on record"] };

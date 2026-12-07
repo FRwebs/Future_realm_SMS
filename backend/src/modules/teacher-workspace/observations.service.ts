@@ -1,3 +1,4 @@
+import { rollNumbers } from "../../common/roll-numbers";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction } from "@prisma/client";
 import { z } from "zod";
@@ -60,12 +61,13 @@ export class TeacherObservationsService {
         prisma.student.findMany({ where: { schoolId: session.schoolId, currentClassId: arm.id, status: "ACTIVE" }, select: { id: true, firstName: true, lastName: true, admissionNumber: true }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
         prisma.childObservation.findMany({ where: { schoolId: session.schoolId, classId: arm.id, termId: term.id }, orderBy: { observedAt: "desc" } })
       ]);
-      const children = students.map((student, index) => {
+      const rolls = await rollNumbers(session.schoolId, term.id, arm.id, students);
+      const children = students.map((student) => {
         const mine = observations.filter((entry) => entry.studentId === student.id);
         const thisHalf = mine.filter((entry) => entry.halfTerm === half);
         const latest: Record<string, string> = {};
         for (const entry of [...mine].reverse()) for (const [area, band] of Object.entries(entry.areas as Record<string, string>)) latest[area] = band;
-        return { id: student.id, name: fullName(student), adm: student.admissionNumber, roll: index + 1, observed: thisHalf.length > 0, count: thisHalf.length, last: mine[0]?.observedAt.toISOString() ?? null, bands: latest, areasSeen: Object.keys(latest).length };
+        return { id: student.id, name: fullName(student), adm: student.admissionNumber, roll: rolls.get(student.id)!, observed: thisHalf.length > 0, count: thisHalf.length, last: mine[0]?.observedAt.toISOString() ?? null, bands: latest, areasSeen: Object.keys(latest).length };
       });
       out.push({ id: arm.id, name: arm.name, roll: arm.roll, children, total: observations.filter((entry) => entry.halfTerm === half).length, photos: observations.filter((entry) => entry.halfTerm === half).reduce((sum, entry) => sum + entry.photos.length, 0) });
     }

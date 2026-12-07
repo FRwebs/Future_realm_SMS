@@ -2,7 +2,7 @@ import { APPROVES, KEEP, LEGACY_SCOPES, SCOPES, scopeShown } from "@/lib/domain/
 import { ENFORCED_SCOPES } from "@/lib/domain/data-scope";
 import { forgetDataScopes, scopesOpenTo } from "../../common/data-scope";
 import { forgetTeachingScope } from "../../common/teaching-scope";
-import { notifyStaff } from "../attendance-management/attendance.shared";
+import { TEACHING_ROLES, notifyStaff } from "../attendance-management/attendance.shared";
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { AuditAction, PermissionOverrideType, Prisma, UserRole } from "@prisma/client";
 import { z } from "zod";
@@ -341,7 +341,28 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     this.roles.invalidatePermissionCache(userId, schoolId);
   }
 
+  /**
+   * Every school starts with the four protected groups, held by nobody: a record is opened by being named a holder, never by a role.
+   * They are made once, so a school that removes one does not find it back.
+   */
+  private async standardGroups(schoolId: string) {
+    const made = store(schoolId, "sensitive-groups-standard");
+    if (await made.get("v1")) return;
+    const common = { roles: ["Proprietor", "Principal"], holders: [], typedReason: true, password: true, notify: "Nobody — the log is enough", approval: "The Proprietor’s approval", expiry: "At the end of each session", review: "Term · at recertification", tellHolders: true };
+    for (const [name, why, covers] of [
+      ["Student Health", "A child's health and learning needs", ["Health and welfare records", "Special educational needs plans"]],
+      ["Student Belief", "A child's religion and belief", ["Religion and belief"]],
+      ["Student Welfare", "Safeguarding, counselling and home circumstances", ["Safeguarding concerns", "Counselling and guidance notes", "Family circumstances"]],
+      ["Staff Sensitive", "Pay, next of kin and a member of staff's disciplinary file", ["Staff salary band and next of kin", "Staff disciplinary file"]],
+    ] as Array<[string, string, string[]]>) {
+      const code = slugify(name);
+      if (!(await store(schoolId, "sensitive-groups").get(code))) await store(schoolId, "sensitive-groups").put(code, name, { ...common, name, why, covers, createdAt: new Date().toISOString() });
+    }
+    await made.put("v1", "Standard groups made", { at: new Date().toISOString() });
+  }
+
   private async sensitiveGroups(schoolId: string): Promise<Array<{ id: string; slug: string } & SensitiveGroup>> {
+    await this.standardGroups(schoolId);
     const rows = await store(schoolId, "sensitive-groups").list<SensitiveGroup>();
     return rows.map((row) => ({ id: row.id, slug: row.code ?? row.id, ...row.data, name: row.name }));
   }
@@ -582,6 +603,14 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     if (feeSightOf(fees) === "amounts" && (await feeSightFor(session)) !== "amounts") throw new ForbiddenException("You cannot give sight of fee amounts you do not have yourself.");
   }
 
+  /** Teaching staff never see fee amounts, whatever a role is set to (a form master sees paid or unpaid for their own class). */
+  private async assertNoTeachingAmounts(schoolId: string, fees: string | undefined, userIds: string[], teachingRole: boolean) {
+    if (feeSightOf(fees) !== "amounts") return;
+    if (teachingRole) throw new BadRequestException("A teaching role cannot see fee amounts. Choose “Can see paid or unpaid, never amounts”, or make it a non-teaching role.");
+    const teacher = userIds.length ? await prisma.user.findFirst({ where: { schoolId, id: { in: userIds }, role: { in: Array.from(TEACHING_ROLES) as never[] } }, select: { firstName: true, lastName: true } }) : null;
+    if (teacher) throw new BadRequestException(`${fullName(teacher)} teaches, and teaching staff never see fee amounts. Take them off this role, or choose “Can see paid or unpaid, never amounts”.`);
+  }
+
   /** The keys the actor may hand on: nobody gives away what they do not hold. */
   private async assertCanUse(session: SessionPayload, keys: string[]) {
     if (isPlatformRole(session.role as never) || isOwnerRole(session.role as never)) return;
@@ -712,6 +741,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     const { effective } = await this.keysFor(user, session.schoolId);
     const { keys, touched } = this.desiredKeys(effective, input);
     const result = await this.writeOverrides(session, user, keys, touched);
+    if (!result.granted && !result.refused && !result.cleared) return result;
     await this.audit(session, AuditAction.UPDATE, "AccessGrant", user.id, {
       summary: `Access map changed · ${result.granted} granted, ${result.refused} taken away`,
       reason: input.reason,
@@ -890,6 +920,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       return { userId: user.id, role: input.role, scheduled: due.toISOString() };
     }
 
+    if (customRole) await this.assertNoTeachingAmounts(schoolId, (await store(schoolId, "role-profiles").get<{ fees?: string }>(customRole.id))?.data?.fees, [user.id], false);
     const removing = input.individual === "Remove it with the old role";
     let removed: string[] = [];
     if (target) {
@@ -1046,6 +1077,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     if (!keys.size) throw new BadRequestException("A role that grants nothing is not a role. Tick at least one action.");
     await this.assertCanUse(session, Array.from(keys));
     await this.assertMayGiveFees(session, input.fees);
+    await this.assertNoTeachingAmounts(schoolId, input.fees, input.people, Boolean(input.teaching));
     const permissions = await prisma.permission.findMany({ where: { key: { in: Array.from(keys) } } });
     const role = await prisma.role.create({
       data: {
@@ -1099,7 +1131,12 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException(`There is already a role called ${input.name}.`);
     }
     const before = (await store(schoolId, "role-profiles").get<{ fees?: string }>(role.id))?.data?.fees;
-    if (feeSightOf(input.fees) !== feeSightOf(before)) await this.assertMayGiveFees(session, input.fees);
+    if (feeSightOf(input.fees) !== feeSightOf(before)) {
+      await this.assertMayGiveFees(session, input.fees);
+      const holders = (await prisma.userRoleAssignment.findMany({ where: { schoolId, roleId: role.id }, select: { userId: true } })).map((row) => row.userId);
+      const teaching = (await store(schoolId, "role-profiles").get<{ teaching?: boolean }>(role.id))?.data?.teaching;
+      await this.assertNoTeachingAmounts(schoolId, input.fees, holders, Boolean(teaching));
+    }
     const name = input.name ?? role.name;
     await prisma.role.update({ where: { id: role.id }, data: { name, ...(input.purpose ? { description: input.purpose } : {}) } });
     const existing = (await store(schoolId, "role-profiles").get<Record<string, unknown>>(role.id))?.data ?? {};

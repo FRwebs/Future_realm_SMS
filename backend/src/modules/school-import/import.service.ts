@@ -20,6 +20,7 @@ import { armName } from "../attendance-management/attendance.shared";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { ROLE_CHOICES } from "../staff-access/staff-access.service";
 import { FIELDS, KIND_LABEL, guessMapping, nameKey, phoneKey, readDate, readPhone, type Kind } from "./import.fields";
+import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 /**
  * A school bringing its own records in: students and their guardians, guardians, or staff.
@@ -614,7 +615,7 @@ export class SchoolImportService {
   async report(session: SessionPayload, area: Area, id: string) {
     const batch = await this.load(session, area, id);
     const findings = batch.findings ?? [];
-    const cell = (value: unknown) => { const text = String(value ?? ""); return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
+    const cell = (value: unknown) => { const text = safeCell(value); return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
     const issued = new Map((batch.reconciliation?.issued ?? []).map((entry) => [entry.row, entry.number]));
     const written = Boolean(batch.reconciliation);
     const rows = [

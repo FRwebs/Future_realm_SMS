@@ -113,8 +113,8 @@ function overview({ d, wrap }: Body): RecordPage {
     ["Admission number", d.adm, ""],
     ["Date of birth", dayLong(d.dob), `Age ${d.age}`],
     ["Gender", d.gender, ""],
-    ["Nationality", d.nationality, d.stateOfOrigin ?? ""],
-    ["Languages at home", d.language, ""],
+    ["Nationality", d.nationality || "Not given", d.stateOfOrigin ?? ""],
+    ["Languages at home", d.language || "Not given", ""],
     ["Enrolment", d.boarding.is ? "Boarding" : "Day student", d.boarding.where ?? d.house ?? ""],
     ["Status", d.state, ""],
     ["Photograph", d.hasPhoto ? "On file" : "Not on file", "Required for the transcript"],
@@ -520,7 +520,7 @@ function records({ d, registry, wrap }: Body): RecordPage {
   const have = r.documents.filter((document) => document.state === "Verified" || document.state === "Recorded").length;
   const waiting = r.documents.filter((document) => document.state === "With the school").length;
   const docs: TableRow[] = r.documents.map((document) => ({
-    cells: [text(document.label, { strong: true }), text(document.source), text(document.on ? dayLabel(document.on) : "—"), pill(document.state, stateTone(document.state)), document.state === "Missing" ? { kind: "action" as const, label: "Record it", drawer: documentDrawer(d, document.label) } : document.state === "With the school" ? { kind: "action" as const, label: "Accept or decline", drawer: decideDocumentDrawer(d, document) } : text(document.state === "Declined" ? `Declined${document.reason ? ` — ${document.reason}` : ""}` : document.file || "Recorded")],
+    cells: [text(document.label, { strong: true }), text(document.source), text(document.on ? dayLabel(document.on) : "—"), pill(document.state, stateTone(document.state)), document.state === "Missing" ? { kind: "action" as const, label: "Record it", drawer: documentDrawer(d, document.label) } : document.state === "With the school" ? { kind: "action" as const, label: "Accept or decline", drawer: decideDocumentDrawer(d, document) } : text(document.state === "Declined" ? `Declined${document.reason ? ` — ${document.reason}` : ""}` : document.file || "Recorded"), document.hasFile ? { kind: "action" as const, label: "Open the file", href: `/api/v1/student-records/students/${d.id}/documents/${document.id}/file`, download: true } : text("—")],
   }));
   const stateWord = (value: string) => value;
   return wrap({
@@ -529,8 +529,8 @@ function records({ d, registry, wrap }: Body): RecordPage {
       {
         cols: "1.05fr 1fr",
         panels: [
-          { type: "table", title: "Documents", sub: "Uploaded by the school or submitted by the family.", meta: `${have} on file · ${r.missing.length} missing${waiting ? ` · ${waiting} waiting for you` : ""}`, acts: [{ label: "Upload a document", primary: true, drawer: documentDrawer(d) }], head: ["Document", "Source", "Recorded", "State", ""], noun: "document", nounPlural: "documents", noRowOpen: true, rows: docs, },
-          { type: "facts", title: "Identity and enrolment", sub: "The record itself. Any change here is routed for approval.", per: 2, acts: [{ label: "Request a change", drawer: requestChangeDrawer(["Given name", "Surname", "Date of birth", "Gender", "Status", "Arm", "Home address", "Nationality", "Previous school", "Languages at home", "House"], registry?.rows ?? [], { id: d.id, name: d.name }) }], facts: [["Full name", d.fullName], ["Admission number", d.adm], ["Date of birth", `${dayLong(d.dob)} · age ${d.age}`], ["Gender", d.gender], ["Nationality", d.nationality], ["Languages at home", d.language], ["Home address", d.address ?? "Not recorded"], ["House", d.house ?? "Not recorded"], ["Admitted", dayLong(d.admitted)], ["Previous school", d.previousSchool ?? "Not recorded"], ["Enrolment type", d.boarding.is ? "Boarding" : "Day"], ["Status", stateWord(d.state)]] },
+          { type: "table", title: "Documents", sub: "Uploaded by the school or submitted by the family.", meta: `${have} on file · ${r.missing.length} missing${waiting ? ` · ${waiting} waiting for you` : ""}`, acts: [{ label: "Upload a document", primary: true, drawer: documentDrawer(d) }], head: ["Document", "Source", "Recorded", "State", "", "File"], noun: "document", nounPlural: "documents", noRowOpen: true, rows: docs, },
+          { type: "facts", title: "Identity and enrolment", sub: "The record itself. Any change here is routed for approval.", per: 2, acts: [{ label: "Request a change", drawer: requestChangeDrawer(["Given name", "Surname", "Date of birth", "Gender", "Status", "Arm", "Home address", "Nationality", "Previous school", "Languages at home", "House"], registry?.rows ?? [], { id: d.id, name: d.name }) }], facts: [["Full name", d.fullName], ["Admission number", d.adm], ["Date of birth", `${dayLong(d.dob)} · age ${d.age}`], ["Gender", d.gender], ["Nationality", d.nationality || "Not given"], ["Languages at home", d.language || "Not given"], ["Home address", d.address ?? "Not recorded"], ["House", d.house ?? "Not recorded"], ["Admitted", dayLong(d.admitted)], ["Previous school", d.previousSchool ?? "Not recorded"], ["Enrolment type", d.boarding.is ? "Boarding" : "Day"], ["Status", stateWord(d.state)]] },
         ],
       },
       {

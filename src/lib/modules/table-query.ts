@@ -1,4 +1,5 @@
 import type { TableCellKind, TableFilter, TableRow } from "@/lib/modules/panels";
+import { safeCell } from "@/lib/domain/spreadsheet-safe";
 
 /**
  * What a table does to its rows when somebody searches or filters — in one place, so the browser narrowing a short table and the server
@@ -69,7 +70,7 @@ const csvCell = (value: TableCellKind | undefined) => {
 /** The rows as a CSV: every column with a heading, none of the action buttons. */
 export function tableCsv(head: string[], rows: TableRow[]): string {
   const keep = head.map((heading, index) => (heading.trim() ? index : -1)).filter((index) => index >= 0);
-  const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  const escape = (value: string) => `"${safeCell(value).replace(/"/g, '""')}"`;
   return [keep.map((index) => escape(head[index]!)).join(","), ...rows.map((row) => keep.map((index) => escape(csvCell(row.cells[index]))).join(","))].join("\n");
 }
 

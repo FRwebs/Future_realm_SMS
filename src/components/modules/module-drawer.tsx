@@ -1283,7 +1283,8 @@ function DrawerPanel({
                   onClick={() => {
                     if (blocked) { stop(); return; }
                     if (reasonMissing) { setTried(true); setError("Say why before you send this."); return; }
-                    if (staged) setConfirm("save"); else void commit();
+                    // An action that names its own question (taking a request back) is asked it, form or no form.
+                    if (staged || spec.confirmTitle) setConfirm("save"); else void commit();
                   }}
                   hidden={!onLastStep || (staged && !reviewing)}
                   disabled={pending || outlookBlocks}

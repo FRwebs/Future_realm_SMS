@@ -607,9 +607,10 @@ export function decideLeaveDrawer(row: LeaveRow, o: { balance?: string; effectOn
           reviewNote: "Nobody approves their own leave at any stage. A refusal or a return carries a reason the requester reads verbatim.",
           fields: [
             choice("Your decision", ["Approve", "Return for cover", "Decline"], { span: 2, required: true }),
+            ...(!coverStage && row.coverState === "Not arranged" ? [text("Who covers", { span: 2, optional: true, placeholder: "Mrs Amaka Eze takes 7B and 7C", hint: "Some kinds of leave are granted only with cover named." })] : []),
             area(coverStage ? "Who covers the classes" : "Note", { span: 2, optional: true, placeholder: coverStage ? "Mrs Amaka Eze takes 7B and 7C. Naming the cover is what confirms it." : "Required to decline or return — the requester reads it as written.", hint: coverStage ? "A cover check confirms a fact: name who covers and the request moves on." : undefined }),
           ],
-          submit: { endpoint: `${API}/leave/${row.id}/decide`, method: "POST" as const, map: { "Your decision": "decision", Note: "note", "Who covers the classes": "note" }, encode: { "Your decision": { Approve: "approve", "Return for cover": "return", Decline: "decline" } } },
+          submit: { endpoint: `${API}/leave/${row.id}/decide`, method: "POST" as const, map: { "Your decision": "decision", "Who covers": "cover", Note: "note", "Who covers the classes": "note" }, encode: { "Your decision": { Approve: "approve", "Return for cover": "return", Decline: "decline" } } },
         }
       : { readOnly: true, readOnlyNote: "A request is never deleted. It stays in the register with its reason." }),
   };

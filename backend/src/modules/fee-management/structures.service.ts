@@ -53,7 +53,7 @@ const ruleSchema = z.object({
   until: z.string().default("I remove it"),
   endDate: z.string().optional(),
   visible: flag().default(true)
-});
+}).refine((rule) => !/percentage/i.test(rule.valueIs) || rule.value <= 100, { path: ["value"], message: "A percentage cannot be more than 100: that would take off more than the item costs." });
 
 const LABEL_COMPONENT: Array<[RegExp, FeeComponentType]> = [
   [/tuition/i, "TUITION"],
@@ -99,6 +99,13 @@ export class StructuresService {
     return structure.items.filter((item) => item.isActive && item.itemType === "Mandatory" && item.frequency === "Termly").reduce((sum, item) => sum + num(item.amount), 0);
   }
 
+  /** What each structure has actually billed this term, whatever the items' frequency: the figure its invoices add up to. */
+  private async billedTotals(schoolId: string): Promise<Map<string, number>> {
+    const term = await currentTerm(schoolId);
+    const rows = await prisma.invoice.groupBy({ by: ["feeStructureId"], where: { schoolId, status: { not: "VOID" }, feeStructureId: { not: null }, ...(term ? { OR: [{ termId: term.id }, { termId: null }] } : {}) }, _sum: { total: true } });
+    return new Map(rows.map((row) => [row.feeStructureId as string, num(row._sum.total)]));
+  }
+
   private async billedStudents(schoolId: string): Promise<Map<string, number>> {
     const rows = await prisma.invoice.groupBy({ by: ["feeStructureId"], where: { schoolId, status: { not: "VOID" }, feeStructureId: { not: null } }, _count: { studentId: true } });
     return new Map(rows.map((row) => [row.feeStructureId as string, row._count.studentId]));
@@ -121,8 +128,10 @@ export class StructuresService {
     });
   }
 
-  private mapStructure(structure: StructureRow, students: number) {
+  private mapStructure(structure: StructureRow, students: number, billed?: number) {
     const termly = this.termly(structure);
+    // A publication bills every mandatory item, so that is what a structure not yet billed can be expected to bring.
+    const each = structure.items.filter((item) => item.isActive && item.itemType === "Mandatory").reduce((sum, item) => sum + num(item.amount), 0);
     return {
       id: structure.id,
       ref: structure.ref ?? `FS-${structure.id.slice(-5).toUpperCase()}`,
@@ -134,7 +143,7 @@ export class StructuresService {
       items: structure.items.filter((item) => item.isActive).length,
       students,
       termly,
-      expected: students ? termly * students : 0,
+      expected: billed ?? (students ? each * students : 0),
       term: structure.termId,
       session: structure.academicSessionId
     };
@@ -153,7 +162,8 @@ export class StructuresService {
       prisma.invoice.aggregate({ where: { schoolId, status: { not: "VOID" } }, _sum: { discount: true } })
     ]);
     const counts = await Promise.all(structures.map(async (structure) => (stateOf(structure) === "Draft" ? this.eligibleCount(schoolId, structure) : billed.get(structure.id) ?? 0)));
-    const rows = structures.map((structure, at) => this.mapStructure(structure, counts[at] ?? 0));
+    const totals = await this.billedTotals(schoolId);
+    const rows = structures.map((structure, at) => this.mapStructure(structure, counts[at] ?? 0, totals.get(structure.id)));
     const live = rows.filter((row) => row.state === "Published");
     const expected = live.reduce((sum, row) => sum + row.expected, 0);
     const mappedLevels = new Set(
@@ -179,13 +189,21 @@ export class StructuresService {
       },
       rules: rules.map((rule) => ({ code: rule.code ?? rule.id, ...rule.data, families: /Second child/.test(rule.data.appliesTo) ? families.second : /Every family/.test(rule.data.appliesTo) ? families.all : null })),
       levels,
+      // What a discount can be taken off: this school's own items, not a standard list.
+      items: (await prisma.feeStructureItem.findMany({ where: { feeStructure: { schoolId } }, distinct: ["label"], orderBy: { label: "asc" }, select: { label: true } })).map((item) => item.label),
       unmappedStructures: rows.filter((row) => !row.mapped && row.state === "Published").length
     };
   }
 
+  /** Families as a publication reads them: one for each primary guardian. `second` is the families a second-child rule can change. */
   private async siblingFamilies(schoolId: string) {
-    const links = await prisma.studentGuardian.groupBy({ by: ["guardianId"], where: { guardian: { schoolId }, student: { status: "ACTIVE" } }, _count: { studentId: true } });
-    return { all: links.length, second: links.filter((link) => link._count.studentId > 1).reduce((sum, link) => sum + link._count.studentId - 1, 0) };
+    const students = await prisma.student.findMany({ where: { schoolId, status: "ACTIVE" }, select: { id: true, guardians: { select: { guardianId: true, isPrimary: true } } } });
+    const size = new Map<string, number>();
+    for (const student of students) {
+      const key = student.guardians.find((link) => link.isPrimary)?.guardianId ?? student.guardians[0]?.guardianId ?? student.id;
+      size.set(key, (size.get(key) ?? 0) + 1);
+    }
+    return { all: size.size, second: Array.from(size.values()).filter((children) => children > 1).length };
   }
 
   /* ───────────────────────── one structure ───────────────────────── */
@@ -240,7 +258,7 @@ export class StructuresService {
     const term = structure.termId ? await prisma.term.findUnique({ where: { id: structure.termId }, include: { academicSession: true } }) : null;
     const waiting = await this.unbilled(schoolId, structure);
     return {
-      ...this.mapStructure(structure, students),
+      ...this.mapStructure(structure, students, (await this.billedTotals(schoolId)).get(structure.id)),
       unbilled: { count: waiting.length, names: waiting.slice(0, 6).map((student) => `${student.firstName} ${student.lastName}`) },
       items: itemRows,
       levels: perLevel,

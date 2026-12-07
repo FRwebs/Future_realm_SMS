@@ -139,10 +139,12 @@ function enterTab(v: SheetsView, me: TeacherWorkspaceView): TabContent {
   const open = v.rows.filter((entry) => entry.state !== "Submitted" && entry.state !== "Approved");
   const lead = v.kpis.firstReturned ? v.rows.find((entry) => entry.classId === v.kpis.firstReturned!.classId && entry.subjectId === v.kpis.firstReturned!.subjectId) : open[0];
   const locked = (state: string) => state === "Submitted" || state === "Approved";
+  // A child who joined after approval has no mark on it, and "final" would hide them.
+  const approvedNote = (entry: { entered: number; roll: number }) => (entry.entered < entry.roll ? `Approved · ${plural(entry.roll - entry.entered, "child has", "children have")} no mark — ask for a correction` : "Final · feeds the report cards");
   const sheets: TableRow[] = v.rows.map((entry) => {
     const lockedNow = locked(entry.state);
     const note = entry.basis === "Cover" && !lockedNow ? `Cover until ${entry.until ? shortDay(entry.until) : "the cover ends"} · attributed to you`
-      : entry.state === "Submitted" ? "Locked to you · with the reviewer" : entry.state === "Approved" ? "Final · feeds the report cards"
+      : entry.state === "Submitted" ? "Locked to you · with the reviewer" : entry.state === "Approved" ? approvedNote(entry)
       : entry.flagged ? `${entry.flagged} mark${entry.flagged === 1 ? " is" : "s are"} above the maximum` : v.closes ? `Closes ${short(v.closes)}` : "No closing date set";
     return {
       keywords: `${entry.subject} ${entry.arm}`,
@@ -170,7 +172,7 @@ function enterTab(v: SheetsView, me: TeacherWorkspaceView): TabContent {
   const sheetNote = (entry: SheetRow) => {
     const lockedNow = locked(entry.state);
     return entry.basis === "Cover" && !lockedNow ? `Cover until ${entry.until ? shortDay(entry.until) : "the cover ends"} · attributed to you`
-      : entry.state === "Submitted" ? "Locked to you · with the reviewer" : entry.state === "Approved" ? "Final · feeds the report cards"
+      : entry.state === "Submitted" ? "Locked to you · with the reviewer" : entry.state === "Approved" ? approvedNote(entry)
       : entry.flagged ? `${entry.flagged} mark${entry.flagged === 1 ? " is" : "s are"} above the maximum` : entry.entered > 0 && entry.mean !== null ? `Average ${entry.mean} so far` : v.closes ? `Closes ${short(v.closes)}` : "No closing date set";
   };
   // The phone's own blocks, in the mockup's order: what came back, four figures, the sheets with how far each has got, and where a sheet can be.
@@ -271,7 +273,7 @@ export function teacherGridPage(g: Grid, v: SheetsView): Content {
     rows: [...(othersEnteredNote(g) ? [othersEnteredNote(g)!] : []), embed("teacher-sheet", {
       arm: g.arm.name, subject: g.subject.name, window: (v.windowName ?? "scores").toLowerCase(),
       columns: g.columns.map((column) => ({ key: column.key, id: column.id, name: column.name, short: column.short, max: column.max, weight: column.weight })),
-      rows: g.rows.map((entry, index) => ({ id: entry.id, name: entry.name, adm: entry.adm, roll: index + 1, cells: entry.cells })),
+      rows: g.rows.map((entry, index) => ({ id: entry.id, name: entry.name, adm: entry.adm, roll: entry.roll ?? index + 1, cells: entry.cells })),
       bands: g.bands.map((band) => ({ label: band.label, min: band.min })), passMark: g.passMark, absence: g.absence, whyNot: g.blocked,
       returned: g.returned ? { note: g.returned.note, by: g.returned.by ? `${g.returned.by}${g.returned.byRole ? `, ${g.returned.byRole.toLowerCase()}` : ""}` : null } : null,
       saveEndpoint: `/api/v1/score-results/enter/${g.arm.id}/${g.subject.id}/save`, previewHref: previewHref(g.arm.id, g.subject.id), importHref: g.editable ? `${gridHref(g.arm.id, g.subject.id)}/import` : null,

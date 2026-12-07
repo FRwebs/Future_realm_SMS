@@ -145,6 +145,27 @@ function SidebarContent({
       .filter((group) => group.items.length > 0);
   }, [query, visibleGroups]);
 
+  // A person, too: the office looks a child or a colleague up while somebody waits. Only what this person may open is asked for, and a
+  // refusal simply finds nothing.
+  const [people, setPeople] = useState<{ for: string; items: Array<{ id: string; name: string; detail: string; href: string }> }>({ for: "", items: [] });
+  useEffect(() => {
+    if (portalType !== "school" || teacherRail?.groups || query.length < 2) return;
+    const controller = new AbortController();
+    const ask = async (url: string, to: (id: string) => string) => {
+      const response = await fetch(`${url}?q=${encodeURIComponent(query)}`, { credentials: "include", signal: controller.signal });
+      if (!response.ok) return [];
+      const body = (await response.json()) as { data?: Array<{ id: string; name: string; detail: string }> };
+      return (body.data ?? []).map((item) => ({ ...item, href: to(item.id) }));
+    };
+    const timer = window.setTimeout(() => {
+      void Promise.all([ask("/api/v1/student-records/search", (id) => `/student-records/registry/${id}`), ask("/api/v1/staff-access/search", (id) => `/staff-access/directory/${id}`)])
+        .then(([students, staff]) => setPeople({ for: query, items: [...students, ...staff] }))
+        .catch(() => undefined);
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [query, portalType, teacherRail]);
+  const found = query.length >= 2 && people.for === query ? people.items : [];
+
   async function handleSignOut() {
     setSigningOut(true);
     try {
@@ -422,7 +443,20 @@ function SidebarContent({
                 )
               : null}
 
-            {query && filteredGroups.length === 0 ? (
+            {found.length ? (
+              <ul className="mt-2 px-1" aria-label="People">
+                {found.map((person) => (
+                  <li key={person.href}>
+                    <Link href={person.href as Route} onClick={() => setSearch("")} className="block rounded-xl px-2 py-[7px] hover:bg-[rgba(255,255,255,0.08)]">
+                      <span className="block text-[12.5px] font-semibold text-white">{person.name}</span>
+                      <span className="block text-[10.5px] text-[rgba(255,255,255,0.55)]">{person.detail}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            {query && filteredGroups.length === 0 && !found.length ? (
               <p className="px-3 text-[12.5px] text-[rgba(255,255,255,0.5)]">{t("noPagesMatch", { query: search })}</p>
             ) : null}
           </div>

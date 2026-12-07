@@ -134,7 +134,7 @@ export function planTab(p: Plan, credits: Credits, ledger?: BillingLedger): TabC
           {
             type: "tierChange" as const,
             title: "Change plan",
-            sub: "Moving up: charged for the rest of this term, in effect at once. Moving down waits for next term, because this one is paid for.",
+            sub: trial ? "You are on a trial and nothing is paid yet: the plan you choose when you pay applies from that day." : "Moving up: charged for the rest of this term, in effect at once. Moving down waits for next term, because this one is paid for.",
             currentTier: { key: p.tier, name: p.tierName, rate: p.rate },
             tiers: p.comparison.tiers.map((tier) => ({ key: tier.key, name: tier.name, rate: tier.rate })),
             previewEndpoint: `${SB}/plan/midterm/preview`,

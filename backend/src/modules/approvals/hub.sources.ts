@@ -1,3 +1,4 @@
+import { platformRoles } from "../../../../src/lib/navigation/registry";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { armName, shortDay } from "../attendance-management/attendance.shared";
 import { loadArm } from "../score-results/arm";
@@ -24,8 +25,9 @@ const naira = (value: number) => `₦${Math.round(value).toLocaleString("en-NG")
 async function peopleOf(schoolId: string, ids: Array<string | null | undefined>): Promise<Map<string, NonNullable<Person>>> {
   const wanted = Array.from(new Set(ids.filter((id): id is string => Boolean(id))));
   if (!wanted.length) return new Map();
-  const users = await prisma.user.findMany({ where: { schoolId, id: { in: wanted } }, select: { id: true, firstName: true, lastName: true, preferredName: true, role: true } });
-  return new Map(users.map((user) => [user.id, { id: user.id, name: user.preferredName?.trim() || who(user), role: user.role }]));
+  // A Future Realm agent who asked to look at an account belongs to no school, and is still named as the one asking.
+  const users = await prisma.user.findMany({ where: { id: { in: wanted }, OR: [{ schoolId }, { role: { in: Array.from(platformRoles) as never[] } }] }, select: { id: true, firstName: true, lastName: true, preferredName: true, role: true } });
+  return new Map(users.map((user) => [user.id, { id: user.id, name: `${user.preferredName?.trim() || who(user)}${(platformRoles as string[]).includes(String(user.role)) ? " (Future Realm)" : ""}`, role: user.role }]));
 }
 
 async function studentsOf(schoolId: string, ids: string[]) {
@@ -99,7 +101,8 @@ export async function loadPending(schoolId: string): Promise<Item[]> {
     add("MESSAGE_SEND", row.id, { type: "MASS_COMMUNICATION", title: `${row.audienceLabel} · ${row.recipientCount} ${row.recipientCount === 1 ? "family" : "families"}`, summary: row.body.length > 160 ? `${row.body.slice(0, 157)}…` : row.body, requester: person(row.createdById), raisedAt: row.createdAt, state: "Awaiting", step: 1, blocking: `${row.recipientCount} ${row.recipientCount === 1 ? "family" : "families"} not yet written to`, evidence: null, href: "/communication-center/sent", ref: {} });
   }
   for (const row of native) {
-    const type = (["SCORE_CORRECTION", "RESULTS_PUBLICATION", "FEE_WAIVER", "RECORD_CHANGE", "LEAVE", "STAFF_ACCESS", "MASS_COMMUNICATION", "TIMETABLE_CHANGE"].includes(row.kind) ? row.kind : "OTHER") as RouteType;
+    // Support access to the school's accounts is the Proprietor's to give, not "anything else" with a Principal beside it.
+    const type = (row.subjectType === "SupportAccess" ? "STAFF_ACCESS" : ["SCORE_CORRECTION", "RESULTS_PUBLICATION", "FEE_WAIVER", "RECORD_CHANGE", "LEAVE", "STAFF_ACCESS", "MASS_COMMUNICATION", "TIMETABLE_CHANGE"].includes(row.kind) ? row.kind : "OTHER") as RouteType;
     add("NATIVE", row.id, { type, title: row.title, summary: row.summary, requester: person(row.requestedById), raisedAt: row.createdAt, state: "Awaiting", step: 1, blocking: row.blocking, evidence: null, href: "/approvals-workflow/queue", nativeAssigneeId: row.assigneeId, nativeAssigneeRole: row.assigneeRole, ref: {} });
   }
   return out;

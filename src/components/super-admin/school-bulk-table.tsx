@@ -14,6 +14,7 @@ import { InlineNotice, useNotice } from "@/components/ui/inline-notice";
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
 import type { SuperAdminSchoolRow } from "@/lib/domain/types";
 import { formatDate } from "@/lib/utils/formatters";
+import { safeCell } from "@/lib/domain/spreadsheet-safe";
 
 const statusTone: Record<string, { bg: string; fg: string; label: string }> = {
   TRIAL: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)", label: "Trial Active" },
@@ -141,7 +142,7 @@ function downloadCsv(schools: SuperAdminSchoolRow[]) {
     school.createdAt
   ]);
   const csv = [headers, ...rows]
-    .map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
+    .map((row) => row.map((cell) => `"${safeCell(cell).replaceAll('"', '""')}"`).join(","))
     .join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);

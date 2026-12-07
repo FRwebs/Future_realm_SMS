@@ -47,7 +47,7 @@ export function renewDrawer(p: Plan): DrawerSpec {
       text("Email the receipt to", { value: p.preferences.receiptEmail ?? "", optional: true, placeholder: "bursary@school.ng" }),
       select("Invoice to", ["The Proprietor", "The Principal", "The Bursar"], { value: p.preferences.invoiceTo ?? "The Proprietor" }),
     ],
-    submit: { endpoint: `${SB}/plan/renew`, method: "POST", map: { "Students you expect next term": "students", "Students to bill for": "students", Plan: "plan", "Estimate from": "estimateFrom", "Renew for": "renewFor", "Pay by": "payBy", "Renew automatically each term": "autoRenew", "Remind me before the term starts": "remind", "Email the receipt to": "email", "Invoice to": "invoiceTo" } },
+    submit: { endpoint: `${SB}/plan/renew`, preview: { endpoint: `${SB}/plan/renew/preview` }, method: "POST", map: { "Students you expect next term": "students", "Students to bill for": "students", Plan: "plan", "Estimate from": "estimateFrom", "Renew for": "renewFor", "Pay by": "payBy", "Renew automatically each term": "autoRenew", "Remind me before the term starts": "remind", "Email the receipt to": "email", "Invoice to": "invoiceTo" } },
   };
 }
 

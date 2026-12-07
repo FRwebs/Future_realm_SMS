@@ -741,7 +741,7 @@ export async function modulePage(userId: string, slug: string): Promise<{ conten
                 ["A tab with no View", "Absent from the module", "Not locked — gone"],
                 ["Approval", "Never their own submission", "Even where Approve is ticked"],
                 ["Export", module.any.Export ? "Written to the audit log each time" : "Not granted"],
-                ["Changing it", "Takes effect on their next screen", "They are not signed out"],
+                ["Changing it", "Ends their session", "They sign in again with the new access"],
               ],
             },
             {

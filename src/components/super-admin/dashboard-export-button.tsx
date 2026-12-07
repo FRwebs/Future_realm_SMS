@@ -1,6 +1,7 @@
 "use client";
 
 import { Download } from "lucide-react";
+import { safeCell } from "@/lib/domain/spreadsheet-safe";
 
 export interface DashboardExportRow {
   section: string;
@@ -11,7 +12,7 @@ export interface DashboardExportRow {
 function downloadCommandCenterCsv(rows: DashboardExportRow[]) {
   const headers = ["Section", "Metric", "Value"];
   const csv = [headers, ...rows.map((row) => [row.section, row.label, row.value])]
-    .map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
+    .map((row) => row.map((cell) => `"${safeCell(cell).replaceAll('"', '""')}"`).join(","))
     .join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);

@@ -64,6 +64,20 @@ const STATUS_FOR: Record<string, string> = {
   Held: "HELD",
   "Returned to draft": "DRAFT"
 };
+type SentFigures = Record<string, { name: string; net: number | null }>;
+
+/** Who is paid differently now from what was sent for approval, in words. */
+function changedSince(sent: SentFigures | undefined, rows: Array<{ id: string; name: string; net: number | null }>): string[] {
+  if (!sent) return [];
+  const money = (value: number | null) => (value === null ? "not paid" : `₦${value.toLocaleString("en-NG")}`);
+  const now = new Map(rows.map((row) => [row.id, row]));
+  return [
+    ...rows.filter((row) => !(row.id in sent)).map((row) => `${row.name} was added (${money(row.net ?? null)})`),
+    ...Object.entries(sent).filter(([id]) => !now.has(id)).map(([, was]) => `${was.name} was taken off`),
+    ...rows.filter((row) => row.id in sent && sent[row.id]!.net !== (row.net ?? null)).map((row) => `${row.name} net ${money(sent[row.id]!.net)} → ${money(row.net ?? null)}`),
+  ];
+}
+
 const LABEL_FOR: Record<string, string> = { PAID: "Paid", AWAITING_APPROVAL: "Awaiting approval", APPROVED: "Approved", HELD: "Held", DRAFT: "Draft" };
 
 const POST_HOLDERS = new Set<UserRole>(["HEAD_OF_DEPARTMENT", "EXAM_OFFICER", "PRINCIPAL", "VICE_PRINCIPAL_ACADEMICS", "VICE_PRINCIPAL_ADMINISTRATION"] as UserRole[]);
@@ -511,7 +525,10 @@ export class PayrollService {
       run: run ? { id: run.id, status: run.status, stage: ((run.metadata ?? {}) as { stage?: string }).stage ?? "building", preparedBy: ((run.metadata ?? {}) as { preparedByName?: string }).preparedByName ?? null, approvedBy: ((run.metadata ?? {}) as { approvedByName?: string }).approvedByName ?? null } : null,
       offCycle: offCycle.map((item) => ({ id: item.id, name: fullName(item.staff.user), kind: item.kind, amount: mask ? null : Number(item.amount), payOn: item.payOn.toISOString(), status: item.status, reason: item.reason })),
       flow,
-      variations: await this.variations(session, rows, data, profiles.length)
+      variations: [
+        ...(run && ((run.metadata ?? {}) as { stage?: string }).stage === "approval" && !mask ? changedSince(((run.metadata ?? {}) as { sent?: SentFigures }).sent, rows).map((change) => ({ kind: "changed", label: "Changed since it was sent", detail: change, tone: "negative" })) : []),
+        ...(await this.variations(session, rows, data, profiles.length))
+      ]
     };
   }
 
@@ -753,7 +770,11 @@ export class PayrollService {
     const run = await this.ensureRun(session);
     if (run.status !== "DRAFT") throw new BadRequestException("This run has already left review.");
     const meta = (run.metadata ?? {}) as Record<string, unknown>;
-    await prisma.payrollRun.update({ where: { id: run.id }, data: { metadata: { ...meta, stage: "approval", sentAt: new Date().toISOString(), sentById: session.userId } as unknown as Prisma.InputJsonValue } });
+    // The figures as they stood when it was sent: an approver approves these, not whatever the bands say by then.
+    // Somebody who is not shown amounts cannot record them, and nothing is compared against what was never kept.
+    const view = await this.overview(session);
+    const sent = view.amountsHidden ? undefined : Object.fromEntries(view.rows.map((row) => [row.id, { name: row.name, net: row.net ?? null }]));
+    await prisma.payrollRun.update({ where: { id: run.id }, data: { metadata: { ...meta, stage: "approval", sentAt: new Date().toISOString(), sentById: session.userId, sent } as unknown as Prisma.InputJsonValue } });
     await prisma.payrollItem.updateMany({ where: { payrollRunId: run.id, status: "DRAFT" }, data: { status: "AWAITING_APPROVAL" } });
     await this.audit(session, AuditAction.UPDATE, "PayrollRun", run.id, { summary: "Payroll run sent for approval" });
     return { id: run.id };
@@ -768,6 +789,14 @@ export class PayrollService {
     const setup = await this.setup(session.schoolId);
     const may = isPlatformRole(session.role as never) || session.role === "SCHOOL_OWNER" || session.role === "PROPRIETOR" || (setup.approver !== "The Proprietor only" && (session.role === "PRINCIPAL" || session.role === "VICE_PRINCIPAL_ADMINISTRATION"));
     if (!may) throw new ForbiddenException(`${setup.approver} approves a run.`);
+    const now = await this.overview(session);
+    const moved = now.amountsHidden ? [] : changedSince((meta as { sent?: SentFigures }).sent, now.rows);
+    if (moved.length) {
+      await prisma.payrollRun.update({ where: { id: run.id }, data: { metadata: { ...meta, stage: "building" } as unknown as Prisma.InputJsonValue } });
+      await prisma.payrollItem.updateMany({ where: { payrollRunId: run.id, status: "AWAITING_APPROVAL" }, data: { status: "DRAFT" } });
+      await this.audit(session, AuditAction.UPDATE, "PayrollRun", run.id, { summary: "Payroll run sent back: it changed after it was sent for approval", changes: moved.slice(0, 20) });
+      throw new BadRequestException(`The run changed after it was sent for approval (${moved.slice(0, 3).join("; ")}${moved.length > 3 ? ` and ${moved.length - 3} more` : ""}). It has gone back: check it and send it again.`);
+    }
     await prisma.payrollRun.update({
       where: { id: run.id },
       data: { status: "PROCESSED", processedAt: new Date(), metadata: { ...meta, stage: "approved", approvedById: session.userId, approvedByName: await this.actorName(session), approvedAt: new Date().toISOString() } as unknown as Prisma.InputJsonValue }

@@ -1,6 +1,7 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { ArmRow } from "@/lib/modules/live/m3-types";
+import { loadTeaching } from "@/lib/modules/live/m3-class-timetable";
 import type { DrawerSpec, PanelTone, TabContent, TableRow } from "@/lib/modules/panels";
 import { bar, pill, row, text } from "@/lib/modules/panels";
 
@@ -46,6 +47,10 @@ export async function lessonNotesTab(): Promise<TabContent> {
   const waiting = review.rows.filter((entry) => entry.state === "Submitted").sort((a, b) => b.age - a.age);
   const back = review.rows.filter((entry) => entry.state === "Returned");
   const late = review.rows.filter((entry) => overdue(entry, now));
+  // A subject taught with no scheme of work has no weeks and so nothing "due": it is named, not counted as up to date.
+  const planned = new Set(review.rows.flatMap((entry) => entry.arms.map((arm) => `${entry.subject}|${arm}`)));
+  const taught = await loadTeaching().then((teaching) => teaching.subjectArms).catch(() => []);
+  const unplanned = taught.filter((item) => item.teacher && !planned.has(`${item.subject}|${item.armLabel}`) && !planned.has(`${item.subject}|${item.arm}`));
 
   // One figure set per arm, read from the notes that apply to it. A note shared by several arms counts once for each.
   const byArm = new Map<string, ArmFigures>();
@@ -110,6 +115,7 @@ export async function lessonNotesTab(): Promise<TabContent> {
           { label: "Arms up to date", value: String(upToDate), unit: `of ${armList.length}`, tone: armList.length && upToDate === armList.length ? "positive" : "neutral", icon: "board" }
         ]
       }]),
+      ...(unplanned.length ? [row("1fr", [{ type: "note", tone: "attention", icon: "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z", title: `${unplanned.length} ${unplanned.length === 1 ? "subject is" : "subjects are"} taught with no scheme of work`, body: `${unplanned.slice(0, 8).map((item) => `${item.subject} · ${item.armLabel || item.arm}`).join("; ")}${unplanned.length > 8 ? ` and ${unplanned.length - 8} more` : ""}. Nothing can fall due for these until the teacher plans the term.` }])] : []),
       row("1fr", [{
         type: "table", title: "Waiting for review", tag: `${waiting.length} ${waiting.length === 1 ? "note" : "notes"}`, tagTone: waiting.length ? "submitted" : "positive",
         sub: "Oldest first. A resubmitted note came back from rework.", noun: "note", nounPlural: "notes",

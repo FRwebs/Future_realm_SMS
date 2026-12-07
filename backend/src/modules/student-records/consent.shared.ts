@@ -1,4 +1,5 @@
 import { prisma } from "../../../../src/lib/db/prisma";
+import { WITHOUT_CHANNEL_CONSENT } from "../../common/duty-to-tell";
 
 /**
  * The consents a school needs are not a fixed list — they are a list it owns, and every coverage
@@ -30,7 +31,7 @@ export const CONSENT_DEFAULTS: ConsentType[] = [
   { code: "photo", name: "Photography and image use", short: "Photo", who: "Every guardian", required: false, covers: "Photographs, video and the website", blocks: "Excluded from every publication", scope: "child", basis: false, version: "standard" },
   { code: "third-party", name: "Result publication to third parties", short: "3rd party", who: "Exam candidates", required: false, covers: "WAEC, NECO, IGCSE and equivalents", blocks: "Entries cannot be forwarded", scope: "child", basis: false, version: "standard" },
   STUDENT_ACCOUNT,
-  { code: "channels", name: "Notification channels", short: "Channels", who: "Every guardian", required: true, covers: "SMS, email and WhatsApp", blocks: "Only emergency broadcasts reach them", scope: "family", basis: false, version: "standard" }
+  { code: "channels", name: "Notification channels", short: "Channels", who: "Every guardian", required: true, covers: "SMS, email and WhatsApp", blocks: WITHOUT_CHANNEL_CONSENT, scope: "family", basis: false, version: "standard" }
 ];
 
 export async function loadConsentTypes(schoolId: string): Promise<ConsentType[]> {

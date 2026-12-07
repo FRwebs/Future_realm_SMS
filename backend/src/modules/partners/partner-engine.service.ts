@@ -6,6 +6,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { REAL_STUDENTS } from "../super-admin/sample";
+import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 /**
  * Commission, as the platform actually pays it.
@@ -239,7 +240,7 @@ export class PartnerEngineService {
   async statementsCsv(ids?: string[]) {
     const rows = await prisma.partnerStatement.findMany({ where: { status: "ISSUED", ...(ids?.length ? { id: { in: ids } } : {}) }, include: { partner: true } });
     const lines = [["Statement", "Partner", "Period", "Net payable (NGN)", "Bank", "Account number", "Account name", "Due"].join(",")];
-    for (const row of rows) lines.push([row.ref, row.partner.name, row.period, num(row.net), row.partner.bankName ?? "", row.partner.bankAccountNumber ?? "", row.partner.bankAccountName ?? "", row.dueAt.toISOString().slice(0, 10)].map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","));
+    for (const row of rows) lines.push([row.ref, row.partner.name, row.period, num(row.net), row.partner.bankName ?? "", row.partner.bankAccountNumber ?? "", row.partner.bankAccountName ?? "", row.dueAt.toISOString().slice(0, 10)].map((cell) => `"${safeCell(cell).replace(/"/g, '""')}"`).join(","));
     return lines.join("\n");
   }
 

@@ -1,3 +1,4 @@
+import { loadCompletion } from "@/lib/modules/live/m6-completion";
 import { roleLabels } from "@/lib/auth/roles";
 import type { Role } from "@/lib/domain/types";
 import { formatDay } from "@/lib/date-format";
@@ -103,21 +104,26 @@ function kindLabel(kind: string): string {
 }
 
 /** What each kind of entry did, as a verb a person would use. */
-const DID: Record<string, string> = { CREATE: "added", UPDATE: "changed", DELETE: "removed", APPROVE: "approved", REJECT: "declined", PUBLISH: "published", EXPORT: "exported", SETTINGS_UPDATE: "changed the settings for", PAYMENT: "recorded a payment on", IMPORT: "imported", RESTORE: "restored" };
+const DID: Record<string, string> = { CREATE: "added", UPDATE: "changed", DELETE: "removed", APPROVE: "approved", REJECT: "declined", PUBLISH: "published", EXPORT: "exported", SETTINGS_UPDATE: "changed the settings for", PAYMENT: "recorded a payment on", IMPORT: "imported", RESTORE: "restored", SUSPEND: "suspended", ACTIVATE: "restored", RESET_PASSWORD: "sent a sign-in link for", BILLING_UPDATE: "changed the billing for" };
 
-function auditSentence(entry: ApiToday["activity"][number]): string {
+/** What the record is called by a person, where the name it is stored under is the program's. */
+const CALLED: Record<string, string> = { user: "account", approval: "request", "approval request": "request", "staff profile": "staff record", "configuration item": "setting", "support elevation": "support request", "platform invoice": "subscription invoice", "student change request": "record change", "guardian submission": "family request", "admission application": "application", "report remark": "report remark", "attendance correction": "register correction" };
+
+export function auditSentence(entry: ApiToday["activity"][number]): string {
   const who = entry.actor ?? "Someone";
   const times = entry.count > 1 ? ` ${entry.count} times` : "";
   if (entry.action === "LOGIN") return `${who} signed in${times}`;
   if (entry.action === "LOGOUT") return `${who} signed out${times}`;
-  const subject = entry.entityType
+  if (entry.action === "IMPERSONATE") return `${who} opened a support session as one of the school's accounts${times}`;
+  const stored = entry.entityType
     .replace(/[-_]/g, " ")
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .toLowerCase()
     .trim();
+  const subject = CALLED[stored] ?? stored;
   const verb = DID[entry.action] ?? entry.action.replace(/_/g, " ").toLowerCase();
   const many = /(s|x|ch|sh)$/.test(subject) ? `${subject}es` : /[^aeiou]y$/.test(subject) ? `${subject.slice(0, -1)}ies` : `${subject}s`;
-  return `${who} ${verb} ${entry.count > 1 ? `${entry.count} ${many}` : `${/^[aeiou]/.test(subject) ? "an" : "a"} ${subject}`}`;
+  return `${who} ${verb} ${entry.count > 1 ? `${entry.count} ${many}` : `${/^[aeio]|^un(?!i)|^up|^ur/.test(subject) ? "an" : "a"} ${subject}`}`;
 }
 
 function kpiCards(data: ApiToday): KpiCard[] {
@@ -142,7 +148,7 @@ function kpiCards(data: ApiToday): KpiCard[] {
       href: "/fee-management/collections",
     },
     {
-      label: "Score submissions",       value: data.results.expected === 0
+      label: "Score sheets handed in",       value: data.results.expected === 0
         ? "None yet"
         : `${data.results.submitted} of ${data.results.expected}`,
       tone: data.results.returned > 0 ? "attention" : undefined,
@@ -329,6 +335,8 @@ export function oversightTab(
   term: ApiToday["term"],
   off: Set<string>,
   structure: Overview | null,
+  /** Report-card completion's own figures, so "blocked" means the same here as it does there. */
+  completion: { blocked: number; blockedArms: string[] } | null = null,
 ): TabContent {
   const ready = cards.filter((card) => card.status.toUpperCase() === "PUBLISHED").length;
   const blockedSheets = sheets.filter((sheet) => sheet.metrics.incompleteStudents > 0);
@@ -418,8 +426,8 @@ export function oversightTab(
             },
             {
               label: "Students blocked",
-              value: String(blockedStudents),
-              tone: blockedStudents ? "negative" : "positive",
+              value: String(completion?.blocked ?? blockedStudents),
+              tone: (completion?.blocked ?? blockedStudents) ? "negative" : "positive",
             },
             {
               label: "People holding it up",
@@ -555,7 +563,8 @@ export async function commandCenterLiveTab(
       apiGet("/api/v1/command-center/today", observe<ApiToday>(localContracts["src/lib/modules/live/m1-command-center.ts#7bd6f981"])),
       loadClassOverview().catch(() => null),
     ]);
-    return oversightTab(sheets ?? [], cards ?? [], queue ?? [], data?.term ?? null, off, structure);
+    const completion = await loadCompletion().then((view) => view.kpis).catch(() => null);
+    return oversightTab(sheets ?? [], cards ?? [], queue ?? [], data?.term ?? null, off, structure, completion);
   }
 
   return undefined;

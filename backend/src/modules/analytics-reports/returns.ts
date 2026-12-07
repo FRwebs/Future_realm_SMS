@@ -1,3 +1,4 @@
+import { enoughDays } from "../attendance-management/attendance.shared";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { add, armName, currentTerm, emptyTally, loadArms, loadPolicy, rate, termCalendar, today, type Tally } from "../attendance-management/attendance.shared";
 import { CasesService } from "../attendance-management/cases.service";
@@ -175,7 +176,7 @@ async function attendance(schoolId: string, term: Term | null): Promise<Section[
   const flagged = students.filter((student) => {
     const tally = byStudent.get(student.id);
     const value = tally ? rate(tally, policy.lateCounts) : null;
-    return (student.status === "ACTIVE" && value !== null && value < policy.chronic) || caseOf.has(student.id);
+    return (student.status === "ACTIVE" && value !== null && Boolean(tally && enoughDays(tally, policy)) && value < policy.chronic) || caseOf.has(student.id);
   });
   const flaggedIds = new Set(flagged.map((student) => student.id));
   const guardianIds = [...new Set(flagged.flatMap((student) => student.guardians.map((link) => link.guardianId)))];

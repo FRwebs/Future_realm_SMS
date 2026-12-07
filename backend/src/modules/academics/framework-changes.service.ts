@@ -137,7 +137,8 @@ export class FrameworkChangesService implements OnModuleInit, OnModuleDestroy {
         .map((row) => ({
           id: row.code!, summary: row.data.summary, reason: row.data.reason, status: row.data.status, term: row.data.termName,
           requestedBy: people.get(row.data.requestedById) ?? "—", requestedAt: row.data.requestedAt, decidedBy: row.data.decidedById ? people.get(row.data.decidedById) ?? "—" : null, note: row.data.note ?? null, failure: row.data.failure ?? null,
-          canDecide: row.data.status === "PENDING" && (APPROVERS as readonly string[]).includes(session.role) && (row.data.requestedById !== session.userId || others === 0)
+          canDecide: row.data.status === "PENDING" && (APPROVERS as readonly string[]).includes(session.role) && (row.data.requestedById !== session.userId || others === 0),
+          yours: row.data.status === "PENDING" && row.data.requestedById === session.userId
         }))
         .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
     };
@@ -145,11 +146,17 @@ export class FrameworkChangesService implements OnModuleInit, OnModuleDestroy {
 
   async decide(session: SessionPayload, id: string, body: unknown) {
     const input = decideSchema.parse(body);
-    if (!(APPROVERS as readonly string[]).includes(session.role)) throw new ForbiddenException("A curriculum change is approved by the Proprietor, the Principal or the Vice Principal (Academics).");
     const store = this.store(session.schoolId);
     const row = await store.get<FrameworkChange>(id);
     if (!row) throw new NotFoundException("That change is not on this school's record.");
     if (row.data.status !== "PENDING") throw new BadRequestException("That change has already been decided.");
+    // Whoever asked may always take their own change back; approving it is somebody else's.
+    if (!/^approve/i.test(input.decision) && row.data.requestedById === session.userId) {
+      await store.put(id, row.data.summary, { ...row.data, status: "DECLINED", decidedById: session.userId, decidedAt: new Date().toISOString(), note: `Withdrawn${input.note ? ` · ${input.note}` : ""}` });
+      await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "FrameworkChange", entityId: id, metadata: { summary: `Curriculum change withdrawn · ${row.data.summary}`, reason: input.note ?? "" } } });
+      return { id, status: "DECLINED" };
+    }
+    if (!(APPROVERS as readonly string[]).includes(session.role)) throw new ForbiddenException("A curriculum change is approved by the Proprietor, the Principal or the Vice Principal (Academics).");
     const own = row.data.requestedById === session.userId
       ? await assertMayDecideOwn(session.schoolId, (await prisma.user.count({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: [...APPROVERS] } } })) > 0, "You asked for this change")
       : null;

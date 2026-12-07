@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import {
+import { enoughDays,
   type ArmRow, type Tally, add, addDays, armName, currentTerm, dayOf, emptyTally, focusDay, fullName, iso, lagosClock,
   closureOn, loadArms, loadPolicy, longDay, rate, shortDay, termCalendar, today, weekStart
 } from "./attendance.shared";
@@ -231,7 +231,7 @@ export class ComplianceService {
       const value = rate(tally, policy.lateCounts);
       const told = student.guardians.reduce((total, link) => total + (contactCount.get(link.guardianId) ?? 0), 0);
       const reachable = student.guardians.some((link) => Boolean(link.guardian.phone?.trim()));
-      const flag = value === null ? "No record" : value < policy.chronic ? "Chronic" : value < policy.watch ? "Falling" : value < policy.target ? "Watch" : "No concern";
+      const flag = value === null ? "No record" : !enoughDays(tally, policy) ? "Too few days" : value < policy.chronic ? "Chronic" : value < policy.watch ? "Falling" : value < policy.target ? "Watch" : "No concern";
       return {
         id: student.id, name: fullName(student), adm: student.admissionNumber, arm: student.currentClass ? armName(student.currentClass) : "No arm yet", classId: student.currentClass?.id ?? null,
         days: tally.present + tally.late + tally.absent + tally.excused, absent: tally.absent, late: tally.late, excused: tally.excused, rate: value, flag,

@@ -1,3 +1,4 @@
+import { checkContacts } from "../../common/contact-check";
 import { twoStepFor } from "../../common/two-step";
 import { assertPasswordNotReused, rememberPassword } from "../../../../src/lib/auth/password-history";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -471,6 +472,14 @@ export class ProfileService {
   async updateMyProfile(session: SessionPayload, payload: unknown) {
     const parsed = selfUpdateSchema.parse(payload);
     const { preferences, ...rest } = parsed;
+    // A number being changed follows the same rule as everywhere else; one already on file and left alone does not block other edits.
+    const held = await prisma.user.findUnique({ where: { id: session.userId }, select: { phone: true, secondaryPhone: true, nextOfKinPhone: true } });
+    const changed = (next: string | null | undefined, now: string | null | undefined) => (next && next !== now ? next : undefined);
+    await checkContacts(session.schoolId, [
+      { field: "Phone number", phone: changed(rest.phone, held?.phone) },
+      { field: "Second number", phone: changed(rest.secondaryPhone, held?.secondaryPhone) },
+      { field: "Next of kin's number", phone: changed((rest as { nextOfKinPhone?: string | null }).nextOfKinPhone, held?.nextOfKinPhone) }
+    ]);
     const data = toUserData(rest);
     if (preferences) {
       // A change to some of the settings keeps the ones it does not mention.

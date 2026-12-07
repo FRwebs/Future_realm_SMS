@@ -181,6 +181,14 @@ export class ResultsService {
     const entries = await prisma.scoreEntry.findMany({ where: { schoolId: session.schoolId, studentId, subjectId, resultSheet: { termId: term.id } }, select: { assessmentComponentId: true, score: true, recordedAt: true, enteredById: true } });
     const people = await loadStaffNames(session.schoolId, [...entries.map((entry) => entry.enteredById), subject.sheet?.decidedById ?? ""]);
     const corrections = await prisma.scoreCorrection.findMany({ where: { schoolId: session.schoolId, studentId, subjectId, termId: term.id }, orderBy: { createdAt: "asc" } });
+    // Every change made to this child's marks while the sheet was being typed, from the sheet's own history — not only the formal
+    // corrections raised after approval. A first entry is not a change.
+    const saves = subject.sheet ? await prisma.auditLog.findMany({ where: { schoolId: session.schoolId, entityType: "ScoreSheet", entityId: subject.sheet.id }, orderBy: { createdAt: "asc" }, select: { createdAt: true, actorId: true, metadata: true } }) : [];
+    const namesakes = arm.students.filter((entry) => entry.name === student.name).length > 1;
+    const moved = saves.flatMap((save) => ((save.metadata as { marks?: Array<{ childId?: string; child: string; component: string; from: string; to: string }> } | null)?.marks ?? [])
+      .filter((move) => (move.childId ? move.childId === studentId : !namesakes && move.child === student.name) && move.from !== "blank")
+      .map((move) => ({ component: move.component, from: move.from, to: move.to, at: iso(save.createdAt), byId: save.actorId })));
+    const movers = await loadStaffNames(session.schoolId, moved.map((move) => move.byId ?? ""));
     // A place in the class, a grade and a rating come only from a sheet that has been approved.
     const approvedSheet = subject.state === "Approved";
     const band = approvedSheet ? gradeOf(arm.bands, row.total) : null;
@@ -196,6 +204,7 @@ export class ResultsService {
     return {
       kind: "subject" as const, student, arm: arm.room.name, term: term.name, subject: subject.name, total: row.total, lines, grade: band ? { label: band.label, remark: band.remark, min: band.min, max: band.max, gpa: band.gpa } : null,
       bands: arm.bands.map((entry) => ({ min: entry.min })),
+      changes: moved.map((move) => ({ component: move.component, from: move.from, to: move.to, at: move.at, by: movers.get(move.byId ?? "") ?? null })),
       pos: approvedSheet ? row.pos : null, outOf: subject.scored, levelPos: approvedSheet ? levelRank : null, levelOutOf: levelPos.length, level: arm.room.levelName, teacher: subject.teacher, state: subject.state,
       approvedBy: subject.sheet?.decidedById ? people.get(subject.sheet.decidedById) ?? null : null, approvedAt: subject.sheet?.decidedAt ? iso(subject.sheet.decidedAt) : null,
       frameworkAt: subject.sheet ? iso(subject.sheet.frameworkAt) : null, corrections: corrections.map((entry) => ({ component: entry.componentName, from: entry.fromScore, to: entry.toScore, status: entry.status, at: iso(entry.createdAt) })),

@@ -9,7 +9,7 @@ import { row, type DrawerSpec, type TableRow } from "@/lib/modules/panels";
 
 export const metadata: Metadata = { title: "Reversals and refunds" };
 
-type Item = { code: string; kind: "REVERSAL" | "REFUND"; amount: number; reason: string; requestedAt: string; status: "PENDING" | "APPROVED" | "DECLINED"; note?: string; number?: string; receipt: string; student: string; requestedBy: string; yours: boolean };
+type Item = { code: string; kind: "REVERSAL" | "REFUND"; amount: number; reason: string; requestedAt: string; status: "PENDING" | "APPROVED" | "DECLINED"; note?: string; number?: string; receipt: string; student: string; requestedBy: string; yours: boolean; canDecide?: boolean };
 
 const decide = (item: Item): DrawerSpec => ({
   mode: "form", kicker: item.receipt, title: `${item.kind === "REVERSAL" ? "Reverse" : "Refund"} ${naira(item.amount)}`, sub: `${item.student} · asked by ${item.requestedBy}: ${item.reason}`,
@@ -21,12 +21,20 @@ const decide = (item: Item): DrawerSpec => ({
   submit: { endpoint: `/api/v1/fee-management/reversals/${encodeURIComponent(item.code)}/decide`, method: "POST", map: { Decision: "decision", Note: "note" }, encode: { Decision: { Approve: "approve", Decline: "decline" } } },
 });
 
+const withdraw = (item: Item): DrawerSpec => ({
+  mode: "form", kicker: item.receipt, title: "Withdraw your request", sub: `${item.student} · ${naira(item.amount)} · ${item.reason}`,
+  commitLabel: "Withdraw it", commitDone: "Request withdrawn", commitDoneBody: "Nothing changes on the account.",
+  fields: [{ kind: "area", label: "Why you are withdrawing it", span: 2, optional: true }],
+  submit: { endpoint: `/api/v1/fee-management/reversals/${encodeURIComponent(item.code)}/decide`, method: "POST", body: { decision: "decline" }, map: { "Why you are withdrawing it": "note" } },
+});
+
 /** Where a wrong payment is put right: asked for on the family's page, decided here by somebody else. */
 export default async function ReversalsPage() {
   if (!(await getServerSession())) redirect("/login");
   const data = await apiGet<{ items: Item[]; mayDecide: boolean }>("/api/v1/fee-management/reversals").catch(() => null);
   const rows: TableRow[] = (data?.items ?? []).slice().reverse().map((item) => ({
-    ...(data?.mayDecide && item.status === "PENDING" ? { drawer: decide(item) } : {}),
+    // The person who asked is offered Approve only where nobody else could decide it; otherwise they can take it back.
+    ...(item.status === "PENDING" ? (item.canDecide ? { drawer: decide(item) } : item.yours ? { drawer: withdraw(item) } : {}) : {}),
     cells: [
       { kind: "text", text: item.number ?? item.receipt, mono: true, strong: true },
       { kind: "text", text: item.kind === "REVERSAL" ? "Reversal" : "Refund" },
@@ -40,7 +48,7 @@ export default async function ReversalsPage() {
     <ModuleWorkspace
       eyebrow="Fee Management" title="Reversals and refunds" back={{ label: "Back to Collections", href: "/fee-management/collections" }}
       description="A payment is never edited. A wrong one is reversed, and money paid over is refunded."
-      rows={[row("1fr", [{ type: "table", title: "Requests", sub: data ? "Open a waiting one to decide it." : "These are not held by your account.", head: ["Receipt", "Kind", "Student", "Amount", "Asked by", "State"], rows, per: 12, noun: "request", nounPlural: "requests", empty: "Nothing has been asked. Start from a family's page: Reverse or refund, beside the receipt." }])]}
+      rows={[row("1fr", [{ type: "table", title: "Requests", sub: data ? "Open a waiting one to decide it, or to withdraw one you asked for." : "These are not held by your account.", head: ["Receipt", "Kind", "Student", "Amount", "Asked by", "State"], rows, per: 12, noun: "request", nounPlural: "requests", empty: "Nothing has been asked. Start from a family's page: Reverse or refund, beside the receipt." }])]}
     />
   );
 }

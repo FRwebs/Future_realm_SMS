@@ -55,6 +55,9 @@ export type Policy = {
 
 export const POLICY_DEFAULTS = { markCutoff: "09:30", target: 92, chronic: 75, watch: 85, minDays: 5, guardianNotifyAt: "10:00" };
 
+/** A pattern needs days to be one: below the school's minimum, a single absence is not yet "chronic" or "falling". */
+export const enoughDays = (tally: { present: number; late: number; absent: number }, policy: { minDays: number }) => tally.present + tally.late + tally.absent >= policy.minDays;
+
 export async function loadPolicy(schoolId: string): Promise<Policy> {
   const config = new ConfigStore(schoolId, "attendance");
   const [late, alert, own, reasonRule] = await Promise.all([

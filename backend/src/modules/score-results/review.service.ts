@@ -122,7 +122,7 @@ export class ReviewService {
       for (const flag of subject.flags) {
         const entry = kinds.get(flag.kind) ?? { title: flag.title, found: [], count: 0 };
         entry.count += 1;
-        entry.found.push(`${subject.name} ${arm.room.name} — ${flag.detail}`);
+        entry.found.push(`${subject.name} ${arm.room.name} — ${flag.kind === "anomaly" ? `${flag.title}: ` : ""}${flag.detail}`);
         kinds.set(flag.kind, entry);
       }
     }

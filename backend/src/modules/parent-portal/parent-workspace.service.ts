@@ -269,7 +269,7 @@ export class ParentWorkspaceService {
       }),
       prisma.installmentPlanItem.findMany({
         where: { plan: { schoolId: { in: schoolIds }, studentId: { in: ids }, status: { notIn: ["PAID", "CANCELLED"] } }, status: { notIn: ["PAID", "CANCELLED"] } },
-        select: { id: true, dueOn: true, amount: true, paidAmount: true, plan: { select: { studentId: true } } },
+        select: { id: true, dueOn: true, amount: true, paidAmount: true, plan: { select: { studentId: true, invoiceId: true } } },
         orderBy: { dueOn: "asc" },
       }),
     ]);
@@ -278,7 +278,15 @@ export class ParentWorkspaceService {
     const explained = new Set(explanations.flatMap((row) => (row.dates ?? []).map((date) => `${row.studentId ?? ""}:${date}`)));
     const items: NeedItem[] = [];
 
+    // One line for each plan: the next instalment still unpaid. The invoice it spreads is not listed again beside it.
+    const nextOfPlan = new Map<string, (typeof instalments)[number]>();
+    for (const item of instalments) {
+      const key = item.plan.invoiceId ?? item.plan.studentId;
+      if (!nextOfPlan.has(key)) nextOfPlan.set(key, item);
+    }
+
     for (const invoice of invoices) {
+      if (nextOfPlan.has(invoice.id)) continue;
       if (at(invoice.studentId).policy.sees.has("Fees")) {
         // Overdue is counted on the day it is at the school that billed it.
         const over = Math.floor((dayOf(at(invoice.studentId).today).getTime() - dayOf(isoDay(invoice.dueOn)).getTime()) / DAY);
@@ -349,7 +357,7 @@ export class ParentWorkspaceService {
       });
     }
 
-    for (const item of instalments) {
+    for (const item of nextOfPlan.values()) {
       const child = item.plan.studentId;
       if (at(child).policy.sees.has("Fees")) {
         items.push({
@@ -605,10 +613,8 @@ export class ParentWorkspaceService {
       const family = id === null;
       const mine = family ? current(children) : children.filter((student) => student.id === id);
       const theirIds = new Set(mine.map((student) => student.id));
-      // A child's own line counts what belongs to that child. A consent is the
-      // family's, not one child's, so counting it against each of them would
-      // make the line disagree with the badge beside it.
-      const need = family ? needs.items : needs.items.filter((item) => item.childId === id);
+      // A child's line counts what their own page lists, which includes what the whole family is asked: never "all caught up" above a list.
+      const need = family ? needs.items : needs.items.filter((item) => item.childId === id || item.childId === null);
 
       // Home: what is outstanding.
       const home: Stat = need.length

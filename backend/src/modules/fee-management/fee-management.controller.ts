@@ -75,6 +75,13 @@ export class FeeManagementController {
     return this.collections.ok(this.collections.recordPayment(session, body), "Payment recorded.");
   }
 
+  @Post("payments/preview")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("fee-management.collections.create")
+  previewPayment(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
+    return this.collections.ok(this.collections.previewPayment(session, body));
+  }
+
   @Get("payments/:id/receipt")
   @UseGuards(SessionGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.collections.view")

@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
+import { findStudents } from "../../common/people-search";
+import { Body, Controller, Get, Param, Post, Query, Res, UseGuards } from "@nestjs/common";
+import type { Response } from "express";
 import { ApiTags } from "@nestjs/swagger";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -39,6 +41,13 @@ export class StudentRecordsController {
   @RequirePermission("student-records.registry.view")
   registryOverview(@CurrentSession() session: SessionPayload) {
     return ok(this.registry.overview(session));
+  }
+
+  /** The shell's search box. */
+  @Get("search")
+  @RequirePermission("student-records.registry.view")
+  search(@CurrentSession() session: SessionPayload, @Query("q") q?: string) {
+    return ok(findStudents(session, q ?? ""));
   }
 
   @Get("registry/enrol-options")
@@ -143,6 +152,17 @@ export class StudentRecordsController {
   @RequirePermission("student-records.registry.create")
   addCollector(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
     return ok(this.record.addCollector(session, id, body), "Collector added.");
+  }
+
+  @Get("students/:id/documents/:documentId/file")
+  @UseGuards(SessionGuard, PermissionsGuard)
+  @RequirePermission("student-records.registry.create")
+  async documentFile(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Param("documentId") documentId: string, @Res() response: Response) {
+    const file = await this.record.documentFile(session, id, documentId);
+    response.setHeader("Content-Type", file.mime);
+    response.setHeader("Content-Disposition", `inline; filename="${file.name.replace(/[^\w.\- ]/g, "_")}"`);
+    response.setHeader("Cache-Control", "private, no-store");
+    response.send(file.bytes);
   }
 
   @Post("students/:id/documents/:documentId/decide")

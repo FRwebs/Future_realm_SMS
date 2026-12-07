@@ -1,3 +1,4 @@
+import { payByTransfer } from "../../common/platform-bank";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -26,7 +27,7 @@ export class PaymentsService {
     const total = round2(num(invoice.amount) + num(invoice.taxAmount));
     if (input.method.startsWith("Bank")) {
       await prisma.auditLog.create({ data: { schoolId, actorId: session.userId, action: AuditAction.BILLING_UPDATE, entityType: "PlatformInvoice", entityId: invoice.id, metadata: json({ summary: `Bank transfer chosen · ${invoice.invoiceNo}`, total }) } });
-      return { mode: "transfer" as const, invoiceNo: invoice.invoiceNo, total, note: "Pay by bank transfer quoting the invoice number. Whatever the invoice buys is applied when Future Realm's finance team confirms the payment." };
+      return { mode: "transfer" as const, invoiceNo: invoice.invoiceNo, total, note: `${payByTransfer(invoice.invoiceNo)} Whatever the invoice buys is applied when Future Realm's finance team confirms the payment.` };
     }
     const school = await prisma.school.findUniqueOrThrow({ where: { id: schoolId }, select: { name: true, ownerEmail: true, ownerPhone: true, schoolSubscription: { select: { receiptEmail: true } } } });
     const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { email: true, firstName: true, lastName: true } });

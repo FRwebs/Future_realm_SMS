@@ -36,6 +36,7 @@ import { platformPolicy } from "../platform-policy/policy.service";
 import { roundAmount } from "../platform-policy/policy.shared";
 import { REAL_STUDENTS } from "./sample";
 import { flag } from "../../../../src/lib/domain/flag";
+import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 const pageSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -1494,7 +1495,7 @@ export class SuperAdminService {
       prisma.payment.findMany({ where: { schoolId }, select: { id: true, amount: true, method: true, status: true, paidAt: true } })
     ]);
 
-    const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+    const escape = (value: unknown) => `"${safeCell(value).replaceAll('"', '""')}"`;
     const section = (title: string, header: string[], rows: string[][]) => [
       `# ${title}`,
       header.map(escape).join(","),
@@ -2999,7 +3000,7 @@ export class SuperAdminService {
       include: { school: { select: { name: true, status: true } } },
       orderBy: { createdAt: "desc" }
     });
-    const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+    const escape = (value: unknown) => `"${safeCell(value).replaceAll('"', '""')}"`;
     await this.audit(session, "EXPORT", "User", "registry", {
       search: parsed.search ?? null,
       role: parsed.role ?? null,
@@ -3027,7 +3028,7 @@ export class SuperAdminService {
   async exportAuditLogsCsv(session: SessionPayload, query: unknown) {
     const result = await this.listAuditLogs(session, { ...(query as Record<string, unknown>), page: 1, limit: 100 });
     const rows = result.data as ReturnType<SuperAdminService["mapAuditLog"]>[];
-    const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+    const escape = (value: unknown) => `"${safeCell(value).replaceAll('"', '""')}"`;
     return [
       ["Timestamp", "Super Admin", "Action", "Target", "School", "Details"].map(escape).join(","),
       ...rows.map((row) => [
@@ -3169,7 +3170,8 @@ export class SuperAdminService {
         elevated: Boolean(metadata.elevated),
         blocked: (metadata.blocked as string) ?? null,
         confirmedBy: granted?.decidedBy ? `${granted.decidedBy.firstName} ${granted.decidedBy.lastName} · ${String(granted.decidedBy.role).replaceAll("_", " ").toLowerCase()}` : null,
-        windowEnded: !metadata.blocked && Date.now() - new Date(startedAt).getTime() > ((metadata.maxAgeSeconds as number) ?? 1800) * 1000
+        durationSeconds: typeof metadata.durationSeconds === "number" ? metadata.durationSeconds : null,
+        windowEnded: !metadata.blocked && (Boolean(metadata.endedAt) || Date.now() - new Date(startedAt).getTime() > ((metadata.maxAgeSeconds as number) ?? 1800) * 1000)
       };
     }));
   }

@@ -270,6 +270,16 @@ function archiveTab(o: ArchiveOverview, me: TeacherWorkspaceView, armId?: string
   };
 }
 
+const correctionDrawer = (p: RemarkPage): DrawerSpec => ({
+  mode: "form", kicker: `Remarks · ${p.arm.name}`, title: `Ask to correct ${p.student.first}'s remark`, sub: "The card is published, so the change is decided by the Principal and reaches the family as a revision.",
+  commitLabel: "Send the request", commitDone: "Request sent", commitDoneBody: "You are told when the card is revised.",
+  fields: [
+    { kind: "area", label: "The remark as it should read", required: true, span: 2, value: p.teacher.text },
+    { kind: "area", label: "Why it needs changing", required: true, span: 2, value: "" },
+  ],
+  submit: { endpoint: "/api/v1/report-cards/remarks/correction", method: "POST", body: { student: p.student.id }, map: { "The remark as it should read": "wording", "Why it needs changing": "why" } },
+});
+
 /** One child's remark, written by their form master: the record behind it, the sentence, and what was said before. */
 export function teacherRemarkPage(p: RemarkPage): TabContent & { crumb: { label: string; href: string } } {
   const s = p.summary;
@@ -317,7 +327,7 @@ export function teacherRemarkPage(p: RemarkPage): TabContent & { crumb: { label:
     tag: p.teacher.state === "Submitted" ? "Written" : p.teacher.state, tagTone: p.teacher.state === "Submitted" ? "positive" : p.teacher.state === "Draft" ? "progress" : "attention",
     desc: `${p.arm.name} · ${p.student.adm} · your remark prints above the Principal’s.`,
     primary: p.next ? { label: "Open the next child", icon: ARROW, href: remarkHref(p.arm.id, p.next.id) } : undefined,
-    launchers: [{ label: "Preview the card", drawer: cardDrawer(p.student.id, p.term.id, p.student.name) }],
+    launchers: [{ label: "Preview the card", drawer: cardDrawer(p.student.id, p.term.id, p.student.name) }, ...(p.published && p.canWriteFormMaster ? [{ label: "Request a correction", drawer: correctionDrawer(p) }] : [])],
     rows,
   };
 }

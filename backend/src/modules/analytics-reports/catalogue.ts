@@ -3,6 +3,7 @@ import { armName, currentTerm } from "../attendance-management/attendance.shared
 import { loadAll, studentResults } from "../score-results/arm";
 import { CREDIT_MARK, round1 } from "../score-results/scores.shared";
 import { payerOf } from "../../common/admission-money";
+import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 /**
  * Everything the school can take out of its own records, as rows.
@@ -179,7 +180,7 @@ const BOM = String.fromCharCode(0xfeff);
 /** A CSV a spreadsheet opens correctly: quoted, escaped, with the byte-order mark Excel wants. */
 export function toCsv(sheet: Sheet): string {
   const cell = (value: string | number | null | undefined) => {
-    const text = value === null || value === undefined ? "" : String(value);
+    const text = safeCell(value);
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return `${BOM}${[sheet.head, ...sheet.rows].map((row) => row.map(cell).join(",")).join("\r\n")}\r\n`;

@@ -54,7 +54,7 @@ const enrolSchema = z.object({
   dob: z.string().min(1, "Give the date of birth."),
   gender: z.string().default("Female"),
   adm: z.string().trim().optional(),
-  nationality: z.string().default("Nigerian"),
+  nationality: z.string().default(""),
   level: z.string().min(1, "Choose a level."),
   arm: z.string().default("Any arm with space"),
   term: z.string().optional(),

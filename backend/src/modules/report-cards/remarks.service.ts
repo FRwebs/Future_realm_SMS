@@ -200,6 +200,22 @@ export class RemarksService {
     return { id: row.id, state: input.final ? "Submitted" : "Draft", onBehalf, fields: [["Child", fullName(student)], ["Saved as", input.final ? "Final · on the card" : "Draft · not on the card yet"], ...(onBehalf ? [["Written for the form master", "Logged under your name"]] : [])] };
   }
 
+  /** A published remark is not edited: the form master asks, and whoever reviews cards decides and reissues. */
+  async requestCorrection(session: SessionPayload, body: unknown) {
+    const input = z.object({ student: z.string().min(1), wording: z.string().trim().min(10, "Write the remark as it should read.").max(600), why: z.string().trim().min(5, "Say why it needs changing.").max(400) }).parse(body);
+    const schoolId = session.schoolId;
+    const student = await prisma.student.findFirst({ where: { id: input.student, schoolId }, select: { id: true, firstName: true, lastName: true, currentClassId: true, currentClass: { select: { classTeacherId: true, assistantClassTeacherId: true } } } });
+    if (!student?.currentClassId) throw new BadRequestException("That child sits in no arm.");
+    if (TEACHING_ROLES.has(session.role) && student.currentClass?.classTeacherId !== session.userId && student.currentClass?.assistantClassTeacherId !== session.userId) throw new ForbiddenException("Only the form master of that arm asks for a change to its remarks.");
+    const people = await prisma.user.findMany({ where: { schoolId, isActive: true, deletedAt: null, role: { in: ["PRINCIPAL", "HEAD_TEACHER", "PROPRIETOR", "SCHOOL_OWNER"] as never[] } }, select: { id: true, role: true } });
+    const principals = people.filter((person) => person.role === "PRINCIPAL" || person.role === "HEAD_TEACHER");
+    const to = (principals.length ? principals : people).map((person) => person.id).filter((id) => id !== session.userId);
+    if (!to.length) throw new BadRequestException("Nobody else at the school can decide this. Change the card from Report Cards instead.");
+    await notifyStaff(schoolId, session.userId, to, { title: "A correction to a published remark is asked for", body: `${fullName(student)}: “${input.wording}” — ${input.why}`, channels: ["In-app inbox"], link: `/report-cards/remarks/${encodeURIComponent(student.currentClassId)}/${encodeURIComponent(student.id)}` });
+    await this.audit(session, AuditAction.UPDATE, student.id, { summary: `Correction to a published remark asked for · ${fullName(student)}`, reason: input.why, wording: input.wording });
+    return { sentTo: to.length };
+  }
+
   /** The Principal (or the Proprietor where there is none) is told what was flagged; a counsellor too when counselling is asked for. */
   private async tellOfFlags(session: SessionPayload, classId: string, child: { id: string; name: string }, flags: string[]) {
     const people = await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, role: { in: ["PRINCIPAL", "HEAD_TEACHER", "PROPRIETOR", "SCHOOL_OWNER", "GUIDANCE_COUNSELOR", "GUIDANCE_COUNSELLOR"] as never[] } }, select: { id: true, role: true } });

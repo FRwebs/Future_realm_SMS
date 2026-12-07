@@ -195,7 +195,7 @@ export async function loadArm(schoolId: string, term: Term, classId: string, sha
     if (subject.state !== "Submitted" && subject.state !== "In progress" && subject.state !== "Returned") continue;
     const flagRows = subject.rows.map((row) => {
       const others = (totalsByStudent.get(row.id) ?? []).filter((entry) => entry.subjectId !== subject.subjectId);
-      return { id: row.id, name: row.name, cells: row.cells, total: row.total, others: others.length >= 3 ? mean(others.map((entry) => entry.total)) : null };
+      return { id: row.id, name: row.name, adm: row.adm, cells: row.cells, total: row.total, others: others.length >= 3 ? mean(others.map((entry) => entry.total)) : null };
     });
     subject.flags = flagsFor(subject.columns, flagRows, bandInfo.bands, subject.passMark);
     subject.openFlags = subject.flags.filter((flag) => flag.blocking && !subject.outcomes[flag.key]).length;

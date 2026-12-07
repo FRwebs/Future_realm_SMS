@@ -1,3 +1,4 @@
+import { payByTransfer } from "../../common/platform-bank";
 import { inSchoolCurrency } from "../platform-policy/pricing-snapshot";
 import { platformPolicy } from "../platform-policy/policy.service";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
@@ -155,7 +156,7 @@ export class PlanService {
       rate,
       roll,
       thisTerm: { amount: thisTerm?.total ?? roll * rate, students: roll, billed: Boolean(thisTerm), invoice: thisTerm?.no ?? null },
-      account: { state: outstanding.some((row) => row.state === "Overdue") ? "Overdue" : outstanding.length ? "Awaiting payment" : "Paid and current", outstanding: outstanding.reduce((sum, row) => sum + row.total, 0), outstandingCount: outstanding.length, lastSettled: lastPaid?.paidAt ?? null },
+      account: { state: outstanding.some((row) => row.state === "Overdue") ? "Overdue" : outstanding.length ? "Awaiting payment" : String(school.billingStatus) === "TRIAL" && !lastPaid ? "Trial · nothing paid yet" : "Paid and current", outstanding: outstanding.reduce((sum, row) => sum + row.total, 0), outstandingCount: outstanding.length, lastSettled: lastPaid?.paidAt ?? null },
       running,
       value: facts,
       invoices: rows,
@@ -199,6 +200,34 @@ export class PlanService {
   }
 
   /* ───────────────────────── renewing ───────────────────────── */
+
+  /** What issuing it will bill — subtotal, VAT and total — and any invoice already open for that term. Changes nothing. */
+  async previewRenew(session: SessionPayload, body: unknown) {
+    const input = renewSchema.parse(body);
+    const schoolId = session.schoolId;
+    const school = await schoolOf(schoolId);
+    const facts = await this.renewalFacts(schoolId);
+    const terms = input.renewFor.startsWith("A full") ? 3 : input.renewFor.startsWith("The rest") ? Math.max(1, facts.restOfSession) : 1;
+    const discount = input.renewFor.startsWith("A full") ? 0.05 : 0;
+    const chosen = facts.startsNow && input.plan ? (Object.keys(TIERS) as TierKey[]).find((key) => input.plan!.startsWith(TIERS[key].name)) : undefined;
+    const rate = chosen ? TIERS[chosen].rate : facts.rate;
+    const amount = round2(inSchoolCurrency(round2(input.students * rate * terms) * (1 - discount), school.currency));
+    const vat = await taxRate(school.country);
+    const tax = round2(amount * vat);
+    const label = facts.target?.label ?? "Next term";
+    const [open, paid] = await Promise.all([
+      prisma.platformInvoice.findFirst({ where: { schoolId, status: { not: "PAID" }, metadata: { path: ["termLabel"], equals: label } } }),
+      prisma.platformInvoice.findFirst({ where: { schoolId, status: "PAID", metadata: { path: ["termLabel"], equals: label } } }),
+    ]);
+    const rows: Array<[string, string, string]> = [
+      ["Term", label, `${input.students.toLocaleString("en-NG")} students × ${terms} ${terms === 1 ? "term" : "terms"}${discount ? " · 5% off" : ""}`],
+      ["Subtotal", naira(amount), ""],
+      ["VAT", naira(tax), `${round2(vat * 100)}%`],
+      ["Total to be invoiced", naira(round2(amount + tax)), ""],
+      ...(open ? ([["Already waiting for payment", open.invoiceNo, "Issuing again replaces it with these figures. You are not billed twice."]] as Array<[string, string, string]>) : []),
+    ];
+    return { facts: rows, canSend: !paid, note: paid ? `${label} is already paid for (${paid.invoiceNo}).` : "Nothing has been issued yet." };
+  }
 
   async renew(session: SessionPayload, body: unknown) {
     const input = renewSchema.parse(body);
@@ -245,7 +274,7 @@ export class PlanService {
       const started = await this.payments.start(session, invoice.id, { method: "Card", email: input.email || undefined });
       return { invoiceId: invoice.id, ...started };
     }
-    return { invoiceId: invoice.id, invoiceNo: invoice.invoiceNo, total, mode: "transfer" as const, note: "The invoice is issued. Pay by bank transfer quoting its number; the term is applied once Future Realm confirms the payment." };
+    return { invoiceId: invoice.id, invoiceNo: invoice.invoiceNo, total, mode: "transfer" as const, note: `The invoice is issued. ${payByTransfer(invoice.invoiceNo)} The term is applied once Future Realm confirms the payment.` };
   }
 
   /* ───────────────────────── switching ───────────────────────── */
@@ -314,6 +343,7 @@ export class PlanService {
       due: invoice.dueAt.toISOString(),
       paidAt: invoice.paidAt?.toISOString() ?? null,
       currency: invoice.currency,
+      payTo: payByTransfer(invoice.invoiceNo),
       lines,
       subtotal,
       tax: num(invoice.taxAmount),

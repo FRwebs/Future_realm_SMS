@@ -688,6 +688,7 @@ export interface SuperAdminImpersonationLogRow {
   targetRole?: string | null;
   blocked?: string | null;
   confirmedBy?: string | null;
+  durationSeconds?: number | null;
   windowEnded?: boolean;
 }
 

@@ -1,3 +1,4 @@
+import { loadMarks, todayItems } from "@/lib/modules/live/parent/attendance";
 import { row } from "@/lib/modules/panels";
 import type { ListItem, Panel, PanelRow } from "@/lib/modules/panels";
 import { loadCalendar, item as eventItem } from "@/lib/modules/live/parent/calendar";
@@ -20,15 +21,18 @@ export async function overviewPage(child: string): Promise<ParentContent> {
   const me = await loadMe();
   // What the phone's Home adds below the needs: where each child is in class right now, what is coming up, and what is still open with the
   // school. Each is read where the page for it reads it, and a read that fails leaves its block out rather than the page.
-  const [needs, learning, calendar, requests, inbox] = await Promise.all([
+  const [needs, learning, calendar, requests, inbox, marks] = await Promise.all([
     loadNeeds(child),
     me.sees.includes("Timetable") ? loadLearning(child).catch(() => null) : Promise.resolve(null),
     loadCalendar(child).catch(() => null),
     loadRequests(child).catch(() => null),
     loadInbox(child).catch(() => null),
+    me.sees.includes("Attendance") ? loadMarks(child).catch(() => null) : Promise.resolve(null),
   ]);
   const one = child === "all" ? null : me.children.find((entry) => entry.id === child) ?? null;
-  const more = homeBlocks(me, child, learning, calendar, requests, inbox);
+  // Whether each child is in school today comes first: it is the one thing on Home that cannot wait.
+  const today: PanelRow[] = marks?.children.length ? [{ cols: "1fr", panels: [{ type: "list", noFind: true, title: "In school today", items: todayItems(marks.children) }] }] : [];
+  const more = [...today, ...homeBlocks(me, child, learning, calendar, requests, inbox)];
   return one ? childOverview(me, one, needs.items, more) : familyOverview(me, needs.items, more);
 }
 

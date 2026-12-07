@@ -1,3 +1,4 @@
+import { dayAt } from "@/lib/school-clock";
 import { formatDay } from "@/lib/date-format";
 import { area, checks, choice, fixed, pair, select, text, toggle, withCurrent } from "@/lib/modules/live/m7-forms";
 import type {
@@ -22,7 +23,6 @@ export const naira = (value: number | null | undefined): string => (value === nu
 export const nairaShort = (value: number): string => (Math.abs(value) >= 1_000_000 ? `₦${(value / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}m` : naira(value));
 
 const MODES = ["Bank transfer", "Cash at the bursary", "POS card", "Online card", "USSD transfer", "Mobile money", "Cheque", "Bank draft", "Direct debit"];
-const APPROVERS = ["The Proprietor", "The Principal", "The Bursar"];
 const KINDS = ["Day", "Boarding supplement", "Concession", "Transport", "One-off"];
 
 /* ───────────────────────── recording money ───────────────────────── */
@@ -42,7 +42,7 @@ export function recordPaymentDrawer(data: Collections, pre?: { studentId?: strin
       { label: "Who is paying for", kind: "picker", required: true, span: 2, options, checked: pre?.studentId ? [pre.studentId] : [], placeholder: "Search by child, parent, class or admission number", groupAll: "All classes", noun: "student", nounPlural: "students", hint: "Only students with something outstanding are offered. Their balance is beside their name." } as FormField,
       choice("Paying", ["In full", "Part payment"], { span: 2, required: true, value: "Part payment", hint: "In full must equal what is owed; a part payment leaves a balance on the account." }),
       text("Amount received", { required: true, unit: "₦", placeholder: "150000" }),
-      text("Date received", { type: "date", value: new Date().toISOString().slice(0, 10), required: true }),
+      { ...text("Date received", { type: "date", value: dayAt(new Date()), required: true, hint: "A day before today needs a note saying why" }), notAfter: { day: dayAt(new Date()), says: "That day has not come yet. Give the day the money was actually received." } } as FormField,
       select("Payment mode", MODES, { required: true, hint: "Cash and cheque are the two that need a second pair of eyes at cash-up." }),
       text("Bank or channel", { optional: true, placeholder: "GTBank · 0123456789" }),
       text("Reference or teller number", { required: true, placeholder: "GTB/2609/884120", hint: "Checked against every reference already recorded — what the family will quote if they ever dispute this." }),
@@ -58,6 +58,7 @@ export function recordPaymentDrawer(data: Collections, pre?: { studentId?: strin
     submit: {
       endpoint: `${FEES}/payments`,
       method: "POST",
+      preview: { endpoint: `${FEES}/payments/preview` },
       map: {
         "Who is paying for": "student",
         Paying: "paying",
@@ -143,20 +144,20 @@ export function planDrawer(detail: FamilyDetail): DrawerSpec {
     reviewNote: "A plan replaces escalation: while a family keeps to it they are not chased, and the moment they miss an instalment you are told.",
     fields: [
       text("Total to spread", { required: true, unit: "₦", value: String(Math.round(owing)), hint: `The family owes ${naira(owing)}.` }),
-      select("Number of instalments", ["2", "3", "4", "5", "6"], { value: "3", required: true, hint: "Your policy allows up to 3 within a term." }),
+      select("Number of instalments", ["2", "3", "4", "5", "6"], { value: "3", required: true, hint: "Your policy allows up to 3 within a term. More than 3 is agreed by the Proprietor or the Principal." }),
       select("First instalment due", ["Immediately", "In 7 days", "In 14 days", "On a date I choose"], { value: "In 7 days", required: true }),
       text("First due date", { type: "date", value: "", optional: true }),
       select("Then every", ["2 weeks", "Monthly", "At each half-term"], { value: "Monthly", required: true }),
       select("While the plan holds", ["Pause reminders entirely", "Send a courtesy note before each instalment"], { value: "Send a courtesy note before each instalment", span: 2 }),
       select("If an instalment is missed", ["Tell me immediately", "Send one reminder, then tell me", "Resume normal escalation"], { value: "Tell me immediately", required: true, span: 2 }),
-      select("Approved by", APPROVERS, { required: true }),
+      fixed("Approved by", "You — agreeing the plan is approving it", { span: 2 }),
       area("Reason and any conditions", { span: 2, required: true }),
       toggle("Send the schedule to the family", true, "They get every date and amount", "Agree verbally first", { span: 2 }),
     ],
     submit: {
       endpoint: `${FEES}/families/${detail.family.id}/plan`,
       method: "POST",
-      map: { "Total to spread": "total", "Number of instalments": "count", "First instalment due": "first", "First due date": "firstDate", "Then every": "every", "While the plan holds": "while", "If an instalment is missed": "missed", "Approved by": "approvedBy", "Reason and any conditions": "reason", "Send the schedule to the family": "send" },
+      map: { "Total to spread": "total", "Number of instalments": "count", "First instalment due": "first", "First due date": "firstDate", "Then every": "every", "While the plan holds": "while", "If an instalment is missed": "missed", "Reason and any conditions": "reason", "Send the schedule to the family": "send" },
     },
   };
 }
@@ -332,21 +333,21 @@ export function raiseDrawer(data: Structures, one?: Pick<StructureRow, "name" | 
   };
 }
 
-export function ruleDrawer(rule?: RuleRow): DrawerSpec {
+export function ruleDrawer(rule?: RuleRow, items: string[] = []): DrawerSpec {
   return {
     mode: "form",
     kicker: "Structures",
     title: rule ? `Edit ${rule.name}` : "Add an adjustment rule",
     commitLabel: rule ? "Save the rule" : "Add the rule",
     commitDone: rule ? "Rule saved" : "Adjustment rule added",
-    commitDoneBody: "It applies at the next publication, as an explicit line on the invoice. Rules that depend on an event — paying early, topping the class — are applied by hand, and say so.",
-    reviewNote: "An adjustment is always a visible line on an invoice, never a quietly reduced amount — a family should be able to see what they were given.",
+    commitDoneBody: "It applies at the next publication, as an explicit line on the invoice. Invoices already issued are not changed. Rules that depend on an event — paying early, topping the class — are applied by hand, and say so.",
+    reviewNote: "This reaches invoices from the next publication only: families already billed keep their invoice as it is. An adjustment is always a visible line, never a quietly reduced amount.",
     fields: [
       text("Rule name", { required: true, span: 2, value: rule?.name ?? "", placeholder: "Sibling discount" }),
       select("Applies to", withCurrent(["Second child onward", "Children of staff", "Paid before a date", "Top of the class", "A named list of families", "Every family"], rule?.appliesTo ?? "Second child onward"), { required: true, span: 2, value: rule?.appliesTo ?? "Second child onward", hint: "“Second child onward” and “Every family” are applied automatically at publication; the others are applied by hand." }),
       choice("Value is", ["A percentage", "A fixed amount"], { span: 2, value: rule?.valueIs ?? "A percentage" }),
       text("Value", { required: true, value: rule ? String(rule.value) : "", placeholder: "10", unit: "% or ₦" }),
-      checks("Applies to which items", ["Tuition", "Development levy", "Books and materials", "Boarding", "Every item"], rule?.items ?? ["Tuition"], { required: true, span: 2 }),
+      checks("Applies to which items", [...Array.from(new Set([...(items.length ? items : ["Tuition"]), ...(rule?.items ?? []).filter((item) => item !== "Every item")])), "Every item"], rule?.items ?? [items.find((item) => /tuition/i.test(item)) ?? items[0] ?? "Tuition"], { required: true, span: 2 }),
       select("Stacks with other rules", ["No · the largest applies", "Yes · applied in sequence"], { span: 2, value: rule?.stacks ?? "No · the largest applies" }),
       select("Runs until", ["I remove it", "The end of this session", "A date I choose"], { value: rule?.until ?? "I remove it" }),
       text("End date", { type: "date", value: rule?.endDate ?? "", optional: true }),

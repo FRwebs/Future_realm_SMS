@@ -192,7 +192,7 @@ export function requestCorrectionDrawer(o: CorrectionOptions, preset: { student?
       fixed("Who decides", o.routing, { hint: "From Approvals · Routing. The person who asks never decides." }),
       fixed("If it has reached a family", "A revision is issued and the family told", { hint: "The earlier version is kept — it is revised, not replaced" }),
     ],
-    submit: { endpoint: `${SR}/corrections`, method: "POST", map: { Child: "student", Subject: "subject", Component: "component", "Corrected mark": "to", Reason: "reason", "What happened": "explanation", Evidence: "evidence" } },
+    submit: { endpoint: `${SR}/corrections`, preview: { endpoint: `${SR}/corrections/preview` }, method: "POST", map: { Child: "student", Subject: "subject", Component: "component", "Corrected mark": "to", Reason: "reason", "What happened": "explanation", Evidence: "evidence" } },
   };
 }
 

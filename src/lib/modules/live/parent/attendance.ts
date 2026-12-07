@@ -25,6 +25,20 @@ type Day = {
 };
 type Attendance = { children: Child[]; days: Day[]; today: string };
 
+/** Each child's mark for today, with when it was taken: the same lines on Attendance and on Home. */
+export const todayItems = (children: Child[]): ListItem[] =>
+  children.map((entry): ListItem => {
+    const mark = entry.today;
+    return {
+      avatar: initialsOf(entry.name), label: entry.name, href: `/portals/parent/attendance?child=${entry.id}`,
+      sub: mark ? `Marked${mark.at ? ` ${timeAt(mark.at)}` : ""}${mark.reason ? ` · ${mark.reason}` : ""}` : entry.schoolDay === false ? "There is no school today" : "Not marked yet today",
+      pill: mark ? WORD[mark.status] ?? mark.status : entry.schoolDay === false ? "No school today" : "Not marked", tone: mark ? TONE[mark.status] ?? "neutral" : "neutral",
+    };
+  });
+
+/** Every mark the school has made, read once. */
+export const loadMarks = (child: string) => apiGet(`${PW}/attendance?child=${encodeURIComponent(child)}`, observe<Attendance>(localContracts["src/lib/modules/live/parent/attendance.ts#00fa9ac8"]));
+
 const TABS = ["This term", "History and trends"];
 
 /** The school's own words for a mark, and the colour it reads in. */
@@ -36,7 +50,7 @@ const pctText = (value: number | null) => (value === null ? "—" : `${Math.roun
 const attTone = (value: number | null): PanelTone => (value === null ? "neutral" : value >= 95 ? "positive" : value >= 90 ? "attention" : "negative");
 
 export async function attendancePage(child: string, query: Record<string, string | undefined>): Promise<ParentContent> {
-  const [me, data] = await Promise.all([loadMe(), apiGet(`${PW}/attendance?child=${encodeURIComponent(child)}`, observe<Attendance>(localContracts["src/lib/modules/live/parent/attendance.ts#00fa9ac8"]))]);
+  const [me, data] = await Promise.all([loadMe(), loadMarks(child)]);
   const one = child === "all" ? null : data.children.find((entry) => entry.id === child) ?? null;
   return one ? childAttendance(one, data, query, me.school) : familyAttendance(data, me.school);
 }
@@ -118,14 +132,7 @@ function familyAttendance(data: Attendance, school: string): ParentContent {
         : []),
       phoneOnly({
         type: "list", noFind: true, title: "Today", empty: "No child on your account has a register yet.",
-        items: data.children.map((entry): ListItem => {
-          const mark = entry.today;
-          return {
-            avatar: initialsOf(entry.name), label: entry.name, href: `/portals/parent/attendance?child=${entry.id}`,
-            sub: mark ? `Marked${mark.at ? ` ${timeAt(mark.at)}` : ""}${mark.reason ? ` · ${mark.reason}` : ""}` : entry.schoolDay === false ? "There is no school today" : "Not marked yet today",
-            pill: mark ? WORD[mark.status] ?? mark.status : entry.schoolDay === false ? "No school today" : "Not marked", tone: mark ? TONE[mark.status] ?? "neutral" : "neutral",
-          };
-        }),
+        items: todayItems(data.children),
       }),
       phoneOnly({
         type: "list", noFind: true, title: "This term, child by child", sub: "Late counts as present.",

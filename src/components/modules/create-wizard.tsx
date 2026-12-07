@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Field, fieldVisible, initialValue } from "@/components/modules/field";
 import { buildBody, CommitDone, ConfirmSheet, describe, withSeeds, type CommitResult } from "@/components/modules/module-drawer";
 import { amountProblem, type DrawerSpec, type FormField } from "@/lib/modules/panels";
-import { sendJsonForData } from "@/lib/modules/submit";
+import { readCookie, sendJsonForData } from "@/lib/modules/submit";
 import { INK, MUTED } from "@/lib/modules/tones";
 
 const CARD = "min-w-0 overflow-hidden rounded-[14px] border bg-white";
@@ -34,6 +34,45 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<CommitResult | null | false>(false);
+
+  /*
+   * What has been typed is kept for this sitting, so leaving the page and coming back resumes at the same step. It stays in this
+   * browser tab only, is tied to this sign-in (the next person never sees it) and goes the moment the record is created. Files and
+   * passwords are not kept.
+   */
+  const draftKey = () => `fr-draft:${readCookie("fr_csrf") ?? ""}:${spec.title}`;
+  const kept = (field: FormField) => field.kind !== "file" && field.kind !== "asset" && !(field.kind === "text" && field.type === "password");
+  const restored = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(draftKey()) ?? "null") as { values?: Record<string, unknown>; index?: number } | null;
+      if (saved?.values) {
+        // Restored after the first paint, so the page the server drew and the page the browser takes over agree.
+        setValues((current) => ({ ...current, ...Object.fromEntries(Object.entries(saved.values!).filter(([label]) => allFields.some((field) => field.label === label && kept(field)))) }));
+        setIndex(Math.min(Math.max(saved.index ?? 0, 0), Math.max(steps.length - 1, 0)));
+      }
+    } catch {
+      // A private window with no storage simply starts afresh.
+    }
+    restored.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once, when the page opens
+  }, []);
+  const forget = () => {
+    try {
+      window.sessionStorage.removeItem(draftKey());
+    } catch {
+      /* nothing was kept */
+    }
+  };
+  useEffect(() => {
+    if (!restored.current || done !== false) return;
+    const changed = allFields.filter((field) => kept(field) && describe(field, values[field.label]) !== describe(field, initialValue(field)));
+    try {
+      if (changed.length) window.sessionStorage.setItem(draftKey(), JSON.stringify({ index, values: Object.fromEntries(changed.map((field) => [field.label, values[field.label]])) }));
+    } catch {
+      /* nothing is kept where storage is refused */
+    }
+  });
 
   /*
    * A step begins where it begins, not where the last one ended.
@@ -71,7 +110,25 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
 
   const readBack = (fields: FormField[]) => visible(fields).filter((field) => field.kind !== "static").map((field): [string, string] => [field.label, describe(field, values[field.label]) || "—"]);
 
-  function advance() {
+  // What only the server knows (an address already in use) is asked as the step is left, and holds it with the reason.
+  const [served, setServed] = useState<Record<string, string>>({});
+  async function serverProblems(fields: FormField[]): Promise<Record<string, string>> {
+    const found: Record<string, string> = {};
+    for (const field of visible(fields)) {
+      const value = String(values[field.label] ?? "").trim();
+      if (field.kind !== "text" || !field.check || !value) continue;
+      try {
+        const response = await fetch(`${field.check}?value=${encodeURIComponent(value)}`, { credentials: "include" });
+        const problem = ((await response.json()) as { data?: { problem?: string | null } }).data?.problem;
+        if (problem) found[field.label] = problem;
+      } catch {
+        // With no answer the step is not held: the save checks it again.
+      }
+    }
+    return found;
+  }
+
+  async function advance() {
     const gaps = unanswered(step.fields);
     const wrong = problemsIn(step.fields);
     if (gaps.length || wrong.length) {
@@ -81,6 +138,9 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
     }
     setMissing([]);
     setTried(false);
+    const refused = await serverProblems(step.fields);
+    setServed(refused);
+    if (Object.keys(refused).length) return;
     if (last) setConfirm("save");
     else setIndex(index + 1);
   }
@@ -97,6 +157,7 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
     setError(null);
     try {
       const answer = await sendJsonForData<CommitResult>(spec.submit.endpoint, spec.submit.method ?? "POST", buildBody(spec.submit, allFields, values, ""));
+      forget();
       setDone(answer && typeof answer === "object" ? answer : null);
       router.refresh();
     } catch (cause) {
@@ -203,7 +264,7 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
         <div className="grid items-start gap-x-[16px] gap-y-[14px] px-[18px] py-[16px] sm:grid-cols-2">
           {visible(step.fields).map((field) => (
             <div key={field.label} className={field.span === 2 ? "sm:col-span-2" : undefined}>
-              <Field field={field} value={values[field.label]} values={values} problem={field.kind === "text" ? amountProblem(field, values[field.label]) : null} setValue={(next) => setValues((current) => withSeeds(allFields, current, field, next))} />
+              <Field field={field} value={values[field.label]} values={values} problem={field.kind === "text" ? amountProblem(field, values[field.label]) ?? served[field.label] ?? null : null} setValue={(next) => setValues((current) => withSeeds(allFields, current, field, next))} />
               {missing.includes(field.label) ? <p className="mt-[4px] text-[10.5px] font-semibold" style={{ color: "#B23B3B" }}>This is required before you can go on.</p> : null}
             </div>
           ))}
@@ -258,8 +319,8 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
       {confirm ? (
         <div className="fixed inset-0 z-42">
           <ConfirmSheet
-            title={confirm === "leave" ? "Leave without creating?" : `${spec.commitLabel ?? "Create"}?`}
-            body={confirm === "leave" ? "What you have entered here will not be kept." : (page?.confirmBody ?? "Nothing is written until you confirm.")}
+            title={confirm === "leave" ? "Leave this task?" : `${spec.commitLabel ?? "Create"}?`}
+            body={confirm === "leave" ? "Your progress is kept in this tab: open it again to carry on from this step. Nothing has been created." : (page?.confirmBody ?? "Nothing is written until you confirm.")}
             ok={confirm === "leave" ? "Leave" : (spec.commitLabel ?? "Create")}
             cancel={confirm === "leave" ? "Stay here" : "Go back"}
             tone={confirm === "leave" ? "attention" : "progress"}

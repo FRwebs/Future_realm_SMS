@@ -39,6 +39,13 @@ export class SubscriptionBillingController {
     return ok(this.plan.overview(session));
   }
 
+  @Post("plan/renew/preview")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("subscription-billing.plan.create")
+  previewRenew(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
+    return ok(this.plan.previewRenew(session, body));
+  }
+
   @Post("plan/renew")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("subscription-billing.plan.create")

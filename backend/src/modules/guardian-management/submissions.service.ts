@@ -41,7 +41,7 @@ const logSchema = z.object({
   owner: z.string().optional()
 });
 
-const resolveSchema = z.object({ decision: z.string().default("Resolved"), outcome: z.string().trim().min(4, "Record the outcome — an item cannot be closed without one."), tell: flag().default(true) });
+const resolveSchema = z.object({ decision: z.string().default("Resolved"), outcome: z.string().trim().min(4, "Record the outcome — an item cannot be closed without one."), tell: flag().default(true), meetingDate: z.string().optional(), meetingTime: z.string().optional(), meetingPlace: z.string().trim().optional() });
 
 const stateLabel = (state: string) => (state === "IN_PROGRESS" ? "In progress" : state.charAt(0) + state.slice(1).toLowerCase());
 
@@ -138,6 +138,13 @@ export class SubmissionsService {
       const admitted = await admitCollector({ schoolId, studentId: row.studentId, guardianId: row.guardianId, request: who, addedById: session.userId });
       // The family is told whether the person may collect yet: a named adult with no photograph on file is on the list but not authorised.
       outcome = `${input.outcome} · ${acceptedWords(who, admitted.added && admitted.photographOnFile)}`;
+    }
+    // A meeting that is agreed is booked, not only written down: it shows to the family under their meetings.
+    if (state === "RESOLVED" && row.type === "Meeting request" && input.meetingDate) {
+      const when = new Date(`${input.meetingDate}T${/^\d{2}:\d{2}$/.test(input.meetingTime ?? "") ? input.meetingTime : "10:00"}:00+01:00`);
+      if (Number.isNaN(when.getTime()) || when.getTime() < Date.now()) throw new BadRequestException("Give a meeting date and time still to come.");
+      await prisma.parentMeeting.create({ data: { schoolId, studentId: row.studentId, guardianId: row.guardianId, scheduledById: session.userId, title: "Meeting with the school", scheduledAt: when, status: "SCHEDULED", notes: input.meetingPlace || null } });
+      outcome = `${input.outcome} · Meeting on ${when.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long", timeZone: "Africa/Lagos" })} at ${when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" })}${input.meetingPlace ? `, ${input.meetingPlace}` : ""}`;
     }
     // Whoever closes it is who had it, so the family reads a name and never "not yet with anyone" beside a closed request.
     const closer = row.ownerUserId ? null : await prisma.user.findUnique({ where: { id: session.userId }, select: { firstName: true, lastName: true, role: true } });

@@ -153,7 +153,7 @@ export function invoicePaper(invoice: InvoiceDoc): DocumentSpec {
     summary: [{ label: "Subtotal", value: naira(invoice.subtotal) }, { label: "VAT", value: naira(invoice.tax) }, { label: "Total", value: naira(invoice.total), strong: true }],
     list: {
       title: "Payments against this invoice",
-      empty: `No payment has been made against it yet. Pay by card from the Plan tab, or by bank transfer quoting ${invoice.no}.`,
+      empty: `No payment has been made against it yet. Pay by card from the Plan tab. ${invoice.payTo ?? `By transfer, quote ${invoice.no}.`}`,
       items: invoice.payments.map((payment) => ({ left: `${day(payment.at)} · ${payment.method} · ${payment.reference} · ${payment.status}`, right: naira(payment.amount) })),
     },
     footNote: "An invoice is never edited; a correction is a new invoice.",

@@ -87,7 +87,7 @@ export function reviewTab(o: ReviewOverview): TabContent {
   }
   rows.push({
     cols: "1fr",
-    panels: [{ type: "tracker", title: "Submission tracker", sub: "Every sheet that is not yet approved, with the person it sits with.", meta: o.windows.length ? `${o.closedDays !== null ? `Entry closed ${plural(o.closedDays, "day")} ago` : "Entry is open"} · ${k.past} past due` : `${k.past} blocked or returned`, noun: "sheets approved", groups: ["By teacher", "By state"], clear: { title: "Every sheet is approved", body: `All ${k.expected} subject-arm sheets are in and approved.` }, rows: tracker }],
+    panels: [{ type: "tracker", title: "Submission tracker", sub: "Every sheet that is not yet approved, with the person it sits with.", meta: o.windows.length ? `${o.closedDays !== null ? `Entry closed ${plural(o.closedDays, "day")} ago` : "Entry is open"} · ${k.past} past due` : `${k.past} blocked or returned`, groups: ["By teacher", "By state"], clear: { title: "Every sheet is approved", body: `All ${k.expected} subject-arm sheets are in and approved.` }, rows: tracker }],
   });
   rows.push({
     cols: "1.2fr 1fr",

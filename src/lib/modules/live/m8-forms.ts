@@ -405,14 +405,14 @@ export function addApplicationDrawer(o: AdmissionOptions): DrawerSpec {
     sub: "This creates an application, not a student.",
     commitLabel: "Create the application",
     commitDone: "Application created",
-    commitDoneBody: "It is in the pipeline at Enquiry, and the family has been acknowledged.",
+    commitDoneBody: "It is in the pipeline at Enquiry. The family has not been sent anything.",
     reviewNote: "This creates an application, not a student. Nothing reaches the registry until you convert it.",
     fields: [
       text("Child's full name", { required: true, span: 2 }),
       select("Gender", ["Female", "Male"], { required: true }),
-      text("Date of birth", { type: "date", required: true }),
+      text("Date of birth", { type: "date", required: true, age: { min: 1, max: 25 } }),
       select("Applying for", o.levels, { required: true }),
-      select("Entry term", o.terms, { required: true }),
+      select("Entry term", o.terms, { required: true, ...(o.currentTerm && o.terms.includes(o.currentTerm) ? { value: o.currentTerm } : {}) }),
       text("Previous school", { optional: true, span: 2 }),
       fixed("Guardian details", "Required — an application with no contact cannot be progressed", { hint: "This becomes the guardian record if the application converts.", span: 2 }),
       text("Guardian full name", { required: true, span: 2 }),
@@ -424,13 +424,13 @@ export function addApplicationDrawer(o: AdmissionOptions): DrawerSpec {
       area("Home address", { span: 2, optional: true }),
       select("How they found us", ["Website", "Walk-in", "Referral", "Agent", "Sibling already here", "Advertisement"]),
       select("Sibling already in the school", ["No", "Yes — one", "Yes — two or more"], { hint: "Decides the sibling discount on conversion." }),
-      toggle("Send the application form now", true, "Noted as sent to the guardian", "I will send it later", { span: 2 }),
+      toggle("The family has the application form", true, "Noted as given to them — nothing is sent from here", "Not yet", { span: 2 }),
       text("If this is a different child, why", { span: 2, optional: true, hint: "Only needed if you are told this child looks to be here already — a twin or a namesake, for example." }),
     ],
     submit: {
       endpoint: `${SR}/admissions`,
       method: "POST",
-      map: { "Child's full name": "name", Gender: "gender", "Date of birth": "dob", "Applying for": "applyingFor", "Entry term": "entryTerm", "Previous school": "previousSchool", "Guardian full name": "guardianName", "Relation to the child": "relation", "Mobile number": "phone", Email: "email", "Second contact name": "secondName", "Second contact number": "secondPhone", "Home address": "address", "How they found us": "source", "Sibling already in the school": "sibling", "Send the application form now": "sendForm", "If this is a different child, why": "differentChild" },
+      map: { "Child's full name": "name", Gender: "gender", "Date of birth": "dob", "Applying for": "applyingFor", "Entry term": "entryTerm", "Previous school": "previousSchool", "Guardian full name": "guardianName", "Relation to the child": "relation", "Mobile number": "phone", Email: "email", "Second contact name": "secondName", "Second contact number": "secondPhone", "Home address": "address", "How they found us": "source", "Sibling already in the school": "sibling", "The family has the application form": "sendForm", "If this is a different child, why": "differentChild" },
     },
   };
 }
@@ -494,17 +494,17 @@ const ADMISSION_METHODS: Record<string, string> = { Cash: "CASH", "Bank transfer
 
 export function advanceDrawer(a: Applicant, arms: Array<{ name: string }>): DrawerSpec | null {
   if (!a.next) return null;
-  const base = { mode: "form" as const, kicker: `${a.name} · ${a.ref}`, title: a.next.label, commitDone: "Application moved on", commitDoneBody: "The family has been told what happens next.", reviewNote: "A stage cannot be skipped. Each step is recorded with your name." };
+  const base = { mode: "form" as const, kicker: `${a.name} · ${a.ref}`, title: a.next.label, commitDone: "Application moved on", commitDoneBody: "Nothing is sent to the family from here: tell them what happens next yourself.", reviewNote: "A stage cannot be skipped. Each step is recorded with your name. No message or letter goes to the family." };
   const post = (map: Record<string, string>, encode?: Record<string, Record<string, string>>) => ({ endpoint: `${SR}/admissions/${a.id}/advance`, method: "POST" as const, body: { step: a.next?.step }, map, encode });
   switch (a.next.step) {
     case "submit":
-      return { ...base, sub: "This sends the application form and puts them at Applied.", commitLabel: "Send the form", fields: [fixed("What happens", "The application moves from Enquiry to Applied", { span: 2 })], submit: post({}) };
+      return { ...base, sub: "Marks the application form as given to the family and puts them at Applied. Hand or send them the form yourself.", commitLabel: "Move to Applied", fields: [fixed("What happens", "The application moves from Enquiry to Applied", { span: 2 })], submit: post({}) };
     case "review":
       return { ...base, sub: "Say what you found. Whoever opens the application next reads exactly this.", commitLabel: "Record the review", fields: [area("Review notes", { span: 2, required: true, placeholder: "Documents seen, anything missing, any concern." })], submit: post({ "Review notes": "note" }) };
     case "fee":
       return { ...base, sub: "Money received is receipted in Fees at once. Waiving is for the bursar or a leader, with a reason.", commitLabel: "Record the fee", fields: [choice("The application fee", ["Verified", "Waived"], { span: 2, value: "Verified" }), text("Amount paid", { unit: "₦", value: "0" }), choice("How it was paid", Object.keys(ADMISSION_METHODS), { value: "Cash" }), text("Reference", { placeholder: "Bank, teller or receipt reference", hint: "Needed when money was paid" }), area("Note", { span: 2, optional: true, hint: "Required to waive — say why" })], submit: post({ "The application fee": "waived", "Amount paid": "amount", "How it was paid": "method", Reference: "reference", Note: "note" }, { "The application fee": { Verified: "false", Waived: "true" }, "How it was paid": ADMISSION_METHODS }) };
     case "schedule":
-      return { ...base, sub: "Book the entrance assessment. The family is told the date and where to go.", commitLabel: "Book the seat", fields: [text("Date", { type: "date", required: true }), text("Start time", { value: "09:00", required: true }), text("Venue", { value: "Main hall" }), area("Note", { span: 2, optional: true })], submit: post({ Date: "date", "Start time": "time", Venue: "venue", Note: "note" }) };
+      return { ...base, sub: "Book the entrance assessment. Tell the family the date and where to go: nothing is sent from here.", commitLabel: "Book the seat", fields: [text("Date", { type: "date", required: true }), text("Start time", { value: "09:00", required: true }), text("Venue", { value: "Main hall" }), area("Note", { span: 2, optional: true })], submit: post({ Date: "date", "Start time": "time", Venue: "venue", Note: "note" }) };
     case "result":
       return { ...base, sub: "What they scored, and what the assessor makes of it.", commitLabel: "Record the result", fields: [text("Score out of 100", { required: true }), select("Result", ["PASS", "BORDERLINE", "FAIL"], { required: true }), text("Recommendation", { span: 2, placeholder: "Offer a place in JSS 1" }), area("Remarks", { span: 2, required: true })], submit: post({ "Score out of 100": "score", Result: "result", Recommendation: "recommendation", Remarks: "note" }) };
     case "recommend":
@@ -512,7 +512,7 @@ export function advanceDrawer(a: Applicant, arms: Array<{ name: string }>): Draw
     case "decide":
       return { ...base, sub: "The decision is the principal's, and is recorded with the reason.", commitLabel: "Record the decision", fields: [choice("Decision", ["Approve", "Approve with conditions", "Decline", "Waitlist"], { span: 2, value: "Approve" }), area("Notes", { span: 2, required: true }), text("Conditions", { span: 2, optional: true })], submit: post({ Decision: "decision", Notes: "note", Conditions: "conditions" }, { Decision: { Approve: "APPROVED", "Approve with conditions": "CONDITIONALLY_APPROVED", Decline: "REJECTED", Waitlist: "WAITLISTED" } }) };
     case "offer":
-      return { ...base, sub: "The offer letter is issued and the family is told.", commitLabel: "Issue the offer", fields: [text("Valid for", { unit: "days", value: "14" }), area("Conditions", { span: 2, optional: true })], submit: post({ "Valid for": "expiryDays", Conditions: "conditions" }) };
+      return { ...base, sub: "Records that a place is offered. Give the family the offer yourself: no letter or message is sent from here.", commitLabel: "Issue the offer", fields: [text("Valid for", { unit: "days", value: "14" }), area("Conditions", { span: 2, optional: true })], submit: post({ "Valid for": "expiryDays", Conditions: "conditions" }) };
     case "accept":
       return { ...base, sub: "Record the family's answer to the offer.", commitLabel: "Record the answer", fields: [choice("The family has", ["Accepted", "Declined"], { span: 2, value: "Accepted" }), area("Note", { span: 2, optional: true })], submit: post({ "The family has": "answer", Note: "note" }, { "The family has": { Accepted: "accept", Declined: "decline" } }) };
     case "clear":
@@ -618,10 +618,10 @@ export function requestDocumentsDrawer(a: Pick<Applicant, "id" | "name" | "ref" 
     mode: "form",
     kicker: `${a.name} · ${a.ref}`,
     title: "Request a document",
-    sub: "The family is told exactly what is still owed.",
-    commitLabel: "Send the request",
-    commitDone: "Document requested",
-    commitDoneBody: "The family has been asked, and the request is on the application.",
+    sub: "Records what is still owed on the application. Ask the family yourself: nothing is sent from here.",
+    commitLabel: "Record the request",
+    commitDone: "Document request recorded",
+    commitDoneBody: "It is on the application. The family has not been sent anything.",
     fields: [
       checks("Documents needed", ["Birth certificate", "Passport photograph", "Previous school report", "Immunisation record", "Transfer certificate", "Proof of address"], a.missingDocuments.filter((label) => ["Birth certificate", "Passport photograph", "Previous school report", "Immunisation record", "Transfer certificate", "Proof of address"].includes(label)), { required: true, span: 2 }),
       select("Due by", ["In 3 days", "In 7 days", "Before the screening date", "Before the offer expires"], { value: "In 7 days", required: true }),

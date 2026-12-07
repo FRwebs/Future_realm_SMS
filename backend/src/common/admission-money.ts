@@ -103,3 +103,15 @@ export async function moveAdmissionMoney(schoolId: string, applicationId: string
   const open = await prisma.invoice.findMany({ where: { schoolId, studentId, status: { notIn: ["VOID", "PAID"] }, balance: { gt: 0 } }, orderBy: { issuedOn: "asc" }, select: { id: true } });
   for (const invoice of open) await applyAdmissionCredit(schoolId, invoice.id);
 }
+
+/**
+ * Admission money taken before there is a bill for it, since a date. Once the child is enrolled it sits on an invoice and is counted
+ * there, so only what is still unbilled is added. One figure, read by the Command Center and by Collections, so the two never differ by it.
+ */
+export async function unbilledAdmissionMoney(schoolId: string, since: Date | null | undefined): Promise<number> {
+  const found = await prisma.payment.aggregate({
+    where: { schoolId, status: "SUCCESS", isReversed: false, invoiceId: null, admissionApplicationId: { not: null }, ...(since ? { paidAt: { gte: since } } : {}) },
+    _sum: { amount: true },
+  });
+  return Number(found._sum.amount ?? 0);
+}

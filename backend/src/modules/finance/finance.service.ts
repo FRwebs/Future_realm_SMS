@@ -1421,7 +1421,7 @@ export class FinanceService {
     return prisma.paymentAllocation.findMany({ where: { schoolId, paymentId: payment.id } });
   }
 
-  async generateReceipt(schoolId: string, issuedById: string | undefined, paymentId: string): Promise<ReceiptView> {
+  async generateReceipt(schoolId: string, issuedById: string | undefined, paymentId: string, channels?: string[]): Promise<ReceiptView> {
     const payment = await prisma.payment.findFirst({ where: { schoolId, id: paymentId }, include: { invoice: true, receipts: true } });
     if (!payment?.invoice) throw new NotFoundException("Payment or invoice not found.");
     if (payment.status !== "SUCCESS") throw new BadRequestException("Receipt can only be issued for successful payments.");
@@ -1441,7 +1441,7 @@ export class FinanceService {
     });
     await prisma.payment.update({ where: { id: payment.id }, data: { receiptNumber: receipt.receiptNumber } });
     await this.audit(schoolId, issuedById, "CREATE", "Receipt", receipt.id, { receiptNumber: receipt.receiptNumber });
-    if (payment.studentId) await this.notifyStudentGuardians(schoolId, payment.studentId, "Receipt available", `Receipt ${receipt.receiptNumber} is ready.`);
+    if (payment.studentId) await this.notifyStudentGuardians(schoolId, payment.studentId, "Receipt available", `Receipt ${receipt.receiptNumber} is ready.`, channels);
     return this.mapReceipt(receipt, payment.invoice.invoiceNumber);
   }
 
@@ -2745,14 +2745,16 @@ export class FinanceService {
     };
   }
 
-  private async notifyStudentGuardians(schoolId: string, studentId: string, title: string, body: string) {
+  private async notifyStudentGuardians(schoolId: string, studentId: string, title: string, body: string, channels?: string[]) {
+    // Where the sender picked how it goes, it goes that way and no other; unsaid, every way the guardian can be reached.
+    const wants = (pattern: RegExp) => !channels || channels.some((channel) => pattern.test(channel));
     const guardians = await prisma.guardian.findMany({
       where: { schoolId, students: { some: { studentId } }, userId: { not: null } },
       select: { userId: true, email: true, phone: true, canReceiveEmail: true, canReceiveSms: true }
     });
     const records = guardians.flatMap((guardian) => {
       const items: Array<Prisma.NotificationLogCreateManyInput> = [];
-      if (guardian.userId) {
+      if (guardian.userId && wants(/in-app/i)) {
         items.push({
           schoolId,
           userId: guardian.userId,
@@ -2763,7 +2765,7 @@ export class FinanceService {
           sentAt: new Date(),
         });
       }
-      if (guardian.canReceiveEmail && guardian.email) {
+      if (wants(/email/i) && guardian.canReceiveEmail && guardian.email) {
         items.push({
           schoolId,
           userId: guardian.userId ?? undefined,
@@ -2775,7 +2777,7 @@ export class FinanceService {
           sentAt: new Date(),
         });
       }
-      if (guardian.canReceiveSms && guardian.phone) {
+      if (wants(/sms/i) && guardian.canReceiveSms && guardian.phone) {
         items.push({
           schoolId,
           userId: guardian.userId ?? undefined,

@@ -11,6 +11,7 @@ import { platformPolicy } from "../platform-policy/policy.service";
 import { renderTrigger, type TriggerKey } from "../platform-policy/triggers";
 import { CHANNEL_RATES, TIERS, gatewayMode, json, nextInvoiceNo, quote, round2, schoolOf, taxRate, tierOf } from "../subscription-billing/billing.shared";
 import { flag } from "../../../../src/lib/domain/flag";
+import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 const DAY = 86_400_000;
 const OWNER_ROLES = ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] as const;
@@ -169,7 +170,7 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
 
   async exportInvoices(session: SessionPayload, ids: string[]) {
     const rows = await prisma.platformInvoice.findMany({ where: { id: { in: ids } }, include: { school: { select: { name: true } } }, orderBy: { issuedAt: "desc" } });
-    const esc = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+    const esc = (v: unknown) => `"${safeCell(v).replaceAll('"', '""')}"`;
     await this.audit(session, AuditAction.EXPORT, "PlatformInvoice", "selection", { rowCount: rows.length });
     return ["Invoice,School,Amount,Tax,Currency,Status,Due", ...rows.map((r) => [r.invoiceNo, r.school.name, Number(r.amount), Number(r.taxAmount), r.currency, r.status, r.dueAt.toISOString().slice(0, 10)].map(esc).join(","))].join("\n");
   }

@@ -573,6 +573,8 @@ export type FormField = {
       amount?: { min?: number; max?: number; over?: string; under?: string };
       /** For a date of birth: the ages (in years) the form accepts. A day in the future is never accepted. */
       age?: { min: number; max: number };
+      /** Asked of the server as the step is left: `GET <check>?value=…` answers `{ data: { problem } }`. */
+      check?: string;
       /** The latest day a date may be, as YYYY-MM-DD — a payment cannot have been made tomorrow. */
       notAfter?: { day: string; says: string };
     }
@@ -803,6 +805,8 @@ export type MarkerPanel = {
   arm: string;
   date: string;
   label: string;
+  /** The register as it stood when this page was drawn, so a later save cannot overwrite somebody else's unseen change. */
+  version?: string | null;
   students: MarkerStudent[];
   reasons: string[];
   /** new, draft or submitted. */

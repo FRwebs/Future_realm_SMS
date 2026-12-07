@@ -41,7 +41,7 @@ export function resultsTab(r: ResultsOverview, corrections: Correction[], option
       type: "kpi", title: "The school this term", sub: `${r.term.name} ${r.term.session} · recomputed as each sheet is approved.`, per: 6,
       cards: [
         { label: "Students computed", value: String(k.computed), unit: `of ${k.total}`, tone: blocked ? "attention" : "positive" },
-        { label: "School average", value: num(k.average), },
+        { label: blocked ? "Average of approved marks so far" : "School average", value: num(k.average), },
         { label: "Pass rate", value: k.pass === null ? "—" : `${k.pass}%`, tone: "positive" },
         { label: "Credit rate", value: k.credit === null ? "—" : `${k.credit}%`, },
         { label: "Best arm", value: num(k.best?.average), tone: "positive" },

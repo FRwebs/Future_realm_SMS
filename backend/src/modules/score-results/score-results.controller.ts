@@ -191,6 +191,13 @@ export class ScoreResultsController {
     return ok(this.corrections.options(session));
   }
 
+  @Post("corrections/preview")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("score-entry-results.results.create")
+  previewCorrection(@CurrentSession() session: SessionPayload) {
+    return ok(this.corrections.preview(session));
+  }
+
   @Post("corrections")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("score-entry-results.results.create")

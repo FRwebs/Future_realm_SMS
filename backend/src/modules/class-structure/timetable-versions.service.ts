@@ -116,6 +116,9 @@ function fullName(user: { firstName: string; lastName: string } | null | undefin
   return user ? [user.firstName, user.lastName].filter(Boolean).join(" ") : "";
 }
 
+/** The latest a school day may run to. Evening classes are not timetabled here. */
+const LATEST_END = "18:00";
+
 function armsIn(grid: Grid): string[] {
   return Object.entries(grid)
     .filter(([, cells]) => Object.keys(cells).length > 0)
@@ -418,6 +421,9 @@ export class TimetableVersionsService {
       breakAfter: parseBreak(parsed.breakAfter),
       schoolDays: (parsed.schoolDays ?? DAY_CODES.slice(0, 5)).map((day) => day.toUpperCase().slice(0, 3))
     };
+    // A school day does not run into the evening: caught here, before a grid is built on times nobody will be at school for.
+    const ends = buildPeriods(settings).at(-1)?.end ?? settings.firstStarts;
+    if (ends > LATEST_END || ends < settings.firstStarts) throw new BadRequestException(`With ${settings.periodsPerDay} periods of ${settings.periodMinutes} minutes from ${settings.firstStarts}, the last one ends at ${ends}. A school day here ends by ${LATEST_END}: use fewer or shorter periods.`);
 
     let grid: Grid = {};
     if (parsed.startFrom.startsWith("A copy of the running")) {

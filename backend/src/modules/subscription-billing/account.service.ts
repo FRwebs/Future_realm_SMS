@@ -17,6 +17,7 @@ import { renderDocumentPdf } from "../../../../src/lib/pdf/document";
 import { writeWorkbook, writeZip } from "../../common/xlsx";
 import { CardService } from "../report-cards/card.service";
 import { DATASET_NAMES, EXPORTS, datasetOf } from "./export-datasets";
+import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 /**
  * The account: the rare, consequential settings. The agreement the school holds with Future
@@ -48,7 +49,7 @@ const exportSchema = z.object({ datasets: z.array(z.string()).min(1, "Choose wha
 const closureSchema = z.object({ reason: z.string().trim().min(10, "Say why the school is closing its account."), confirm: flag().refine((value) => value, "Confirm that you understand closure.") });
 const agreementSchema = z.object({ version: z.string().default("4.0"), understood: flag().refine((value) => value, "Confirm that you have read the agreement.") });
 
-const csvRow = (cells: unknown[]) => cells.map((cell) => (cell === null || cell === undefined ? "" : /[",\n\r]/.test(String(cell)) ? `"${String(cell).replace(/"/g, '""')}"` : String(cell))).join(",");
+const csvRow = (cells: unknown[]) => cells.map((cell) => { const text = safeCell(cell); return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; }).join(",");
 const safeName = (value: string) => value.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80) || "file";
 
 @Injectable()

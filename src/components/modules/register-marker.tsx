@@ -136,7 +136,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
     setSaving(true);
     setNote(null);
     try {
-      await sendJson(panel.draftEndpoint, "POST", { date: panel.date, entries: entries() });
+      await sendJson(panel.draftEndpoint, "POST", { date: panel.date, entries: entries(), basedOn: panel.version });
       setNote({ tone: "ok", text: `Draft saved · ${entries().length} of ${total} marked. Nothing is on the register until you submit it.` });
     } catch (cause) {
       setNote({ tone: "error", text: cause instanceof Error ? cause.message : "The draft could not be saved." });
@@ -215,7 +215,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       submit: {
         endpoint: panel.submitEndpoint,
         method: "POST",
-        body: { date: panel.date, entries: entries(), openedAt: openedAt.current },
+        body: { date: panel.date, entries: entries(), openedAt: openedAt.current, basedOn: panel.version },
         reasonKey: panel.backdated ? "backdateReason" : submitted ? "note" : undefined,
         reasonLabel: panel.backdated ? "Why this register is being taken late" : submitted ? (reasonRequired ? "What changed" : "What changed (optional)") : undefined,
         reasonRequired: panel.backdated || (submitted && reasonRequired),

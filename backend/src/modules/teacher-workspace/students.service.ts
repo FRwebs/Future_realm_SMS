@@ -1,3 +1,4 @@
+import { rollNumbers } from "../../common/roll-numbers";
 import { Injectable, NotFoundException } from "@nestjs/common";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -46,14 +47,16 @@ export class TeacherStudentsService {
       tally.set(row.studentId, entry);
     }
     const withPlan = await this.plans.activeFor(schoolId, students.map((student) => student.id));
-    const rows = students.map((student, index) => {
+    const rolls = new Map<string, number>();
+    for (const id of classIds) for (const [child, number] of await rollNumbers(schoolId, me.term.id, id, students.filter((student) => student.currentClassId === id))) rolls.set(child, number);
+    const rows = students.map((student) => {
       const link = student.guardians.find((entry) => entry.isPrimary) ?? student.guardians[0];
       const t = tally.get(student.id);
       const attendance = t?.counted ? Math.round((t.ok / t.counted) * 1000) / 10 : null;
       const medical = Boolean(student.medicalRecord && (student.medicalRecord.conditions?.trim() || student.medicalRecord.allergies?.trim()));
-      const flags = [...(medical ? ["Medical alert"] : []), ...(withPlan.has(student.id) ? ["Learning support"] : []), ...(attendance !== null && attendance < policy.chronic ? ["Chronic absence"] : [])];
+      const flags = [...(medical ? ["Medical alert"] : []), ...(withPlan.has(student.id) ? ["Learning support"] : []), ...(attendance !== null && (t?.counted ?? 0) >= policy.minDays && attendance < policy.chronic ? ["Chronic absence"] : [])];
       return {
-        id: student.id, roll: index + 1, name: fullName(student), initials: initials(fullName(student)), adm: student.admissionNumber, classId: student.currentClassId, arm: student.currentClass ? armName(student.currentClass) : "No arm",
+        id: student.id, roll: rolls.get(student.id)!, name: fullName(student), initials: initials(fullName(student)), adm: student.admissionNumber, classId: student.currentClassId, arm: student.currentClass ? armName(student.currentClass) : "No arm",
         own: ownIds.includes(student.currentClassId ?? ""), attendance, flags,
         guardian: link ? { id: link.guardian.id, name: fullName(link.guardian), relation: link.relation ?? link.guardian.relationship, phone: link.guardian.phone, portal: portalOf(link.guardian.user) } : null
       };
@@ -61,7 +64,7 @@ export class TeacherStudentsService {
     return {
       persona: me.persona, formArms: me.formArms, assistantArms: me.assistantArms, taught: me.teaching, policy: { chronic: policy.chronic, target: policy.target }, rows,
       kpis: {
-        children: rows.length, belowLine: rows.filter((row) => row.attendance !== null && row.attendance < policy.chronic).length, medical: rows.filter((row) => row.flags.includes("Medical alert")).length, support: rows.filter((row) => row.flags.includes("Learning support")).length,
+        children: rows.length, belowLine: rows.filter((row) => row.flags.includes("Chronic absence")).length, medical: rows.filter((row) => row.flags.includes("Medical alert")).length, support: rows.filter((row) => row.flags.includes("Learning support")).length,
         notActivated: rows.filter((row) => row.guardian && row.guardian.portal !== "Active").length
       }
     };

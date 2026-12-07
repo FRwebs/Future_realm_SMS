@@ -1,3 +1,4 @@
+import { birthDateProblem } from "../../../../src/lib/domain/birth-date";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { ApplicationStatus, AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -141,7 +142,9 @@ export class AdmissionsBoardService {
       prisma.user.findMany({ where: { schoolId, isActive: true, role: { in: ["PRINCIPAL", "ADMISSIONS_OFFICER", "ADMIN_OFFICER", "TEACHER", "CLASS_TEACHER", "SUBJECT_TEACHER"] } }, select: { firstName: true, lastName: true }, orderBy: { firstName: "asc" }, take: 40 }),
       this.sessionList(schoolId)
     ]);
-    return { levels: levels.map((level) => level.name), terms: terms.map((term) => `${term.name} ${term.academicSession?.name ?? ""}`.trim()), staff: staff.map(fullName), sessions };
+    const label = (term: (typeof terms)[number]) => `${term.name} ${term.academicSession?.name ?? ""}`.trim();
+    const active = terms.find((term) => term.isCurrent);
+    return { levels: levels.map((level) => level.name), terms: terms.map(label), currentTerm: active ? label(active) : null, staff: staff.map(fullName), sessions };
   }
 
   /** The assessment diary: sessions the school has scheduled, and the seats each has left. */
@@ -354,6 +357,9 @@ export class AdmissionsBoardService {
     const { first, last } = splitName(input.name);
     const dob = new Date(input.dob);
     if (Number.isNaN(dob.getTime())) throw new BadRequestException("That is not a date of birth.");
+    // The same rule enrolment uses: nobody is born tomorrow, and a child applying to school is a child.
+    const born = birthDateProblem(input.dob.slice(0, 10), { min: 1, max: 25 });
+    if (born) throw new BadRequestException(born);
     const level = input.applyingFor.trim();
     const matches = await likelyDuplicates(session.schoolId, { firstName: first, lastName: last, dob: input.dob, phone: input.phone });
     if (matches.length && (input.differentChild?.length ?? 0) < 3) {
@@ -378,7 +384,7 @@ export class AdmissionsBoardService {
       await prisma.admissionApplication.update({ where: { id: created.id }, data: { duplicateFlag: true, duplicateReason: `Looks like ${matches.slice(0, 3).join("; ")}. Continued as a different child: ${input.differentChild}` } });
       await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: "CREATE", entityType: "AdmissionApplication", entityId: created.id, metadata: { summary: `Application added despite a likely match · ${matches[0]}`, reason: input.differentChild } } });
     }
-    await prisma.admissionComment.create({ data: { schoolId: session.schoolId, applicationId: created.id, authorId: session.userId, body: `Found us through: ${input.source}. Sibling already in the school: ${input.sibling}. ${input.sendForm ? "Application form sent to the guardian." : "Form not yet sent."}`, isInternal: true } });
+    await prisma.admissionComment.create({ data: { schoolId: session.schoolId, applicationId: created.id, authorId: session.userId, body: `Found us through: ${input.source}. Sibling already in the school: ${input.sibling}. ${input.sendForm ? "The family has the application form." : "The family does not have the form yet."}`, isInternal: true } });
     return { id: created.id, ref: created.applicationNo };
   }
 

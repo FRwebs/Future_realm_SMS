@@ -35,6 +35,13 @@ export class ReportCardsController {
     return ok(this.remarks.overview(session, query));
   }
 
+  @Post("remarks/correction")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("report-cards.remarks.create")
+  requestCorrection(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
+    return ok(this.remarks.requestCorrection(session, body), "Sent to be decided.");
+  }
+
   @Post("remarks")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("report-cards.remarks.create")

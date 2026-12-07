@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { add, dayOf, emptyTally, iso, loadPolicy, longDay, rate, schoolDaysBetween, today } from "../attendance-management/attendance.shared";
+import { enoughDays, add, dayOf, emptyTally, iso, loadPolicy, longDay, rate, schoolDaysBetween, today } from "../attendance-management/attendance.shared";
 import { armName } from "../fee-management/fees.shared";
 import { loadStaffNames } from "../score-results/arm";
 import { PeriodRegistersService } from "./period-registers.service";
@@ -204,8 +204,9 @@ export class RegisterHistoryService {
         };
       });
       const chronic = roster.filter((student) => {
-        const value = rate(byChild.get(student.id) ?? emptyTally(), policy.lateCounts);
-        return value !== null && value < policy.chronic;
+        const tally = byChild.get(student.id) ?? emptyTally();
+        const value = rate(tally, policy.lateCounts);
+        return value !== null && enoughDays(tally, policy) && value < policy.chronic;
       }).length;
       const marked = days.filter((day) => registerOf.has(iso(day))).length;
       return {

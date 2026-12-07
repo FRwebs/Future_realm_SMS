@@ -50,7 +50,7 @@ export function complianceTab(c: Compliance, options: Options): TabContent {
     owner: arm.owner,
     role: arm.role,
     state: arm.state,
-    age: arm.state === "School closed" ? "None due" : arm.state === "Marked" ? (arm.markedAt ?? "Marked") : arm.state === "In progress" ? (arm.started ? `Started ${arm.started}` : "In progress") : arm.overdue ? (c.today ? `Past the ${c.cutoff} cutoff` : "Never marked") : "Inside the cutoff",
+    age: arm.state === "School closed" ? "None due" : arm.state === "Marked" ? `${arm.markedAt ?? "Marked"}${arm.late ? ` · after the ${c.cutoff} cutoff, counted as a breach` : ""}` : arm.state === "In progress" ? (arm.started ? `Started ${arm.started}` : "In progress") : arm.overdue ? (c.today ? `Past the ${c.cutoff} cutoff` : "Never marked") : "Inside the cutoff",
     overdue: arm.overdue,
     href: markHref(arm.id, c.date),
     count: arm.state === "Marked" || arm.state === "School closed" ? 0 : 1,

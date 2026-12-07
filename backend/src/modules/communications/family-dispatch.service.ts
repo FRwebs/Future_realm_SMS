@@ -1,3 +1,4 @@
+import { staffCanBeSentTo } from "../../common/staff-recipient";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { MessageCampaignStatus, MessageDeliveryStatus, NotificationChannel, Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
@@ -166,9 +167,9 @@ export class FamilyDispatchService {
     const bad = unknownFields(body);
     if (bad.length) throw new BadRequestException(`${bad.map((name) => `{${name}}`).join(", ")} ${bad.length === 1 ? "is not a merge field" : "are not merge fields"} — use {Guardian}, {Child} or {Class}.`);
     // Named people only when the send is to them alone ("Message them" on a form master); otherwise every member of staff.
-    const people = await prisma.staffProfile.findMany({ where: { schoolId, ...(only?.length ? { userId: { in: only } } : {}) }, take: 500, include: { user: { select: { firstName: true, lastName: true, phone: true, email: true, accountStatus: true } } } });
+    const people = await prisma.staffProfile.findMany({ where: { schoolId, ...(only?.length ? { userId: { in: only } } : {}) }, take: 500, include: { user: { select: { firstName: true, lastName: true, phone: true, email: true, accountStatus: true, passwordResetRequired: true, lastLoginAt: true } } } });
     const rows = people.map((person) => {
-      const active = person.user.accountStatus === "ACTIVE";
+      const active = staffCanBeSentTo(person.user);
       const reach = active ? reachOf(channel, { phone: person.user.phone, email: person.user.email, canSms: true, canEmail: true }) : ({ ok: false } as const);
       const text = mergeBody(body, { Guardian: fullName(person.user), Child: "", Class: "" });
       return { reachable: reach.ok, segments: channel === "SMS" && reach.ok ? smsSegments(text) : 0 };
@@ -190,11 +191,11 @@ export class FamilyDispatchService {
     const sms = channel === "SMS";
     const email = channel === "EMAIL";
     const only = ((campaign.audience ?? {}) as { staffIds?: string[] }).staffIds;
-    const people = await prisma.staffProfile.findMany({ where: { schoolId: campaign.schoolId, ...(only?.length ? { userId: { in: only } } : {}) }, take: 500, include: { user: { select: { id: true, firstName: true, lastName: true, phone: true, email: true, accountStatus: true } } } });
+    const people = await prisma.staffProfile.findMany({ where: { schoolId: campaign.schoolId, ...(only?.length ? { userId: { in: only } } : {}) }, take: 500, include: { user: { select: { id: true, firstName: true, lastName: true, phone: true, email: true, accountStatus: true, passwordResetRequired: true, lastLoginAt: true } } } });
     const unbadged = bad(campaign.body);
     if (unbadged) throw new BadRequestException(unbadged);
     const rows = people.map((person) => {
-      const active = person.user.accountStatus === "ACTIVE";
+      const active = staffCanBeSentTo(person.user);
       const reach = active ? reachOf(channel, { phone: person.user.phone, email: person.user.email, canSms: true, canEmail: true }) : ({ ok: false, reason: "Account is not active, so nothing was sent." } as const);
       const text = mergeBody(campaign.body, { Guardian: fullName(person.user), Child: "", Class: "" });
       return { user: person.user, text, reachable: reach.ok, reason: reach.ok ? null : reach.reason, segments: sms && reach.ok ? smsSegments(text) : 0 };

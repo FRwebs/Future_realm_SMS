@@ -1,3 +1,4 @@
+import { rollNumbers } from "../../common/roll-numbers";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { assertClassReadable, assertSheetReadable, teachingScope } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
@@ -104,11 +105,12 @@ export class SheetsService {
       const totals = arm.subjects.filter((entry) => entry.subjectId !== subjectId).map((entry) => entry.rows.find((r) => r.id === row.id)?.total).filter((value): value is number => typeof value === "number");
       others.set(row.id, totals.length >= 3 ? totals.reduce((a, b) => a + b, 0) / totals.length : null);
     }
+    const rolls = await rollNumbers(session.schoolId, term.id, classId, subject.rows);
     return {
       term, arm: { id: arm.room.id, name: arm.room.name, section: arm.room.section, level: arm.room.levelName },
       subject: { id: subject.subjectId, name: subject.name, code: subject.code, category: subject.category, teacher: subject.teacher, teacherId: subject.teacherId, passMark: subject.passMark },
       state: subject.state, columns: subject.columns, pinned: subject.pinned, frameworkAt: framework ? iso(framework) : null,
-      rows: subject.rows.map((row) => ({ id: row.id, name: row.name, adm: row.adm, cells: row.cells, others: others.get(row.id) ?? null, total: row.total, grade: row.grade, pos: row.pos, rating: row.rating, standing: row.standing, blank: row.blank, absent: row.absent, complete: row.complete })),
+      rows: subject.rows.map((row) => ({ id: row.id, name: row.name, adm: row.adm, roll: rolls.get(row.id)!, cells: row.cells, others: others.get(row.id) ?? null, total: row.total, grade: row.grade, pos: row.pos, rating: row.rating, standing: row.standing, blank: row.blank, absent: row.absent, complete: row.complete })),
       stats: { scored: subject.scored, roll: subject.roll, mean: subject.mean, high: subject.high, low: subject.low, passed: subject.passed, failed: subject.failed, armMean: armAverage(arm), blanks: subject.rows.filter((row) => !row.complete).length, absences: subject.rows.reduce((total, row) => total + row.absent, 0) },
       bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark })), passMark: subject.passMark, absence: arm.absence,
       blocked, editable: !blocked, mine: subject.teacherId === session.userId, ownEntryWarning: subject.teacherId !== session.userId && !(subject.markedByIds ?? []).includes(session.userId) && ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL", "HEAD_TEACHER"].includes(session.role), enteredBy: names.map((user) => fullName(user)), othersEntered: names.filter((user) => user.id !== session.userId).map((user) => fullName(user)),
@@ -290,7 +292,7 @@ export class SheetsService {
     const problems: string[] = [];
     let changed = 0;
     // Which mark of which child moved, and from what to what: the history of the sheet reads these, not only a count.
-    const moves: Array<{ child: string; component: string; from: string; to: string }> = [];
+    const moves: Array<{ childId: string; child: string; component: string; from: string; to: string }> = [];
     const stamp = new Date();
 
     for (const row of input.rows) {
@@ -317,7 +319,7 @@ export class SheetsService {
           if (!absent) {
             absences[student.id] = [...(absences[student.id] ?? []), key];
             changed += 1;
-            moves.push({ child: student.name, component: column.name, from: current ? String(current.score) : "blank", to: "absent" });
+            moves.push({ childId: student.id, child: student.name, component: column.name, from: current ? String(current.score) : "blank", to: "absent" });
           }
           if (current) removals.push(current.id);
           continue;
@@ -325,13 +327,13 @@ export class SheetsService {
         if (absent) {
           absences[student.id] = (absences[student.id] ?? []).filter((entry) => entry !== key);
           changed += 1;
-          if (value === null) moves.push({ child: student.name, component: column.name, from: "absent", to: "blank" });
+          if (value === null) moves.push({ childId: student.id, child: student.name, component: column.name, from: "absent", to: "blank" });
         }
         if (value === null) {
           if (current) {
             removals.push(current.id);
             changed += 1;
-            moves.push({ child: student.name, component: column.name, from: String(current.score), to: "blank" });
+            moves.push({ childId: student.id, child: student.name, component: column.name, from: String(current.score), to: "blank" });
           }
           continue;
         }
@@ -339,12 +341,12 @@ export class SheetsService {
           if (current.score !== value) {
             updates.push(prisma.scoreEntry.update({ where: { id: current.id }, data: { score: value, enteredById: session.userId, recordedAt: stamp, maxScore: column.max, isDraft: true } }));
             changed += 1;
-            moves.push({ child: student.name, component: column.name, from: String(current.score), to: String(value) });
+            moves.push({ childId: student.id, child: student.name, component: column.name, from: String(current.score), to: String(value) });
           }
         } else {
           wanted.push({ studentId: student.id, key, value });
           changed += 1;
-          moves.push({ child: student.name, component: column.name, from: absent ? "absent" : "blank", to: String(value) });
+          moves.push({ childId: student.id, child: student.name, component: column.name, from: absent ? "absent" : "blank", to: String(value) });
         }
       }
     }

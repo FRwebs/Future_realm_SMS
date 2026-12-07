@@ -126,15 +126,15 @@ export function rulesPage(data: Structures): FeePage {
       text(rule.items.join(", ")),
       text(rule.families === null ? "Applied by hand" : String(rule.families)),
       text(rule.until),
-      { kind: "action", label: "Edit", drawer: ruleDrawer(rule) },
+      { kind: "action", label: "Edit", drawer: ruleDrawer(rule, data.items) },
     ],
-    drawer: ruleDrawer(rule),
+    drawer: ruleDrawer(rule, data.items),
   }));
   return {
     title: "Adjustment rules",
     desc: "Discounts and concessions that appear as an explicit line on every invoice they touch.",
     crumb: { label: "Back to Structures", href: "/fee-management/structures" },
-    primary: { label: "Add an adjustment rule", drawer: ruleDrawer() },
+    primary: { label: "Add an adjustment rule", drawer: ruleDrawer(undefined, data.items) },
     rows: [
       {
         cols: "1fr",

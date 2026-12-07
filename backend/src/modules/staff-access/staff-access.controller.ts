@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put, UseGuards } from "@nestjs/common";
+import { findStaff } from "../../common/people-search";
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put, UseGuards, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -33,6 +34,20 @@ export class StaffAccessController {
   ) {}
 
   /* directory */
+
+  /** Asked as the first step of Add staff is left, so a used address is not discovered at the last. */
+  @Get("email-check")
+  @RequirePermission("staff-access.directory.create")
+  async emailCheck(@Query("value") value?: string) {
+    return this.staff.ok(this.staff.emailTaken(value ?? ""));
+  }
+
+  /** The shell's search box. */
+  @Get("search")
+  @RequirePermission("staff-access.directory.view")
+  search(@CurrentSession() session: SessionPayload, @Query("q") q?: string) {
+    return this.staff.ok(findStaff(session, q ?? ""));
+  }
 
   @Get("directory")
   @RequirePermission("staff-access.directory.view")

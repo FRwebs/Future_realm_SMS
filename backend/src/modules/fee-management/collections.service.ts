@@ -1,3 +1,5 @@
+import { dayAt } from "../../../../src/lib/school-clock";
+import { SMS_NAIRA } from "../communications/family-dispatch.service";
 import { assertSubmission } from "../approvals/hub.shared";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
@@ -8,7 +10,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { getInvoiceStatus, toMoney } from "../../../../src/lib/domain/finance";
 import { FinanceService } from "../finance/finance.service";
 import { flag } from "../../../../src/lib/domain/flag";
-import { payerOf } from "../../common/admission-money";
+import { unbilledAdmissionMoney, payerOf } from "../../common/admission-money";
 import { feeSightFor } from "../../common/fee-sight";
 import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
 
@@ -198,7 +200,9 @@ export class CollectionsService {
       school: school?.name ?? "",
       totals: {
         expected: billed,
-        collected,
+        // The same money the Command Center counts, admission fees not yet on a bill included.
+        collected: collected + (await unbilledAdmissionMoney(schoolId, term?.startDate)),
+        admissionUnbilled: await unbilledAdmissionMoney(schoolId, term?.startDate),
         outstanding,
         families: open.length,
         over90: over90.reduce((sum, family) => sum + family.owing, 0),
@@ -364,6 +368,36 @@ export class CollectionsService {
 
   /* ───────────────────────── recording money ───────────────────────── */
 
+  /** Money cannot have arrived tomorrow, and a day before today is written down with why. */
+  private dateProblem(input: { date: string; note?: string }) {
+    const today = dayAt(new Date());
+    const day = input.date.slice(0, 10);
+    if (day > today) return "That day has not come yet. Give the day the money was actually received.";
+    if (day < today && (input.note ?? "").trim().length < 4) return "This payment is dated before today. Say why in the note on the receipt — banked on that day, handed in late…";
+    return null;
+  }
+
+  /** What recording it will do, before it is done: who the receipt reaches and what a text costs. Changes nothing. */
+  async previewPayment(session: SessionPayload, body: unknown) {
+    const input = paymentSchema.partial({ reference: true, mode: true }).parse(body);
+    const schoolId = session.schoolId;
+    const student = await prisma.student.findFirst({ where: { id: input.student, schoolId }, select: { firstName: true, lastName: true } });
+    if (!student) throw new NotFoundException("That student is not on the roll.");
+    const guardians = input.issueReceipt ? await prisma.guardian.findMany({ where: { schoolId, students: { some: { studentId: input.student } }, userId: { not: null } }, select: { firstName: true, lastName: true, phone: true, canReceiveSms: true } }) : [];
+    const texted = input.sendBy.some((channel) => /sms/i.test(channel)) ? guardians.filter((guardian) => guardian.canReceiveSms && guardian.phone) : [];
+    const balance = (await prisma.notificationWallet.findUnique({ where: { schoolId } }))?.smsBalance ?? 0;
+    const naira = (value: number) => `₦${value.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const problem = this.dateProblem(input);
+    const short = texted.length > balance;
+    const facts: Array<[string, string, string]> = [
+      ["Received on", input.date.slice(0, 10), problem ?? ""],
+      ["Receipt reaches", guardians.length ? guardians.map((guardian) => `${guardian.firstName} ${guardian.lastName}`).join(", ") : "Nobody — no guardian with an account", input.issueReceipt ? input.sendBy.join(", ") || "No way of sending chosen" : "Not issued now"],
+      ["SMS", texted.length ? `${texted.length} ${texted.length === 1 ? "credit" : "credits"} · ${naira(texted.length * SMS_NAIRA)}` : "None", texted.length ? `To ${texted.map((guardian) => guardian.phone).join(", ")}` : "No text is sent"],
+      ...(texted.length ? ([["SMS balance now", `${balance} credits`, ""], ["SMS balance after", `${short ? balance : balance - texted.length} credits`, short ? "Not enough — untick SMS" : ""]] as Array<[string, string, string]>) : []),
+    ];
+    return { facts, canSend: !problem && !short, note: problem ?? (short ? "The school does not have enough SMS credit. Untick SMS, or top up first." : "Nothing has been recorded yet.") };
+  }
+
   async recordPayment(session: SessionPayload, body: unknown) {
     const input = paymentSchema.parse(body);
     const schoolId = session.schoolId;
@@ -371,6 +405,8 @@ export class CollectionsService {
     if (!method) throw new BadRequestException("That payment mode is not one the bursary records.");
     const student = await prisma.student.findFirst({ where: { id: input.student, schoolId }, include: { guardians: { where: { isPrimary: true } } } });
     if (!student) throw new NotFoundException("That student is not on the roll.");
+    const dated = this.dateProblem(input);
+    if (dated) throw new BadRequestException(dated);
 
     const reference = input.reference;
     const clash = await prisma.payment.findFirst({ where: { schoolId, OR: [{ schoolBankReference: reference }, { reference }] }, include: { student: { select: { firstName: true, lastName: true } } } });
@@ -420,7 +456,7 @@ export class CollectionsService {
       if (payment) {
         let receipt: string | null = null;
         if (input.issueReceipt) {
-          const issued = await this.finance.generateReceipt(schoolId, session.userId, payment.id).catch(() => null);
+          const issued = await this.finance.generateReceipt(schoolId, session.userId, payment.id, input.sendBy).catch(() => null);
           receipt = issued?.receiptNumber ?? null;
         }
         created.push({ id: payment.id, receipt });
@@ -535,6 +571,9 @@ export class CollectionsService {
   async plan(session: SessionPayload, id: string, body: unknown) {
     const input = planSchema.parse(body);
     const schoolId = session.schoolId;
+    // The plan is approved by whoever agrees it here, so that is somebody who may; more than three instalments is the heads' call.
+    if (!["PROPRIETOR", "SCHOOL_OWNER", "PRINCIPAL", "HEAD_TEACHER", "BURSAR"].includes(session.role)) throw new BadRequestException("A payment plan is agreed by the Proprietor, the Principal or the Bursar.");
+    if (input.count > 3 && !["PROPRIETOR", "SCHOOL_OWNER", "PRINCIPAL", "HEAD_TEACHER"].includes(session.role)) throw new BadRequestException("The school's policy allows up to 3 instalments. More than that is agreed by the Proprietor or the Principal.");
     const family = await this.familyOrThrow(schoolId, id);
     if (input.total > family.owing + 0.5) throw new BadRequestException(`The family owes ₦${Math.round(family.owing).toLocaleString("en-NG")}; a plan cannot spread more than that.`);
     const owed = family.children.flatMap((child) => child.invoices.filter((invoice) => invoice.balance > 0)).sort((a, b) => a.issuedOn.getTime() - b.issuedOn.getTime());
@@ -547,17 +586,18 @@ export class CollectionsService {
     for (const invoice of owed) {
       if (remainingTotal <= 0) break;
       const cover = toMoney(Math.min(remainingTotal, invoice.balance));
-      const each = toMoney(cover / input.count);
+      // Whole naira, and the last one takes what is left: the figures a family is shown add up to what they owe.
+      const each = Math.floor(cover / input.count);
       const installments = dates.map((date, index) => ({ dueOn: date.toISOString(), amount: index === input.count - 1 ? toMoney(cover - each * (input.count - 1)) : each }));
       const plan = await this.finance.createInstallmentPlan(schoolId, session.userId, { invoiceId: invoice.id, notes: input.reason, installments });
       made.push(plan.planNumber);
       remainingTotal = toMoney(remainingTotal - cover);
     }
     if (family.guardianId) {
-      await prisma.feeContact.create({ data: { schoolId, guardianId: family.guardianId, kind: "PLAN", summary: `Payment plan agreed · ${input.count} instalments of about ₦${Math.round(input.total / input.count).toLocaleString("en-NG")}`, detail: jsonValue({ ...input, plans: made }), createdById: session.userId } });
+      await prisma.feeContact.create({ data: { schoolId, guardianId: family.guardianId, kind: "PLAN", summary: `Payment plan agreed · ${input.count} instalments of about ₦${Math.round(input.total / input.count).toLocaleString("en-NG")}`, detail: jsonValue({ ...input, approvedBy: session.name, plans: made }), createdById: session.userId } });
       if (input.send) await this.notifyGuardian(schoolId, family.guardianId, "Your payment plan", `Your plan: ${input.count} instalments from ${start.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}, ${input.every.toLowerCase()}.`, ["In-app", "SMS"]);
     }
-    await this.audit(session, AuditAction.CREATE, "InstallmentPlan", made[0] ?? id, { summary: `Payment plan agreed · ${family.name}`, name: family.name, reason: input.reason, plans: made });
+    await this.audit(session, AuditAction.CREATE, "InstallmentPlan", made[0] ?? id, { summary: `Payment plan agreed · ${family.name}`, name: family.name, reason: input.reason, plans: made, approvedBy: session.name, instalments: input.count });
     return { plans: made };
   }
 

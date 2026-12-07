@@ -1,3 +1,4 @@
+import { NOT_SENDABLE, whyNotSentTo } from "../../common/staff-recipient";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import {
   AutomationTrigger,
@@ -127,7 +128,7 @@ const DEFAULT_RULES: Array<{
     name: "Absence recorded",
     trigger: AutomationTrigger.ABSENCE_RECORDED,
     channel: "SMS",
-    timing: "16:00 daily",
+    timing: "When the register is submitted",
     audience: "Guardian of the student",
     template: "Absence recorded",
     isMandatory: false,
@@ -258,7 +259,7 @@ export class CommunicationCenterService {
       // string or the em dash the registry writes when there is nothing on file.
       prisma.guardian.count({ where: { schoolId, OR: [{ phone: "" }, { phone: UNREACHABLE_PHONE }] } }),
       prisma.staffProfile.count({ where: { schoolId } }),
-      prisma.staffProfile.count({ where: { schoolId, user: { accountStatus: { not: "ACTIVE" } } } }),
+      prisma.staffProfile.count({ where: { schoolId, user: NOT_SENDABLE } }),
       // A guardian has one answer on notification channels, whatever the number of children.
       prisma.familyConsent.count({ where: { schoolId, typeCode: "channels", status: "GIVEN", studentId: "" } }),
     ]);
@@ -285,8 +286,8 @@ export class CommunicationCenterService {
     };
 
     const staffLeft = staffInactive
-      ? (await prisma.staffProfile.findMany({ where: { schoolId, user: { accountStatus: { not: "ACTIVE" } } }, take: 12, select: { user: { select: { firstName: true, lastName: true, accountStatus: true } } } }))
-          .map((row) => `${row.user.firstName} ${row.user.lastName} (account ${String(row.user.accountStatus).toLowerCase().replace(/_/g, " ")})`)
+      ? (await prisma.staffProfile.findMany({ where: { schoolId, user: NOT_SENDABLE }, take: 12, select: { user: { select: { firstName: true, lastName: true, accountStatus: true } } } }))
+          .map((row) => `${row.user.firstName} ${row.user.lastName} (${whyNotSentTo({ accountStatus: String(row.user.accountStatus) })})`)
       : [];
 
     const all: AudienceSnapshot[] = [
@@ -701,7 +702,8 @@ export class CommunicationCenterService {
           channel: rule.channel,
           audience: rule.audience,
           template: rule.template,
-          timing: rule.timing,
+          // The register sends this one itself, the moment it is submitted: no stored timing changes that.
+          timing: rule.trigger === AutomationTrigger.ABSENCE_RECORDED ? "When the register is submitted" : rule.timing,
           isMandatory: rule.isMandatory,
           lockedReason: rule.lockedReason ?? null,
           isActive: true,

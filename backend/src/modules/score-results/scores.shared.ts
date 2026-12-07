@@ -171,7 +171,9 @@ export function totalOf(columns: Column[], cells: Record<string, CellValue>, abs
 
 export type Flag = { key: string; kind: "anomaly" | "duplicate" | "zero" | "boundary"; title: string; detail: string; studentIds: string[]; blocking: boolean };
 
-type FlagRow = { id: string; name: string; cells: Record<string, CellValue>; total: number | null; others: number | null };
+type FlagRow = { id: string; name: string; adm?: string; cells: Record<string, CellValue>; total: number | null; others: number | null };
+/** A child in a check is named with their admission number: two children can share a name. */
+const called = (row: FlagRow) => (row.adm ? `${row.name} (${row.adm})` : row.name);
 
 /**
  * Things worth a second look before a sheet becomes final. Anomalies, copied rows and a column of
@@ -181,14 +183,14 @@ export function flagsFor(columns: Column[], rows: FlagRow[], bands: Band[], pass
   const flags: Flag[] = [];
   for (const row of rows) {
     if (row.total !== null && row.others !== null && Math.abs(row.total - row.others) >= 25) {
-      flags.push({ key: `anomaly:${row.id}`, kind: "anomaly", blocking: true, studentIds: [row.id], title: `${row.name} is far from their own pattern`, detail: `${row.total} here against an average of ${round1(row.others)} across their other subjects.` });
+      flags.push({ key: `anomaly:${row.id}`, kind: "anomaly", blocking: true, studentIds: [row.id], title: `${called(row)} is far from their own pattern`, detail: `${row.total} here against an average of ${round1(row.others)} across their other subjects.` });
     }
   }
   const signature = (row: FlagRow) => columns.map((column) => String(row.cells[column.key] ?? "")).join("|");
   let run: FlagRow[] = [];
   const flush = () => {
     if (run.length >= 5 && signature(run[0]).replace(/\|/g, "").length) {
-      flags.push({ key: `duplicate:${run[0].id}`, kind: "duplicate", blocking: true, studentIds: run.map((row) => row.id), title: `${run.length} consecutive children share an identical row`, detail: `${run[0].name} to ${run[run.length - 1].name} all carry ${columns.map((column) => `${column.short} ${row0(run[0], column)}`).join(", ")}.` });
+      flags.push({ key: `duplicate:${run[0].id}`, kind: "duplicate", blocking: true, studentIds: run.map((row) => row.id), title: `${run.length} consecutive children share an identical row`, detail: `${called(run[0])} to ${called(run[run.length - 1])} all carry ${columns.map((column) => `${column.short} ${row0(run[0], column)}`).join(", ")}.` });
     }
     run = [];
   };
@@ -203,14 +205,15 @@ export function flagsFor(columns: Column[], rows: FlagRow[], bands: Band[], pass
   flush();
   for (const column of columns) {
     const zeros = rows.filter((row) => row.cells[column.key] === 0);
-    if (zeros.length >= Math.max(3, Math.ceil(rows.length * 0.2))) {
-      flags.push({ key: `zero:${column.key}`, kind: "zero", blocking: true, studentIds: zeros.map((row) => row.id), title: `${zeros.length} zeros in ${column.name}`, detail: "A genuine zero, or a blank typed as zero. Absence is entered as A, never as 0." });
+    // Every zero is confirmed, not only a column full of them: one blank typed as 0 changes one child's whole result.
+    if (zeros.length) {
+      flags.push({ key: `zero:${column.key}`, kind: "zero", blocking: true, studentIds: zeros.map((row) => row.id), title: `${zeros.length} ${zeros.length === 1 ? "zero" : "zeros"} in ${column.name}`, detail: `${zeros.slice(0, 6).map(called).join(", ")}${zeros.length > 6 ? ` and ${zeros.length - 6} more` : ""}. A genuine zero, or a blank typed as zero? Absence is entered as A, never as 0.` });
     }
   }
   const edges = bands.map((band) => band.min).filter((value) => value > 0).concat(passMark);
   const near = rows.filter((row) => row.total !== null && edges.some((edge) => (row.total as number) >= edge - 1 && (row.total as number) < edge));
   if (near.length) {
-    flags.push({ key: "boundary", kind: "boundary", blocking: false, studentIds: near.map((row) => row.id), title: `${near.length} ${near.length === 1 ? "child is" : "children are"} one mark from a band boundary`, detail: near.slice(0, 6).map((row) => `${row.name} ${row.total}`).join(" · ") });
+    flags.push({ key: "boundary", kind: "boundary", blocking: false, studentIds: near.map((row) => row.id), title: `${near.length} ${near.length === 1 ? "child is" : "children are"} one mark from a band boundary`, detail: near.slice(0, 6).map((row) => `${called(row)} ${row.total}`).join(" · ") });
   }
   return flags;
 }

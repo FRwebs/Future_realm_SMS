@@ -126,7 +126,10 @@ export class SupportAccessService {
     if (metadata.endedAt) return;
     const started = new Date(impersonation.startedAt).getTime();
     const ended = Math.min(Date.now(), impersonation.expiresAt ? new Date(impersonation.expiresAt).getTime() : Date.now());
-    await prisma.auditLog.update({ where: { id: row.id }, data: { metadata: { ...metadata, endedAt: new Date(ended).toISOString(), durationSeconds: Math.max(0, Math.round((ended - started) / 1000)) } as Prisma.InputJsonValue } });
+    const seconds = Math.max(0, Math.round((ended - started) / 1000));
+    await prisma.auditLog.update({ where: { id: row.id }, data: { metadata: { ...metadata, endedAt: new Date(ended).toISOString(), durationSeconds: seconds } as Prisma.InputJsonValue } });
+    // The end is its own line in the school's log, so the school sees the session close without opening the entry that began it.
+    await prisma.auditLog.create({ data: { schoolId: row.schoolId, actorId: impersonation.impersonatorUserId, action: "UPDATE", entityType: "SupportSession", entityId: targetUserId, metadata: { summary: `Future Realm support session ended · lasted ${Math.max(1, Math.round(seconds / 60))} minutes` } } });
   }
 
   /** The school-side notice that a support session has begun, and whether it can change anything. */

@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { rollNumbers } from "../../common/roll-numbers";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { assertClassReadable, classScope } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -8,7 +9,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { notifyGuardian } from "../guardian-management/guardians.shared";
 import { NOTICE_CODE } from "../../../../src/lib/domain/attendance-reason";
 import { CARRIERS } from "../notification-delivery/providers";
-import {
+import { enoughDays,
   Access, type ArmRow, type Mark, MARK_LABEL, REASONS, type Tally, add, addDays, armName, currentTerm, dayOf, emptyTally, focusDay, fullName,
   closureOn, isSchoolDay, iso, lagosClock, loadArms, loadPolicy, longDay, rate, schoolDaysBetween, shortDay, termCalendar, today, weekStart, round1
 } from "./attendance.shared";
@@ -41,10 +42,12 @@ const submitSchema = z.object({
   backdateReason: z.string().trim().optional(),
   note: z.string().trim().optional(),
   /** When the marker opened the page — how long a register takes is measured from here. */
-  openedAt: z.string().optional()
+  openedAt: z.string().optional(),
+  /** The register as it stood when the page was opened: null for one nobody had touched. */
+  basedOn: z.string().nullable().optional()
 });
 
-const draftSchema = z.object({ date: z.string().min(8), entries: z.array(entrySchema) });
+const draftSchema = z.object({ date: z.string().min(8), entries: z.array(entrySchema), basedOn: z.string().nullable().optional() });
 
 /** The page-open time the browser reported, if it is believable: past, and within the last six hours. */
 function openedFrom(text: string | undefined, now: Date): Date {
@@ -242,12 +245,13 @@ export class RegisterService {
     const cased = new Set(openCases.map((entry) => entry.studentId));
     const entry = entryFor(ledger, classId, date);
 
-    const students: DayRow[] = roster.map((student, index) => {
+    const rolls = await rollNumbers(schoolId, term.id, classId, roster);
+    const students: DayRow[] = roster.map((student) => {
       const row = marks.get(student.id);
       const mark = (row?.status ?? "NONE") as Mark | "NONE";
       const reason = row ? ownWords(row) || row.reasonCode || row.reason : null;
       return {
-        id: student.id, roll: index + 1, name: fullName(student), adm: student.admissionNumber, mark, markLabel: mark === "NONE" ? "Not marked" : MARK_LABEL[mark],
+        id: student.id, roll: rolls.get(student.id)!, name: fullName(student), adm: student.admissionNumber, mark, markLabel: mark === "NONE" ? "Not marked" : MARK_LABEL[mark],
         markedAt: lagosClock(row?.markedAt ?? null), reason, reasonCode: row?.reasonCode ?? null,
         explained: mark === "PRESENT" || mark === "LATE" || mark === "NONE" ? true : hasReason({ reason, reasonCode: row?.reasonCode }),
         termRate: rate(tallies.get(student.id) ?? emptyTally(), policy.lateCounts),
@@ -406,7 +410,7 @@ export class RegisterService {
     const students = roster.map((student) => {
       const tally = perStudent.get(student.id) ?? emptyTally();
       const studentRate = rate(tally, policy.lateCounts);
-      const flag = studentRate === null ? "No record" : studentRate < policy.chronic ? "Chronic" : studentRate < policy.watch ? "Falling" : studentRate < policy.target ? "Watch" : "No concern";
+      const flag = studentRate === null ? "No record" : !enoughDays(tally, policy) ? "Too few days" : studentRate < policy.chronic ? "Chronic" : studentRate < policy.watch ? "Falling" : studentRate < policy.target ? "Watch" : "No concern";
       return { id: student.id, name: fullName(student), adm: student.admissionNumber, days: tally.present + tally.late + tally.absent + tally.excused, absent: tally.absent, late: tally.late, excused: tally.excused, rate: studentRate, flag, case: caseOf.get(student.id)?.status ?? null };
     }).sort((a, b) => (a.rate ?? 101) - (b.rate ?? 101));
     const rated = list.filter((week) => week.rate !== null);
@@ -458,18 +462,20 @@ export class RegisterService {
     if (!whyNot && submitted && prior) whyNot = "This register closed to free edits at midnight. A correction needs a reason and an approval.";
     const canBackdate = await this.access.can(session, "attendance.mark.approve");
     if (!whyNot && !submitted && prior && !canBackdate) whyNot = "This day's register was never taken. Backdating one needs a school administrator's approval rights.";
+    const numbers = await rollNumbers(schoolId, term.id, classId, roster);
     return {
       arm: { id: arm.id, name: arm.display, master: arm.classTeacher ? fullName(arm.classTeacher) : null },
       date: iso(date), label: longDay(date), term: { id: term.id, name: term.name },
       mode: submitted ? "submitted" : register?.status === "DRAFT" ? "draft" : "new",
+      version: register?.updatedAt.toISOString() ?? null,
       startedAt: lagosClock(register?.startedAt ?? null), markedAt: lagosClock(register?.submittedAt ?? null),
       backdated: prior && !submitted, canBackdate, whyNot,
       editable: !whyNot,
-      students: roster.map((student, index) => {
+      students: roster.map((student) => {
         const mine = saved.get(student.id);
         const staged = draft[student.id];
         return {
-          id: student.id, roll: index + 1, name: fullName(student), adm: student.admissionNumber,
+          id: student.id, roll: numbers.get(student.id)!, name: fullName(student), adm: student.admissionNumber,
           status: (mine?.status ?? (staged?.status as Mark | undefined) ?? null) as Mark | null,
           reason: ownWords({ reason: mine?.reason ?? staged?.reason, reasonCode: mine?.reasonCode ?? staged?.reasonCode }), reasonCode: mine?.reasonCode ?? staged?.reasonCode ?? "",
           termRate: rate(tallies.get(student.id) ?? emptyTally(), policy.lateCounts), noticed: noticed.has(student.id)
@@ -478,6 +484,14 @@ export class RegisterService {
       reasons: REASONS, policy, since: calendar.since ? iso(calendar.since) : null,
       days: schoolDaysBetween(term, dayOf(term.startDate), now < dayOf(term.endDate) ? now : dayOf(term.endDate)).map((entry) => iso(entry)).reverse().slice(0, 40)
     };
+  }
+
+  /** Refuses a save made from a page that is older than somebody else's change, so one person never silently wipes another's. */
+  private async refuseStale(session: SessionPayload, register: { markedById: string; updatedAt: Date } | null, basedOn: string | null | undefined) {
+    if (basedOn === undefined || !register || register.markedById === session.userId) return;
+    if (basedOn === register.updatedAt.toISOString()) return;
+    const who = (await namesOf(session.schoolId, [register.markedById])).get(register.markedById) ?? "Someone else";
+    throw new ConflictException(`${who} changed this register at ${lagosClock(register.updatedAt)} after you opened it. Open it again to see their marks, then make your changes — nothing of theirs has been overwritten.`);
   }
 
   async saveDraft(session: SessionPayload, classId: string, body: unknown) {
@@ -491,6 +505,7 @@ export class RegisterService {
     if (!isSchoolDay(term, date)) throw new BadRequestException(notSitting(term, date));
     const existing = await prisma.attendanceRegister.findUnique({ where: { classId_date: { classId, date } } });
     if (existing?.status === "SUBMITTED") throw new BadRequestException("This register has already been submitted — correct it instead of saving a draft.");
+    await this.refuseStale(session, existing, input.basedOn);
     const roll = await prisma.student.count({ where: { schoolId, currentClassId: classId, status: "ACTIVE" } });
     const draft = Object.fromEntries(input.entries.map((entry) => [entry.studentId, { status: entry.status, reason: ownWords(entry), reasonCode: entry.reasonCode ?? "" }])) as Prisma.InputJsonValue;
     const saved = await prisma.attendanceRegister.upsert({
@@ -527,6 +542,8 @@ export class RegisterService {
 
     const existingRows = await prisma.studentAttendance.findMany({ where: { schoolId, classId, date, subjectId: null }, select: { id: true, studentId: true, status: true, reason: true, reasonCode: true } });
     const register = await prisma.attendanceRegister.findUnique({ where: { classId_date: { classId, date } } });
+    // A register taken with no connection is judged by the outbox's own conflict rules instead.
+    if (!opts.capturedAt) await this.refuseStale(session, register, input.basedOn);
     const taken = register?.status === "SUBMITTED" || existingRows.length > 0;
     const prior = date < now;
 

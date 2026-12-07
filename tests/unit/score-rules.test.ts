@@ -100,10 +100,12 @@ describe("verification", () => {
     expect(flagsFor(columns, same.slice(0, 4), bands, 40).some((flag) => flag.kind === "duplicate")).toBe(false);
   });
 
-  it("flags a column of zeros, but not a lone one", () => {
+  it("flags every zero, even a lone one", () => {
     const zeros = ["1", "2", "3", "4"].map((id) => row(id, `Child ${id}`, { A: 0, T: 5, E: 20 + Number(id) }, 25));
     expect(flagsFor(columns, zeros, bands, 40).some((flag) => flag.kind === "zero")).toBe(true);
-    expect(flagsFor(columns, [zeros[0], ...zeros.slice(1).map((entry) => ({ ...entry, cells: { ...entry.cells, A: 4 } }))], bands, 40).some((flag) => flag.kind === "zero")).toBe(false);
+    // One zero is enough to be asked about.
+    expect(flagsFor(columns, [zeros[0], ...zeros.slice(1).map((entry) => ({ ...entry, cells: { ...entry.cells, A: 4 } }))], bands, 40).some((flag) => flag.kind === "zero")).toBe(true);
+    expect(flagsFor(columns, zeros.map((entry) => ({ ...entry, cells: { ...entry.cells, A: 4 } })), bands, 40).some((flag) => flag.kind === "zero")).toBe(false);
   });
 
   it("reports a boundary case without blocking anything", () => {

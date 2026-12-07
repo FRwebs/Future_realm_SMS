@@ -997,6 +997,10 @@ export function canAccessPathWithPermissions(
   permissions = getDefaultPermissionsForRole(role),
 ) {
   if (isOwnAccountPath(path)) return isSchoolStaffRole(role);
+  // Nothing is there to refuse: the page answers "not found". Said here as well as in the shell, because the sign-in gate asks only this.
+  if (isUnknownModuleAddress(path)) return isSchoolStaffRole(role);
+  // A record panel's own address, not a page: it only passes on what the school's server answers, and that checks the permission.
+  if (/^\/attendance\/drawers\//.test(path)) return isSchoolStaffRole(role);
   if (isStudentQuestionsPath(path)) return isSchoolStaffRole(role);
   // Who may read a safeguarding concern is decided by who holds it, not by a module's tick boxes; the page itself shows nothing else.
   if (path === "/student-records/safeguarding") return isSchoolStaffRole(role);

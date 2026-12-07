@@ -6,6 +6,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils/cn";
+import { safeCell } from "@/lib/domain/spreadsheet-safe";
 
 export type CaseSignalTone = "good" | "warn" | "bad";
 
@@ -128,7 +129,7 @@ export function CaseReviewBoard({
   }
 
   function exportCsv() {
-    const cell = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const cell = (value: string) => `"${safeCell(value).replace(/"/g, '""')}"`;
     const rows = [["Subject", "Detail", "Type", "Signals", "Time left", "Assignee", "Age"], ...filtered.map((item) => [item.subject, item.meta, item.type, String(item.signals.length), item.sla ?? "", item.assignee, item.age])];
     const blob = new Blob([rows.map((row) => row.map(cell).join(",")).join("\n")], { type: "text/csv" });
     const link = document.createElement("a");

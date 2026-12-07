@@ -1,3 +1,4 @@
+import { dayAt } from "@/lib/school-clock";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
@@ -225,7 +226,7 @@ function markTab(view: RegistersView, me: TeacherWorkspaceView, held: Set<string
           ["Offline", "Full write", "The queue survives a closed tab and a dead battery"],
           ["An absence", "Can carry a reason", "A reason on an absence travels to that child’s register"],
           ["Submitting", "Needs a connection", "A submission must not fork across two devices"],
-          ["A same-day correction", "Free", "Anything earlier is a request that reaches the Principal"],
+          ["A same-day correction", "Free", "Anything earlier is a request that an approver decides"],
         ],
       },
     ]),
@@ -329,7 +330,12 @@ function registerTab(h: ArmHistory | PeriodHistory): TabContent {
         day.state === "Marked" ? text(String(day.late), { mono: true }) : text("—", { tone: "neutral" }),
         pill(day.state, day.state === "Marked" ? "positive" : day.state === "Not started" ? "attention" : "negative"),
         text(day.markedBy, { tone: "neutral" }),
-        { kind: "action", label: day.state === "Marked" ? "Open" : "Mark", href: day.state === "Marked" ? `/attendance/register/${h.arm.id}?date=${day.date}` : `/attendance/mark/${h.arm.id}?date=${day.date}` },
+        // A day that has passed unmarked cannot be taken from here, so no button pretends it can.
+        day.state === "Marked"
+          ? { kind: "action", label: "Open", href: `/attendance/register/${h.arm.id}?date=${day.date}` }
+          : day.date === dayAt(new Date())
+            ? { kind: "action", label: "Mark", href: `/attendance/mark/${h.arm.id}?date=${day.date}` }
+            : text("The office can add it", { tone: "neutral" }),
       ] as TableCellKind[],
     }));
     return {
@@ -350,7 +356,7 @@ function registerTab(h: ArmHistory | PeriodHistory): TabContent {
           type: "table", title: `${h.arm.name}, day by day`, sub: "Open a day to see the register exactly as it was marked.", meta: `Last ${h.recent.length} school days`, noun: "day", nounPlural: "days",
           head: ["Date", "Roll", "Pres", "Abs", "Late", "State", "Marked by", ""], rows, noRowOpen: true,
           empty: "No school day has passed in this term yet.",         }]),
-        row("1fr", [{ type: "note", tone: "withheld", icon: SHIELD, title: "You cannot backdate or correct a saved register", body: "A same-day correction is yours to make. Anything earlier is a request with a reason, and it reaches the Principal.", acts: [{ label: "Request a correction", href: `/attendance/register/${h.arm.id}` }] }]),
+        row("1fr", [{ type: "note", tone: "withheld", icon: SHIELD, title: "You cannot backdate or correct a saved register", body: "A same-day correction is yours to make. Anything earlier is a request with a reason, which an approver decides.", acts: [{ label: "Request a correction", href: `/attendance/register/${h.arm.id}` }] }]),
       ],
     };
   }

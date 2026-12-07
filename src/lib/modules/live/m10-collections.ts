@@ -38,7 +38,8 @@ export function collectionsTab(data: Collections): TabContent {
   const record = recordPaymentDrawer(data);
   const remind = remindersDrawer({ count: debtors.length, amount: totals.outstanding });
   const over90 = debtors.filter((family) => family.days > 90);
-  const rate = totals.expected ? Math.round((totals.collected / totals.expected) * 100) : 0;
+  // The rate is of what was billed: admission money with no bill behind it is not part of it.
+  const rate = totals.expected ? Math.round(((totals.collected - (totals.admissionUnbilled ?? 0)) / totals.expected) * 100) : 0;
   const ahead = totals.lastTermRate === null ? null : rate - Math.round(totals.lastTermRate);
 
   const cards: KpiCard[] = [

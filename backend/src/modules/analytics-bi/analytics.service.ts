@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
+import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 const DAY = 86_400_000;
 const WINDOW_DAYS = 60;
@@ -309,7 +310,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
 
   async csv(session: SessionPayload, id: string) {
     const run = await this.runReport(session, id);
-    const esc = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+    const esc = (v: unknown) => `"${safeCell(v).replaceAll('"', '""')}"`;
     const head = [run.dimension, run.metric, ...(run.compare ? ["previous period"] : []), ...(run.showDropoff ? ["drop-off %"] : []), ...(run.weightChurned ? ["churned (separate)"] : [])];
     return { name: run.name, content: [head.map(esc).join(","), ...run.rows.map((r) => [r.label, r.suppressed ? `under ${run.suppressUnder}` : r.value, ...(run.compare ? [r.previous ?? ""] : []), ...(run.showDropoff ? [r.dropoff ?? ""] : []), ...(run.weightChurned ? [r.churned ?? ""] : [])].map(esc).join(","))].join("\n") };
   }

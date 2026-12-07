@@ -144,7 +144,7 @@ export type Dossier = {
     familyId: string;
   };
   records: {
-    documents: Array<{ id: string; label: string; source: string; on: string | null; state: string; reason?: string | null; file: string }>;
+    documents: Array<{ id: string; label: string; source: string; on: string | null; state: string; reason?: string | null; file: string; hasFile?: boolean }>;
     missing: string[];
     required: number;
     changes: Array<{ id: string; field: string; before: string | null; after: string; status: string; at: string }>;
@@ -246,7 +246,7 @@ export type AdmissionsBoard = {
   history: ApplicantRow[];
 };
 
-export type AdmissionOptions = { levels: string[]; terms: string[]; staff: string[]; sessions: DiarySession[] };
+export type AdmissionOptions = { levels: string[]; terms: string[]; currentTerm?: string | null; staff: string[]; sessions: DiarySession[] };
 
 export type Applicant = {
   id: string;

@@ -477,6 +477,12 @@ export class StaffAccessService {
       .map(([label, role]) => ({ label, role, teaching: TEACHING_CHOICES.has(label), template: roleTemplateFor(role as never) ?? roleTitle(role) }));
   }
 
+  async emailTaken(value: string) {
+    const email = value.trim().toLowerCase();
+    const taken = email.includes("@") && Boolean(await prisma.user.findUnique({ where: { email }, select: { id: true } }));
+    return { problem: taken ? "An account already uses this email. One email is one account: use another address, or ask Future Realm to link the existing account." : null };
+  }
+
   async onboard(session: SessionPayload, body: unknown) {
     const input = onboardSchema.parse(body);
     const schoolId = session.schoolId;

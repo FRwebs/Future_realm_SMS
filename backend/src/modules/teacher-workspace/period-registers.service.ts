@@ -1,3 +1,4 @@
+import { rollNumbers } from "../../common/roll-numbers";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -79,20 +80,21 @@ export class PeriodRegistersService {
     else if (date.getTime() !== now.getTime()) whyNot = date > now ? "A register cannot be taken for a day that has not happened." : "A period register closes at midnight. A correction needs the form master or the office.";
     else if (!isSchoolDay(term, date)) whyNot = `${longDay(date)} is not a school day in ${term.name}.`;
     else if (!slot) whyNot = "This subject has no published period for you on this day, so there is no period register to take.";
+    const rolls = await rollNumbers(schoolId, term.id, classId, roster);
     return {
       arm: { id: classId, name: armName(row.classRoom) }, subject: { id: subjectId, name: row.subject.name }, periodNumber,
       slot: slot ? { from: slot.startsAt, to: slot.endsAt, room: slot.venue } : null,
       date: iso(date), label: longDay(date), mode: submitted ? "submitted" : register?.status === "DRAFT" ? "draft" : "new",
       startedAt: lagosClock(register?.startedAt ?? null), markedAt: lagosClock(register?.submittedAt ?? null), whyNot, editable: !whyNot,
       carried: daily.filter((entry) => entry.status === "ABSENT" || entry.status === "EXCUSED").length, dailyMarked: daily.length > 0,
-      students: roster.map((student, index) => {
+      students: roster.map((student) => {
         const mine = saved.get(student.id);
         const staged = draft[student.id];
         const carried = dailyOf.get(student.id);
         // The daily register already said this child is away: the period begins from that, not from a blank.
         const carriedIn = carried && (carried.status === "ABSENT" || carried.status === "EXCUSED") ? carried : null;
         return {
-          id: student.id, roll: index + 1, name: fullName(student), adm: student.admissionNumber,
+          id: student.id, roll: rolls.get(student.id)!, name: fullName(student), adm: student.admissionNumber,
           status: (mine?.status ?? (staged?.status as Mark | undefined) ?? carriedIn?.status ?? null) as Mark | null,
           reason: mine?.reason ?? staged?.reason ?? carriedIn?.reason ?? "", reasonCode: mine?.reasonCode ?? staged?.reasonCode ?? carriedIn?.reasonCode ?? "",
           termRate: null as number | null
