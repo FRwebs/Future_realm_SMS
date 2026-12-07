@@ -317,6 +317,8 @@ export function buildBody(
     if (field && !fieldVisible(field, values)) continue;
     // A line that only informs — "None exist yet" — is not an answer, and must not travel as one.
     if (field?.kind === "static") continue;
+    // A file nobody chose is not sent at all: an empty string where the school expects a file refuses the whole form.
+    if (field?.kind === "file" && !(value as { data?: string } | null)?.data) continue;
     // Ticks on rows whose module is no longer ticked are not part of the answer.
     if (field?.kind === "matrix" && field.groupFrom) {
       const groups = (values[field.groupFrom] as string[] | undefined) ?? [];

@@ -6,6 +6,8 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { notifyGuardian } from "../guardian-management/guardians.shared";
+import { NOTICE_CODE } from "../../../../src/lib/domain/attendance-reason";
+import { CARRIERS } from "../notification-delivery/providers";
 import {
   Access, type ArmRow, type Mark, MARK_LABEL, REASONS, type Tally, add, addDays, armName, currentTerm, dayOf, emptyTally, focusDay, fullName,
   closureOn, isSchoolDay, iso, lagosClock, loadArms, loadPolicy, longDay, rate, schoolDaysBetween, shortDay, termCalendar, today, weekStart, round1
@@ -103,7 +105,7 @@ export class RegisterService {
       where: { schoolId, currentClassId: classId, status: "ACTIVE" },
       select: {
         id: true, firstName: true, lastName: true, admissionNumber: true,
-        guardians: { select: { isPrimary: true, guardianId: true, guardian: { select: { firstName: true, lastName: true, phone: true } } } }
+        guardians: { select: { isPrimary: true, guardianId: true, guardian: { select: { firstName: true, lastName: true, phone: true, user: { select: { lastLoginAt: true } } } } } }
       },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }]
     });
@@ -438,6 +440,8 @@ export class RegisterService {
       prisma.attendanceRegister.findUnique({ where: { classId_date: { classId, date } } }),
       termCalendar(schoolId, term, now, policy.markCutoff)
     ]);
+    // A notice the school accepted for this day is shown on the child's own row, so the teacher is not left asking for a reason already given.
+    const noticed = new Set((await prisma.guardianSubmission.findMany({ where: { schoolId, type: "Absence explanation", state: "RESOLVED", studentId: { in: roster.map((student) => student.id) }, dates: { has: iso(date) } }, select: { studentId: true } })).map((row) => row.studentId));
     const tallies = await this.termTallies(schoolId, term.id, roster.map((student) => student.id));
     const saved = new Map(existing.map((row) => [row.studentId, row]));
     const draft = (register?.status === "DRAFT" ? (register.draft ?? {}) : {}) as Record<string, { status?: string; reason?: string; reasonCode?: string }>;
@@ -468,7 +472,7 @@ export class RegisterService {
           id: student.id, roll: index + 1, name: fullName(student), adm: student.admissionNumber,
           status: (mine?.status ?? (staged?.status as Mark | undefined) ?? null) as Mark | null,
           reason: ownWords({ reason: mine?.reason ?? staged?.reason, reasonCode: mine?.reasonCode ?? staged?.reasonCode }), reasonCode: mine?.reasonCode ?? staged?.reasonCode ?? "",
-          termRate: rate(tallies.get(student.id) ?? emptyTally(), policy.lateCounts)
+          termRate: rate(tallies.get(student.id) ?? emptyTally(), policy.lateCounts), noticed: noticed.has(student.id)
         };
       }),
       reasons: REASONS, policy, since: calendar.since ? iso(calendar.since) : null,
@@ -545,7 +549,7 @@ export class RegisterService {
           if (entry.status === "ABSENT" && noticed.has(entry.studentId)) {
             entry.status = "EXCUSED";
             entry.reason = entry.reason || "Notice given by the family and accepted by the school";
-            entry.reasonCode = entry.reasonCode || "Guardian notice accepted";
+            entry.reasonCode = entry.reasonCode || NOTICE_CODE;
           }
         }
       }
@@ -601,6 +605,8 @@ export class RegisterService {
 
     /* the families of absent children are told, as the school's own alert rule says */
     let told = 0;
+    /** Absent children whose alert is written but cannot leave the school: no service is connected to carry it, and the family has never signed in to read it. */
+    const waiting: string[] = [];
     /** Absent children whose family could not be told — nobody on record, or no channel that reaches them — so the teacher knows who to chase. */
     const notReached: string[] = [];
     if (!taken) {
@@ -611,7 +617,9 @@ export class RegisterService {
         if (!student) continue;
         if (!primary) { notReached.push(fullName(student)); continue; }
         const result = await notifyGuardian(schoolId, primary.guardianId, "Attendance alert", `${fullName(student)} was marked absent in ${arm.display} on ${longDay(date)}. ${clock > policy.guardianNotifyAt ? "The school will confirm today." : `The school will confirm by ${policy.guardianNotifyAt}.`}`, [policy.alertChannel, "In-app"]);
-        if (result.sent.length) told += 1;
+        const through = (result.sent.includes("SMS") && CARRIERS.SMS.configured()) || (result.sent.includes("Email") && CARRIERS.EMAIL.configured()) || (result.sent.includes("In-app") && Boolean(primary.guardian.user?.lastLoginAt));
+        if (through) told += 1;
+        else if (result.sent.length) waiting.push(fullName(student));
         else notReached.push(fullName(student));
       }
     }
@@ -624,7 +632,7 @@ export class RegisterService {
     });
     return {
       classId, date: iso(date), arm: arm.display, marked: input.entries.length, corrected: changes.length, backdated: prior && !taken, late, markedAt: clock, guardiansTold: told,
-      fields: [["Taken at", clock], ["Children", String(input.entries.length)], ...(taken ? [["Marks changed", String(changes.length)]] : [["Families told of an absence", String(told)], ...(notReached.length ? [["Families not reached — follow up", notReached.join(", ")]] : [])]), ...(late ? [["Cutoff", `Taken after ${policy.markCutoff} — recorded as late`]] : [])]
+      fields: [["Taken at", clock], ["Children", String(input.entries.length)], ...(taken ? [["Marks changed", String(changes.length)]] : [["Families told of an absence", String(told)], ...(waiting.length ? [["Alert not delivered yet — call these families", `${waiting.join(", ")}. No service is connected to send it, and they have not signed in to the portal.`]] : []), ...(notReached.length ? [["Families not reached — follow up", notReached.join(", ")]] : [])]), ...(late ? [["Cutoff", `Taken after ${policy.markCutoff} — recorded as late`]] : [])]
     };
   }
 

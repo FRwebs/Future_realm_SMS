@@ -1,5 +1,6 @@
 import { toldApart } from "@/lib/domain/namesakes";
 import { absenceWords } from "@/lib/domain/score-total";
+import { bandSpan } from "@/lib/domain/band-span";
 import { apiGet, observe } from "@/lib/api/server";
 import { isRanked } from "@/lib/domain/score-total";
 import { localContracts } from "@/lib/api/local-contracts.zod";
@@ -355,10 +356,10 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
       search: "Find a child by name or roll number",
       filters: [{ label: "Grade", value: "All", options: ["All", ...g.bands.map((band) => band.label)], match: Object.fromEntries(g.bands.map((band) => [band.label, `grade:${band.label}|`])) }, { label: "Rating", value: "All", options: ["All", ...ratings], match: Object.fromEntries(ratings.map((rating) => [rating, `rating:${rating}|`])) }],
       acts: locked ? [] : [{ label: "Keep editing", href: back }, { label: state === "Returned" ? "Resubmit" : "Submit for approval", primary: true, drawer: submit }],
-      head: ["Pos", "Student", ...g.columns.map((column) => column.short), "Total", "Grade", "Rating", ""], rows: tableRows, noun: "child", nounPlural: "children", noRowOpen: true, per: 40,
+      head: ["Pos", "Student", ...g.columns.map((column) => column.short), "Total", "Grade", "Rating", ""], rows: tableRows, noun: "child", nounPlural: "children", noRowOpen: true, per: 0,
     }]),
     row("1fr 1fr", [
-      { type: "bars", title: "Grade spread", sub: "Against this school’s own bands.", rows: gradeCounts.map(({ band, count }) => ({ label: `${band.label} · ${band.min}–${band.max}`, value: ranked.length ? Math.round((count / ranked.length) * 100) : 0, display: String(count), tone: gradeTone(band.label) })) },
+      { type: "bars", title: "Grade spread", sub: "Against this school’s own bands.", rows: gradeCounts.map(({ band, count }) => ({ label: `${band.label} · ${bandSpan(band, g.bands, band.max)}`, value: ranked.length ? Math.round((count / ranked.length) * 100) : 0, display: String(count), tone: gradeTone(band.label) })) },
       {
         type: "facts", title: "Checks on this sheet", per: 1,
         facts: [
@@ -564,10 +565,10 @@ export function subjectResultPage(s: SubjectResult): Content {
       sub: s.hasLast ? "Since last term compares this total with the same subject last term." : "Since last term shows once the school has last term’s total for this subject on record.",
       noun: "child", nounPlural: "children", search: "Find a child by name or roll number", filters, selectable: true, bulkActs: [{ label: "Export the selected results", primary: true, export: true }],
       acts: [{ label: "Export these rows", export: true }],
-      head: ["Pos", "Student", ...s.columns.map((column) => column.short), "Total", "Grade", "Since last", "Standing", "Comment", ""], rows: tableRows, noRowOpen: true, per: 40,
+      head: ["Pos", "Student", ...s.columns.map((column) => column.short), "Total", "Grade", "Since last", "Standing", "Comment", ""], rows: tableRows, noRowOpen: true, per: 0,
     }]),
     row("1fr 1fr", [
-      { type: "bars", title: "Grade spread", sub: "Against this school’s own bands.", rows: grades.map(({ band, count }) => ({ label: `${band.label} · ${band.min}–${band.max}`, value: Math.round((count / Math.max(1, n)) * 100), display: String(count), tone: gradeTone(band.label) })) },
+      { type: "bars", title: "Grade spread", sub: "Against this school’s own bands.", rows: grades.map(({ band, count }) => ({ label: `${band.label} · ${bandSpan(band, s.bands, band.max)}`, value: Math.round((count / Math.max(1, n)) * 100), display: String(count), tone: gradeTone(band.label) })) },
       {
         type: "bars", title: "Where the marks were won and lost", sub: "The class average on each component, as a share of its maximum.",
         rows: s.components.map((component) => ({ label: `${component.name} · out of ${component.max}`, value: component.pct ?? 0, display: component.mean === null ? "—" : `${component.mean.toFixed(1)} · ${component.pct}%`, tone: (component.pct ?? 0) >= 70 ? "positive" as const : (component.pct ?? 0) >= 55 ? "submitted" as const : "attention" as const })),

@@ -302,7 +302,7 @@ export function teacherRemarkPage(p: RemarkPage): TabContent & { crumb: { label:
       {
         type: "facts", title: "What has already been written", sub: "Only approved subject results print beneath yours.", per: 1,
         facts: [
-          ...p.subjects.slice(0, 5).map((subject): PanelFact => [subject.name, subject.total === null ? (subject.state === "Approved" ? "No score for this child" : `Not approved yet · ${String(subject.state).toLowerCase()}`) : `${subject.total}${subject.grade ? ` · ${subject.grade}` : ""}`, subject.standing === "—" ? "" : subject.standing]),
+          ...p.subjects.map((subject): PanelFact => [subject.name, subject.total === null ? (subject.state === "Approved" ? "No score for this child" : `Not approved yet · ${String(subject.state).toLowerCase()}`) : `${subject.total}${subject.grade ? ` · ${subject.grade}` : ""}`, subject.standing === "—" ? "" : subject.standing]),
           ["Publication", "By the Principal", "You write the remark; the Principal publishes"],
         ],
       },

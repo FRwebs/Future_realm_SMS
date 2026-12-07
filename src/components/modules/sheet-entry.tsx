@@ -20,7 +20,8 @@ import { readDevicePreferences } from "@/lib/preferences";
  * page until it has been previewed.
  */
 
-const PER = 15;
+// The whole class on one scrolling grid, as the register is: typing runs from the first child to the last without paging.
+const PER = 1000;
 const SHELL = "min-w-0 overflow-hidden rounded-[14px] border bg-(--color-bg-surface) px-[18px] pb-[12px]";
 
 type Cells = Record<string, Record<string, string>>;
@@ -28,8 +29,9 @@ type Cells = Record<string, Record<string, string>>;
 const clean = (raw: string): string => {
   const upper = raw.toUpperCase();
   if (upper.includes("A")) return "ABS";
-  const digits = upper.replace(/[^0-9.]/g, "");
-  return digits.slice(0, 5);
+  // A minus sign stays in the box and is marked wrong: dropped, "-3" would be saved as a mark of 3.
+  const digits = upper.replace(/[^0-9.-]/g, "");
+  return digits.slice(0, 6);
 };
 
 const initial = (panel: SheetEntryPanel): Cells =>
@@ -62,7 +64,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
           else if (value === "ABS") parsed[column.key] = "ABS";
           else {
             const number = Number(value);
-            if (Number.isNaN(number) || number > column.max || hasTooManyDecimals(value)) { bad += 1; parsed[column.key] = null; }
+            if (Number.isNaN(number) || number < 0 || number > column.max || hasTooManyDecimals(value)) { bad += 1; parsed[column.key] = null; }
             else parsed[column.key] = number;
           }
         }
@@ -115,7 +117,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
 
   async function save(quiet = false): Promise<boolean> {
     if (stats.bad) {
-      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark needs" : "marks need"} correcting: above the column maximum, or more than two decimal places.` });
+      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark needs" : "marks need"} correcting: below 0, above the column maximum, or more than two decimal places.` });
       return false;
     }
     const rows = changes();
@@ -162,7 +164,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
         {kpi("Class average", stats.average === null ? "—" : String(stats.average), "Recomputes as you type")}
         {kpi("Blank", String(stats.blankRows), "Blank is not zero", stats.blankRows ? "attention" : "neutral")}
         {kpi("Absent", String(stats.absent), absenceWords(panel.absence), "withheld")}
-        {kpi("Out of range", String(stats.bad), stats.bad ? "Over the maximum, or more than two decimals" : "Every entry is within its maximum", stats.bad ? "negative" : "positive")}
+        {kpi("Out of range", String(stats.bad), stats.bad ? "Below 0, over the maximum, or more than two decimals" : "Every entry is within its maximum", stats.bad ? "negative" : "positive")}
       </div>
 
       {panel.whyNot ? (
@@ -227,7 +229,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
                     {panel.columns.map((column) => {
                       const value = cells[entry.row.id]?.[column.key] ?? "";
                       const absent = value === "ABS";
-                      const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) > column.max || hasTooManyDecimals(value));
+                      const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) < 0 || Number(value) > column.max || hasTooManyDecimals(value));
                       return (
                         <td key={column.key} className="px-[4px] py-[5px] text-center">
                           <input

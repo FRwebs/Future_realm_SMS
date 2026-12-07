@@ -11,7 +11,7 @@ import { sendJson } from "@/lib/modules/submit";
 import { INK, MUTED, toneOf } from "@/lib/modules/tones";
 import { cn } from "@/lib/utils/cn";
 import { readDevicePreferences } from "@/lib/preferences";
-import { hasReason } from "@/lib/domain/attendance-reason";
+import { NOTICE_CODE, hasReason, reasonsFor } from "@/lib/domain/attendance-reason";
 
 /**
  * Taking a register, the way the mockup takes it: nobody is present until someone says so, one tap per
@@ -104,8 +104,15 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
   // Every column ends the same distance after its longest cell, and every row is as tall as the usual one.
   const tableRef = useEqualGaps("register", [shown.length, current]);
 
-  function set(id: string, status: Status) {
+  function set(id: string, chosen: Status) {
     setNote(null);
+    // A child whose family gave notice and who is not here is excused, which is what the school will record; the reason is already known.
+    const excused = chosen === "ABSENT" && Boolean(panel.students.find((student) => student.id === id)?.noticed);
+    const status: Status = excused ? "EXCUSED" : chosen;
+    if (excused) {
+      setMarks((existing) => ({ ...existing, [id]: { status, reason: existing[id]?.reason ?? "", reasonCode: existing[id]?.reasonCode || NOTICE_CODE } }));
+      return;
+    }
     setMarks((existing) => ({ ...existing, [id]: { status, reason: NEEDS_REASON.has(status) || status === "LATE" ? existing[id]?.reason ?? "" : "", reasonCode: NEEDS_REASON.has(status) || status === "LATE" ? existing[id]?.reasonCode ?? "" : "" } }));
   }
   function setReason(id: string, patch: Partial<Entry>) {
@@ -353,6 +360,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                       Roll {String(student.roll).padStart(2, "0")}
                       {student.termRate !== null ? <span style={{ color: student.termRate < 75 ? "#B23B3B" : MUTED }}>{` · term ${student.termRate}%`}</span> : null}
                     </span>
+                    {student.noticed ? <span className="mt-[1px] block text-[12px] font-bold" style={{ color: "#12796A" }}>Notice given by the family</span> : null}
                   </span>
                   <div className="flex flex-none gap-[6px]" role="group" aria-label={`Mark for ${student.name}`}>
                     {CHOICES.map((choice) => {
@@ -387,7 +395,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                       style={{ borderColor: needs ? "#E8B4B4" : "#DEE8E2", color: entry.reasonCode ? "#435048" : needs ? "#B23B3B" : "#12796A" }}
                     >
                       <option value="">{needs ? "Add a reason" : "No reason yet"}</option>
-                      {panel.reasons.map((reason) => (
+                      {reasonsFor(panel.reasons, student, entry.reasonCode).map((reason) => (
                         <option key={reason} value={reason}>{reason}</option>
                       ))}
                     </select>
@@ -448,6 +456,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                     <td className="px-[18px] py-[8px]">
                       <p className="text-[11.5px] font-semibold" style={{ color: INK }}>{student.name}</p>
                       <p className="text-[10px]" style={{ color: MUTED }}>{panel.arm}</p>
+                      {student.noticed ? <p className="text-[10px] font-bold" style={{ color: "#12796A" }}>Notice given by the family</p> : null}
                     </td>
                     <td className="px-[18px] py-[8px] font-mono text-[11px]" style={{ color: "#435048" }}>{student.adm}</td>
                     <td className="px-[18px] py-[8px]">
@@ -491,7 +500,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                             style={{ borderColor: needs ? "#E8B4B4" : "#DEE8E2", color: entry.reasonCode ? "#435048" : needs ? "#B23B3B" : "#12796A" }}
                           >
                             <option value="">{needs ? "Add a reason" : "No reason yet"}</option>
-                            {panel.reasons.map((reason) => (
+                            {reasonsFor(panel.reasons, student, entry.reasonCode).map((reason) => (
                               <option key={reason} value={reason}>{reason}</option>
                             ))}
                           </select>

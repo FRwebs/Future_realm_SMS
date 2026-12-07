@@ -172,7 +172,7 @@ export async function loadArm(schoolId: string, term: Term, classId: string, sha
       const ranks = rank(scoredRows.map((row) => ({ id: row.id, value: row.total as number })));
       for (const row of rows) {
         row.pos = ranks.get(row.id) ?? null;
-        row.standing = row.total === null || average === null ? "—" : row.total >= average + 8 ? "Well above the class" : row.total >= average ? "Above the class" : row.total >= average - 8 ? "Around the class" : "Below the class";
+        row.standing = row.total === null || average === null ? "—" : row.total >= average + 8 ? "Well above the class" : row.total > average ? "Above the class" : row.total >= average - 8 ? "Around the class" : "Below the class";
       }
       const sorted = scoredRows.slice().sort((a, b) => (b.total as number) - (a.total as number));
       const state: SheetState = !entry.teacherId && !sheet ? "Unassigned" : sheet ? (STATE_OF[sheet.status] ?? "In progress") : "Not started";

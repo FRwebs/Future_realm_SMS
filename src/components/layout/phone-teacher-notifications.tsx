@@ -21,6 +21,8 @@ export function PhoneNotificationSheet({
   quietHours,
   settingsHref = "/account/preferences",
   onClose,
+  onOpen,
+  onReadAll,
 }: {
   notices: SheetNotice[];
   unread: number;
@@ -29,6 +31,9 @@ export function PhoneNotificationSheet({
   /** Where this person changes what reaches them: a parent's notification choices live in their own portal. */
   settingsHref?: string;
   onClose: () => void;
+  /** One notice was opened: that one is read. */
+  onOpen?: (id: string) => void;
+  onReadAll?: () => void;
 }) {
   const heading = unread ? `${unread} ${unread === 1 ? "thing needs" : "things need"} you` : notices.length ? "Nothing new" : "You are all caught up";
   const quiet = quietHours === null ? null : quietHours === "None" ? "Quiet hours are off. Every notification reaches you as it happens." : `Quiet hours are ${quietHours}. Non-urgent notifications wait until morning; an emergency never does.`;
@@ -67,15 +72,17 @@ export function PhoneNotificationSheet({
               const cls = "flex min-h-[64px] items-center gap-[10px] px-[16px] py-[13px] text-left";
               const style = index ? { borderTop: "1px solid #E6EDE8" } : undefined;
               return notice.href ? (
-                <Link key={notice.id} href={notice.href as Route} onClick={onClose} className={cls} style={style}>{inner}</Link>
+                <Link key={notice.id} href={notice.href as Route} onClick={() => { onOpen?.(notice.id); onClose(); }} className={cls} style={style}>{inner}</Link>
               ) : (
-                <div key={notice.id} className={cls} style={style}>{inner}</div>
+                <button key={notice.id} type="button" className={`w-full ${cls}`} style={style} onClick={() => onOpen?.(notice.id)}>{inner}</button>
               );
             })}
           </div>
         ) : (
           <p className="mt-[18px] rounded-[18px] px-[16px] py-[22px] text-center text-[13.5px] font-medium" style={{ background: "#F4F7F5", color: MUTED }}>Nothing has been routed to you. When something is yours to do, it appears here first.</p>
         )}
+
+        {unread && onReadAll ? <button type="button" onClick={onReadAll} className="mt-[12px] block w-full text-center text-[13px] font-extrabold" style={{ color: "#12796A" }}>Mark all read</button> : null}
 
         {quiet ? (
           <div className="mt-[16px] flex items-start gap-[10px]">

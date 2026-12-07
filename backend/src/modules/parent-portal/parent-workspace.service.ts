@@ -43,6 +43,14 @@ import { STATUTORY_DAYS } from "../guardian-management/submission-intake";
  * switcher at the top of the portal moves between them and a whole-family view,
  * so most reads come in two shapes — one child, or all of them.
  */
+/** Still on the school's roll. A child who has left stays on the family's account for what is already theirs — reports, receipts, past attendance. */
+const enrolled = (student: { status: string }) => student.status === "ACTIVE" || student.status === "SUSPENDED";
+/** The whole-family view is about the children still at school; a family whose children have all left still sees their records. */
+const current = <T extends { status: string }>(students: T[]): T[] => {
+  const here = students.filter(enrolled);
+  return here.length ? here : students;
+};
+
 @Injectable()
 export class ParentWorkspaceService {
   private assert(session: SessionPayload) {
@@ -192,14 +200,14 @@ export class ParentWorkspaceService {
         };
       }),
       unread,
-      children: children.map((student) => ({
+      children: [...children].sort((a, b) => Number(enrolled(b)) - Number(enrolled(a))).map((student) => ({
         id: student.id,
         name: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "),
         first: student.firstName,
         initials: `${student.firstName[0] ?? ""}${student.lastName[0] ?? ""}`.toUpperCase(),
         admissionNumber: student.admissionNumber,
-        arm: armName(student.currentClass?.name, student.currentClass?.arm),
-        level: student.currentClass?.classLevel?.name ?? student.currentClass?.name ?? "",
+        arm: enrolled(student) ? armName(student.currentClass?.name, student.currentClass?.arm) : "Left the school",
+        level: enrolled(student) ? student.currentClass?.classLevel?.name ?? student.currentClass?.name ?? "" : "Past records",
         classId: student.currentClassId,
         photoUrl: student.photoUrl ?? null,
         /** Which school this child is at: only ever drawn when the family spans more than one. */
@@ -224,7 +232,7 @@ export class ParentWorkspaceService {
    */
   async needs(session: SessionPayload, scope: string) {
     const { rows, guardianIds, schoolIds, children, at, termAt, siteAt, many, todayAt } = await this.context(session);
-    const mine = scope === "all" ? children : children.filter((student) => student.id === scope);
+    const mine = (scope === "all" ? children : children.filter((student) => student.id === scope)).filter(enrolled);
     if (!mine.length) return { items: [] };
     const ids = mine.map((student) => student.id);
     // Each school runs its own term, so "this term's absences" is one question per school, not one for the family.
@@ -535,7 +543,8 @@ export class ParentWorkspaceService {
     const student = await this.child(session, input.child);
     const { at } = await this.context(session);
     // It goes to the bursary of the school that billed the child, under that school's own guardian record.
-    const { schoolId, guardianId, site } = at(student.id);
+    const { schoolId, guardianId, site, today } = at(student.id);
+    if (input.date > today) throw new BadRequestException("That day has not come yet. Give the day you actually paid.");
     const detail = `I paid ${moneyIn(site?.currency ?? "NGN", input.amount)} for ${student.firstName} by ${input.method.toLowerCase()} on ${input.date}${input.reference ? `, bank reference ${input.reference}` : ""}.${input.note ? ` ${input.note}` : ""}`;
     return openSubmission(schoolId, {
       guardianId, childId: student.id, type: "Fee query", detail, channel: "Portal", evidence: input.reference || null,
@@ -594,7 +603,7 @@ export class ParentWorkspaceService {
     const lateCounts = lateOf(session.schoolId);
     const statFor = (id: string | null) => {
       const family = id === null;
-      const mine = family ? children : children.filter((student) => student.id === id);
+      const mine = family ? current(children) : children.filter((student) => student.id === id);
       const theirIds = new Set(mine.map((student) => student.id));
       // A child's own line counts what belongs to that child. A consent is the
       // family's, not one child's, so counting it against each of them would
@@ -641,15 +650,16 @@ export class ParentWorkspaceService {
             : ["Paid in full", "positive"];
 
       const student = family ? null : mine[0];
+      const left = Boolean(student && !enrolled(student));
       return {
-        home,
-        attendance,
+        home: left ? (["Left the school", ""] as Stat) : home,
+        attendance: left ? (["Past records", ""] as Stat) : attendance,
         fees,
         /** Everything else, until its own page is built and brings its own line. */
         fallback: (family
           // The one line that has to name the split: a parent reading "2 children" would not know the portal holds both schools.
-          ? [`${children.length === 1 ? "1 child" : `${children.length} children`}${many ? ` · ${schoolIds.length} schools` : ""}`, ""]
-          : [[armName(student?.currentClass?.name, student?.currentClass?.arm), many ? siteAt(student?.schoolId ?? "")?.shortName?.trim() || siteAt(student?.schoolId ?? "")?.name : ""].filter(Boolean).join(" · "), ""]) as Stat,
+          ? [`${mine.length === 1 ? "1 child" : `${mine.length} children`}${many ? ` · ${schoolIds.length} schools` : ""}`, ""]
+          : [[left ? "Left the school" : armName(student?.currentClass?.name, student?.currentClass?.arm), many ? siteAt(student?.schoolId ?? "")?.shortName?.trim() || siteAt(student?.schoolId ?? "")?.name : ""].filter(Boolean).join(" · "), ""]) as Stat,
       };
     };
 
@@ -676,7 +686,7 @@ export class ParentWorkspaceService {
     const { children, schoolIds, guardianIds, at, siteAt, many, sees, todayLead } = await this.context(session);
     if (!sees.has("Attendance")) throw new ForbiddenException("Your school has not made attendance visible to parents.");
     const shown = children.filter((student) => at(student.id).policy.sees.has("Attendance"));
-    const mine = scope === "all" ? shown : shown.filter((student) => student.id === scope);
+    const mine = scope === "all" ? current(shown) : shown.filter((student) => student.id === scope);
     const ids = mine.map((student) => student.id);
     if (!ids.length) return { children: [], terms: [], days: [], explained: [] };
 
@@ -786,7 +796,7 @@ export class ParentWorkspaceService {
    */
   async calendar(session: SessionPayload, scope: string) {
     const { guardianIds, children, term, at, termAt, siteAt, many, sees, todayLead } = await this.context(session);
-    const mine = scope === "all" ? children : children.filter((student) => student.id === scope);
+    const mine = scope === "all" ? current(children) : children.filter((student) => student.id === scope);
     const ids = mine.map((student) => student.id);
     // Only the schools this view is actually about: opening one child must not bring the other school's term dates with it.
     const theirSchools = [...new Set(mine.map((student) => student.schoolId))];
@@ -1286,7 +1296,7 @@ export class ParentWorkspaceService {
     const { children, term, at, termAt, siteAt, many, sees } = await this.context(session);
     if (!sees.has("Results")) throw new ForbiddenException("Your school has not made results visible to parents.");
     const shown = children.filter((student) => at(student.id).policy.sees.has("Results"));
-    const mine = scope === "all" ? shown : shown.filter((student) => student.id === scope);
+    const mine = scope === "all" ? current(shown) : shown.filter((student) => student.id === scope);
     const ids = mine.map((student) => student.id);
     const showCards = mine.some((student) => at(student.id).policy.sees.has("Report cards"));
     if (!ids.length) return { children: [], components: [], ahead: [], showCards, term: term ? { name: term.name, session: term.academicSession.name } : null };
@@ -1390,7 +1400,7 @@ export class ParentWorkspaceService {
     const { children, term, at, termAt, siteAt, many, sees, todayLead, todayAt, nowAt, zoneAt } = await this.context(session);
     if (!sees.has("Timetable")) throw new ForbiddenException("Your school has not made the timetable visible to parents.");
     const shown = children.filter((student) => at(student.id).policy.sees.has("Timetable"));
-    const mine = scope === "all" ? shown : shown.filter((student) => student.id === scope);
+    const mine = scope === "all" ? current(shown) : shown.filter((student) => student.id === scope);
     const classIds = [...new Set(mine.map((student) => student.currentClassId).filter((id): id is string => Boolean(id)))];
     // Each school's own current term: a child whose school is between terms has no week, whatever the other school is doing.
     const theirSchools = [...new Set(mine.map((student) => student.schoolId))];

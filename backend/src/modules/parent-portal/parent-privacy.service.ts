@@ -59,7 +59,7 @@ export class ParentPrivacyService {
         hostedIn: sub?.hosting?.trim() || null,
         regime: regimes.find((entry) => entry.country === school.country)?.dataProtectionRegime ?? null,
         retention: schedule,
-        permissions: types.map((type) => ({ name: type.name, covers: type.covers, basis: type.basis ? "Needed to hold the record at all" : type.required ? "Required" : "Your choice, withdrawable any time", version: type.version ?? null })),
+        permissions: types.map((type) => ({ name: type.name, covers: type.covers, basis: type.basis ? "Needed to hold the record at all" : `Your choice, withdrawable any time${type.blocks ? `. Without it: ${type.blocks.charAt(0).toLowerCase()}${type.blocks.slice(1)}` : ""}`, version: type.version ?? null })),
         // Calendar days, the same clock the school's register of subject requests runs.
         copyWithinDays: copy?.accepted ? STATUTORY_DAYS : null,
         concernHolder: (await safeguardingHolders(schoolId)).who,

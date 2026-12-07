@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { bandSpan } from "../../../../src/lib/domain/band-span";
 import { isRanked as rankedRow } from "../../../../src/lib/domain/score-total";
 import { loadAll, loadArm, type SubjectView } from "../score-results/arm";
 import { letterhead } from "./lesson-notes/shared";
@@ -191,7 +192,7 @@ export class TeacherScoresService {
       columns: subject.columns.map((column) => ({ key: column.key, name: column.name, short: column.short, max: column.max, exam: column.exam })), bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark })),
       stats: { ...s, passRate: s.ranked ? Math.round((s.pass / s.ranked) * 100) : null, creditRate: s.ranked ? Math.round((s.passed / s.ranked) * 100) : null, credit: s.passed, comments: written.size },
       high: subject.high, low: subject.low, components: this.columnMeans(subject), arms: sameSubject, others,
-      distribution: arm.bands.map((band) => ({ label: band.label, count: grades.get(band.label) ?? 0, range: `${band.min}–${band.max}` })),
+      distribution: arm.bands.map((band) => ({ label: band.label, count: grades.get(band.label) ?? 0, range: bandSpan(band, arm.bands, band.max) })),
       hasLast: last.size > 0, letterhead: await letterhead(session.schoolId), session: me.term?.session ?? "",
       rows: subject.rows.slice().sort((a, b) => (a.pos ?? 999) - (b.pos ?? 999)).map((entry) => {
         const isRanked = rankedRow(entry);

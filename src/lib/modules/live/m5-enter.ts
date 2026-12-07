@@ -186,7 +186,7 @@ export function previewPage(g: Grid): { content: TabContent & Crumb } {
         { label: "Standing", value: "All", options: ["All", "Well above the class", "Above the class", "Around the class", "Below the class"] },
       ],
       acts: [{ label: "Keep editing", href: gridHref(g.arm.id, g.subject.id) }, { label: "Submit for approval", primary: true, drawer: submit }],
-      head: ["Pos", "Child", "Admission no", ...g.columns.map((column) => column.short), "Total", "Grade", "Rating", "Standing", ""], noun: "child", nounPlural: "children", noRowOpen: true, per: 15,
+      head: ["Pos", "Child", "Admission no", ...g.columns.map((column) => column.short), "Total", "Grade", "Rating", "Standing", ""], noun: "child", nounPlural: "children", noRowOpen: true, per: 0,
       rows: ranked.map((row) => ({
         keywords: `${row.name} ${row.adm} grade:${row.grade ?? "None"} ${row.standing}`,
         cells: [
@@ -270,7 +270,7 @@ export function broadsheetPage(b: BroadsheetEnter): { content: TabContent & Crum
             meta: `${b.rows.length} children · ${subjects.length} subjects · ${missing} cells still empty`, search: "Find a child by name or admission number",
             filters: [{ label: "Standing", value: "All", options: ["All", "Complete", "Marks missing"], match: { Complete: "standing:Complete", "Marks missing": "standing:Missing" } }],
             acts: [{ label: "Export CSV", primary: true, export: true }],
-            head: ["#", "Child", "Admission no", ...subjects.map((subject) => subject.code), "Avg", "Grade", "Done"], noun: "child", nounPlural: "children", per: 15, noRowOpen: true,
+            head: ["#", "Child", "Admission no", ...subjects.map((subject) => subject.code), "Avg", "Grade", "Done"], noun: "child", nounPlural: "children", per: 0, noRowOpen: true,
             rows: ordered.map((row, index) => ({
               keywords: `${row.name} ${row.adm} standing:${row.live.length === subjects.length ? "Complete" : "Missing"}`,
               cells: [text(String(index + 1), { mono: true }), nameCell(row.name, b.arm.name), text(row.adm, { mono: true }), ...row.totals.map((value) => text(value === null ? "—" : String(value), { mono: true })), text(row.avg === null ? "—" : String(Math.round(row.avg * 10) / 10), { mono: true, strong: true }), row.avg === null ? text("—") : pill(gradeOf(row.avg), gradeTone(gradeOf(row.avg))), text(`${row.live.length}/${subjects.length}`, { strong: true, tone: row.live.length === subjects.length ? "positive" : "negative" })],

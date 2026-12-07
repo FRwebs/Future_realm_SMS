@@ -1,4 +1,5 @@
 import { apiGet, observe } from "@/lib/api/server";
+import { bandSpan } from "@/lib/domain/band-span";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { AR } from "@/lib/modules/live/m14-forms";
 import type { Insights } from "@/lib/modules/live/m14-types";
@@ -39,7 +40,7 @@ export function insightsTab(d: Insights): TabContent {
     panels: [
       {
         type: "bars", title: "Academic · grade distribution", sub: `${d.scheme || "The school's own bands"} — not a generic scale.`,
-        rows: d.grades.map((band, index) => ({ label: `${band.label} · ${band.remark} · ${band.min}–${band.max}`, value: band.pct, display: plural(band.count, "student"), tone: gradeTone(index, d.grades.length) })),
+        rows: d.grades.map((band, index) => ({ label: `${band.label} · ${band.remark} · ${bandSpan(band, d.grades, band.max)}`, value: band.pct, display: plural(band.count, "student"), tone: gradeTone(index, d.grades.length) })),
         foot: fail && fail.count ? `${fail.label}: ${fail.count} ${fail.count === 1 ? "student" : "students"} (${fail.pct}% of those with a computed result).` : d.grades.length ? undefined : "No grading scheme is set up for this school.",
       },
       {

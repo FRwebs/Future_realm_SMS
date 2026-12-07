@@ -40,3 +40,12 @@ describe("What a form sends", () => {
     expect(buildBody(spec.submit!, fields, { Name: "Ada" }, " Because ")).toEqual({ name: "Ada", reason: "Because" });
   });
 });
+
+describe("a file nobody chose", () => {
+  it("is left out of the request, and a chosen one travels whole", () => {
+    const submit = { endpoint: "/x", method: "POST" as const, map: { "The paper": "file", Note: "note" } };
+    const fields = [{ kind: "file" as const, label: "The paper" }, { kind: "text" as const, label: "Note" }];
+    expect(buildBody(submit, fields, { "The paper": "", Note: "Later" }, "")).toEqual({ note: "Later" });
+    expect(buildBody(submit, fields, { "The paper": { name: "a.pdf", data: "AAAA" }, Note: "" }, "")).toEqual({ file: { name: "a.pdf", data: "AAAA" }, note: "" });
+  });
+});

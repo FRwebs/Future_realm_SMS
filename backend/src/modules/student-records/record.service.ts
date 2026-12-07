@@ -48,6 +48,7 @@ import { flag } from "../../../../src/lib/domain/flag";
  */
 
 export const REQUIRED_DOCUMENTS = ["Birth certificate", "Previous school report", "Immunisation record", "Photograph", "Transfer certificate"];
+import { sentToFamily } from "../../common/family-sent";
 
 const noteSchema = z.object({
   kind: z.string().default("Guidance"),
@@ -303,13 +304,17 @@ export class RecordService {
     const consentOf = (guardianId: string, code: string, scope: "child" | "family") => consents.find((row) => row.guardianId === guardianId && row.typeCode === code && row.studentId === (scope === "family" ? "" : id));
     // What the school has actually said to this child's family — alerts, outcomes, class notices, teachers' messages — and what the family has asked of it.
     const familyUsers = student.guardians.map((link) => link.guardian.userId).filter((value): value is string => Boolean(value));
-    const [notices, requests] = await Promise.all([
-      familyUsers.length ? prisma.notificationLog.findMany({ where: { schoolId, userId: { in: familyUsers }, channel: "IN_APP", sentAt: { not: null } }, orderBy: { sentAt: "desc" }, take: 25, select: { title: true, body: true, sentAt: true, channel: true } }) : Promise.resolve([]),
+    const familyPhones = student.guardians.map((link) => link.guardian.phone).filter((value): value is string => Boolean(value));
+    const [notices, alerts, requests] = await Promise.all([
+      familyUsers.length ? prisma.notificationLog.findMany({ where: { schoolId, userId: { in: familyUsers }, channel: "IN_APP", sentAt: { not: null } }, orderBy: { sentAt: "desc" }, take: 25, select: { title: true, body: true, sentAt: true, channel: true, userId: true } }) : Promise.resolve([]),
+      // An absence alert goes by text or email as well, often to a family with no portal account: what happened to that copy is said too.
+      familyUsers.length || familyPhones.length ? prisma.notificationLog.findMany({ where: { schoolId, title: "Attendance alert", channel: { in: ["SMS", "EMAIL", "WHATSAPP"] }, sentAt: { not: null }, OR: [{ userId: { in: familyUsers } }, ...familyPhones.map((phone) => ({ metadata: { path: ["phone"], equals: phone } }))] }, orderBy: { sentAt: "desc" }, take: 25, select: { title: true, body: true, sentAt: true, channel: true, status: true } }) : Promise.resolve([]),
       prisma.guardianSubmission.findMany({ where: { schoolId, studentId: id }, orderBy: { createdAt: "desc" }, take: 25, select: { type: true, state: true, outcome: true, detail: true, createdAt: true } }),
     ]);
+    const signedIn = new Set((familyUsers.length ? await prisma.user.findMany({ where: { id: { in: familyUsers }, lastLoginAt: { not: null } }, select: { id: true } }) : []).map((user) => user.id));
     const open = (state: string) => state !== "RESOLVED" && state !== "DECLINED";
     const sent = [
-      ...notices.map((entry) => ({ office: true, at: entry.sentAt as Date, label: entry.title, sub: `${entry.body.slice(0, 140)} · In-app · ${formatDay(entry.sentAt as Date, { day: "numeric", month: "long" })}`, pill: "Delivered" })),
+      ...sentToFamily(notices, alerts, signedIn).map((entry) => ({ office: true, at: entry.at, label: entry.title, sub: `${entry.body.slice(0, 140)} · ${entry.how} · ${formatDay(entry.at, { day: "numeric", month: "long" })}`, pill: entry.pill })),
       ...requests.map((entry) => ({ office: true, at: entry.createdAt, label: `Request from the family · ${entry.type}`, sub: `${entry.outcome ?? entry.detail.slice(0, 120)} · ${formatDay(entry.createdAt, { day: "numeric", month: "long" })}`, pill: open(entry.state) ? "Waiting" : entry.state === "DECLINED" ? "Declined" : "Answered" })),
       ...guardianContacts
         // A call is about one child: it is on that child's record, and not on a sibling's.

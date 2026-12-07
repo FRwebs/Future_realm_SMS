@@ -17,6 +17,8 @@ type GuardiansView = {
   rows: Array<{ id: string; name: string; relation: string; phone: string | null; email: string | null; children: Array<{ id: string; name: string; arm: string }>; portal: string; delivery: string; language: string; channel: string; phoneOnly: boolean; calls: Array<{ at: string; outcome: string; note: string; child: string; by: string }> }>;
   /** Children with nobody to call: no guardian on record, or none with a number that can take an SMS. */
   unreachable?: Array<{ id: string; name: string }>;
+  /** Whether a text message can leave the school at all. */
+  textsConnected?: boolean;
   kpis: { households: number; reachable: number; noPhone: number; otherLanguage: number };
 };
 type SubmissionsView = {
@@ -103,6 +105,9 @@ function guardiansTab(v: GuardiansView, me: TeacherWorkspaceView, held: Set<stri
     }]),
     (v.unreachable ?? []).length
       ? row("1fr", [{ type: "note", tone: "negative", icon: "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z", title: `${plural((v.unreachable ?? []).length, "child has", "children have")} no one the school can reach`, body: `${(v.unreachable ?? []).slice(0, 12).map((kid) => kid.name).join(", ")}${(v.unreachable ?? []).length > 12 ? ` and ${(v.unreachable ?? []).length - 12} more` : ""}. If one is absent, no family is told — follow it up yourself that morning.` }])
+      : null,
+    v.textsConnected === false && k.reachable < k.households
+      ? row("1fr", [{ type: "note", tone: "attention", icon: "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z", title: "Text messages are not connected yet", body: "An absence alert is written but not sent by text. It is seen only by a family that signs in to the portal — call the others yourself that morning." }])
       : null,
     // The phone reads the same guardians as people to call: initials, who they are to which child, how to reach them, and one tap to call.
     {

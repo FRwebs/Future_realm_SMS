@@ -535,8 +535,9 @@ const PHONE_LABEL = /^(mobile( number)?|phone( number)?|(second contact|next of 
 const EMAIL_LABEL = /^(work |personal |guardian )?email( address)?$/i;
 
 /** Why an amount typed into a field is not acceptable, in words — or null when it is, or when the field has no limits. */
-export function amountProblem(field: { kind: string; label?: string; amount?: { min?: number; max?: number; over?: string; under?: string }; age?: { min: number; max: number } }, value: unknown): string | null {
+export function amountProblem(field: { kind: string; label?: string; amount?: { min?: number; max?: number; over?: string; under?: string }; age?: { min: number; max: number }; notAfter?: { day: string; says: string } }, value: unknown): string | null {
   if (field.kind === "text" && field.age) return birthDateProblem(String(value ?? ""), field.age);
+  if (field.kind === "text" && field.notAfter && String(value ?? "") > field.notAfter.day) return field.notAfter.says;
   if (field.kind === "text" && "label" in field) {
     const label = String((field as { label?: unknown }).label ?? "");
     // A phone number or an email address is checked for its shape as it is typed; the country's own rule is the server's.
@@ -572,6 +573,8 @@ export type FormField = {
       amount?: { min?: number; max?: number; over?: string; under?: string };
       /** For a date of birth: the ages (in years) the form accepts. A day in the future is never accepted. */
       age?: { min: number; max: number };
+      /** The latest day a date may be, as YYYY-MM-DD — a payment cannot have been made tomorrow. */
+      notAfter?: { day: string; says: string };
     }
   | { kind: "area"; value?: string; placeholder?: string }
   | { kind: "select"; value?: string; options: string[]; /** The options depend on another field: what that field holds picks the list, and the field falls back to the list's first option when its answer is no longer in it. */ optionsBy?: { field: string; options: Record<string, string[]> } }
@@ -790,6 +793,8 @@ export type MarkerStudent = {
   reason: string;
   reasonCode: string;
   termRate: number | null;
+  /** The family told the school about this day and the school accepted it. */
+  noticed?: boolean;
 };
 
 export type MarkerPanel = {

@@ -309,6 +309,7 @@ export class AppraisalService {
     const records = await appraisalRecords(schoolId, cycle.term?.id ?? null);
     const principal = (await prisma.user.findFirst({ where: { schoolId, role: "PRINCIPAL", isActive: true } })) ?? (await prisma.user.findUnique({ where: { id: session.userId } }));
     let created = 0;
+    const onCycle: string[] = [];
     for (const row of directory.rows) {
       const setName = kpiSetFor(row.role);
       if (!chosen.includes(setName)) continue;
@@ -332,10 +333,11 @@ export class AppraisalService {
       // How each figure was worked out, kept with the appraisal as it stood on the day.
       await store(schoolId, "appraisal-workings").put(made.id, made.id, Object.fromEntries(figures.filter((figure) => figure.how).map((figure) => [figure.kpi.name, figure.how])));
       created += 1;
+      onCycle.push(row.userId);
     }
     await store(schoolId, "appraisal-cycles").put(cycle.name, cycle.name, { publishedAt: new Date().toISOString(), publishedBy: fullName((await prisma.user.findUnique({ where: { id: session.userId } })) ?? { firstName: "Someone", lastName: "" }), deadline: input.deadline, sets: chosen, note: input.note ?? null });
     if (input.tell && created) {
-      await prisma.announcement.create({ data: { schoolId, createdById: session.userId, channel: "IN_APP", audience: "Teachers and staff", title: `${cycle.name} appraisal is open`, body: `Complete your self-assessment by ${new Date(input.deadline).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.${input.note ? ` ${input.note}` : ""}` } });
+      await notifyStaff(schoolId, session.userId, onCycle, { title: `${cycle.name} appraisal is open`, body: `Complete your self-assessment by ${new Date(input.deadline).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.${input.note ? ` ${input.note}` : ""}`, channels: ["In-app inbox"], link: "/my-employment/appraisal" });
     }
     await this.audit(session, AuditAction.CREATE, "AppraisalCycle", cycle.name, { summary: `Appraisal cycle published · ${created} people`, sets: chosen });
     return { created, cycle: cycle.name };

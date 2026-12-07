@@ -106,7 +106,7 @@ function reportPaid(kids: FeeChild[], chosen: FeeChild | null): DrawerSpec {
     ...(target ? [] : [{ kind: "select", label: "Which child?", required: true, value: kids[0]?.first ?? "", options: kids.map((kid) => kid.first) } as FormField]),
     { kind: "text", label: amountLabel, required: true, ...(currencies.length > 1 ? { hint: "In the money of the school that billed this child." } : {}), value: target?.payAmount ? String(target.payAmount) : "" },
     { kind: "choice", label: "How did you pay?", required: true, value: "Bank transfer", options: ["Bank transfer", "At the bursary"] },
-    { kind: "text", type: "date", label: "Day you paid", required: true, value: today() },
+    { kind: "text", type: "date", label: "Day you paid", required: true, value: today(), notAfter: { day: today(), says: "That day has not come yet. Give the day you actually paid." } },
     { kind: "text", label: "Bank reference", optional: true, value: "", placeholder: "From your transfer receipt or bank app", hint: "It helps the bursar find it on the statement." },
     { kind: "area", label: "Anything the bursar should know?", optional: true, value: "" },
   ];

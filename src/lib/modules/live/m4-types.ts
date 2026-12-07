@@ -156,7 +156,7 @@ export type MarkState = {
   canBackdate: boolean;
   whyNot: string | null;
   editable: boolean;
-  students: Array<{ id: string; roll: number; name: string; adm: string; status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | null; reason: string; reasonCode: string; termRate: number | null }>;
+  students: Array<{ id: string; roll: number; name: string; adm: string; status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | null; reason: string; reasonCode: string; termRate: number | null; noticed?: boolean }>;
   reasons: string[];
   policy: Policy;
   since: string | null;

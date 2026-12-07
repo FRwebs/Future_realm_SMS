@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import {
-  Access, CORRECTION_REASONS, LEADER_ROLES, MARK_LABEL, type Mark, REASONS, armName, currentTerm, dayOf, fullName, iso, loadPolicy, markOf, shortDay, today
+  Access, CORRECTION_REASONS, LEADER_ROLES, MARK_LABEL, type Mark, REASONS, armName, currentTerm, dayOf, fullName, iso, loadPolicy, markOf, notifyStaff, shortDay, today
 } from "./attendance.shared";
 import { CasesService } from "./cases.service";
 import { flag } from "../../../../src/lib/domain/flag";
@@ -183,6 +183,14 @@ export class CorrectionsService {
       await this.cases.syncCases(schoolId, term, await loadPolicy(schoolId));
     }
     await this.audit(session, approve ? AuditAction.APPROVE : AuditAction.REJECT, id, { summary: `Register correction ${approve ? "approved" : "declined"} · ${iso(row.date)}`, selfApproved, ...(input.note ? { reason: input.note } : {}) });
+    if (row.requestedById !== session.userId) {
+      const child = await prisma.student.findFirst({ where: { id: row.studentId, schoolId }, select: { firstName: true, lastName: true } });
+      await notifyStaff(schoolId, session.userId, [row.requestedById], {
+        title: `Register correction ${approve ? "approved" : "declined"}`,
+        body: `${child ? fullName(child) : "A child"} · ${shortDay(row.date)} · ${MARK_LABEL[row.fromStatus as Mark].toLowerCase()} → ${MARK_LABEL[row.toStatus as Mark].toLowerCase()}. ${approve ? "The register now shows it." : "The register is unchanged."}${input.note ? ` ${input.note}` : ""}`,
+        channels: ["In-app inbox"], link: `/attendance/register/${row.classId}?date=${iso(row.date)}`
+      });
+    }
     return { id, state: approve ? "Approved" : "Declined", selfApproved };
   }
 

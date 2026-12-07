@@ -17,6 +17,7 @@ import {
 } from "../../../../src/lib/modules/timetable-periods";
 import { armDisplayName, stageOf } from "./class-structure.service";
 import { notifyStudents } from "../student-portal/student-notify";
+import { notifyStaff } from "../attendance-management/attendance.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 
 export { buildPeriods, clashesIn };
@@ -807,6 +808,17 @@ export class TimetableVersionsService {
         }
         announced = true;
       }
+    }
+    // An announcement does not reach a teacher's bell: whoever of the staff was chosen is also told by name.
+    const theirs = new Set<string>(chosen.includes("teachers-changed") ? changedTeachers : []);
+    if (chosen.includes("teachers-all")) for (const classId of classIds) for (const slot of Object.values(grid[classId] ?? {})) if (slot.teacherId) theirs.add(slot.teacherId);
+    if (chosen.includes("form-masters")) {
+      const rooms = await prisma.classRoom.findMany({ where: { id: { in: classIds }, classTeacherId: { not: null } }, select: { classTeacherId: true } });
+      for (const room of rooms) theirs.add(room.classTeacherId!);
+    }
+    theirs.delete(session.userId);
+    if (theirs.size) {
+      await notifyStaff(schoolId, session.userId, Array.from(theirs), { title: `A new timetable is running: ${version.name}`, body: `Check your week.${parsed.note ? ` ${parsed.note}` : ""}`, channels: ["In-app inbox"], link: "/class-timetable/timetable" });
     }
     await this.audit(session, AuditAction.APPROVE, id, { name: version.name, periodsMoved, teachersTold: changedTeachers.size, announced });
     return {

@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { safeguardingHolders, safeguardingLeads } from "../../common/safeguarding-leads";
+import { holderCalled, safeguardingHolders, safeguardingLeads } from "../../common/safeguarding-leads";
 import { armName, fullName } from "./records.shared";
 
 const decideSchema = z.object({ status: z.enum(["ACKNOWLEDGED", "ACTION_TAKEN", "CLOSED"]), note: z.string().trim().min(5, "Say what was done — the audit stream keeps it.") });
@@ -50,8 +50,19 @@ export class SafeguardingService {
     if (!concern) throw new NotFoundException("That concern is not on this school’s record.");
     if (concern.status === "CLOSED") throw new BadRequestException("That concern is closed.");
     await prisma.safeguardingConcern.update({ where: { id }, data: { status: input.status, decisionNote: input.note, decidedAt: new Date(), leadId: session.userId } });
-    // The person who raised it is told it was received — never what was decided.
-    await prisma.notificationLog.create({ data: { schoolId: session.schoolId, userId: concern.raisedById, channel: "IN_APP", title: "Your safeguarding concern was received", body: "The safeguarding lead has it. Thank you for raising it.", status: "QUEUED", sentAt: new Date() } });
+    // The person who raised it is told once that it was received, and once that it is closed — never what was decided. Both name whoever
+    // actually holds concerns at this school.
+    if (input.status === "CLOSED" || concern.status === "OPEN") {
+      const { who } = await safeguardingHolders(session.schoolId);
+      await prisma.notificationLog.create({
+        data: {
+          schoolId: session.schoolId, userId: concern.raisedById, channel: "IN_APP", status: "QUEUED", sentAt: new Date(),
+          ...(input.status === "CLOSED"
+            ? { title: "Your safeguarding concern was closed", body: `It was closed by ${holderCalled(session.role)}. If something still worries you, raise it again or call the school.` }
+            : { title: "Your safeguarding concern was received", body: `It is with ${who}. Thank you for raising it.` })
+        }
+      });
+    }
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "SafeguardingConcern", entityId: id, metadata: { summary: `Safeguarding concern ${input.status.toLowerCase().replace("_", " ")}` } } });
     return { id, status: input.status };
   }

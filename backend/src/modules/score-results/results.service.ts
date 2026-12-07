@@ -195,6 +195,7 @@ export class ResultsService {
     const levelRank = rank(levelPos).get(studentId) ?? null;
     return {
       kind: "subject" as const, student, arm: arm.room.name, term: term.name, subject: subject.name, total: row.total, lines, grade: band ? { label: band.label, remark: band.remark, min: band.min, max: band.max, gpa: band.gpa } : null,
+      bands: arm.bands.map((entry) => ({ min: entry.min })),
       pos: approvedSheet ? row.pos : null, outOf: subject.scored, levelPos: approvedSheet ? levelRank : null, levelOutOf: levelPos.length, level: arm.room.levelName, teacher: subject.teacher, state: subject.state,
       approvedBy: subject.sheet?.decidedById ? people.get(subject.sheet.decidedById) ?? null : null, approvedAt: subject.sheet?.decidedAt ? iso(subject.sheet.decidedAt) : null,
       frameworkAt: subject.sheet ? iso(subject.sheet.frameworkAt) : null, corrections: corrections.map((entry) => ({ component: entry.componentName, from: entry.fromScore, to: entry.toScore, status: entry.status, at: iso(entry.createdAt) })),

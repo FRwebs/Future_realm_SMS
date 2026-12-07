@@ -1,4 +1,4 @@
-import { Controller, Get, Module, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Module, Post, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -56,8 +56,10 @@ export class NotificationsController {
 
   @Post("read")
   @UseGuards(CsrfGuard)
-  read(@CurrentSession() session: SessionPayload) {
-    return ok(prisma.notificationLog.updateMany({ where: { schoolId: session.schoolId, userId: session.userId, channel: "IN_APP", status: { not: "READ" } }, data: { status: "READ" } }).then((result) => ({ marked: result.count })));
+  read(@CurrentSession() session: SessionPayload, @Body() body?: { id?: unknown }) {
+    // One notice when one is named (it was opened); every one only when the person asks for that.
+    const one = typeof body?.id === "string" && body.id ? { id: body.id } : {};
+    return ok(prisma.notificationLog.updateMany({ where: { ...one, schoolId: session.schoolId, userId: session.userId, channel: "IN_APP", status: { not: "READ" } }, data: { status: "READ" } }).then((result) => ({ marked: result.count })));
   }
 }
 

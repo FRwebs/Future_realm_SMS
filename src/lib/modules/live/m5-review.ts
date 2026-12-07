@@ -208,7 +208,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
         { label: "Standing", value: "All", options: ["All", "Well above the class", "Above the class", "Around the class", "Below the class"] },
       ],
       acts: [{ label: "Export CSV", primary: true, href: `${sheetHref(s.arm.id, s.subject.id)}/export` }, ...(s.state !== "Approved" && s.state !== "Submitted" ? [{ label: "Enter or correct scores", href: gridHref(s.arm.id, s.subject.id) }] : [])],
-      head: ["Pos", "Child", "Admission no", ...s.columns.map((column) => column.short), "Total", "Grade", "Rating", "Standing", ""], noun: "child", nounPlural: "children", per: 12, selectable: true,
+      head: ["Pos", "Child", "Admission no", ...s.columns.map((column) => column.short), "Total", "Grade", "Rating", "Standing", ""], noun: "child", nounPlural: "children", per: 0, selectable: true,
       bulkActs: [{ label: "Export selected", primary: true, export: true }],
       rows: ranked.map((row) => ({
         id: row.id, keywords: `${row.name} ${row.adm} grade:${row.grade ?? "None"} ${row.standing}`,

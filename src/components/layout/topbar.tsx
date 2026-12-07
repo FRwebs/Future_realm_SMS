@@ -340,14 +340,14 @@ export function NotificationBell({
     enabled: Boolean(phone) && open,
     staleTime: 5 * 60_000,
   });
-  const markAllRead = useMutation({
-    mutationFn: async () => {
+  const mark = useMutation({
+    mutationFn: async (id: string | null) => {
       const token = document.cookie.split("; ").find((item) => item.startsWith("fr_csrf="))?.split("=")[1];
-      const response = await fetch("/api/v1/notifications/read", { method: "POST", credentials: "include", headers: { "x-csrf-token": token ?? "" } });
-      if (!response.ok) throw new Error("Could not mark the notifications read.");
+      const response = await fetch("/api/v1/notifications/read", { method: "POST", credentials: "include", headers: { "x-csrf-token": token ?? "", ...(id ? { "content-type": "application/json" } : {}) }, body: id ? JSON.stringify({ id }) : undefined });
+      if (!response.ok) throw new Error("Could not mark the notification read.");
     },
-    onSuccess: () =>
-      queryClient.setQueryData<StudentPortalNotificationView[]>(["notifications", endpoint], (current) => (current ?? []).map((item) => ({ ...item, status: "READ" }))),
+    onSuccess: (_, id) =>
+      queryClient.setQueryData<StudentPortalNotificationView[]>(["notifications", endpoint], (current) => (current ?? []).map((item) => (!id || item.id === id ? { ...item, status: "READ" } : item))),
   });
 
   useEffect(() => {
@@ -369,10 +369,11 @@ export function NotificationBell({
 
   const count = notifications.filter((item) => item.status !== "READ").length;
 
-  // Whoever the feed is for, opening a notice or the bell puts what they have seen away: the count shows what is really unread.
-  function markRead() {
+  // Opening one notice reads that one. Looking at the list reads nothing, so the count stays what is really unread; "Mark all read" clears it.
+  function markRead(id: string | null) {
     if (!endpoint || !count) return;
-    markAllRead.mutate();
+    if (id && notifications.find((item) => item.id === id)?.status === "READ") return;
+    mark.mutate(id);
   }
 
   return (
@@ -380,7 +381,7 @@ export function NotificationBell({
       {phone ? (
         <button
           type="button"
-          onClick={() => { if (open) markRead(); setOpen((value) => !value); }}
+          onClick={() => setOpen((value) => !value)}
           className="relative flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full transition-colors active:bg-black/10"
           aria-label={t("unreadNotifications", { count })}
           aria-expanded={open}
@@ -398,7 +399,7 @@ export function NotificationBell({
       ) : (
 <button
         type="button"
-        onClick={() => { if (open) markRead(); setOpen((value) => !value); }}
+        onClick={() => setOpen((value) => !value)}
         className="relative flex flex-none items-center gap-[6px] rounded-[9px] border border-[#DEE8E2] bg-(--color-bg-surface) px-[10px] py-[6.5px] transition hover:border-[#BFDCD1] hover:bg-[#F7FAF8]"
         aria-label={t("unreadNotifications", { count })}
         aria-expanded={open}
@@ -421,7 +422,9 @@ export function NotificationBell({
             unread={count}
             settingsHref={session.role === "PARENT" ? "/portals/parent/prefs" : undefined}
             quietHours={quiet.data ? String((quiet.data.preferences as { quietHours?: string } | null | undefined)?.quietHours ?? "None") : null}
-            onClose={() => { markRead(); setOpen(false); }}
+            onClose={() => setOpen(false)}
+            onOpen={markRead}
+            onReadAll={() => markRead(null)}
           />
         ) : null
       ) : null}
@@ -434,7 +437,7 @@ export function NotificationBell({
             <p className="text-xs text-(--color-text-secondary)">
               {t("unreadSummary", { count })}
             </p>
-            {count ? <button type="button" onClick={() => markRead()} className="mt-1 text-[11px] font-semibold text-[#12796A] hover:underline">Mark all read</button> : null}
+            {count ? <button type="button" onClick={() => markRead(null)} className="mt-1 text-[11px] font-semibold text-[#12796A] hover:underline">Mark all read</button> : null}
           </div>
 
           <div className="max-h-72 overflow-y-auto p-2">
@@ -453,11 +456,11 @@ export function NotificationBell({
                   </>
                 );
                 return href ? (
-                  <Link key={notification.id} href={href as never} onClick={() => { setOpen(false); markRead(); }} className="block rounded-2xl px-3 py-2.5 text-left transition hover:bg-(--color-bg-subtle)">
+                  <Link key={notification.id} href={href as never} onClick={() => { setOpen(false); markRead(notification.id); }} className="block rounded-2xl px-3 py-2.5 text-left transition hover:bg-(--color-bg-subtle)">
                     {body}
                   </Link>
                 ) : (
-                  <button key={notification.id} type="button" onClick={() => markRead()} className="block w-full rounded-2xl px-3 py-2.5 text-left transition hover:bg-(--color-bg-subtle)">
+                  <button key={notification.id} type="button" onClick={() => markRead(notification.id)} className="block w-full rounded-2xl px-3 py-2.5 text-left transition hover:bg-(--color-bg-subtle)">
                     {body}
                   </button>
                 );

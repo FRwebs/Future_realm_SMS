@@ -16,3 +16,9 @@ export const ownWords = (entry: { reason?: string | null; reasonCode?: string | 
 /** Whether a mark carries a real reason: a typed explanation, or a reason chosen from the list that is not "No reason given". */
 export const hasReason = (entry: { reason?: string | null; reasonCode?: string | null }): boolean =>
   Boolean((entry.reason ?? "").trim()) || (Boolean((entry.reasonCode ?? "").trim()) && (entry.reasonCode ?? "").trim() !== NO_REASON_CODE);
+
+/** What a mark carries when the family told the school beforehand and the school accepted it. Offered only on that child's row. */
+export const NOTICE_CODE = "Guardian notice accepted";
+
+/** The reasons one child's row offers. */
+export const reasonsFor = (reasons: string[], child: { noticed?: boolean }, chosen: string): string[] => (child.noticed || chosen === NOTICE_CODE ? [NOTICE_CODE, ...reasons.filter((reason) => reason !== NOTICE_CODE)] : reasons);

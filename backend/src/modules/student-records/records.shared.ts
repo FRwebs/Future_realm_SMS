@@ -94,7 +94,7 @@ export function gradeOf(bands: Array<{ label: string; min: number; max: number }
 }
 
 export const STANDING = (score: number, classAverage: number): string =>
-  score >= classAverage + 8 ? "Well above the class" : score >= classAverage ? "Above the class" : score >= classAverage - 8 ? "Around the class" : "Below the class";
+  score >= classAverage + 8 ? "Well above the class" : score > classAverage ? "Above the class" : score >= classAverage - 8 ? "Around the class" : "Below the class";
 
 /** A Nigerian mobile number, in any of the ways people write one. */
 export function normalPhone(value: string | null | undefined): string {

@@ -52,7 +52,8 @@ export type TeacherSheetProps = {
 const clean = (raw: string): string => {
   const upper = raw.toUpperCase();
   if (upper.includes("A")) return "ABS";
-  return upper.replace(/[^0-9.]/g, "").slice(0, 5);
+  // A minus sign stays in the box and is marked wrong: dropped, "-3" would be saved as a mark of 3.
+  return upper.replace(/[^0-9.-]/g, "").slice(0, 6);
 };
 const gradeOf = (bands: Array<{ label: string; min: number }>, total: number) => bands.find((band) => total >= band.min)?.label ?? bands[bands.length - 1]?.label ?? "—";
 const gradeTone = (grade: string | null): PanelTone => (!grade ? "neutral" : /^[AB]/.test(grade) ? "positive" : /^C/.test(grade) ? "submitted" : /^D/.test(grade) ? "attention" : "negative");
@@ -91,7 +92,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
           if (value === "ABS") { parsed[column.key] = "ABS"; return; }
           if (value === "") { parsed[column.key] = null; return; }
           const number = Number(value);
-          if (Number.isNaN(number) || number > column.max || hasTooManyDecimals(value)) { bad += 1; parsed[column.key] = null; return; }
+          if (Number.isNaN(number) || number < 0 || number > column.max || hasTooManyDecimals(value)) { bad += 1; parsed[column.key] = null; return; }
           parsed[column.key] = number;
         });
         // The one rule the server uses, with the school's own choice of what an absence does; a blank keeps the row out of the ranking.
@@ -138,7 +139,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
 
   async function save(quiet = false): Promise<boolean> {
     if (stats.bad) {
-      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark needs" : "marks need"} correcting: above the column maximum, or more than two decimal places.` });
+      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark needs" : "marks need"} correcting: below 0, above the column maximum, or more than two decimal places.` });
       return false;
     }
     const pending = changes();
@@ -196,7 +197,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
     k("Class average", stats.avg === null ? "—" : String(stats.avg), "Recomputes as you type", undefined, stats.ranked ? `/ ${maxTotal}` : undefined),
     k("Blank rows", String(stats.blankRows), "Blank is not zero", stats.blankRows ? "attention" : "neutral"),
     k("Absent", String(stats.abs), absenceWords(props.absence), stats.abs ? "withheld" : "neutral", stats.abs === 1 ? "mark" : "marks"),
-    k("Out of range", String(stats.bad), stats.bad ? "Over the maximum, or more than two decimals" : "Every mark is within its maximum", stats.bad ? "negative" : "positive"),
+    k("Out of range", String(stats.bad), stats.bad ? "Below 0, over the maximum, or more than two decimals" : "Every mark is within its maximum", stats.bad ? "negative" : "positive"),
   ];
 
   const tableRows: TableRow[] = read.map((entry) => {
@@ -205,7 +206,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
     columns.forEach((column) => {
       const value = cells[row.id]?.[column.key] ?? "";
       const absent = value === "ABS";
-      const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) > column.max || hasTooManyDecimals(value));
+      const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) < 0 || Number(value) > column.max || hasTooManyDecimals(value));
       out.push({
         kind: "node", plain: value,
         node: (
@@ -299,7 +300,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
                   {columns.map((column) => {
                     const value = cells[row.id]?.[column.key] ?? "";
                     const absent = value === "ABS";
-                    const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) > column.max || hasTooManyDecimals(value));
+                    const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) < 0 || Number(value) > column.max || hasTooManyDecimals(value));
                     return (
                       <label key={column.key} className="grid gap-[4px]">
                         <span className="truncate text-[12px] font-bold" style={{ color: "#5C6B62" }}>{column.short} /{column.max}</span>
@@ -358,7 +359,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
             ...(locked ? [] : [...(props.remove ? [{ label: "Delete the entry", drawer: props.remove }] : []), saveDraft, previewAct]),
           ],
           head: ["Student", ...cols.map((column) => `${column.short} /${column.max}`), `Total /${maxTotal}`, "Grade", "State"],
-          rows: tableRows, noun: "student", nounPlural: "students", noRowOpen: true, per: 40,
+          rows: tableRows, noun: "student", nounPlural: "students", noRowOpen: true, per: 0,
         }}
       />
       </div>

@@ -37,6 +37,10 @@ export async function safeguardingHolders(schoolId: string): Promise<Safeguardin
   return { ids: owners.map((person) => person.id), who: "the Proprietor", fallback: true };
 }
 
+/** One holder, in words: the role of the person who actually acted. */
+export const holderCalled = (role: string): string =>
+  (PRINCIPALS as readonly string[]).includes(role) ? "the Principal" : (OWNERS as readonly string[]).includes(role) ? "the Proprietor" : "the safeguarding lead";
+
 export async function safeguardingLeads(schoolId: string): Promise<string[]> {
   return (await safeguardingHolders(schoolId)).ids;
 }

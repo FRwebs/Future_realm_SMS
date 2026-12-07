@@ -421,7 +421,8 @@ export class LeaveService {
     if (!days) throw new BadRequestException("Those dates are all weekend — there is nothing to take leave for.");
     const lead = Math.ceil((from.getTime() - Date.now()) / 86_400_000);
     const need = this.noticeDays(policy.notice);
-    if (lead < need) throw new BadRequestException(`${policy.name} needs ${policy.notice} of notice. Your first day is ${Math.max(0, lead)} day${lead === 1 ? "" : "s"} away.`);
+    // A kind of leave that asks for no notice can be written down after the days themselves, as sick leave usually is.
+    if (need > 0 && lead < need) throw new BadRequestException(lead <= 0 ? `${policy.name} has to be asked for ${policy.notice} ahead, and your first day is today or already past.` : `${policy.name} needs ${policy.notice} of notice. Your first day is ${lead} day${lead === 1 ? "" : "s"} away.`);
     const mine = await prisma.leaveRequest.findMany({ where: { schoolId: session.schoolId, staffId: profile.id, status: { not: "REJECTED" } } });
     if (mine.some((item) => item.startDate <= to && item.endDate >= from)) throw new BadRequestException("You already have leave asked for or approved across some of those days.");
     if (policy.entitlement !== null && policy.unit === "Working days") {

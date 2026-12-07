@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { CARRIERS } from "../notification-delivery/providers";
 import { acceptedWords, admitCollector, type CollectorRequest } from "../../common/collectors";
 import { CasesService } from "../attendance-management/cases.service";
 import { armName, fullName } from "../fee-management/fees.shared";
@@ -29,7 +30,7 @@ export class TeacherFamiliesService {
 
   async guardians(session: SessionPayload) {
     const { me, ids } = await this.classes(session);
-    if (!ids.length) return { arms: [], rows: [], unreachable: [], kpis: { households: 0, reachable: 0, noPhone: 0, otherLanguage: 0 } };
+    if (!ids.length) return { arms: [], rows: [], unreachable: [], textsConnected: CARRIERS.SMS.configured(), kpis: { households: 0, reachable: 0, noPhone: 0, otherLanguage: 0 } };
     const links = await prisma.studentGuardian.findMany({
       where: { student: { schoolId: session.schoolId, currentClassId: { in: ids }, status: "ACTIVE" }, guardian: { mergedIntoId: null, safeguardingRestrictedAt: null } },
       include: { student: { select: { id: true, firstName: true, lastName: true, currentClass: { select: { name: true, arm: true } } } }, guardian: { include: { user: { select: { lastLoginAt: true } } } } },
@@ -55,7 +56,7 @@ export class TeacherFamiliesService {
     const kids = await prisma.student.findMany({ where: { schoolId: session.schoolId, currentClassId: { in: ids }, status: "ACTIVE" }, select: { id: true, firstName: true, lastName: true, guardians: { select: { guardian: { select: { phone: true, email: true } } } } } });
     const unreachable = kids.filter((kid) => !kid.guardians.some((link) => deliveryOf(link.guardian) === "Reachable")).map((kid) => ({ id: kid.id, name: fullName(kid) }));
     return {
-      arms: me.formArms, rows, unreachable,
+      arms: me.formArms, rows, unreachable, textsConnected: CARRIERS.SMS.configured(),
       kpis: { households: rows.length, reachable: rows.filter((row) => row.portal === "Active").length, noPhone: rows.filter((row) => !row.phone?.trim()).length, otherLanguage: rows.filter((row) => row.language !== "English").length }
     };
   }
