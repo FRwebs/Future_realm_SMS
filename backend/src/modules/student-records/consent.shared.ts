@@ -1,5 +1,5 @@
 import { prisma } from "../../../../src/lib/db/prisma";
-import { WITHOUT_CHANNEL_CONSENT } from "../../common/duty-to-tell";
+import { RETIRED_CHANNEL_BLOCKS, WITHOUT_CHANNEL_CONSENT } from "../../common/duty-to-tell";
 
 /**
  * The consents a school needs are not a fixed list — they are a list it owns, and every coverage
@@ -46,7 +46,9 @@ export async function loadConsentTypes(schoolId: string): Promise<ConsentType[]>
       who: String(data.who ?? "Every guardian"),
       required: Boolean(data.required),
       covers: String(data.covers ?? ""),
-      blocks: String(data.blocks ?? ""),
+      // What this consent withholds is a fact about the software, not a school's copy: a list set up before the correction
+      // still promises that only an emergency gets through. Only the retired wording is replaced; a school's own stands.
+      blocks: String(data.blocks ?? "").trim() === RETIRED_CHANNEL_BLOCKS ? WITHOUT_CHANNEL_CONSENT : String(data.blocks ?? ""),
       // A school's own consent is answered per child unless it says otherwise; only notification channels belong to the guardian.
       scope: data.scope === "family" || (data.scope === undefined && (row.code ?? row.id) === "channels") ? "family" : "child",
       // Only the consent that lets the school hold the record at all is the school's to change; the school may mark another the same way.

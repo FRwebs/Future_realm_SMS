@@ -22,3 +22,11 @@
  * the promise made to the parent and the rule the code follows cannot drift apart.
  */
 export const WITHOUT_CHANNEL_CONSENT = "School-wide announcements stop; messages about their own child still reach them";
+
+/**
+ * The wording this replaced. A school's consent list is its own, and the day it defines one the rows are copied from the
+ * defaults above — so schools set up before this correction still hold the old promise, which was never true of this
+ * software: an absence alert, a card, a balance all reach a family who never agreed to notifications. Where a stored row
+ * still carries these exact words, the sentence above is shown instead. A school that has written its own wording keeps it.
+ */
+export const RETIRED_CHANNEL_BLOCKS = "Only emergency broadcasts reach them";

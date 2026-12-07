@@ -1,16 +1,19 @@
-import { CONSENT_DEFAULTS } from "../../backend/src/modules/student-records/consent.shared";
+import { CONSENT_DEFAULTS, loadConsentTypes } from "../../backend/src/modules/student-records/consent.shared";
 import { FamilyDispatchService, NO_CONSENT, type Family } from "../../backend/src/modules/communications/family-dispatch.service";
-import { WITHOUT_CHANNEL_CONSENT } from "../../backend/src/common/duty-to-tell";
+import { RETIRED_CHANNEL_BLOCKS, WITHOUT_CHANNEL_CONSENT } from "../../backend/src/common/duty-to-tell";
 
 /** One family on the school's books who never agreed to notifications, and no consent record of any kind. */
 const guardian = { id: "g1", schoolId: "s1", userId: "u1", phone: "08030000000", email: "ngozi@x.ng", canReceiveSms: true, canReceiveEmail: true };
 const written: Array<Record<string, unknown>> = [];
+/** A school that defined its own consent list before the wording was corrected, so its rows were copied from the old defaults. */
+const ownList: Array<Record<string, unknown>> = [];
 
 vi.mock("../../src/lib/db/prisma", () => ({
   prisma: {
     guardian: { findFirst: async () => guardian },
     // There is no FamilyConsent row for this family. A sender that asked for one would have to read it here.
     familyConsent: { findMany: async () => [], findFirst: async () => null },
+    configurationItem: { findMany: async () => ownList },
     notificationLog: { createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => { written.push(...data); return { count: data.length }; } }
   }
 }));
@@ -46,5 +49,23 @@ describe("the consent line still holds for the sends it governs", () => {
     const channels = CONSENT_DEFAULTS.find((type) => type.code === "channels")!;
     expect(channels.blocks).toBe(WITHOUT_CHANNEL_CONSENT);
     expect(channels.blocks).toMatch(/still reach them/);
+  });
+});
+
+describe("a school that wrote its own consent list is not left holding the old promise", () => {
+  const row = (blocks: string) => ({ id: "c1", code: "channels", name: "Notification channels", data: { short: "Channels", who: "Every guardian", required: true, covers: "SMS, email and WhatsApp", blocks, scope: "family" }, updatedAt: new Date("2026-06-01") });
+
+  it("replaces the retired wording in a list copied from the old defaults", async () => {
+    ownList.length = 0;
+    ownList.push(row(RETIRED_CHANNEL_BLOCKS));
+    const types = await loadConsentTypes("s1");
+    expect(types.find((type) => type.code === "channels")!.blocks).toBe(WITHOUT_CHANNEL_CONSENT);
+  });
+
+  it("leaves wording the school wrote itself alone", async () => {
+    ownList.length = 0;
+    ownList.push(row("Ask the office before anything is sent"));
+    const types = await loadConsentTypes("s1");
+    expect(types.find((type) => type.code === "channels")!.blocks).toBe("Ask the office before anything is sent");
   });
 });
