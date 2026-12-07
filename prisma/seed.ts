@@ -13,6 +13,7 @@ import {
   systemRolePermissionKeys,
 } from "../src/lib/permissions/catalog";
 import { nigeriaClassOptions } from "../src/lib/school-options";
+import { publishPlatformCourses, publishSchoolProgramme } from "./publish-training";
 
 function withSeedConnectionLimit(rawUrl?: string) {
   if (!rawUrl) return rawUrl;
@@ -6425,6 +6426,18 @@ async function main() {
     "Sample Generated Student Accounts",
     sampleGeneratedStudentUsers.map((item) => item.email),
   );
+
+  // The training library: the platform's courses for every school, and the demo school's own programme.
+  // Without this the Training module renders its empty state, which is what every database showed.
+  const library = await publishPlatformCourses(prisma);
+  const programme = await publishSchoolProgramme(
+    prisma,
+    school.id,
+    school.name,
+    new Date(Date.now() + 26 * 86_400_000),
+    "Set for every member of staff by the Principal.",
+  );
+  console.log(`\nTraining: ${library.published + library.updated} platform courses, ${programme.published + programme.updated} of the school's own.`);
 
   console.log("==============================================\n");
 }

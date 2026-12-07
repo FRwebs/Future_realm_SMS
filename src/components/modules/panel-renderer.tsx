@@ -471,12 +471,15 @@ function PhoneRows({
   noun,
   openDrawer,
   onOpen,
+  select,
 }: {
   rows: TableRow[];
   head: string[];
   noun: string;
   openDrawer: (spec: DrawerSpec) => void;
   onOpen: (row: TableRow) => void;
+  /** A table a person can tick keeps its tick here, or its bulk actions cannot be reached on a phone at all. */
+  select?: { isSelected: (row: TableRow) => boolean; toggleRow: (row: TableRow) => void };
 }) {
   const ui = useUiText();
   if (!rows.length) return null;
@@ -521,6 +524,15 @@ function PhoneRows({
                   }
                 : {})}
             >
+              {select ? (
+                <input
+                  type="checkbox"
+                  checked={select.isSelected(row)}
+                  onChange={() => select.toggleRow(row)}
+                  aria-label={`Select this ${noun}`}
+                  className="mt-[13px] h-[18px] w-[18px] flex-none accent-[#0d2315]"
+                />
+              ) : null}
               {lead && lead.avatar !== false ? (
                 <span
                   className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full font-(family-name:--font-heading) text-[13.5px] font-extrabold"
@@ -1187,7 +1199,8 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
             <div className="flex flex-wrap items-center gap-[7px]">
               {(panel.bulkActs ?? []).map((act) => {
                 const className = cn(
-                  "inline-flex items-center whitespace-nowrap rounded-[8px] px-[11px] py-[6px] text-[10.5px] font-semibold transition",
+                  // A bulk action is a thumb's target on a phone and a dense chip on a laptop.
+                  "inline-flex min-h-[40px] items-center whitespace-nowrap rounded-[8px] px-[13px] py-[6px] text-[12px] font-semibold transition md:min-h-0 md:px-[11px] md:text-[10.5px]",
                   act.primary
                     ? "bg-white text-[#0D2315] hover:bg-[#EAF3EE]"
                     : "border border-white/20 bg-white/10 text-white hover:bg-white/20",
@@ -1244,6 +1257,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
           head={panel.head}
           noun={noun}
           openDrawer={openDrawer}
+          select={panel.selectable ? { isSelected, toggleRow } : undefined}
           onOpen={(row) => {
             const own = row.cells.find((cell): cell is Extract<TableCellKind, { kind: "action" }> => cell.kind === "action" && Boolean(cell.href || cell.drawer));
             const href = row.href ?? (row.drawer ? undefined : own?.href);

@@ -142,15 +142,20 @@ export function statusOf(row: Pick<DirectoryRow, "account" | "accountDays">): { 
 
 export const STATUS_FILTERS = ["Active", "Needs attention", "Invite pending", "Dormant", "Suspended"] as const;
 
-export function peopleTab(directory: Directory, overview: AccessOverview | null): TabContent {
+/**
+ * A figure that counts people has to be able to show them. The mockup's "Invites pending · Show" and
+ * "Needs attention · Review" both narrow this very list, so each is a link back to the tab carrying the
+ * status it counts, which the Status filter then starts on.
+ */
+export function peopleTab(directory: Directory, overview: AccessOverview | null, chosen?: string): TabContent {
+  const status = STATUS_FILTERS.find((option) => option === chosen);
+  const showing = (value: (typeof STATUS_FILTERS)[number]) => `/staff-access/directory?status=${encodeURIComponent(value)}`;
   const { counts, rows } = directory;
-  const never = rows.filter((row) => row.account === "Never activated");
   const extraBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.above]));
   const addedBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.addedRoles ?? []]));
   const scheduledBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.scheduled ?? null]));
   const attention = new Map(rows.map((row) => [row.userId, attentionOf(row, extraBy.get(row.userId) ?? 0)]));
   const needs = rows.filter((row) => attention.get(row.userId));
-  const resendAll = inviteDrawer(never, { title: "Resend the activation links" });
   const teaching = rows.filter((row) => row.periods > 0).length;
 
   const cards: KpiCard[] = [
@@ -160,9 +165,14 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null)
       label: "Invites pending",
       value: String(counts.never),
       tone: counts.never ? "negative" : "positive",
-      ...(counts.never ? { link: "Resend invitations", drawer: resendAll } : {}),
+      ...(counts.never ? { link: "Show", href: showing("Invite pending") } : {}),
     },
-    { label: "Needs attention", value: String(needs.length), tone: needs.length ? "attention" : "positive" },
+    {
+      label: "Needs attention",
+      value: String(needs.length),
+      tone: needs.length ? "attention" : "positive",
+      ...(needs.length ? { link: "Review", href: showing("Needs attention") } : {}),
+    },
   ];
 
   const roleNames = Array.from(new Set(rows.map((row) => row.role)));
@@ -226,7 +236,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null)
             filters: [
               { label: "Role", value: "All roles", options: ["All roles", ...roleNames], match: matchFor("role", roleNames) },
               { label: "Department", value: "All departments", options: ["All departments", ...departments], match: matchFor("dept", departments) },
-              { label: "Status", value: "All statuses", options: ["All statuses", ...STATUS_FILTERS], match: matchFor("stat", STATUS_FILTERS) },
+              { label: "Status", value: status ?? "All statuses", options: ["All statuses", ...STATUS_FILTERS], match: matchFor("stat", STATUS_FILTERS) },
             ],
             acts: [{ label: "Export directory", export: true }],
             selectable: true,
@@ -349,10 +359,10 @@ export function activityTab(activity: Activity): TabContent {
 
 /* ───────────────────────────── the module ───────────────────────────── */
 
-export async function staffAccessLiveTab(tabSlug: string): Promise<TabContent | undefined> {
+export async function staffAccessLiveTab(tabSlug: string, query?: Record<string, string | undefined>): Promise<TabContent | undefined> {
   if (tabSlug === "directory") {
     const [directory, overview] = await Promise.all([loadDirectory(), loadOverview().catch(() => null)]);
-    return peopleTab(directory, overview);
+    return peopleTab(directory, overview, query?.status);
   }
   if (tabSlug === "permissions") {
     return rolesTab(await loadOverview());
