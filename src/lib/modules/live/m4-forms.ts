@@ -40,7 +40,7 @@ export function absenceReasonDrawer(o: { classId: string; arm: string; date: str
   };
 }
 
-export function correctRegisterDrawer(o: { classId: string; arm: string; date: string; label: string; sameDay: boolean; students: Array<{ id: string; name: string; adm: string; markLabel: string }>; approver: string; pre?: string }): DrawerSpec {
+export function correctRegisterDrawer(o: { classId: string; arm: string; date: string; label: string; sameDay: boolean; students: Array<{ id: string; name: string; adm: string; markLabel: string }>; approver: string; approverNote: string; pre?: string }): DrawerSpec {
   const labelOf = (student: { name: string; adm: string; markLabel: string }) => `${student.name} · ${student.markLabel}`;
   const options = o.students.map(labelOf);
   const first = o.pre ? o.students.find((student) => student.id === o.pre) : undefined;
@@ -51,7 +51,7 @@ export function correctRegisterDrawer(o: { classId: string; arm: string; date: s
     sub: o.sameDay ? "Taken today, so the correction is free — both values are kept." : "An earlier day's register is never silently edited. Both marks, your reason and the approval are kept side by side.",
     commitLabel: o.sameDay ? "Correct the register" : "Request the correction",
     commitDone: o.sameDay ? "Register corrected" : "Correction requested",
-    commitDoneBody: o.sameDay ? "The mark has changed and both values are kept, with your name beside them." : "It is with the approver named on your routing. The register is untouched until they decide.",
+    commitDoneBody: o.sameDay ? "The mark has changed and both values are kept, with your name beside them." : `Who can decide it: ${o.approver}. The register is untouched until it is decided.`,
     reviewNote: "A saved register is never silently edited. A correction keeps the original mark, the new mark, your reason and the approval beside each other.",
     fields: [
       fixed("Register", `${o.arm} · ${o.label}`, { hint: "A correction applies to one register on one day" }),
@@ -65,10 +65,10 @@ export function correctRegisterDrawer(o: { classId: string; arm: string; date: s
       area("What happened", { span: 2, required: true, placeholder: "Kept permanently beside both marks, and visible to the guardian if they ask." }),
       toggle("Evidence attached", false, "Evidence seen and filed", "No evidence", { span: 2 }),
       fixed("Effect on the term figure", "Recomputed at once", { hint: "The child's percentage and any chronic-absence case are recomputed, never restated silently" }),
-      fixed("Who decides", o.sameDay ? "Nobody — a same-day correction is free" : o.approver, { hint: o.sameDay ? "Logged as an ordinary edit under your name" : "From Approvals · Routing. A teacher cannot approve their own correction." }),
+      fixed("Who decides", o.sameDay ? "Nobody — a same-day correction is free" : o.approver, { hint: o.sameDay ? "Logged as an ordinary edit under your name" : o.approverNote }),
     ],
     submit: {
-      endpoint: `${AT}/corrections`, method: "POST", body: { classId: o.classId, date: o.date },
+      endpoint: `${AT}/corrections`, method: "POST", body: { classId: o.classId, date: o.date }, ...(o.sameDay ? {} : { preview: { endpoint: `${AT}/corrections/preview` } }),
       map: { "Child to correct": "student", "Correct it to": "to", "Reason for the correction": "reason", "What happened": "explanation", "Evidence attached": "evidence" },
       encode: { "Child to correct": pair(o.students.map((student) => ({ value: student.id, label: labelOf(student) }))) },
     },

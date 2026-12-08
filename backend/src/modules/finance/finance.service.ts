@@ -40,6 +40,7 @@ import { componentFor } from "../../../../src/lib/modules/allocation-build";
 import { formatNigeriaClassName, normalizeNigeriaClassValue } from "../../../../src/lib/school-options";
 import { flag } from "../../../../src/lib/domain/flag";
 import { payerOf } from "../../common/admission-money";
+import { settleNewBill } from "../../common/fee-adjustments";
 import { isFeeStructureRecord } from "../../../../src/lib/domain/allocation";
 
 const moneySchema = z.coerce.number().min(0);
@@ -1136,7 +1137,7 @@ export class FinanceService {
     const student = await prisma.student.findFirst({ where: { schoolId, id: parsed.studentId }, include: { currentClass: true } });
     if (!student) throw new NotFoundException("Student not found.");
 
-    const invoice = await prisma.invoice.create({
+    const raised = await prisma.invoice.create({
       data: {
         schoolId,
         studentId: parsed.studentId,
@@ -1155,6 +1156,11 @@ export class FinanceService {
         status: parsed.issueAsDraft ? "DRAFT" : "ISSUED",
         items: { create: items.map((item) => ({ description: item.description, amount: item.amount, quantity: 1 })) }
       },
+      select: { id: true }
+    });
+    await settleNewBill(schoolId, raised.id, createdById);
+    const invoice = await prisma.invoice.findUniqueOrThrow({
+      where: { id: raised.id },
       include: {
         student: { include: { currentClass: { include: { classLevel: true } } } },
         classRoom: { include: { classLevel: true } },
@@ -1196,7 +1202,7 @@ export class FinanceService {
         where: { schoolId, studentId: student.id, feeStructureId: structure.id, status: { not: "VOID" } }
       });
       if (existing) continue;
-      const invoice = await prisma.invoice.create({
+      const raised = await prisma.invoice.create({
         data: {
           schoolId,
           studentId: student.id,
@@ -1216,6 +1222,11 @@ export class FinanceService {
           status: "ISSUED",
           items: { create: items.map((item) => ({ description: item.description, amount: item.amount, quantity: 1 })) }
         },
+        select: { id: true }
+      });
+      await settleNewBill(schoolId, raised.id, createdById);
+      const invoice = await prisma.invoice.findUniqueOrThrow({
+        where: { id: raised.id },
         include: {
           student: { include: { currentClass: { include: { classLevel: true } } } },
           classRoom: { include: { classLevel: true } },

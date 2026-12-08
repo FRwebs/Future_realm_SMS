@@ -141,15 +141,18 @@ export const termLabelOf = (term: { name: string; academicSession?: { name: stri
  * A school that is on its free trial is, today, in a term it has not paid for — so paying and upgrading now buys the term it is in, starting
  * today, not the next one (which would leave this term free and book the school a term ahead of itself). Every other school renews the term
  * after the one running now, as it always has. If the trial school's current term is already paid, the next term is the one that is left.
+ * And where the trial itself runs to the end of the term or past it, there is nothing left of this term to sell: charging a full term for
+ * days the school already has free would buy it nothing, so the payment is for the next one (`trialCovers`).
  */
-export async function billingTarget(schoolId: string, onTrial: boolean) {
+export async function billingTarget(schoolId: string, onTrial: boolean, trialEndsAt: Date | null = null) {
   const { current, next } = await nextTerm(schoolId);
   // A term that has already ended is not one to start paying for today: a trial school whose "current" term is over is billed for the next one.
   if (onTrial && current && current.endDate.getTime() >= Date.now()) {
+    if (trialEndsAt && trialEndsAt.toISOString().slice(0, 10) >= current.endDate.toISOString().slice(0, 10)) return { term: next, startsNow: false, trialCovers: true, current, next };
     const paid = await prisma.platformInvoice.findFirst({ where: { schoolId, status: "PAID", metadata: { path: ["termLabel"], equals: termLabelOf(current) } } });
-    if (!paid) return { term: current, startsNow: true, current, next };
+    if (!paid) return { term: current, startsNow: true, trialCovers: false, current, next };
   }
-  return { term: next, startsNow: false, current, next };
+  return { term: next, startsNow: false, trialCovers: false, current, next };
 }
 
 export async function taxRate(country: string | null | undefined): Promise<number> {

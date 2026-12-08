@@ -18,7 +18,7 @@ export const loadItem = (key: string) => apiGet(`${HUB}/item/${encodeURIComponen
 const CHECK = "M5 12.5l4.5 4.5 9-10";
 const WARN = "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z";
 export const stateTone = (state: string): PanelTone => (state === "Escalated" ? "negative" : state === "In review" ? "submitted" : state === "Approved" ? "positive" : state === "Returned" || state === "Declined" ? "attention" : "attention");
-const TYPE_TONE: Record<string, PanelTone> = { SCORE_CORRECTION: "submitted", SCORE_SHEET: "progress", FEE_WAIVER: "attention", RECORD_CHANGE: "neutral", LEAVE: "neutral", ATTENDANCE_CORRECTION: "progress" };
+const TYPE_TONE: Record<string, PanelTone> = { SCORE_CORRECTION: "submitted", SCORE_SHEET: "progress", FEE_WAIVER: "attention", PAYMENT_REVERSAL: "attention", RECORD_CHANGE: "neutral", LEAVE: "neutral", ATTENDANCE_CORRECTION: "progress" };
 const ageText = (days: number) => (days <= 0 ? "Today" : plural(days, "day"));
 export const dueText = (item: Pick<ItemView, "overdue" | "escalatesIn">) => (item.overdue ? (item.escalatesIn < 0 ? `past its period by ${plural(-item.escalatesIn, "day")}` : "past its period") : item.escalatesIn <= 0 ? "escalates today" : `escalates in ${plural(item.escalatesIn, "day")}`);
 

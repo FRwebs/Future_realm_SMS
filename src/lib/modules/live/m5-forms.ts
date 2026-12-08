@@ -189,7 +189,7 @@ export function requestCorrectionDrawer(o: CorrectionOptions, preset: { student?
       select("Reason", o.reasons, { required: true, span: 2 }),
       area("What happened", { span: 2, required: true, placeholder: "Kept permanently beside both marks, and visible to the family if they ask." }),
       { label: "Evidence", kind: "area", span: 2, optional: true, placeholder: "What was seen: the re-marked script, the register of marks, a query letter." } as FormField,
-      fixed("Who decides", o.routing, { hint: "From Approvals · Routing. The person who asks never decides." }),
+      fixed("Who can decide it", o.routing, { hint: o.routingNote }),
       fixed("If it has reached a family", "A revision is issued and the family told", { hint: "The earlier version is kept — it is revised, not replaced" }),
     ],
     submit: { endpoint: `${SR}/corrections`, preview: { endpoint: `${SR}/corrections/preview` }, method: "POST", map: { Child: "student", Subject: "subject", Component: "component", "Corrected mark": "to", Reason: "reason", "What happened": "explanation", Evidence: "evidence" } },

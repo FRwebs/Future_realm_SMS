@@ -63,7 +63,7 @@ const day = (over: Partial<Day> = {}): Day => ({
 });
 
 describe("M4 one arm, one day", () => {
-  const correction = { reasons: ["Marked in error"], absenceReasons: ["Illness"], approver: "A. Principal" };
+  const correction = { reasons: ["Marked in error"], absenceReasons: ["Illness"], approver: "A. Principal", approverNote: "" };
 
   it("shows every child with the mark the teacher gave, and flags an absence nobody explained", () => {
     const html = markup(dayPage(day(), options, correction).content);
@@ -84,8 +84,8 @@ describe("M4 one arm, one day", () => {
   });
 
   it("offers a free correction the same day and an approval-routed one after", () => {
-    const sameDay = correctRegisterDrawer({ classId: "a1", arm: "JSS 1 A", date: "2026-04-17", label: "Fri", sameDay: true, students: [{ id: "s1", name: "Ada Obi", adm: "GFC/1", markLabel: "Absent" }], approver: "A. Principal" });
-    const later = correctRegisterDrawer({ classId: "a1", arm: "JSS 1 A", date: "2026-04-17", label: "Fri", sameDay: false, students: [{ id: "s1", name: "Ada Obi", adm: "GFC/1", markLabel: "Absent" }], approver: "A. Principal" });
+    const sameDay = correctRegisterDrawer({ classId: "a1", arm: "JSS 1 A", date: "2026-04-17", label: "Fri", sameDay: true, students: [{ id: "s1", name: "Ada Obi", adm: "GFC/1", markLabel: "Absent" }], approver: "A. Principal", approverNote: ""});
+    const later = correctRegisterDrawer({ classId: "a1", arm: "JSS 1 A", date: "2026-04-17", label: "Fri", sameDay: false, students: [{ id: "s1", name: "Ada Obi", adm: "GFC/1", markLabel: "Absent" }], approver: "A. Principal", approverNote: ""});
     expect(sameDay.commitLabel).toBe("Correct the register");
     expect(later.commitLabel).toBe("Request the correction");
     expect(later.fields?.some((field) => field.label === "Who decides" && field.kind === "static" && field.value === "A. Principal")).toBe(true);

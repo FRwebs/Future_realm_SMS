@@ -15,6 +15,6 @@ import { StructuresService } from "./structures.service";
   imports: [FinanceModule, RolesManagementModule],
   controllers: [FeeManagementController],
   providers: [CollectionsService, StructuresService, ReviewService, HistoryService, ReversalService, PermissionsGuard, FeeAmountsGuard],
-  exports: [ReviewService]
+  exports: [ReviewService, ReversalService]
 })
 export class FeeManagementModule {}

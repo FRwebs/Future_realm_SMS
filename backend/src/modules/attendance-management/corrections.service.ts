@@ -9,6 +9,7 @@ import {
 } from "./attendance.shared";
 import { CasesService } from "./cases.service";
 import { flag } from "../../../../src/lib/domain/flag";
+import { peopleHolding, sayWhoDecides } from "../../common/who-decides";
 import { assertMayDecideOwn } from "../../common/self-approval";
 
 /**
@@ -62,9 +63,14 @@ export class CorrectionsService {
     return approvers > 0;
   }
 
+  /** Who can agree a correction to an earlier day, by name. Changes nothing. */
+  async preview(session: SessionPayload) {
+    return sayWhoDecides(session.schoolId, await peopleHolding(session.schoolId, LEADER_ROLES, session.userId));
+  }
+
   async options(session: SessionPayload) {
-    const approver = await prisma.user.findFirst({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, role: { in: ["PRINCIPAL"] as never[] } }, select: { firstName: true, lastName: true } });
-    return { reasons: CORRECTION_REASONS, absenceReasons: REASONS, approver: approver ? `${fullName(approver)} · Principal` : "A school administrator" };
+    const who = await this.preview(session);
+    return { reasons: CORRECTION_REASONS, absenceReasons: REASONS, approver: who.line, approverNote: who.note };
   }
 
   async list(session: SessionPayload) {

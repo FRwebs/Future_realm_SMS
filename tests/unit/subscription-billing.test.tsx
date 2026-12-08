@@ -33,7 +33,7 @@ function plan(over: Partial<Plan> = {}): Plan {
     invoices: [{ id: "i-1", no: "FR-INV-2026-0001", kind: "ONE_OFF", kindLabel: "One-off", period: "Plan · monthly", amount: 250000, tax: 18750, total: 268750, issued: "2026-04-01T00:00:00.000Z", due: "2026-04-07T00:00:00.000Z", paidAt: "2026-04-02T00:00:00.000Z", state: "Paid", termLabel: null }],
     comparison: { roll: 185, tiers: [{ key: "STANDARD", name: "Standard", rate: 600, term: 111000, session: 333000 }, { key: "PREMIUM", name: "Premium", rate: 900, term: 166500, session: 499500 }, { key: "ELITE", name: "Elite", rate: 1200, term: 222000, session: 666000 }], capabilities: [{ label: "Guardian portal", standard: false, premium: true, elite: true }] },
     pending: null,
-    renewal: { current: "Second Term 2025/2026", next: { id: "t-3", label: "Third Term 2025/2026", start: "2027-01-02T00:00:00.000Z", end: "2027-04-08T00:00:00.000Z" }, target: { id: "t-3", label: "Third Term 2025/2026", start: "2027-01-02T00:00:00.000Z", end: "2027-04-08T00:00:00.000Z" }, startsNow: false, tiers: [{ key: "STANDARD", name: "Standard", rate: 600 }, { key: "PREMIUM", name: "Premium", rate: 900 }, { key: "ELITE", name: "Elite", rate: 1200 }], restOfSession: 1, roll: 185, accepted: 3, leavers: 10, leaversLevel: "SSS 3", suggest: 178, rate: 1200, tier: "ELITE", tierName: "Elite", switching: false },
+    renewal: { current: "Second Term 2025/2026", next: { id: "t-3", label: "Third Term 2025/2026", start: "2027-01-02T00:00:00.000Z", end: "2027-04-08T00:00:00.000Z" }, target: { id: "t-3", label: "Third Term 2025/2026", start: "2027-01-02T00:00:00.000Z", end: "2027-04-08T00:00:00.000Z" }, startsNow: false, trialCovers: false, tiers: [{ key: "STANDARD", name: "Standard", rate: 600 }, { key: "PREMIUM", name: "Premium", rate: 900 }, { key: "ELITE", name: "Elite", rate: 1200 }], restOfSession: 1, roll: 185, accepted: 3, leavers: 10, leaversLevel: "SSS 3", suggest: 178, rate: 1200, tier: "ELITE", tierName: "Elite", switching: false },
     preferences: { autoRenew: false, remindDays: 14, invoiceTo: null, receiptEmail: null },
     gateway: "test",
     ...over,
@@ -142,6 +142,20 @@ describe("M11 paying from a trial", () => {
     expect(choose && "options" in choose ? choose.options : []).toEqual(["Standard · ₦600 each", "Premium · ₦900 each", "Elite · ₦1,200 each"]);
     expect(spec.fields?.some((field) => field.label === "Students to bill for")).toBe(true);
     expect(spec.submit?.map).toMatchObject({ Plan: "plan", "Students to bill for": "students" });
+  });
+
+  it("does not sell a term the trial already covers: the next one is paid for, and the plan is still chosen", () => {
+    const covered = plan({
+      school: { name: "G", currency: "NGN", billingStatus: "TRIAL", status: "TRIAL", trialEndsAt: "2026-12-19T00:00:00.000Z" },
+      renewal: { ...plan().renewal, trialCovers: true, current: "Second Term 2025/2026" },
+    });
+    const html = markup(planTab(covered, credits()));
+    expect(html).toContain("Pay for Third Term");
+    expect(html).toContain("there is nothing to pay for it");
+    const spec = renewDrawer(covered);
+    expect(spec.title).toBe("Pay for Third Term 2025/2026");
+    expect(spec.sub).toContain("Nothing is charged for the days you have free");
+    expect(spec.fields?.some((field) => field.label === "Plan")).toBe(true);
   });
 
   it("keeps a paying school’s renewal exactly as it was", () => {

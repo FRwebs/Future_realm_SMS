@@ -41,7 +41,7 @@ export async function DayView({ classId, date }: { classId: string; date?: strin
   const access = await gate();
   if (!access.ok) return access.denied;
   // The pickers and the correction reasons serve the forms: a register read by someone who may change nothing opens with them empty.
-  const [day, options, correction] = await Promise.all([loadDay(classId, date).catch(() => null), loadOptions().catch(() => ({ school: "", staff: [], students: [], arms: [] })), loadCorrectionOptions().catch(() => ({ reasons: [], absenceReasons: [], approver: "" }))]);
+  const [day, options, correction] = await Promise.all([loadDay(classId, date).catch(() => null), loadOptions().catch(() => ({ school: "", staff: [], students: [], arms: [] })), loadCorrectionOptions().catch(() => ({ reasons: [], absenceReasons: [], approver: "", approverNote: "" }))]);
   if (!day) notFound();
   return <Workspace content={await forWhoever(dayPage(day, options, correction).content, { label: "Back to the register", href: "/attendance/register" })} />;
 }

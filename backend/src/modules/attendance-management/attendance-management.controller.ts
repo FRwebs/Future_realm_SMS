@@ -99,6 +99,13 @@ export class AttendanceManagementController {
     return ok(this.corrections.options(session));
   }
 
+  @Post("corrections/preview")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("attendance.register.edit|attendance.mark.create")
+  previewCorrection(@CurrentSession() session: SessionPayload) {
+    return ok(this.corrections.preview(session));
+  }
+
   @Post("corrections")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("attendance.register.edit|attendance.mark.create")

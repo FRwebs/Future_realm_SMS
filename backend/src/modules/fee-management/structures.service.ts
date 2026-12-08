@@ -9,7 +9,8 @@ import { SMS_NAIRA } from "../communications/family-dispatch.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { currentTerm, num } from "./fees.shared";
 import { flag } from "../../../../src/lib/domain/flag";
-import { applyAdmissionCredit } from "../../common/admission-money";
+import { RECEIVED_ON, receivedOn } from "../../common/admission-money";
+import { settleNewBill } from "../../common/fee-adjustments";
 
 /**
  * Structures: what each group of classes is charged, item by item, and the adjustment rules that
@@ -222,7 +223,7 @@ export class StructuresService {
     const students = draft ? await this.eligibleCount(schoolId, structure) : billed.get(structure.id) ?? 0;
     const invoices = await prisma.invoice.findMany({
       where: { schoolId, feeStructureId: id, status: { not: "VOID" } },
-      include: { items: true, payments: { where: { status: "SUCCESS", isReversed: false }, select: { amount: true } }, student: { select: { currentClass: { select: { classLevelId: true, classLevel: { select: { name: true } } } } } } }
+      include: { items: true, ...RECEIVED_ON, student: { select: { currentClass: { select: { classLevelId: true, classLevel: { select: { name: true } } } } } } }
     });
     const itemRows = structure.items
       .filter((item) => item.isActive)
@@ -230,7 +231,7 @@ export class StructuresService {
         const takers = item.itemType === "Mandatory" ? students : invoices.filter((invoice) => invoice.items.some((line) => line.description === item.label)).length;
         let collected = 0;
         for (const invoice of invoices) {
-          const received = invoice.payments.reduce((sum, payment) => sum + num(payment.amount), 0);
+          const received = receivedOn(invoice);
           const share = num(invoice.total) > 0 ? received / num(invoice.total) : 0;
           const line = invoice.items.find((entry) => entry.description === item.label);
           if (line) collected += num(line.amount) * line.quantity * share;
@@ -378,14 +379,14 @@ export class StructuresService {
   /** Rebuilds the lines of every invoice that has not been settled, from the structure as it now stands. */
   private async restate(schoolId: string, structureId: string): Promise<number> {
     const structure = await prisma.feeStructure.findUniqueOrThrow({ where: { id: structureId }, include: { items: true } });
-    const invoices = await prisma.invoice.findMany({ where: { schoolId, feeStructureId: structureId, status: { in: ["ISSUED", "PARTIALLY_PAID", "OVERDUE"] } }, include: { items: true, payments: { where: { status: "SUCCESS", isReversed: false }, select: { amount: true } } } });
+    const invoices = await prisma.invoice.findMany({ where: { schoolId, feeStructureId: structureId, status: { in: ["ISSUED", "PARTIALLY_PAID", "OVERDUE"] } }, include: { items: true, ...RECEIVED_ON } });
     let count = 0;
     for (const invoice of invoices) {
       const kept = new Set(invoice.items.map((line) => line.description));
       const lines = structure.items.filter((item) => item.isActive && (item.itemType === "Mandatory" || kept.has(item.label)));
       const subtotal = toMoney(lines.reduce((sum, item) => sum + num(item.amount), 0));
       const total = toMoney(Math.max(subtotal - num(invoice.discount) + num(invoice.fine), 0));
-      const received = invoice.payments.reduce((sum, payment) => sum + num(payment.amount), 0);
+      const received = receivedOn(invoice);
       const balance = toMoney(Math.max(total - received, 0));
       await prisma.$transaction([
         prisma.invoiceItem.deleteMany({ where: { invoiceId: invoice.id } }),
@@ -692,10 +693,10 @@ export class StructuresService {
           items: { create: lines.map((item) => ({ description: item.label, amount: item.amount, quantity: 1 })) }
         }
       });
-      await applyAdmissionCredit(schoolId, invoice.id);
       for (const line of applied) {
         await prisma.invoiceAdjustment.create({ data: { schoolId, invoiceId: invoice.id, appliedById: session.userId, approvedById: session.userId, type: "DISCOUNT", valueType: line.percentage ? "PERCENTAGE" : "FIXED", value: line.value, amount: line.amount, reason: `${line.name} · applied automatically at publication` } });
       }
+      await settleNewBill(schoolId, invoice.id, session.userId);
       if (discount > 0) discounted += 1;
       created += 1;
       const guardian = student.guardians.find((link) => link.isPrimary)?.guardian ?? student.guardians[0]?.guardian;

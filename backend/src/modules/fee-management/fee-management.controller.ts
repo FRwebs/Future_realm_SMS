@@ -39,6 +39,13 @@ export class FeeManagementController {
     return this.collections.ok(this.reversals.list(session));
   }
 
+  @Post("payments/:id/reversal/preview")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard, FeeAmountsGuard)
+  @RequirePermission("fee-management.collections.create")
+  previewReversal(@CurrentSession() session: SessionPayload) {
+    return this.collections.ok(this.reversals.preview(session));
+  }
+
   @Post("payments/:id/reversal")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard, FeeAmountsGuard)
   @RequirePermission("fee-management.collections.create")
@@ -129,6 +136,20 @@ export class FeeManagementController {
   @RequirePermission("fee-management.collections.edit")
   adjust(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
     return this.collections.ok(this.collections.adjust(session, id, body), "Adjustment recorded.");
+  }
+
+  @Post("families/:id/adjustments/:adjustmentId/reverse")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("fee-management.collections.edit")
+  reverseAdjustment(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Param("adjustmentId") adjustmentId: string, @Body() body: Record<string, unknown>) {
+    return this.collections.ok(this.collections.reverseAdjustment(session, id, adjustmentId, body), "Adjustment reversed.");
+  }
+
+  @Post("families/:id/adjustments/:adjustmentId/stop")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("fee-management.collections.edit")
+  stopAdjustment(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Param("adjustmentId") adjustmentId: string, @Body() body: Record<string, unknown>) {
+    return this.collections.ok(this.collections.stopAdjustment(session, id, adjustmentId, body), "It will not go onto later bills.");
   }
 
   @Post("families/:id/write-off")

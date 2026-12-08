@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "../../../../src/lib/db/prisma";
+import { RECEIVED_ON, receivedOn } from "../../common/admission-money";
 
 /**
  * Small things every part of Fee Management reads the same way, and the one ledger the
@@ -117,7 +118,7 @@ export async function loadFamilies(schoolId: string, o: { termId?: string | null
         }
       },
       items: true,
-      payments: { where: { status: "SUCCESS", isReversed: false }, select: { amount: true } },
+      ...RECEIVED_ON,
       feeStructure: { select: { id: true, name: true, kind: true } }
     }
   });
@@ -125,7 +126,7 @@ export async function loadFamilies(schoolId: string, o: { termId?: string | null
   const byStudent = new Map<string, LedgerChild & { guardian: (typeof invoices)[number]["student"]["guardians"][number] | null }>();
   for (const invoice of invoices) {
     const student = invoice.student;
-    const received = invoice.payments.reduce((sum, payment) => sum + num(payment.amount), 0);
+    const received = receivedOn(invoice);
     const row = {
       id: invoice.id,
       number: invoice.invoiceNumber,

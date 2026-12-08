@@ -222,7 +222,7 @@ export type Correction = {
   nextStep: number | null;
 };
 
-export type CorrectionOptions = { reasons: string[]; subjects: string[]; components: string[]; students: Array<{ id: string; name: string; adm: string; arm: string }>; routing: string };
+export type CorrectionOptions = { reasons: string[]; subjects: string[]; components: string[]; students: Array<{ id: string; name: string; adm: string; arm: string }>; routing: string; routingNote: string };
 
 export type Explain =
   | { kind: "result"; student: { id: string; name: string; adm: string }; arm: string; term: string; lines: Array<{ name: string; total: number | null; counted: boolean; why: string }>; sum: number; count: number; average: number | null; grade: string | null; pos: number | null; outOf: number; scheme: string; bands: Band[] }

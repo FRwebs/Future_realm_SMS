@@ -13,6 +13,7 @@ import { attendanceRate, countedDays, daysHere, emptyAttendanceTally, tallyCount
 import { loadPolicy } from "../attendance-management/attendance.shared";
 import { NEEDS_PHOTO } from "../../common/collectors";
 import { studentAccountBlock } from "../../common/student-account";
+import { admissionCredit } from "../../common/admission-money";
 import { childFigures } from "../score-results/child-results";
 import { round2 } from "../score-results/scores.shared";
 import { loadConsentTypes } from "./consent.shared";
@@ -127,7 +128,7 @@ export class RecordService {
       account: { hasLogin: full.account.hasLogin, active: full.account.active, email: null, lastSignIn: null, passwordChangedAt: null, mustChangePassword: false, twoStep: false, blockedBy: full.account.blockedBy, limited: true },
       address: null, previousSchool: null,
       wellbeing: { log: [], counselling: 0, visits: 0, health: full.wellbeing.health && (full.wellbeing.health.conditions || full.wellbeing.health.allergies) ? { conditions: null, allergies: null, bloodGroup: null, genotype: null, notes: null, alert: true } : null },
-      fees: { billed: 0, paid: 0, owing: 0, state: full.fees.state, days: 0, structures: [], items: [], invoices: [], receipts: [], familyId: "" },
+      fees: { billed: 0, paid: 0, owing: 0, credit: 0, state: full.fees.state, days: 0, structures: [], items: [], invoices: [], receipts: [], familyId: "" },
       records: { ...full.records, audit: [], documents: [], missing: [], changes: [] },
       family: { ...full.family, consent: [], sent: full.family.sent.filter((entry) => !entry.office) }
     };
@@ -449,6 +450,7 @@ export class RecordService {
         billed,
         paid,
         owing,
+        credit: (await admissionCredit(schoolId, [id])).get(id) ?? 0,
         state: feeStateOf(termInvoices),
         days: oldest ? daysSince(oldest.issuedOn) : 0,
         structures: Array.from(new Set(termInvoices.map((invoice) => invoice.feeStructure?.name).filter((name): name is string => Boolean(name)))),

@@ -1,6 +1,7 @@
 import { platformRoles } from "../../../../src/lib/navigation/registry";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { armName, shortDay } from "../attendance-management/attendance.shared";
+import { reversalRequests } from "../fee-management/reversal.service";
 import { loadArm } from "../score-results/arm";
 import { itemKey, type Decided, type Item, type Person, type RouteType, type Source } from "./hub.shared";
 
@@ -86,6 +87,11 @@ export async function loadPending(schoolId: string): Promise<Item[]> {
     const value = row.waiverType === "PERCENTAGE" && row.percentage ? `${num(row.percentage)}% of the balance` : row.waiverType === "FULL" ? "the full balance" : naira(num(row.amount));
     add("FEE_WAIVER", row.id, { type: "FEE_WAIVER", title: `${student?.name ?? "A child"} · waiver of ${value}`, summary: row.reason, requester: person(row.requestedById), raisedAt: row.createdAt, state: "Awaiting", step: 1, blocking: "1 family's balance", evidence: null, href: "/fee-management/review", ref: {} });
   }
+  const reversals = (await reversalRequests(schoolId)).filter((row) => row.status === "PENDING");
+  const askers = await peopleOf(schoolId, reversals.map((row) => row.requestedById));
+  for (const row of reversals) {
+    add("PAYMENT_REVERSAL", row.code, { type: "PAYMENT_REVERSAL", title: `${row.student} · ${row.kind === "REVERSAL" ? "reversal" : "refund"} of ${naira(row.amount)} · ${row.receipt}`, summary: row.reason, requester: askers.get(row.requestedById) ?? null, raisedAt: new Date(row.requestedAt), state: "Awaiting", step: 1, blocking: "1 family's balance", evidence: null, href: "/fee-management/reversals", ref: {} });
+  }
   for (const row of changes) {
     const student = students.get(row.studentId);
     add("RECORD_CHANGE", row.id, { type: "RECORD_CHANGE", title: `${student?.name ?? "A child"} · ${row.field.toLowerCase()} change`, summary: `${text(row.before)} → ${row.after}${row.reason ? ` — ${row.reason}` : ""}`, requester: person(row.requestedById), raisedAt: row.createdAt, state: "Awaiting", step: 1, blocking: null, evidence: row.evidence?.trim() || null, href: "/student-records/changes", ref: {} });
@@ -131,6 +137,12 @@ export async function loadDecided(schoolId: string, since: Date): Promise<Decide
   for (const row of corrections) add("SCORE_CORRECTION", row.id, "SCORE_CORRECTION", `${row.componentName} correction`, row.requestedById, name(row.requestedById), row.decidedById, row.createdAt, row.decidedAt, row.status === "APPROVED" ? "Approved" : "Declined", row.decisionNote);
   for (const row of sheets) add("SCORE_SHEET", row.id, "SCORE_SHEET", "Score sheet", row.submittedById, name(row.submittedById), row.decidedById, row.submittedAt as Date, row.decidedAt, row.status === "APPROVED" ? "Approved" : "Returned", row.decisionNote);
   for (const row of registers) add("ATTENDANCE_CORRECTION", row.id, "ATTENDANCE_CORRECTION", "Register correction", row.requestedById, name(row.requestedById), row.decidedById, row.createdAt, row.decidedAt, row.status === "APPLIED" ? "Approved" : "Declined", row.decisionNote);
+  const reversals = (await reversalRequests(schoolId)).filter((row) => row.status !== "PENDING" && row.decidedAt && new Date(row.decidedAt) >= since);
+  const reversalPeople = await peopleOf(schoolId, reversals.flatMap((row) => [row.requestedById, row.decidedById]));
+  for (const row of reversals) {
+    const decidedAt = new Date(row.decidedAt as string);
+    out.push({ key: itemKey("PAYMENT_REVERSAL", row.code), type: "PAYMENT_REVERSAL", title: `${row.student} · ${row.kind === "REVERSAL" ? "reversal" : "refund"} of ${naira(row.amount)}`, requesterId: row.requestedById, requesterName: reversalPeople.get(row.requestedById)?.name ?? null, decidedById: row.decidedById ?? null, decidedByName: row.decidedById ? reversalPeople.get(row.decidedById)?.name ?? null : null, raisedAt: new Date(row.requestedAt), decidedAt, outcome: row.status === "APPROVED" ? "Approved" : "Declined", note: row.note ?? null });
+  }
   for (const row of waivers) add("FEE_WAIVER", row.id, "FEE_WAIVER", "Fee waiver", row.requestedById, name(row.requestedById), row.approvedById, row.createdAt, row.approvedAt, row.status === "APPROVED" ? "Approved" : "Declined", null);
   for (const row of changes) add("RECORD_CHANGE", row.id, "RECORD_CHANGE", `${row.field} change`, row.requestedById, name(row.requestedById), row.decidedById, row.createdAt, row.decidedAt, row.status === "APPROVED" ? "Approved" : "Declined", row.decisionNote);
   for (const row of leave) add("LEAVE", row.id, "LEAVE", `${row.type} leave`, row.staff.user.id, who(row.staff.user), row.decidedById, row.createdAt, row.reviewedAt, row.status === "APPROVED" ? "Approved" : "Declined", row.decisionNote);
@@ -150,6 +162,16 @@ export async function contextOf(schoolId: string, item: Item): Promise<Context> 
   const empty: Context = { request: [], context: [], downstream: [], evidence: [] };
   const requester = item.requester ? `${item.requester.name} · ${item.requester.role.toLowerCase().replace(/_/g, " ")}` : "Not recorded";
 
+  if (item.source === "PAYMENT_REVERSAL") {
+    const row = (await reversalRequests(schoolId)).find((entry) => entry.code === item.id);
+    if (!row) return empty;
+    return {
+      request: [["What is asked", `${row.kind === "REVERSAL" ? "Reverse the whole payment" : "Refund what was paid over"} · ${naira(row.amount)}`], ["Receipt", row.receipt], ["Child", row.student], ["Reason", row.reason], ["Requested by", requester]],
+      context: [],
+      downstream: [["If approved", row.kind === "REVERSAL" ? "The money is owed again on the bill it paid" : "The overpaid money is recorded as handed back", "The family is told"]],
+      evidence: [],
+    };
+  }
   if (item.source === "SCORE_CORRECTION") {
     const row = await prisma.scoreCorrection.findFirst({ where: { id: item.id, schoolId } });
     if (!row) return empty;

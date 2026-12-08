@@ -128,7 +128,7 @@ function dossier(over: Partial<Dossier> = {}): Dossier {
     cards: [{ id: "rc-1", termId: "t-2", term: "Second Term", session: "2025/2026", avg: 69.2, pos: 6, grade: "B", state: "Published", published: "2026-04-08T00:00:00.000Z" }],
     wellbeing: { log: [], counselling: 0, visits: 0, health: null },
     family: { guardians: [], primaryId: null, consent: [{ code: "core", name: "Core record processing", required: true, status: "NOT_GIVEN", means: null, on: null }], collectors: [], sent: [], siblings: 0, guardianIds: [] },
-    fees: { billed: 285000, paid: 160000, owing: 125000, state: "Part paid", days: 197, structures: ["JSS 2 Second Term Fees"], items: [{ name: "Tuition", amount: 200000, structure: "JSS 2 Second Term Fees", invoice: "INV-2026-001" }], invoices: [], receipts: [{ id: "p-1", ref: "RCT-2026-001", amount: 160000, mode: "Bank transfer", reference: "PAY-2026-001", at: "2026-04-03T00:00:00.000Z", term: "Second Term 2025/2026", by: "Ngozi Eze" }], familyId: "g-1" },
+    fees: { billed: 285000, paid: 160000, owing: 125000, state: "Part paid", days: 197, structures: ["JSS 2 Second Term Fees"], items: [{ name: "Tuition", amount: 200000, structure: "JSS 2 Second Term Fees", invoice: "INV-2026-001" }], invoices: [], receipts: [{ id: "p-1", ref: "RCT-2026-001", amount: 160000, mode: "Bank transfer", reference: "PAY-2026-001", at: "2026-04-03T00:00:00.000Z", term: "Second Term 2025/2026", by: "Ngozi Eze" }], familyId: "g-1", credit: 0 },
     records: { documents: [{ id: "m-1", label: "Birth certificate", source: "—", on: null, state: "Missing", file: "" }], missing: ["Birth certificate"], required: 5, changes: [], pending: 0, audit: [] },
     ...over,
   };

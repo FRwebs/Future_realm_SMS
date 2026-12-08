@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { getInvoiceStatus, toMoney } from "../../../../src/lib/domain/finance";
+import { peopleHolding, sayWhoDecides } from "../../common/who-decides";
 import { assertMayDecideOwn } from "../../common/self-approval";
 import { notifyGuardian } from "../guardian-management/guardians.shared";
 import { ConfigStore } from "../staff-access/staff-access.shared";
@@ -23,7 +24,7 @@ export type MoneyRequest = {
   requestedById: string;
   requestedAt: string;
   status: "PENDING" | "APPROVED" | "DECLINED";
-  decidedById?: string;
+  decidedAt?: string; decidedById?: string;
   note?: string;
   number?: string;
 };
@@ -34,6 +35,16 @@ const decideSchema = z.object({ decision: z.enum(["approve", "decline"]), note: 
 const naira = (value: number) => `₦${value.toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
 
 const store = (schoolId: string) => new ConfigStore(schoolId, "payment-reversal");
+
+/** Every reversal or refund asked for, with the child and receipt it is about: read by the Approvals queue and the family's page. */
+export async function reversalRequests(schoolId: string) {
+  const rows = await store(schoolId).list<MoneyRequest>();
+  const payments = rows.length ? await prisma.payment.findMany({ where: { schoolId, id: { in: rows.map((row) => row.data.paymentId) } }, select: { id: true, receiptNumber: true, student: { select: { firstName: true, lastName: true } }, receipts: { select: { receiptNumber: true } } } }) : [];
+  return rows.map((row) => {
+    const payment = payments.find((entry) => entry.id === row.data.paymentId);
+    return { ...row.data, code: row.code ?? row.id, receipt: payment?.receipts[0]?.receiptNumber ?? payment?.receiptNumber ?? "—", student: payment?.student ? fullName(payment.student) : "A child" };
+  });
+}
 
 @Injectable()
 export class ReversalService {
@@ -67,6 +78,11 @@ export class ReversalService {
     };
   }
 
+  /** Who can decide a reversal or refund this person asks for. Changes nothing. */
+  async preview(session: SessionPayload) {
+    return sayWhoDecides(session.schoolId, await peopleHolding(session.schoolId, DECIDERS.filter((role) => role !== "SUPER_ADMIN"), session.userId));
+  }
+
   async ask(session: SessionPayload, paymentId: string, body: unknown) {
     const input = askSchema.parse(body);
     const payment = await this.payment(session.schoolId, paymentId);
@@ -94,7 +110,7 @@ export class ReversalService {
     if (request.status !== "PENDING") throw new BadRequestException("That request has already been decided.");
     // Whoever asked may always take their own request back; deciding it is somebody else's.
     if (input.decision === "decline" && request.requestedById === session.userId) {
-      await store(session.schoolId).put(code, code, { ...request, status: "DECLINED", decidedById: session.userId, note: `Withdrawn${input.note ? ` · ${input.note}` : ""}` } satisfies MoneyRequest);
+      await store(session.schoolId).put(code, code, { ...request, status: "DECLINED", decidedById: session.userId, decidedAt: new Date().toISOString(), note: `Withdrawn${input.note ? ` · ${input.note}` : ""}` } satisfies MoneyRequest);
       await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "MoneyRequest", entityId: code, metadata: { summary: `${request.kind === "REVERSAL" ? "Reversal" : "Refund"} request withdrawn`, reason: input.note ?? "" } } });
       return { state: "Withdrawn" };
     }
@@ -104,7 +120,7 @@ export class ReversalService {
       : null;
     if (input.decision === "decline") {
       if ((input.note?.length ?? 0) < 4) throw new BadRequestException("Say why it is declined — the person who asked is told.");
-      await store(session.schoolId).put(code, code, { ...request, status: "DECLINED", decidedById: session.userId, note: input.note } satisfies MoneyRequest);
+      await store(session.schoolId).put(code, code, { ...request, status: "DECLINED", decidedById: session.userId, decidedAt: new Date().toISOString(), note: input.note } satisfies MoneyRequest);
       await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.REJECT, entityType: "Payment", entityId: request.paymentId, metadata: { summary: `${request.kind === "REVERSAL" ? "Reversal" : "Refund"} declined`, reason: input.note } } });
       return { state: "Declined" };
     }
@@ -131,7 +147,7 @@ export class ReversalService {
       const metadata = (payment.metadata ?? {}) as Record<string, unknown>;
       await prisma.payment.update({ where: { id: payment.id }, data: { metadata: { ...metadata, refunded: toMoney(Number(metadata.refunded ?? 0) + request.amount), refundNumber: number } } });
     }
-    await store(session.schoolId).put(code, code, { ...request, status: "APPROVED", decidedById: session.userId, note: input.note, number } satisfies MoneyRequest);
+    await store(session.schoolId).put(code, code, { ...request, status: "APPROVED", decidedById: session.userId, decidedAt: new Date().toISOString(), note: input.note, number } satisfies MoneyRequest);
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.APPROVE, entityType: "Payment", entityId: payment.id, metadata: { summary: `${request.kind === "REVERSAL" ? "Payment reversed" : "Refund approved"} · ${number} · ${naira(request.amount)}${own ? ` · ${own}` : ""}`, reason: request.reason } } });
     const guardian = payment.student?.guardians[0]?.guardianId;
     if (guardian) {

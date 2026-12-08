@@ -2,7 +2,7 @@ import { receiptDrawer } from "@/lib/modules/live/documents";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { dayLabel, dayLong, plural } from "@/lib/modules/live/m7-format";
-import { FEES, adjustDrawer, correctPaymentDrawer, meetingDrawer, naira, nairaShort, planDrawer, recordPaymentDrawer, remindersDrawer, writeOffDrawer } from "@/lib/modules/live/m10-forms";
+import { FEES, adjustDrawer, correctPaymentDrawer, endAdjustmentDrawer, meetingDrawer, naira, nairaShort, planDrawer, recordPaymentDrawer, remindersDrawer, writeOffDrawer } from "@/lib/modules/live/m10-forms";
 import type { Collections, FamilyDetail, FamilyRow, FormClass } from "@/lib/modules/live/m10-types";
 import {
   bar,
@@ -247,10 +247,14 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
   const first = children[0];
   const record = recordPaymentDrawer({ ...data, payers: data.payers.filter((payer) => payer.guardian === family.id || payer.family === family.name) }, { studentId: first?.id });
   const settled = owing <= 0;
+  const credit = detail.credit;
+  // Everything the family has handed over: what is on bills, and what is still held as credit.
+  const received = family.paid + credit;
   const cards: KpiCard[] = [
     { label: "Outstanding", value: naira(owing), tone: settled ? "positive" : family.days > 90 ? "negative" : "attention", },
     { label: "Billed", value: naira(family.billed), },
-    { label: "Received", value: naira(family.paid), tone: "positive", },
+    { label: "Received", value: naira(received), tone: "positive", },
+    ...(credit ? [{ label: "Credit held", value: naira(credit), tone: "positive" as PanelTone }] : []),
     { label: "Settled", value: `${family.billed ? Math.round((family.paid / family.billed) * 100) : 0}%`, tone: family.paid / Math.max(1, family.billed) > 0.7 ? "positive" : "attention", },
     { label: "Escalation", value: family.stage, tone: STAGE_TONE[family.stage], },
     { label: "Plan", value: detail.plans.some((plan) => plan.status !== "PAID" && plan.status !== "CANCELLED") ? "In place" : "None", tone: detail.plans.length ? "positive" : "neutral", },
@@ -273,7 +277,22 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
 
   const receiptRows: TableRow[] = detail.receipts.map((receipt) => ({
     id: receipt.id,
-    cells: [text(receipt.ref, { mono: true, strong: true }), text(naira(receipt.amount), { mono: true, strong: true }), text(receipt.mode), text(receipt.bankRef ?? "—", { mono: true }), text(receipt.at ? dayLong(receipt.at) : "—"), { kind: "action", label: "View receipt", drawer: receiptDrawer(receipt.id, receipt.ref) }, { kind: "action", label: "Reverse or refund", drawer: correctPaymentDrawer(receipt) }],
+    cells: [text(receipt.ref, { mono: true, strong: true }), text(naira(receipt.amount), { mono: true, strong: true }), text(receipt.mode), text(receipt.bankRef ?? "—", { mono: true }), text(receipt.at ? dayLong(receipt.at) : "—"), { kind: "action", label: "View receipt", drawer: receiptDrawer(receipt.id, receipt.ref) }, receipt.reversalWaiting ? { kind: "action", label: "Waiting for a decision", href: "/fee-management/reversals" } : { kind: "action", label: "Reverse or refund", drawer: correctPaymentDrawer(receipt) }],
+  }));
+
+  const adjustmentName = (type: string) => (type === "FINE" ? "Surcharge" : type === "WRITE_OFF" ? "Write-off" : type.charAt(0) + type.slice(1).toLowerCase());
+  const adjustmentRows: TableRow[] = detail.adjustments.map((row) => ({
+    id: row.id,
+    cells: [
+      nameCell(adjustmentName(row.type), row.reason),
+      text(row.child),
+      text(row.invoice, { mono: true }),
+      text(naira(row.amount), { mono: true, strong: true }),
+      text(row.runs),
+      pill(row.state, row.state === "Reversed" ? "neutral" : row.state === "Running" ? "attention" : "positive"),
+      row.canReverse ? { kind: "action", label: "Reverse", drawer: endAdjustmentDrawer(detail, row, "reverse") } : text(""),
+      row.canStop ? { kind: "action", label: "Stop", drawer: endAdjustmentDrawer(detail, row, "stop") } : text(""),
+    ],
   }));
 
   const aged = (bucket: string) => (family.bucket === bucket && owing > 0 ? naira(owing) : naira(0));
@@ -320,7 +339,8 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
             },
           ]
         : []),
-      { cols: "1fr", panels: [{ type: "kpi", title: `This family · ${data.term?.label ?? "this term"}`, per: 6, cards }] },
+      { cols: "1fr", panels: [{ type: "kpi", title: `This family · ${data.term?.label ?? "this term"}`, per: cards.length, cards }] },
+      ...(credit ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "positive" as PanelTone, title: `${naira(credit)} credit from the admission deposit`, body: "It comes off this family’s next fee bill when the bill is raised." }] }] : []),
       {
         cols: "1fr",
         panels: [
@@ -330,7 +350,7 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
             tag: `${naira(owing)} outstanding`,
             tagTone: owing ? "attention" : "positive",
             sub: "A family pays once — this is the same balance split across the children it covers.",
-            meta: `${plural(children.length, "child", "children")} · ${naira(family.billed)} billed · ${naira(family.paid)} received`,
+            meta: `${plural(children.length, "child", "children")} · ${naira(family.billed)} billed · ${naira(family.paid)} paid${credit ? ` · ${naira(credit)} credit` : ""}`,
             noun: "child",
             nounPlural: "children",
             acts: [{ label: "Print the statement", href: `/fee-management/history/statement?scope=One+family&which=${encodeURIComponent(family.id)}&period=This+session` }, { label: "Record a payment", primary: true, drawer: record }],
@@ -340,6 +360,9 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
           },
         ],
       },
+      ...(adjustmentRows.length
+        ? [{ cols: "1fr", panels: [{ type: "table" as const, title: "Discounts, waivers and surcharges", sub: "What has been changed on these bills, and how to undo it.", meta: plural(adjustmentRows.length, "adjustment"), noun: "adjustment", nounPlural: "adjustments", noRowOpen: true, head: ["Adjustment", "Child", "Bill", "Amount", "Runs", "State", "", ""], rows: adjustmentRows }] }]
+        : []),
       {
         cols: "1.15fr 1fr",
         panels: [
@@ -347,7 +370,7 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
             type: "table",
             title: "Every payment this family has made",
             sub: "With its mode, its reference and the receipt it produced.",
-            meta: `${plural(detail.receipts.length, "receipt")} · ${naira(family.paid)} received`,
+            meta: `${plural(detail.receipts.length, "receipt")} · ${naira(received)} received`,
             noun: "receipt",
             nounPlural: "receipts",
             acts: [{ label: "Record a payment", primary: true, drawer: record }],

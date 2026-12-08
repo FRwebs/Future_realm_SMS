@@ -1,3 +1,4 @@
+import { sayWhoDecides } from "../../common/who-decides";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma, UserRole } from "@prisma/client";
 import { z } from "zod";
@@ -406,6 +407,19 @@ export class LeaveService {
   private noticeDays(text: string): number {
     const match = /(\d+)\s*day/i.exec(text);
     return match ? Number(match[1]) : /week/i.test(text) ? 7 : 0;
+  }
+
+  /** Who can decide leave this person asks for: whoever holds the first stage that applies to it. Changes nothing. */
+  async preview(session: SessionPayload, body: unknown) {
+    const input = z.object({ type: z.string().optional(), from: z.string().optional(), to: z.string().optional() }).parse(body ?? {});
+    const [types, stages, profile] = await Promise.all([this.types(session.schoolId), this.flows.stages(session.schoolId, "leave"), prisma.staffProfile.findUnique({ where: { userId: session.userId }, select: { supervisorId: true } })]);
+    const from = new Date(`${input.from}T00:00:00.000Z`);
+    const to = new Date(`${input.to}T00:00:00.000Z`);
+    const days = Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from ? 1 : this.workingDays(from, to);
+    const first = this.applicable(stages, { days, type: input.type ?? "" }, types)[0] ?? stages[0];
+    const everyone = await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId } }, select: { id: true, firstName: true, lastName: true, role: true }, orderBy: { firstName: "asc" } });
+    const people = first ? everyone.filter((user) => this.holds(first, { ...session, userId: user.id, role: user.role as SessionPayload["role"] }, profile?.supervisorId ?? null)).map((user) => ({ ...user, role: String(user.role) })) : [];
+    return sayWhoDecides(session.schoolId, people, { exception: false });
   }
 
   async request(session: SessionPayload, body: unknown) {

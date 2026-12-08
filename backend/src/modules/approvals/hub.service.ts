@@ -1,3 +1,4 @@
+import { ReversalService } from "../fee-management/reversal.service";
 import { OnboardingService } from "../onboarding/onboarding.service";
 import { teachingScope } from "../../common/teaching-scope";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -24,7 +25,7 @@ import { isOwnerRole } from "../../../../src/lib/auth/role-architecture";
 
 const DAY = 86_400_000;
 /** Never offered a bulk approval, whatever a route says: each of these changes something that cannot be quietly undone. */
-const LOCKED_BULK = new Set<RouteType>(["SCORE_CORRECTION", "RESULTS_PUBLICATION", "FEE_WAIVER", "STAFF_ACCESS"]);
+const LOCKED_BULK = new Set<RouteType>(["SCORE_CORRECTION", "RESULTS_PUBLICATION", "FEE_WAIVER", "PAYMENT_REVERSAL", "STAFF_ACCESS"]);
 const MAX_BULK = 20;
 
 const decideSchema = z.object({ decision: z.enum(["approve", "return", "decline"]), note: z.string().trim().optional() });
@@ -61,6 +62,7 @@ export class HubService {
     private readonly leave: LeaveService,
     private readonly onboarding: OnboardingService,
     private readonly messaging: CommunicationCenterService,
+    private readonly reversals: ReversalService,
   ) {}
 
   private async audit(session: SessionPayload, action: AuditAction, entityType: string, entityId: string, metadata: Record<string, unknown>) {
@@ -253,6 +255,8 @@ export class HubService {
         return out(await this.registers.decide(session, item.id, { decision: decision === "approve" ? "Approve" : "Decline", ...body }), decision === "approve" ? "Approved" : "Declined");
       case "FEE_WAIVER":
         return out(await this.waivers.decideWaiver(session, item.id, { decision: decision === "approve" ? "approve" : "decline", ...body }), decision === "approve" ? "Approved" : "Declined");
+      case "PAYMENT_REVERSAL":
+        return out(await this.reversals.decide(session, item.id, { decision: decision === "approve" ? "approve" : "decline", ...body }), decision === "approve" ? "Approved" : "Declined");
       case "RECORD_CHANGE":
         return out(await this.changes.decide(session, item.id, { decision: decision === "approve" ? "approve" : "decline", ...body }), decision === "approve" ? "Approved" : "Declined");
       case "JOIN_REQUEST":

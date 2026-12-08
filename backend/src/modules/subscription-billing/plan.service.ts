@@ -1,4 +1,5 @@
 import { payByTransfer } from "../../common/platform-bank";
+import { formatDay } from "../../common/date-format";
 import { inSchoolCurrency } from "../platform-policy/pricing-snapshot";
 import { platformPolicy } from "../platform-policy/policy.service";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
@@ -76,7 +77,7 @@ export class PlanService {
   async renewalFacts(schoolId: string) {
     const school = await schoolOf(schoolId);
     const onTrial = school.billingStatus === "TRIAL";
-    const { term: target, startsNow, current, next } = await billingTarget(schoolId, onTrial);
+    const { term: target, startsNow, trialCovers, current, next } = await billingTarget(schoolId, onTrial, school.trialEndsAt);
     const [roll, accepted, top] = await Promise.all([
       rollCount(schoolId),
       prisma.admissionApplication.count({ where: { schoolId, status: { in: ["ACCEPTED", "FINANCIALLY_CLEARED"] } } }),
@@ -94,6 +95,7 @@ export class PlanService {
       next: next ? { id: next.id, label: termLabelOf(next), start: next.startDate.toISOString(), end: next.endDate.toISOString() } : null,
       target: target && begins ? { id: target.id, label: termLabelOf(target), start: begins.toISOString(), end: target.endDate.toISOString() } : null,
       startsNow,
+      trialCovers,
       tiers: (Object.keys(TIERS) as TierKey[]).map((key) => ({ key, name: TIERS[key].name, rate: TIERS[key].rate })),
       restOfSession: terms.length,
       roll,
@@ -209,7 +211,7 @@ export class PlanService {
     const facts = await this.renewalFacts(schoolId);
     const terms = input.renewFor.startsWith("A full") ? 3 : input.renewFor.startsWith("The rest") ? Math.max(1, facts.restOfSession) : 1;
     const discount = input.renewFor.startsWith("A full") ? 0.05 : 0;
-    const chosen = facts.startsNow && input.plan ? (Object.keys(TIERS) as TierKey[]).find((key) => input.plan!.startsWith(TIERS[key].name)) : undefined;
+    const chosen = (facts.startsNow || facts.trialCovers) && input.plan ? (Object.keys(TIERS) as TierKey[]).find((key) => input.plan!.startsWith(TIERS[key].name)) : undefined;
     const rate = chosen ? TIERS[chosen].rate : facts.rate;
     const amount = round2(inSchoolCurrency(round2(input.students * rate * terms) * (1 - discount), school.currency));
     const vat = await taxRate(school.country);
@@ -221,6 +223,7 @@ export class PlanService {
     ]);
     const rows: Array<[string, string, string]> = [
       ["Term", label, `${input.students.toLocaleString("en-NG")} students × ${terms} ${terms === 1 ? "term" : "terms"}${discount ? " · 5% off" : ""}`],
+      ...(facts.target ? ([[terms > 1 ? "First term runs" : "Runs", `${formatDay(facts.target.start, { day: "numeric", month: "short", year: "numeric" })} to ${formatDay(facts.target.end, { day: "numeric", month: "short", year: "numeric" })}`, facts.trialCovers ? `Your free trial already covers the rest of ${facts.current}, so it is not charged for` : facts.startsNow ? "From today, charged as a whole term" : ""]] as Array<[string, string, string]>) : []),
       ["Subtotal", naira(amount), ""],
       ["VAT", naira(tax), `${round2(vat * 100)}%`],
       ["Total to be invoiced", naira(round2(amount + tax)), ""],
@@ -237,8 +240,8 @@ export class PlanService {
     const terms = input.renewFor.startsWith("A full") ? 3 : input.renewFor.startsWith("The rest") ? Math.max(1, facts.restOfSession) : 1;
     const discount = input.renewFor.startsWith("A full") ? 0.05 : 0;
     // From a trial the school chooses its plan as it pays, and it applies from today. Everyone else changes plan through a switch, which never lands mid-term.
-    const chosen = facts.startsNow && input.plan ? (Object.keys(TIERS) as TierKey[]).find((key) => input.plan!.startsWith(TIERS[key].name)) : undefined;
-    if (input.plan && facts.startsNow && !chosen) throw new BadRequestException("That is not a plan.");
+    const chosen = (facts.startsNow || facts.trialCovers) && input.plan ? (Object.keys(TIERS) as TierKey[]).find((key) => input.plan!.startsWith(TIERS[key].name)) : undefined;
+    if (input.plan && (facts.startsNow || facts.trialCovers) && !chosen) throw new BadRequestException("That is not a plan.");
     const tierKey = chosen ?? facts.tier;
     const rate = chosen ? TIERS[chosen].rate : facts.rate;
     const tierName = TIERS[tierKey].name;

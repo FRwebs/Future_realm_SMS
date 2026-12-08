@@ -1,3 +1,4 @@
+import { reversalRequests } from "./reversal.service";
 import { dayAt } from "../../../../src/lib/school-clock";
 import { SMS_NAIRA } from "../communications/family-dispatch.service";
 import { assertSubmission } from "../approvals/hub.shared";
@@ -10,7 +11,8 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { getInvoiceStatus, toMoney } from "../../../../src/lib/domain/finance";
 import { FinanceService } from "../finance/finance.service";
 import { flag } from "../../../../src/lib/domain/flag";
-import { unbilledAdmissionMoney, payerOf } from "../../common/admission-money";
+import { admissionCredit, unbilledAdmissionMoney, payerOf } from "../../common/admission-money";
+import { adjustmentMeta, runsOn } from "../../common/fee-adjustments";
 import { feeSightFor } from "../../common/fee-sight";
 import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
 
@@ -102,7 +104,14 @@ const meetingSchema = z.object({
   families: z.array(z.string()).optional()
 });
 
+const endSchema = z.object({ reason: z.string().trim().min(5, "Say why — it is kept with the adjustment and in the audit log.") });
+
+/** Above this an adjustment, or the undoing of one, is the Proprietor’s or the Principal’s to decide. */
+const BURSARY_LIMIT = 50_000;
+
 const adjustSchema = z.object({
+  /** Which bill, as the form lists it: the invoice number first. Needed as soon as there is more than one to choose from. */
+  invoice: z.string().optional(),
   adjustment: z.string().default("Discount"),
   appliesTo: z.string().default("The whole invoice"),
   item: z.string().optional(),
@@ -331,7 +340,11 @@ export class CollectionsService {
   async family(session: SessionPayload, id: string) {
     const schoolId = session.schoolId;
     const family = await this.familyOrThrow(schoolId, id);
-    const studentIds = family.children.map((child) => child.studentId);
+    // A brother or sister with a deposit and no bill yet is still this family's money.
+    const unbilledSiblings = family.guardianId ? await prisma.studentGuardian.findMany({ where: { guardianId: family.guardianId, isPrimary: true, student: { schoolId } }, select: { studentId: true } }) : [];
+    const studentIds = Array.from(new Set([...family.children.map((child) => child.studentId), ...unbilledSiblings.map((link) => link.studentId)]));
+    const credit = await admissionCredit(schoolId, studentIds);
+    const waiting = new Set((await reversalRequests(schoolId)).filter((row) => row.status === "PENDING").map((row) => row.paymentId));
     const [payments, plans, settings, adjustments] = await Promise.all([
       prisma.payment.findMany({
         where: { schoolId, studentId: { in: studentIds }, status: "SUCCESS", isReversed: false },
@@ -340,7 +353,7 @@ export class CollectionsService {
       }),
       prisma.installmentPlan.findMany({ where: { schoolId, studentId: { in: studentIds } }, include: { items: { orderBy: { dueOn: "asc" } } }, orderBy: { createdAt: "desc" } }),
       this.finance.getFinanceSettings(schoolId).catch(() => null),
-      prisma.invoiceAdjustment.findMany({ where: { schoolId, invoice: { studentId: { in: studentIds } } }, orderBy: { createdAt: "desc" }, take: 20 })
+      prisma.invoiceAdjustment.findMany({ where: { schoolId, invoice: { studentId: { in: studentIds } } }, include: { invoice: { select: { invoiceNumber: true, student: { select: { firstName: true, lastName: true } } } } }, orderBy: { createdAt: "desc" }, take: 50 })
     ]);
     const children = family.children.map((child) => ({
       id: child.studentId,
@@ -357,12 +370,32 @@ export class CollectionsService {
     }));
     return {
       family: { ...this.mapFamily(family), email: family.email, guardianId: family.guardianId },
+      credit: Array.from(credit.values()).reduce((sum, amount) => sum + amount, 0),
       children,
-      receipts: payments.map((payment) => this.mapPayment({ ...payment, student: payerOf(payment) })),
+      receipts: payments.map((payment) => ({ ...this.mapPayment({ ...payment, student: payerOf(payment) }), reversalWaiting: waiting.has(payment.id) })),
       contacts: family.contacts.map((contact) => ({ id: contact.id, kind: contact.kind, channel: contact.channel, summary: contact.summary, at: contact.at.toISOString(), meetingAt: contact.meetingAt?.toISOString() ?? null })),
       plans: plans.map((plan) => ({ id: plan.id, number: plan.planNumber, status: String(plan.status), total: num(plan.totalAmount), balance: num(plan.balance), notes: plan.notes, items: plan.items.map((item) => ({ id: item.id, dueOn: item.dueOn.toISOString(), amount: num(item.amount), paid: num(item.paidAmount), status: String(item.status) })) })),
-      adjustments: adjustments.map((item) => ({ id: item.id, type: String(item.type), amount: num(item.amount), reason: item.reason, at: item.createdAt.toISOString() })),
-      policy: { receiptPrefix: settings?.receiptPrefix ?? "RCP", writeOffBy: "The Proprietor only", approvalLimit: 50_000 }
+      adjustments: adjustments.map((item) => {
+        const meta = adjustmentMeta(item.metadata);
+        const source = meta.carriedFrom ? adjustments.find((row) => row.id === meta.carriedFrom) : item;
+        const stopped = Boolean(source && (adjustmentMeta(source.metadata).ended || adjustmentMeta(source.metadata).reversed));
+        const running = runsOn(meta) && !meta.reversed && !stopped;
+        return {
+          id: item.id,
+          type: String(item.type),
+          amount: num(item.amount),
+          reason: item.reason,
+          at: item.createdAt.toISOString(),
+          child: fullName(item.invoice.student),
+          invoice: item.invoice.invoiceNumber,
+          runs: meta.duration ?? "This term only",
+          state: meta.reversed ? "Reversed" : running ? "Running" : runsOn(meta) ? "Stopped" : "Applied",
+          // A write-off is the one decision that is permanent.
+          canReverse: !meta.reversed && item.type !== "WRITE_OFF",
+          canStop: running
+        };
+      }),
+      policy: { receiptPrefix: settings?.receiptPrefix ?? "RCP", writeOffBy: "The Proprietor only", approvalLimit: BURSARY_LIMIT }
     };
   }
 
@@ -607,32 +640,36 @@ export class CollectionsService {
     const input = adjustSchema.parse(body);
     const schoolId = session.schoolId;
     const family = await this.familyOrThrow(schoolId, id);
-    const owed = family.children.flatMap((child) => child.invoices.filter((invoice) => invoice.balance > 0));
-    if (!owed.length) throw new BadRequestException("Nothing is outstanding for this family.");
+    const open = family.children.flatMap((child) => child.invoices.filter((invoice) => invoice.balance > 0));
+    if (!open.length) throw new BadRequestException("Nothing is outstanding for this family.");
+    // One bill, and the one that was chosen: a waiver meant for one child must never land on another.
+    const named = input.invoice?.split(" · ")[0]?.trim();
+    const chosen = named ? open.find((invoice) => invoice.number === named) : open.length === 1 ? open[0] : undefined;
+    if (!chosen) throw new BadRequestException(named ? `${named} is not an unpaid bill of this family.` : "Choose which child’s bill this is for.");
+    const owed = [chosen];
+    const child = family.children.find((entry) => entry.invoices.some((row) => row.id === chosen.id));
     const type = input.adjustment === "Surcharge" ? "FINE" : input.adjustment === "Waiver" ? "WAIVER" : input.adjustment === "Scholarship" ? "SCHOLARSHIP" : "DISCOUNT";
     const percentage = /percentage/i.test(input.valueIs);
     const total = owed.reduce((sum, invoice) => sum + invoice.balance, 0);
     const amount = toMoney(percentage ? (total * input.value) / 100 : input.value);
-    if (type !== "FINE" && amount > total) throw new BadRequestException(`That is more than the family owes (₦${Math.round(total).toLocaleString("en-NG")}).`);
+    if (type !== "FINE" && amount > total) throw new BadRequestException(`That is more than is owed on ${chosen.number} (₦${Math.round(total).toLocaleString("en-NG")}).`);
 
     // The bursary may adjust up to a limit; above it the Proprietor or Principal decides, so it waits as a request.
-    const limit = 50_000;
+    const limit = BURSARY_LIMIT;
     const mayDecide = OWNERS.has(session.role) || session.role === "PRINCIPAL";
     if (type !== "FINE" && amount > limit && !mayDecide) {
       await assertSubmission(session, "FEE_WAIVER");
-      const invoice = owed[0];
-      const student = family.children.find((child) => child.invoices.some((row) => row.id === invoice.id));
       await prisma.feeWaiver.create({
-        data: { schoolId, studentId: student!.studentId, invoiceId: invoice.id, waiverType: percentage ? "PERCENTAGE" : "PARTIAL", amount, percentage: percentage ? input.value : null, reason: `${input.adjustment}: ${input.reason}`, requestedById: session.userId }
+        data: { schoolId, studentId: child!.studentId, invoiceId: chosen.id, waiverType: percentage ? "PERCENTAGE" : "PARTIAL", amount, percentage: percentage ? input.value : null, reason: `${input.adjustment}: ${input.reason}${input.duration === "This term only" ? "" : ` · Runs: ${input.duration}`}`, requestedById: session.userId }
       });
-      await this.audit(session, AuditAction.CREATE, "FeeWaiver", invoice.id, { summary: `${input.adjustment} requested · ${family.name} · above the bursary's limit`, amount });
+      await this.audit(session, AuditAction.CREATE, "FeeWaiver", chosen.id, { summary: `${input.adjustment} requested · ${child!.name} · ${chosen.number} · above the bursary's limit`, amount });
       return { applied: false, pending: true, amount, because: `Above ₦${limit.toLocaleString("en-NG")}, an adjustment needs the Proprietor or Principal. It is waiting in Review.` };
     }
 
     let left = amount;
-    for (const invoice of owed.sort((a, b) => b.balance - a.balance)) {
+    for (const invoice of owed) {
       if (left <= 0) break;
-      const portion = toMoney(type === "FINE" ? (owed.indexOf(invoice) === 0 ? left : 0) : Math.min(left, invoice.balance));
+      const portion = toMoney(type === "FINE" ? left : Math.min(left, invoice.balance));
       if (portion <= 0) continue;
       const fresh = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
       const nextBalance = toMoney(type === "FINE" ? num(fresh.balance) + portion : num(fresh.balance) - portion);
@@ -649,11 +686,68 @@ export class CollectionsService {
       left = toMoney(left - portion);
     }
     if (family.guardianId) {
-      await prisma.feeContact.create({ data: { schoolId, guardianId: family.guardianId, kind: "ADJUSTMENT", summary: `${input.adjustment} of ₦${Math.round(amount).toLocaleString("en-NG")} · ${input.reason}`, detail: jsonValue(input), createdById: session.userId } });
+      await prisma.feeContact.create({ data: { schoolId, guardianId: family.guardianId, kind: "ADJUSTMENT", summary: `${input.adjustment} of ₦${Math.round(amount).toLocaleString("en-NG")} for ${child?.name ?? "a child"} · ${input.reason}`, detail: jsonValue(input), createdById: session.userId } });
       if (input.send) await this.notifyGuardian(schoolId, family.guardianId, "Your invoice has been restated", `A ${input.adjustment.toLowerCase()} of ₦${Math.round(amount).toLocaleString("en-NG")} has been applied to your account.`, ["In-app", "SMS"]);
     }
-    await this.audit(session, AuditAction.UPDATE, "Invoice", owed[0].id, { summary: `${input.adjustment} applied · ${family.name} · ₦${Math.round(amount).toLocaleString("en-NG")}`, reason: input.reason });
+    await this.audit(session, AuditAction.UPDATE, "Invoice", chosen.id, { summary: `${input.adjustment} applied · ${child?.name ?? family.name} · ${chosen.number} · ₦${Math.round(amount).toLocaleString("en-NG")}`, reason: input.reason });
     return { applied: true, amount };
+  }
+
+  private async adjustmentOfFamily(schoolId: string, familyId: string, adjustmentId: string) {
+    const family = await this.familyOrThrow(schoolId, familyId);
+    const row = await prisma.invoiceAdjustment.findFirst({ where: { id: adjustmentId, schoolId, invoice: { studentId: { in: family.children.map((child) => child.studentId) } } }, include: { invoice: true } });
+    if (!row) throw new NotFoundException("That adjustment is not on this family’s bills.");
+    return { family, row, meta: adjustmentMeta(row.metadata) };
+  }
+
+  /** Takes an adjustment back off its bill, and stops it running if it was meant to. */
+  async reverseAdjustment(session: SessionPayload, familyId: string, adjustmentId: string, body: unknown) {
+    const { reason } = endSchema.parse(body);
+    const schoolId = session.schoolId;
+    const { family, row, meta } = await this.adjustmentOfFamily(schoolId, familyId, adjustmentId);
+    if (row.type === "WRITE_OFF") throw new BadRequestException("A write-off is permanent and cannot be reversed here.");
+    if (meta.reversed) throw new BadRequestException("That adjustment has already been reversed.");
+    const amount = num(row.amount);
+    const fine = row.type === "FINE";
+    if (!fine && amount > BURSARY_LIMIT && !OWNERS.has(session.role) && session.role !== "PRINCIPAL") throw new ForbiddenException(`Above ₦${BURSARY_LIMIT.toLocaleString("en-NG")}, only the Proprietor or the Principal can reverse an adjustment.`);
+    if (fine && amount > num(row.invoice.balance)) throw new BadRequestException("The family has already paid this surcharge. Give the money back from Reversals and refunds.");
+    const total = toMoney(num(row.invoice.total) + (fine ? -amount : amount));
+    const balance = toMoney(num(row.invoice.balance) + (fine ? -amount : amount));
+    const stamp = { at: new Date().toISOString(), by: session.name, reason };
+    await prisma.$transaction([
+      prisma.invoiceAdjustment.update({ where: { id: row.id }, data: { metadata: jsonValue({ ...meta, reversed: stamp }) } }),
+      prisma.invoice.update({
+        where: { id: row.invoiceId },
+        data: { ...(fine ? { fine: toMoney(num(row.invoice.fine) - amount) } : { discount: toMoney(num(row.invoice.discount) - amount) }), total, balance, status: getInvoiceStatus(total, balance, row.invoice.dueOn) }
+      })
+    ]);
+    // A copy carried from an earlier term: stopping the run is part of taking it back.
+    if (meta.carriedFrom) await this.stopRun(schoolId, meta.carriedFrom, stamp);
+    const money = `₦${Math.round(amount).toLocaleString("en-NG")}`;
+    if (family.guardianId) {
+      await prisma.feeContact.create({ data: { schoolId, guardianId: family.guardianId, kind: "ADJUSTMENT", summary: `${money} ${row.type.toLowerCase()} reversed on ${row.invoice.invoiceNumber} · ${reason}`, createdById: session.userId } });
+      await this.notifyGuardian(schoolId, family.guardianId, "Your invoice has been restated", `An adjustment of ${money} on ${row.invoice.invoiceNumber} has been reversed.`, ["In-app"]);
+    }
+    await this.audit(session, AuditAction.UPDATE, "Invoice", row.invoiceId, { summary: `Adjustment reversed · ${family.name} · ${row.invoice.invoiceNumber} · ${money}`, reason });
+    return { amount };
+  }
+
+  private async stopRun(schoolId: string, sourceId: string, stamp: { at: string; by: string; reason: string }) {
+    const source = await prisma.invoiceAdjustment.findFirst({ where: { id: sourceId, schoolId } });
+    if (!source) return;
+    const meta = adjustmentMeta(source.metadata);
+    if (!meta.ended && !meta.reversed) await prisma.invoiceAdjustment.update({ where: { id: source.id }, data: { metadata: jsonValue({ ...meta, ended: stamp }) } });
+  }
+
+  /** Stops a running adjustment going onto later bills. Bills already raised keep it. */
+  async stopAdjustment(session: SessionPayload, familyId: string, adjustmentId: string, body: unknown) {
+    const { reason } = endSchema.parse(body);
+    const schoolId = session.schoolId;
+    const { family, row, meta } = await this.adjustmentOfFamily(schoolId, familyId, adjustmentId);
+    if (!runsOn(meta) || meta.reversed) throw new BadRequestException("That adjustment is not running, so there is nothing to stop.");
+    await this.stopRun(schoolId, meta.carriedFrom ?? row.id, { at: new Date().toISOString(), by: session.name, reason });
+    await this.audit(session, AuditAction.UPDATE, "Invoice", row.invoiceId, { summary: `Adjustment stopped · ${family.name} · it will not go onto later bills`, reason });
+    return { stopped: true };
   }
 
   async writeOff(session: SessionPayload, id: string, body: unknown) {

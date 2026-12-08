@@ -442,6 +442,12 @@ export class TeacherWorkspaceController {
     return ok(this.leave.mine(session));
   }
 
+  @Post("employment/leave/preview")
+  @UseGuards(CsrfGuard)
+  previewLeave(@CurrentSession() session: SessionPayload, @Body() body: unknown) {
+    return ok(this.leave.preview(session, body));
+  }
+
   @Post("employment/leave")
   @UseGuards(CsrfGuard)
   requestLeave(@CurrentSession() session: SessionPayload, @Body() body: unknown) {

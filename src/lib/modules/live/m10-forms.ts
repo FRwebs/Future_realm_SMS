@@ -163,6 +163,8 @@ export function planDrawer(detail: FamilyDetail): DrawerSpec {
 }
 
 export function adjustDrawer(detail: FamilyDetail): DrawerSpec {
+  // Every unpaid bill, named by child: the adjustment goes on the one chosen and no other.
+  const bills = detail.children.flatMap((child) => child.invoices.filter((invoice) => invoice.balance > 0).map((invoice) => `${invoice.number} · ${child.name} · ${naira(invoice.balance)} owing`));
   return {
     mode: "form",
     kicker: detail.family.name,
@@ -172,20 +174,44 @@ export function adjustDrawer(detail: FamilyDetail): DrawerSpec {
     commitDoneBody: "The invoice has been restated and the family has the new amount — unless it is above the bursary’s limit, in which case it waits for approval in Review.",
     reviewNote: `An adjustment changes what this family owes. It is logged with your name, the amount and the reason. The bursary may adjust up to ${naira(detail.policy.approvalLimit)}; above that the Proprietor or Principal decides.`,
     fields: [
+      // With more than one bill nothing is picked for them: a dropdown that starts on the first child is how a waiver lands on the wrong one.
+      select("Child and bill", bills.length === 1 ? bills : ["Select…", ...bills], { span: 2, required: true, hint: bills.length ? "The adjustment goes on this bill only." : "Nothing is outstanding for this family." }),
       choice("Adjustment", ["Discount", "Waiver", "Scholarship", "Surcharge"], { span: 2, required: true }),
-      select("Applies to", ["The whole invoice", "Tuition only", "A single fee item"], { required: true, value: "The whole invoice", hint: "Recorded on the adjustment; the amount comes off the family’s balance." }),
+      select("Applies to", ["The whole invoice", "Tuition only", "A single fee item"], { required: true, value: "The whole invoice", hint: "Recorded on the adjustment; the amount comes off the bill above." }),
       text("Fee item", { optional: true, placeholder: "Tuition", hint: "Only used for a single item." }),
       choice("Amount is", ["A percentage", "A fixed amount"], { span: 2 }),
       text("Value", { required: true, placeholder: "10", unit: "% or ₦" }),
-      select("For how long", ["This term only", "This session", "Until I remove it"], { value: "This term only", required: true }),
+      select("For how long", ["This term only", "This session", "Until I remove it"], { value: "This term only", required: true, hint: "A running one is put on each later fee bill for this child, until you stop it on the family’s page." }),
       area("Reason", { span: 2, required: true, placeholder: "Kept on the family’s record and on every fee report." }),
       toggle("Send the restated invoice", true, "The family gets the new amount", "No notification", { span: 2 }),
     ],
     submit: {
       endpoint: `${FEES}/families/${detail.family.id}/adjust`,
       method: "POST",
-      map: { Adjustment: "adjustment", "Applies to": "appliesTo", "Fee item": "item", "Amount is": "valueIs", Value: "value", "For how long": "duration", Reason: "reason", "Send the restated invoice": "send" },
+      map: { "Child and bill": "invoice", Adjustment: "adjustment", "Applies to": "appliesTo", "Fee item": "item", "Amount is": "valueIs", Value: "value", "For how long": "duration", Reason: "reason", "Send the restated invoice": "send" },
     },
+  };
+}
+
+type AdjustmentRow = FamilyDetail["adjustments"][number];
+
+/** Undoing an adjustment, or stopping one that runs: both say what will happen and ask why. */
+export function endAdjustmentDrawer(detail: FamilyDetail, row: AdjustmentRow, how: "reverse" | "stop"): DrawerSpec {
+  const reverse = how === "reverse";
+  const effect = row.type === "FINE" ? `${naira(row.amount)} comes off ${row.invoice}` : `${naira(row.amount)} goes back onto ${row.invoice}`;
+  return {
+    mode: "form",
+    kicker: `${detail.family.name} · ${row.child}`,
+    title: reverse ? "Reverse this adjustment" : "Stop this adjustment",
+    commitLabel: reverse ? "Reverse it" : "Stop it",
+    commitDone: reverse ? "Adjustment reversed" : "Adjustment stopped",
+    commitDoneBody: reverse ? "The bill has been restated and the family told." : "Bills already raised keep it. It will not go onto later ones.",
+    reviewNote: reverse ? `${effect}. It is logged with your name and the reason.` : "Bills already raised keep it. It will not go onto later ones.",
+    fields: [
+      fixed("Adjustment", `${naira(row.amount)} · ${row.invoice}`, { hint: row.reason }),
+      area("Why", { span: 2, required: true, placeholder: "Put on the wrong child, ended by the bursary…" }),
+    ],
+    submit: { endpoint: `${FEES}/families/${detail.family.id}/adjustments/${row.id}/${how}`, method: "POST", map: { Why: "reason" } },
   };
 }
 
@@ -534,7 +560,7 @@ export function correctPaymentDrawer(receipt: { id: string; ref: string; amount:
       text("Amount to refund", { optional: true, unit: "₦", hint: "Only for a refund. Left empty, everything paid over." }),
       area("Why", { required: true, span: 2, placeholder: "Recorded against the wrong child…" }),
     ],
-    submit: { endpoint: `${FEES}/payments/${receipt.id}/reversal`, method: "POST", map: { "What to do": "kind", "Amount to refund": "amount", Why: "reason" }, encode: { "What to do": { "Reverse the whole payment": "REVERSAL", "Refund what was paid over": "REFUND" } } },
+    submit: { endpoint: `${FEES}/payments/${receipt.id}/reversal`, preview: { endpoint: `${FEES}/payments/${receipt.id}/reversal/preview` }, method: "POST", map: { "What to do": "kind", "Amount to refund": "amount", Why: "reason" }, encode: { "What to do": { "Reverse the whole payment": "REVERSAL", "Refund what was paid over": "REFUND" } } },
   };
 }
 

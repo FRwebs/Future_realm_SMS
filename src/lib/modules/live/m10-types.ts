@@ -64,10 +64,12 @@ export type FamilyDetail = {
     state: string;
     invoices: Array<{ id: string; number: string; structure: string; total: number; received: number; balance: number; issuedOn: string; items: Array<{ description: string; amount: number }> }>;
   }>;
-  receipts: PaymentRow[];
+  receipts: Array<PaymentRow & { reversalWaiting?: boolean }>;
+  /** Admission deposit held and not yet on a bill. */
+  credit: number;
   contacts: Array<{ id: string; kind: string; channel: string | null; summary: string; at: string; meetingAt: string | null }>;
   plans: Array<{ id: string; number: string; status: string; total: number; balance: number; notes: string | null; items: Array<{ id: string; dueOn: string; amount: number; paid: number; status: string }> }>;
-  adjustments: Array<{ id: string; type: string; amount: number; reason: string; at: string }>;
+  adjustments: Array<{ id: string; type: string; amount: number; reason: string; at: string; child: string; invoice: string; runs: string; state: "Applied" | "Running" | "Stopped" | "Reversed"; canReverse: boolean; canStop: boolean }>;
   policy: { receiptPrefix: string; writeOffBy: string; approvalLimit: number };
 };
 

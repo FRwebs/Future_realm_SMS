@@ -215,7 +215,7 @@ export type DayPage = { content: TabContent & { crumb: { label: string; href: st
 export function dayPage(d: Day, options: Options, correction: CorrectionOptions): DayPage {
   const markedStudents = d.students.filter((student) => student.mark !== "NONE").map((student) => ({ id: student.id, name: student.name, adm: student.adm, mark: student.markLabel, markLabel: student.markLabel }));
   const sameDay = d.isToday;
-  const correct = (pre?: string): DrawerSpec => correctRegisterDrawer({ classId: d.arm.id, arm: d.arm.name, date: d.date, label: d.label, sameDay, students: markedStudents, approver: correction.approver, pre });
+  const correct = (pre?: string): DrawerSpec => correctRegisterDrawer({ classId: d.arm.id, arm: d.arm.name, date: d.date, label: d.label, sameDay, students: markedStudents, approver: correction.approver, approverNote: correction.approverNote, pre });
   const reasonFor = (pre?: string[]): DrawerSpec => absenceReasonDrawer({ classId: d.arm.id, arm: d.arm.name, date: d.date, label: d.label, students: d.students.filter((student) => student.mark !== "PRESENT" && student.mark !== "NONE").map((student) => ({ id: student.id, name: student.name, adm: student.adm, mark: student.markLabel })), pre });
   const c = d.counts;
   const policy = d.policy;

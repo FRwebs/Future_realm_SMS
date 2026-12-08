@@ -224,7 +224,7 @@ export class ReviewService {
       const nextBalance = toMoney(balance - amount);
       await prisma.$transaction([
         prisma.feeWaiver.update({ where: { id }, data: { status: "APPROVED", approvedById: session.userId, approvedAt: new Date(), amount } }),
-        prisma.invoiceAdjustment.create({ data: { schoolId: session.schoolId, invoiceId: waiver.invoiceId, appliedById: waiver.requestedById, approvedById: session.userId, type: "WAIVER", valueType: "FIXED", value: amount, amount, reason: `${waiver.reason}${input.note ? ` · ${input.note}` : ""}` } }),
+        prisma.invoiceAdjustment.create({ data: { schoolId: session.schoolId, invoiceId: waiver.invoiceId, appliedById: waiver.requestedById, approvedById: session.userId, type: "WAIVER", valueType: waiver.waiverType === "PERCENTAGE" && waiver.percentage ? "PERCENTAGE" : "FIXED", value: waiver.waiverType === "PERCENTAGE" && waiver.percentage ? num(waiver.percentage) : amount, amount, reason: `${waiver.reason}${input.note ? ` · ${input.note}` : ""}`, metadata: { duration: / · Runs: (This session|Until I remove it)/.exec(waiver.reason)?.[1] ?? "This term only" } } }),
         prisma.invoice.update({ where: { id: waiver.invoiceId }, data: { discount: toMoney(num(waiver.invoice.discount) + amount), total: toMoney(num(waiver.invoice.total) - amount), balance: nextBalance, status: getInvoiceStatus(num(waiver.invoice.total) - amount, nextBalance, waiver.invoice.dueOn) } })
       ]);
     }

@@ -142,6 +142,8 @@ export type Dossier = {
     invoices: Array<{ id: string; number: string; term: string; total: number; balance: number; status: string }>;
     receipts: Array<{ id: string; ref: string; amount: number; mode: string; reference: string; at: string | null; term: string; by: string }>;
     familyId: string;
+    /** Admission deposit held and not yet on a bill. */
+    credit: number;
   };
   records: {
     documents: Array<{ id: string; label: string; source: string; on: string | null; state: string; reason?: string | null; file: string; hasFile?: boolean }>;

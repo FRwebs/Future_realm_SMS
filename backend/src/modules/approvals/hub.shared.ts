@@ -13,7 +13,7 @@ import { ConfigStore } from "../staff-access/staff-access.shared";
  * each kind from here, how long it may wait, and what happens when it has waited too long.
  */
 
-export type RouteType = "SCORE_CORRECTION" | "SCORE_SHEET" | "RESULTS_PUBLICATION" | "ATTENDANCE_CORRECTION" | "FEE_WAIVER" | "RECORD_CHANGE" | "LEAVE" | "STAFF_ACCESS" | "MASS_COMMUNICATION" | "TIMETABLE_CHANGE" | "TEACHER_JOIN" | "OTHER";
+export type RouteType = "SCORE_CORRECTION" | "SCORE_SHEET" | "RESULTS_PUBLICATION" | "ATTENDANCE_CORRECTION" | "FEE_WAIVER" | "PAYMENT_REVERSAL" | "RECORD_CHANGE" | "LEAVE" | "STAFF_ACCESS" | "MASS_COMMUNICATION" | "TIMETABLE_CHANGE" | "TEACHER_JOIN" | "OTHER";
 
 export type RouteDefault = { type: RouteType; name: string; module: string; moduleSlug: string; approver: string; second: string; escalateDays: number; why: string; blocks: string; bulk: boolean; evidence: boolean };
 
@@ -24,6 +24,7 @@ export const ROUTE_DEFAULTS: RouteDefault[] = [
   { type: "RESULTS_PUBLICATION", name: "Results publication", module: "Report Cards", moduleSlug: "report-cards", approver: "Principal", second: "Proprietor", escalateDays: 3, why: "Irreversible once published", blocks: "The arm's report cards", bulk: false, evidence: false },
   { type: "ATTENDANCE_CORRECTION", name: "Register correction", module: "Attendance", moduleSlug: "attendance", approver: "Principal", second: "", escalateDays: 2, why: "Changes a child's attendance figure", blocks: "One register", bulk: true, evidence: false },
   { type: "FEE_WAIVER", name: "Fee waiver", module: "Fee Management", moduleSlug: "fee-management", approver: "Principal", second: "", escalateDays: 7, why: "Money leaving the ledger", blocks: "A family's balance", bulk: false, evidence: false },
+  { type: "PAYMENT_REVERSAL", name: "Payment reversal or refund", module: "Fee Management", moduleSlug: "fee-management", approver: "Principal", second: "", escalateDays: 3, why: "Money already receipted is taken back", blocks: "A family's balance", bulk: false, evidence: false },
   { type: "RECORD_CHANGE", name: "Record change", module: "Student Records", moduleSlug: "student-records", approver: "Principal", second: "", escalateDays: 5, why: "Evidence required", blocks: "The child's record", bulk: true, evidence: false },
   { type: "LEAVE", name: "Staff leave", module: "Staff & Access", moduleSlug: "staff-access", approver: "Principal", second: "", escalateDays: 3, why: "Decided stage by stage under the leave sequence", blocks: "The member of staff's cover", bulk: true, evidence: false },
   { type: "STAFF_ACCESS", name: "Access above the role template", module: "Staff & Access", moduleSlug: "staff-access", approver: "Proprietor", second: "", escalateDays: 3, why: "More reach than the role intends", blocks: "The staff member", bulk: false, evidence: false },
@@ -138,7 +139,7 @@ export const daysBetween = (from: Date, to: Date = new Date()) => Math.max(0, (t
 
 /* ───────────────────────── what a decision looks like, wherever it lives ───────────────────────── */
 
-export type Source = "SCORE_CORRECTION" | "SCORE_SHEET" | "ATTENDANCE_CORRECTION" | "FEE_WAIVER" | "RECORD_CHANGE" | "LEAVE" | "JOIN_REQUEST" | "MESSAGE_SEND" | "NATIVE";
+export type Source = "SCORE_CORRECTION" | "SCORE_SHEET" | "ATTENDANCE_CORRECTION" | "FEE_WAIVER" | "PAYMENT_REVERSAL" | "RECORD_CHANGE" | "LEAVE" | "JOIN_REQUEST" | "MESSAGE_SEND" | "NATIVE";
 
 export type Person = { id: string; name: string; role: string } | null;
 

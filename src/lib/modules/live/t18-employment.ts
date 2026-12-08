@@ -94,7 +94,7 @@ function leaveTab(v: Leave): TabContent {
       text("Who could cover your classes", { span: 2, optional: true, placeholder: "A colleague you have asked, if you have" }),
       fixed("The rules", v.types.map((type) => `${type.name}: ${type.entitlement === null ? "no ceiling" : `${type.entitlement} ${type.unit.toLowerCase()}${type.per ? ` ${type.per}` : ""}`}, notice ${type.notice.toLowerCase()}`).join(" · "), { span: 2, hint: "Set by the school, not by this screen." }),
     ] as FormField[],
-    submit: { endpoint: `${API}/employment/leave`, method: "POST", map: { "Kind of leave": "type", "First day": "from", "Last day": "to", Why: "reason", "Who could cover your classes": "cover" } },
+    submit: { endpoint: `${API}/employment/leave`, preview: { endpoint: `${API}/employment/leave/preview` }, method: "POST", map: { "Kind of leave": "type", "First day": "from", "Last day": "to", Why: "reason", "Who could cover your classes": "cover" } },
   };
   const withdraw = (entry: Leave["rows"][number]): DrawerSpec => ({
     mode: "commit", kicker: "Leave", title: "Withdraw this request", sub: "It leaves the queue of whoever has it. You can ask again.", facts: [["Leave", entry.type, `${entry.dates} · ${entry.days} day${entry.days === 1 ? "" : "s"}`], ["With", entry.with ?? "—", ""]],

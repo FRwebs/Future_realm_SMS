@@ -13,8 +13,49 @@ import { prisma } from "../../../src/lib/db/prisma";
 export type AdmissionPurpose = "APPLICATION_FEE" | "DEPOSIT";
 export const PURPOSE_LABEL: Record<AdmissionPurpose, string> = { APPLICATION_FEE: "Admission application fee", DEPOSIT: "Admission deposit" };
 
+const familyMoney = (value: number) => `₦${value.toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+
 type Meta = { admissionPurpose?: AdmissionPurpose; applicantFirst?: string; applicantLast?: string; applicationRef?: string; refunded?: number };
 const metaOf = (value: unknown) => (value ?? {}) as Meta;
+
+/** What is left of an admission payment: not yet put on a bill, and not given back to the family. */
+const leftOf = (payment: { amount: unknown; metadata: unknown; allocations: Array<{ amount: unknown }> }) =>
+  Math.max(0, Math.round((Number(payment.amount) - payment.allocations.reduce((sum, row) => sum + Number(row.amount), 0) - Number(metaOf(payment.metadata).refunded ?? 0)) * 100) / 100);
+
+/**
+ * What one bill has received. A school fee payment belongs to the bill it was recorded against. Admission money can be more than one bill
+ * and spill onto the next, so it counts by the part put on this one. Select with `RECEIVED_ON`.
+ */
+export const RECEIVED_ON = {
+  payments: { where: { status: "SUCCESS", isReversed: false }, select: { id: true, amount: true, admissionApplicationId: true } },
+  allocations: { where: { payment: { status: "SUCCESS", isReversed: false, admissionApplicationId: { not: null } } }, select: { amount: true } },
+} satisfies Prisma.InvoiceInclude;
+
+export function receivedOn(invoice: { payments: Array<{ amount: unknown; admissionApplicationId: string | null }>; allocations: Array<{ amount: unknown }> }): number {
+  const fees = invoice.payments.filter((payment) => !payment.admissionApplicationId).reduce((sum, payment) => sum + Number(payment.amount), 0);
+  return Math.round((fees + invoice.allocations.reduce((sum, row) => sum + Number(row.amount), 0)) * 100) / 100;
+}
+
+/** Admission deposit each child still has to their credit: money the school holds that is not yet on any bill. */
+export async function admissionCredit(schoolId: string, studentIds: string[]): Promise<Map<string, number>> {
+  const held = new Map<string, number>();
+  if (!studentIds.length) return held;
+  const deposits = await prisma.payment.findMany({
+    where: { schoolId, studentId: { in: studentIds }, admissionApplicationId: { not: null }, status: "SUCCESS", isReversed: false },
+    select: { studentId: true, amount: true, metadata: true, allocations: { select: { amount: true } } },
+  });
+  for (const deposit of deposits) {
+    const left = leftOf(deposit);
+    if (!deposit.studentId || metaOf(deposit.metadata).admissionPurpose !== "DEPOSIT" || left <= 0) continue;
+    held.set(deposit.studentId, (held.get(deposit.studentId) ?? 0) + left);
+  }
+  return held;
+}
+
+/** The credit and what becomes of it, on the child's own history. */
+async function noteCredit(schoolId: string, studentId: string, actorId: string | undefined, summary: string) {
+  await prisma.auditLog.create({ data: { schoolId, actorId, action: AuditAction.PAYMENT, entityType: "Student", entityId: studentId, metadata: { summary } } });
+}
 
 /** Who a payment is from, where there is not yet a student: the applicant, said to be one. */
 export function payerOf<S>(payment: { student: S | null; metadata?: unknown }): S {
@@ -50,9 +91,10 @@ export async function recordAdmissionPayment(input: {
 /**
  * Puts any admission deposit a child still has to their credit against one bill. What is more than the bill stays as credit for the next.
  */
-export async function applyAdmissionCredit(schoolId: string, invoiceId: string) {
-  const invoice = await prisma.invoice.findFirst({ where: { id: invoiceId, schoolId }, select: { id: true, studentId: true, balance: true, status: true } });
-  if (!invoice || invoice.status === "VOID" || Number(invoice.balance) <= 0) return 0;
+export async function applyAdmissionCredit(schoolId: string, invoiceId: string, actorId?: string) {
+  const invoice = await prisma.invoice.findFirst({ where: { id: invoiceId, schoolId }, select: { id: true, studentId: true, balance: true, status: true, invoiceNumber: true } });
+  // A draft is not yet a bill: the credit waits until there is one.
+  if (!invoice || invoice.status === "VOID" || invoice.status === "DRAFT" || Number(invoice.balance) <= 0) return 0;
   const deposits = await prisma.payment.findMany({
     where: { schoolId, studentId: invoice.studentId, admissionApplicationId: { not: null }, status: "SUCCESS", isReversed: false },
     include: { allocations: { select: { amount: true } } }, orderBy: { paidAt: "asc" }
@@ -62,8 +104,7 @@ export async function applyAdmissionCredit(schoolId: string, invoiceId: string) 
   for (const deposit of deposits) {
     if (metaOf(deposit.metadata).admissionPurpose !== "DEPOSIT" || owed <= 0) continue;
     // What has been refunded to the family is no longer theirs to spend on a bill.
-    const left = Number(deposit.amount) - deposit.allocations.reduce((sum, row) => sum + Number(row.amount), 0) - Number(metaOf(deposit.metadata).refunded ?? 0);
-    const portion = Math.round(Math.min(left, owed) * 100) / 100;
+    const portion = Math.round(Math.min(leftOf(deposit), owed) * 100) / 100;
     if (portion <= 0) continue;
     owed = Math.round((owed - portion) * 100) / 100;
     applied += portion;
@@ -73,6 +114,7 @@ export async function applyAdmissionCredit(schoolId: string, invoiceId: string) 
       ...(deposit.invoiceId ? [] : [prisma.payment.update({ where: { id: deposit.id }, data: { invoiceId } })])
     ]);
   }
+  if (applied > 0) await noteCredit(schoolId, invoice.studentId, actorId, `Admission deposit credit of ${familyMoney(applied)} taken off ${invoice.invoiceNumber} · ${familyMoney(owed)} still to pay`);
   return applied;
 }
 
@@ -101,7 +143,9 @@ export async function moveAdmissionMoney(schoolId: string, applicationId: string
   }
   // A bill already raised for the new student takes the deposit at once; otherwise it waits for the first one.
   const open = await prisma.invoice.findMany({ where: { schoolId, studentId, status: { notIn: ["VOID", "PAID"] }, balance: { gt: 0 } }, orderBy: { issuedOn: "asc" }, select: { id: true } });
-  for (const invoice of open) await applyAdmissionCredit(schoolId, invoice.id);
+  for (const invoice of open) await applyAdmissionCredit(schoolId, invoice.id, actorId);
+  const held = (await admissionCredit(schoolId, [studentId])).get(studentId);
+  if (held) await noteCredit(schoolId, studentId, actorId, `Admission deposit of ${familyMoney(held)} held as credit · comes off the next fee bill`);
 }
 
 /**
@@ -109,9 +153,9 @@ export async function moveAdmissionMoney(schoolId: string, applicationId: string
  * there, so only what is still unbilled is added. One figure, read by the Command Center and by Collections, so the two never differ by it.
  */
 export async function unbilledAdmissionMoney(schoolId: string, since: Date | null | undefined): Promise<number> {
-  const found = await prisma.payment.aggregate({
-    where: { schoolId, status: "SUCCESS", isReversed: false, invoiceId: null, admissionApplicationId: { not: null }, ...(since ? { paidAt: { gte: since } } : {}) },
-    _sum: { amount: true },
+  const found = await prisma.payment.findMany({
+    where: { schoolId, status: "SUCCESS", isReversed: false, admissionApplicationId: { not: null }, ...(since ? { paidAt: { gte: since } } : {}) },
+    select: { amount: true, metadata: true, allocations: { select: { amount: true } } },
   });
-  return Number(found._sum.amount ?? 0);
+  return found.reduce((sum, payment) => sum + leftOf(payment), 0);
 }

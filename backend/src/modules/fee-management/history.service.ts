@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { PAYMENT_MODE, armName, currentTerm, fullName, isoDay, loadFamilies, num } from "./fees.shared";
-import { payerOf } from "../../common/admission-money";
+import { payerOf, RECEIVED_ON, receivedOn } from "../../common/admission-money";
 
 /**
  * History: the ledger. Every term, every section, every receipt — and a statement a school can
@@ -57,12 +57,12 @@ export class HistoryService {
     const current = await currentTerm(schoolId);
     const [terms, invoices, receipts, reversed, sessionRow] = await Promise.all([
       prisma.term.findMany({ where: { schoolId }, include: { academicSession: true }, orderBy: { startDate: "desc" } }),
-      prisma.invoice.findMany({ where: { schoolId, status: { not: "VOID" } }, include: { payments: { where: { status: "SUCCESS", isReversed: false }, select: { amount: true, id: true } }, student: { select: { currentClass: { select: { classLevel: { select: { schoolSection: true, section: true } } } } } } } }),
+      prisma.invoice.findMany({ where: { schoolId, status: { not: "VOID" } }, include: { ...RECEIVED_ON, student: { select: { currentClass: { select: { classLevel: { select: { schoolSection: true, section: true } } } } } } } }),
       prisma.receipt.findMany({ where: { schoolId, status: "ISSUED" }, include: { payment: { include: { student: { include: { currentClass: true } }, recordedBy: { select: { firstName: true, lastName: true } } } }, invoice: { select: { invoiceNumber: true } } }, orderBy: { issuedAt: "desc" }, take: 300 }),
       prisma.payment.aggregate({ where: { schoolId, isReversed: true }, _count: { id: true }, _sum: { amount: true } }),
       prisma.academicSession.findFirst({ where: { schoolId, isCurrent: true } })
     ]);
-    const received = (invoice: (typeof invoices)[number]) => invoice.payments.reduce((sum, payment) => sum + num(payment.amount), 0);
+    const received = (invoice: (typeof invoices)[number]) => receivedOn(invoice);
     const termRows = terms.map((term) => {
       // An invoice with no term of its own belongs to the term the school is in.
       const own = invoices.filter((invoice) => invoice.termId === term.id || (!invoice.termId && current?.id === term.id));

@@ -1,3 +1,4 @@
+import { peopleHolding, sayWhoDecides } from "../../common/who-decides";
 import { assertSubmission } from "../approvals/hub.shared";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
@@ -10,7 +11,7 @@ import { type ArmData, loadArm, loadStaffNames, placesOf, studentResults, withMa
 import { CardService } from "../report-cards/card.service";
 import { ABSENT, fullName, ordinal, readFramework } from "./scores.shared";
 import { syncResultSheets } from "./sync";
-import { standingException, assertMayDecideOwn } from "../../common/self-approval";
+import { assertMayDecideOwn } from "../../common/self-approval";
 
 /**
  * A score that has been approved changes only through here. The old mark, the new one, the reason and
@@ -90,16 +91,8 @@ export class ScoreCorrectionsService {
 
   /** Who can decide a correction this person raises, said before it is sent. Changes nothing. */
   async preview(session: SessionPayload) {
-    const others = await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: Array.from(LEADER_ROLES).concat(["EXAM_OFFICER", "EXAMINATION_OFFICER"]) as never[] } }, select: { firstName: true, lastName: true, role: true }, take: 8 });
-    if (others.length) {
-      return { facts: [["Who can decide it", others.slice(0, 4).map((person) => `${person.firstName} ${person.lastName} (${String(person.role).toLowerCase().replace(/_/g, " ")})`).join(", "), others.length > 4 ? "and others" : "Anyone but you"]], canSend: true, note: "The mark does not change until one of them decides." };
-    }
-    const excepted = Boolean(await standingException(session.schoolId));
-    return {
-      facts: [["Who can decide it", "Nobody but you", excepted ? "A standing exception is recorded" : "No standing exception is recorded"]],
-      canSend: true,
-      note: excepted ? "Nobody else here can decide this, so you will decide it yourself under the standing exception. The record and the audit log will say so." : "Nobody else here can decide this. It will wait until another person is given the right to approve, or the Proprietor records a standing exception (Approvals & Workflow › Workflow).",
-    };
+    const people = await peopleHolding(session.schoolId, [...LEADER_ROLES, "EXAM_OFFICER", "EXAMINATION_OFFICER"], session.userId);
+    return sayWhoDecides(session.schoolId, people, { twoSteps: true });
   }
 
   async options(session: SessionPayload) {
@@ -113,7 +106,8 @@ export class ScoreCorrectionsService {
     return {
       reasons: REASONS, subjects: Array.from(new Set(subjects.map((entry) => entry.subject.name))).sort(), components: Array.from(new Set(components)),
       students: students.map((student) => ({ id: student.id, name: fullName(student), adm: student.admissionNumber, arm: student.currentClass ? `${student.currentClass.name}${student.currentClass.arm && !student.currentClass.name.endsWith(student.currentClass.arm) ? ` ${student.currentClass.arm}` : ""}` : "No arm yet" })),
-      routing: "Exam Officer, then the Principal once a parent has seen the result"
+      routing: (await this.preview(session)).line,
+      routingNote: (await this.preview(session)).note
     };
   }
 

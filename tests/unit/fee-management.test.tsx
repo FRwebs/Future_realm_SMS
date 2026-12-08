@@ -57,6 +57,7 @@ function detail(over: Partial<FamilyDetail> = {}): FamilyDetail {
     family: { ...family(), email: null, guardianId: "g-1" },
     children: [{ id: "s-1", name: "Daniel Yusuf", adm: "GFC/25/0001", arm: "JSS 2 A", boarding: true, structures: ["JSS 2 Second Term Fees"], billed: 285000, paid: 160000, owing: 125000, state: "Part paid", invoices: [{ id: "i-1", number: "INV-2026-001", structure: "JSS 2 Second Term Fees", total: 285000, received: 160000, balance: 125000, issuedOn: "2026-04-01T00:00:00.000Z", items: [{ description: "Tuition", amount: 200000 }] }] }],
     receipts: [],
+    credit: 0,
     contacts: [],
     plans: [],
     adjustments: [],
@@ -319,5 +320,27 @@ describe("M10 History", () => {
     const html = markup(historyTab(history()));
     expect(html).toContain("1 receipt");
     expect(html).not.toContain("1 receipts");
+  });
+});
+
+describe("M10 which child an adjustment is for", () => {
+  const twoBills = () => {
+    const one = detail().children[0];
+    return detail({ children: [one, { ...one, id: "s-2", name: "Amina Yusuf", invoices: [{ ...one.invoices[0], id: "i-2", number: "INV-2026-002", balance: 57500 }] }] });
+  };
+  const field = (spec: ReturnType<typeof adjustDrawer>) => spec.fields?.find((entry) => entry.label === "Child and bill") as { options: string[]; value?: string; required?: boolean };
+
+  it("picks nothing for the bursar when more than one bill is open", () => {
+    const chosen = field(adjustDrawer(twoBills()));
+    expect(chosen.required).toBe(true);
+    expect(chosen.value).toBe("Select…");
+    expect(chosen.options).toHaveLength(3);
+    expect(chosen.options[2]).toContain("INV-2026-002 · Amina Yusuf");
+  });
+
+  it("names the only bill there is, and sends it as the invoice", () => {
+    const spec = adjustDrawer(detail());
+    expect(field(spec).value).toContain("INV-2026-001 · Daniel Yusuf");
+    expect(spec.submit?.map).toMatchObject({ "Child and bill": "invoice" });
   });
 });

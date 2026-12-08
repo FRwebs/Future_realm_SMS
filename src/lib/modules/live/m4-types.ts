@@ -256,7 +256,7 @@ export type Options = {
   arms: Array<{ id: string; name: string; master: string | null }>;
 };
 
-export type CorrectionOptions = { reasons: string[]; absenceReasons: string[]; approver: string };
+export type CorrectionOptions = { reasons: string[]; absenceReasons: string[]; approver: string; approverNote: string };
 
 export type StudentCase = {
   student: { id: string; name: string; adm: string; arm: string; classId: string | null };

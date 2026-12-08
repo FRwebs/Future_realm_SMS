@@ -12,6 +12,8 @@ export type RenewalFacts = {
   target: { id: string; label: string; start: string; end: string } | null;
   /** True for a trial school paying for the term already running. */
   startsNow: boolean;
+  /** True for a trial school whose free trial already runs to the end of this term, so the payment is for the next one. */
+  trialCovers: boolean;
   tiers: Array<{ key: TierKey; name: string; rate: number }>;
   restOfSession: number;
   roll: number;
