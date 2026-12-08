@@ -132,6 +132,16 @@ services:
         fromDatabase:
           name: futurerealm-db
           property: connectionString
+      # Future Realm's own account, shown to a school paying by bank transfer. All three
+      # are needed, or the school is told to ask for the account instead. The values are
+      # typed in the Render dashboard and never kept here. Render does not add a
+      # `sync: false` key to a service that already exists, so add them there by hand.
+      - key: PLATFORM_BANK_NAME
+        sync: false
+      - key: PLATFORM_BANK_ACCOUNT_NAME
+        sync: false
+      - key: PLATFORM_BANK_ACCOUNT_NUMBER
+        sync: false
     # preDeployCommand isn't available on the free plan. Migrations instead run as
     # part of the container's own CMD (see backend/Dockerfile) — no dockerCommand
     # override here, since a plain string field turned out to be an unreliable way
