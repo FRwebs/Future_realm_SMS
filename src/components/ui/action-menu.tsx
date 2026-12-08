@@ -129,17 +129,23 @@ export function ActionMenuButton({
   onClick,
   destructive = false,
   className,
+  blocked,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
   destructive?: boolean;
   className?: string;
+  /** Why this cannot be used just now. The item stays in the list, switched off. */
+  blocked?: string | null;
 }) {
   return (
     <DropdownMenu.Item
+      disabled={Boolean(blocked)}
+      title={blocked ?? undefined}
       onSelect={() => onClick?.()}
       className={cn(
         itemClassName,
+        "data-disabled:cursor-not-allowed data-disabled:opacity-45",
         destructive
           ? "text-danger data-highlighted:bg-(--color-danger-dim)"
           : "text-(--color-text-secondary) data-highlighted:bg-(--color-accent-primary-dim) data-highlighted:text-(--color-text-accent)",

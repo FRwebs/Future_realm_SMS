@@ -1,3 +1,4 @@
+import { CORRECTION_KIND } from "../../../../src/lib/domain/attendance-words";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -95,7 +96,7 @@ export class CorrectionsService {
     const rows = corrections.map((entry) => ({
       id: entry.id, who: userName.get(entry.requestedById) ?? "—", arm: roomName.get(entry.classId) ?? "—",
       markedOn: shortDay(entry.createdAt), forDate: shortDay(dayOf(entry.date)), forIso: iso(dayOf(entry.date)),
-      kind: entry.kind === "SAME_DAY" ? "Same day" : entry.kind === "GUARDIAN" ? "Guardian" : "Prior day",
+      kind: CORRECTION_KIND[entry.kind] ?? "Correction",
       state: entry.status === "APPLIED" ? (entry.kind === "SAME_DAY" ? "Same day" : "Approved") : entry.status === "AWAITING" ? "Awaiting" : "Declined",
       awaiting: entry.status === "AWAITING",
       student: studentName.get(entry.studentId) ?? "—", from: MARK_LABEL[entry.fromStatus as Mark] ?? entry.fromStatus, to: MARK_LABEL[entry.toStatus as Mark] ?? entry.toStatus,

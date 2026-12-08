@@ -254,7 +254,7 @@ export class SchoolImportService {
         }
 
         if (finding(line, `${firstName} ${lastName}`.trim(), problems, duplicates, warnings) && dob && room && sex && admitted) {
-          analysis.students.push({ row: line, name: `${firstName} ${lastName}`, firstName, middleName: title(read(cells, "middleName")) || null, lastName, gender: sex, dob, classId: room.id, arm: armName(room), adm, admitted, previousSchool: read(cells, "previousSchool") || null, nationality: read(cells, "nationality") || "Nigerian", stateOfOrigin: read(cells, "stateOfOrigin") || null, address: read(cells, "address") || null, guardian: { id: guardianId, key, firstName: gFirst, lastName: gLast, phone, email: email || null, relation: read(cells, "relation") || "Guardian" } });
+          analysis.students.push({ row: line, name: `${firstName} ${lastName}`, firstName, middleName: title(read(cells, "middleName")) || null, lastName, gender: sex, dob, classId: room.id, arm: armName(room), adm, admitted, previousSchool: read(cells, "previousSchool") || null, nationality: read(cells, "nationality"), stateOfOrigin: read(cells, "stateOfOrigin") || null, address: read(cells, "address") || null, guardian: { id: guardianId, key, firstName: gFirst, lastName: gLast, phone, email: email || null, relation: read(cells, "relation") || "Guardian" } });
         }
       });
       const ids = new Set(analysis.students.map((plan) => plan.guardian.id).filter(Boolean));

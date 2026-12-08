@@ -131,12 +131,12 @@ export class HubService {
       requester: item.requester ? { name: item.requester.name, role: labelOfRole(item.requester.role) } : null,
       approver: waitingOn(view.holders, route, item.step),
       second: route.second,
-      state: view.escalated ? "Escalated" : item.state,
+      state: item.overtaken ? "Dates passed" : view.escalated ? "Escalated" : item.state,
       age: view.age,
       escalatesIn: view.escalatesIn,
       overdue: view.overdue,
       escalated: view.escalated,
-      blocking: item.blocking,
+      blocking: item.overtaken ?? item.blocking,
       evidence: item.evidence,
       mine: view.mine,
       step: item.step,
@@ -151,7 +151,7 @@ export class HubService {
    * thread says so. It is read on the way through, so the queue never has to be polled for it to happen.
    */
   private async sweep(session: SessionPayload, views: Awaited<ReturnType<HubService["frame"]>>["views"]) {
-    const late = views.filter((view) => view.overdue && !view.escalated && view.route.escalateTo !== ESCALATE_TO[2]).slice(0, 25);
+    const late = views.filter((view) => view.overdue && !view.escalated && !view.item.overtaken && view.route.escalateTo !== ESCALATE_TO[2]).slice(0, 25);
     if (!late.length) return;
     const label = (route: Route) => (route.escalateTo === ESCALATE_TO[1] ? "Proprietor" : "Principal");
     for (const view of late) {
@@ -198,7 +198,7 @@ export class HubService {
       waiting: mine.map((view) => this.present(view)),
       list: shown.map((view) => this.present(view)),
       raised: [
-        ...raised.map((view) => ({ key: view.item.key, title: view.item.title, age: view.age, state: view.escalated ? "Escalated" : view.item.state, line: `Waiting on the ${waitingOn(view.holders, view.route, view.item.step)} · ${view.age} ${view.age === 1 ? "day" : "days"}${view.overdue ? " · past its period" : ` · escalates in ${Math.max(view.escalatesIn, 0)}`}` })),
+        ...raised.map((view) => ({ key: view.item.key, title: view.item.title, age: view.age, state: view.item.overtaken ? "Dates passed" : view.escalated ? "Escalated" : view.item.state, line: `Waiting on the ${waitingOn(view.holders, view.route, view.item.step)} · ${view.age} ${view.age === 1 ? "day" : "days"}${view.overdue ? " · past its period" : ` · escalates in ${Math.max(view.escalatesIn, 0)}`}` })),
         ...mineDecided.map((entry) => ({ key: entry.key, title: entry.title, age: null as number | null, state: entry.outcome, line: `${entry.outcome} by ${entry.decidedByName ?? "the system"}${entry.note ? ` — “${entry.note}”` : ""}` })),
       ],
       types: routes.map((route) => ({ type: route.type, name: route.name })),
@@ -290,12 +290,13 @@ export class HubService {
     }
     if (input.decision !== "approve" && !(input.note ?? "").trim()) throw new BadRequestException("Say why. A decision returned or declined without a reason cannot be acted on.");
     const result = await this.delegate(session, view.item, input.decision, input.note, route.notify !== NOTIFY[2]);
-    const stillOpen = result.state === "In review";
+    const sentOn = result.state.startsWith("Sent on to ");
+    const stillOpen = result.state === "In review" || sentOn;
     if (input.note) await prisma.approvalMessage.create({ data: { schoolId: session.schoolId, itemKey: key, authorId: session.userId, kind: "COMMENT", body: `${result.state}: ${input.note}` } });
     await this.audit(session, input.decision === "approve" ? AuditAction.APPROVE : AuditAction.UPDATE, "Approval", id, { summary: `Decision from the queue · ${typeName(view.item.type)} · ${result.state.toLowerCase()}`, source, key, note: input.note ?? null });
     const queue = views.filter((entry) => entry.mine && entry.item.key !== key).sort((a, b) => Number(b.overdue) - Number(a.overdue) || b.age - a.age);
     const next = stillOpen ? null : queue[0]?.item.key ?? null;
-    return { state: result.state, fields: result.fields, next, remaining: queue.length };
+    return { state: result.state, fields: result.fields, next, remaining: queue.length, ...(sentOn ? { done: { title: "Sent on", body: `${result.state}. It is not approved yet.` } } : {}) };
   }
 
   async message(session: SessionPayload, key: string, body: unknown) {

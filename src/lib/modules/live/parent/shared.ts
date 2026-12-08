@@ -11,7 +11,12 @@ export type ParentChild = {
   arm: string; level: string; classId: string | null; photoUrl: string | null;
   /** Which school this child is at, named only when the family spans more than one. */
   schoolId?: string; school?: string;
+  /** The child has left the school: their records stay readable, and nothing new is asked about them. */
+  left?: boolean;
 };
+
+/** The children still at school; every one of them where all have left, so a family still reaches their records. */
+export const stillHere = <T extends { left?: boolean }>(children: T[]): T[] => (children.some((child) => !child.left) ? children.filter((child) => !child.left) : children);
 
 export type ParentMe = {
   id: string; name: string; first: string; relationship: string; phone: string; email: string | null;

@@ -1,3 +1,4 @@
+import { STANDINGS } from "@/lib/domain/standing";
 import { cardDrawer } from "@/lib/modules/live/m6-forms";
 import { receiptDrawer } from "@/lib/modules/live/documents";
 import { apiGet, observe } from "@/lib/api/server";
@@ -35,7 +36,7 @@ export const loadGuardianPool = () => apiGet("/api/v1/parents-guardians/guardian
 
 const naira = (value: number | null | undefined) => (value === null || value === undefined ? "—" : `₦${Math.round(value).toLocaleString("en-NG")}`);
 const stateTone = (state: string): PanelTone => (/Published|Approved|Verified|Complete|Paid|Active|Closed|Resolved|Delivered/.test(state) ? "positive" : /Blocked|Missing|Overdue|Not activated|Failing|Declined/.test(state) ? "negative" : /Draft|Submitted|Generated|Part|Awaiting|Monitoring|Not generated|Not started|Invited|With the school/.test(state) ? "attention" : "neutral");
-const standingTone = (standing: string): PanelTone | undefined => (standing.startsWith("Well above") || standing.startsWith("Above") ? "positive" : standing.startsWith("Below") ? "negative" : undefined);
+const standingTone = (standing: string): PanelTone | undefined => (standing.startsWith("Well above") || standing.startsWith("Above") ? "positive" : standing.startsWith("Below") || standing.startsWith("Well below") ? "negative" : undefined);
 const gradeOf = (grade: string, total: number | null): PanelTone => (total === null ? "negative" : /^[AB]/i.test(grade) ? "positive" : /^C/i.test(grade) ? "submitted" : /^D/i.test(grade) ? "attention" : "negative");
 
 export const recordTabs = (id: string) => SECTIONS.map((entry) => ({ href: studentHref(id, entry.path), label: entry.label }));
@@ -174,7 +175,7 @@ function overview({ d, wrap }: Body): RecordPage {
             meta: sheet ? `Average ${sheet.avg ?? "—"} · position ${sheet.position ?? "—"} · ${plural(sheet.passed, "subject")} at credit or above` : "No result sheet yet",
             search: "Find a subject",
             filters: [
-              { label: "Standing", value: "All", options: ["All", "Above the class", "Around the class", "Below the class"], column: 6 },
+              { label: "Standing", value: "All", options: ["All", ...STANDINGS], column: 6 },
               { label: "Scores", value: "All", options: ["All", "Published", "Approved", "Submitted", "Blocked", "Draft", "Not started"], column: 7 },
             ],
             acts: [{ label: "Open the broadsheet", href: sectionHref(d, "academic") }, ...(d.term ? [{ label: "Preview the report card", primary: true, drawer: cardDrawer(d.id, d.term.id, d.name) }] : [])],

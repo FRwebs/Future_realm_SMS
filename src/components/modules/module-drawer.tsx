@@ -50,7 +50,7 @@ export function FactRows({ facts }: { facts: PanelFact[] }) {
             ) : null}
           </div>
           <p
-            className="min-w-0 max-w-full flex-1 break-words text-pretty text-right text-[11.5px] font-semibold leading-[1.45] max-md:order-1 max-md:text-left max-md:text-[13.5px]"
+            className="min-w-0 max-w-full flex-1 whitespace-pre-line break-words text-pretty text-right text-[11.5px] font-semibold leading-[1.45] max-md:order-1 max-md:text-left max-md:text-[13.5px]"
             style={{ color: INK }}
           >
             {value}
@@ -384,6 +384,10 @@ export function withSeeds(allFields: FormField[], current: Record<string, unknow
       const value = other.seeds.sets[String(next)];
       if (value) updated[other.label] = value;
     }
+    if (other.kind === "toggle" && other.seeds?.field === field.label) {
+      const value = other.seeds.sets[String(next)];
+      if (value !== undefined) updated[other.label] = value;
+    }
   }
   return updated;
 }
@@ -468,7 +472,7 @@ function SuccessSheet({
   );
 }
 
-export type CommitResult = { id?: string; queued?: boolean; links?: Array<{ name: string; link: string }>; warnings?: string[]; link?: string; name?: string; fields?: Array<[string, string]>; checkoutUrl?: string; note?: string; gateway?: string; href?: string; hrefLabel?: string };
+export type CommitResult = { /** What actually happened, where it is not what the form expected: sent on rather than approved. */ done?: { title: string; body: string }; id?: string; queued?: boolean; links?: Array<{ name: string; link: string }>; warnings?: string[]; link?: string; name?: string; fields?: Array<[string, string]>; checkoutUrl?: string; note?: string; gateway?: string; href?: string; hrefLabel?: string };
 
 /** What a committed form says: what happened, what the server handed back, and where to go next. */
 export function CommitDone({
@@ -863,11 +867,11 @@ function DrawerPanel({
   };
 
   const doneTitle =
-    doneKind === "deleted" ? (spec.remove?.done ?? `${spec.title} deleted`) : (spec.commitDone ?? "Done");
+    doneKind === "deleted" ? (spec.remove?.done ?? `${spec.title} deleted`) : (result?.done?.title ?? spec.commitDone ?? "Done");
   const doneBody =
     doneKind === "deleted"
       ? (spec.remove?.doneBody ?? "It is gone from every list. The deletion is in the audit log under your name.")
-      : spec.commitDoneBody;
+      : (result?.done?.body ?? spec.commitDoneBody);
 
   /**
    * A plain save — nothing to pay, nothing held on the device, nowhere to be sent on to — is told in the small sheet on its own.

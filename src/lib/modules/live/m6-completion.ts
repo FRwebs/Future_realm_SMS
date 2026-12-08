@@ -1,3 +1,4 @@
+import { roleWords } from "@/lib/auth/roles";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { cardDrawer, completionHref, notifyBehind, printDrawer, publishDrawer, RC, releaseDrawer, sendDrawer, withholdDrawer } from "@/lib/modules/live/m6-forms";
@@ -153,7 +154,7 @@ export function completionArmPage(a: CompletionArmPage, school: string): { conte
         { label: "Guardian portal", value: "All", options: ["All", "Active", "Not activated"], match: { Active: "portal:Active", "Not activated": "portal:Not activated" } },
       ],
       acts: [{ label: `Print all ${sum.roll - sum.blocked}`, drawer: print }, ...(sum.published ? [{ label: "Send off-app", drawer: send }] : []), ...(sum.ready ? [{ label: sum.ready === todo ? (todo === 1 ? "Publish the card" : `Publish all ${todo} cards`) : `Publish the ${sum.ready} ready`, primary: true, drawer: publish }] : [])],
-      head: ["Child", "Admission no", "Avg", "Pos", "Grade", "Scores", "Remark", "Review", "State", "Portal", ""], noun: "card", nounPlural: "children", per: 12, selectable: true,
+      head: ["Child", "Admission no", "Avg", "Pos", "Grade", "Scores", "Remark", "Review", "State", "Portal", ""], noun: "card", nounPlural: "children", per: 0, selectable: true,
       bulkActs: [
         { label: "Publish the selection", drawer: { ...publish, title: "Publish the selected cards", facts: [["Scope", "The children you ticked", "Only cards with scores, a remark and a review"], ["Skipped", "Anything unfinished", "Child by child, and named afterwards"], ["Reversible", `For ${a.policy.reversibleMinutes} minutes`, "After that a correction reissues the card"]], commitLabel: "Publish what is ready", submit: { endpoint: `${RC}/publish`, method: "POST", body: { arms: [a.arm.id] } } }, selection: { key: "students", noun: "child" } },
         { label: "Print the selection", drawer: { ...print, title: "Print the selected cards", facts: [["Scope", "The children you ticked"], ["Drafts", "Watermarked DRAFT"]], submit: { endpoint: `${RC}/print`, method: "POST", body: { arms: [a.arm.id] } } }, selection: { key: "students", noun: "child" } },
@@ -182,7 +183,7 @@ export function completionArmPage(a: CompletionArmPage, school: string): { conte
         type: "facts", title: "Who is accountable for this arm", sub: `The remarks and the guardian conversations for all ${sum.roll} cards.`, tag: a.master ? "Form master" : "Unassigned", tagTone: a.master ? "positive" : "negative", per: 1,
         acts: [...(notify ? [{ label: "Notify them", drawer: notify }] : []), ...(a.master ? [{ label: "Open their record", primary: true, href: `/staff-access/directory/${a.master.id}` }] : [])],
         facts: [
-          ["Form master", a.master?.name ?? "Nobody named", a.master ? a.master.role.replace(/_/g, " ").toLowerCase() : "Nobody can write these remarks"],
+          ["Form master", a.master?.name ?? "Nobody named", a.master ? roleWords(a.master.role) : "Nobody can write these remarks"],
           ["Remarks written", `${a.remarksWritten} of ${a.sum.roll}`, a.sum.owed ? `${a.sum.owed} still owed` : "Complete"],
           ["Principal reviews", `${a.principalWritten} of ${a.sum.roll}`, "Written by the Principal"],
           ["Score sheets", `${a.subjects.approved} of ${a.subjects.of} approved`, a.sum.blocked ? `${plural(a.sum.blocked, "card")} blocked on scores` : "All in"],

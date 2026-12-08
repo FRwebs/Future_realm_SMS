@@ -1,9 +1,12 @@
+import { CORRECTION_KIND } from "../../../../src/lib/domain/attendance-words";
+import { roleWords } from "../../../../src/lib/auth/roles";
 import { platformRoles } from "../../../../src/lib/navigation/registry";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { armName, shortDay } from "../attendance-management/attendance.shared";
 import { reversalRequests } from "../fee-management/reversal.service";
 import { loadArm } from "../score-results/arm";
 import { itemKey, type Decided, type Item, type Person, type RouteType, type Source } from "./hub.shared";
+import { overtaken } from "../staff-access/leave.service";
 
 /**
  * Where each kind of decision is read from.
@@ -98,7 +101,7 @@ export async function loadPending(schoolId: string): Promise<Item[]> {
   }
   for (const row of leave) {
     const user = row.staff.user;
-    add("LEAVE", row.id, { type: "LEAVE", title: `${who(user)} · ${/leave$/i.test(row.type) ? row.type.toLowerCase() : `${row.type.toLowerCase()} leave`}`, summary: row.reason, requester: { id: user.id, name: user.preferredName?.trim() || who(user), role: user.role }, raisedAt: row.createdAt, state: "Awaiting", step: 1, blocking: row.coverState === "Not arranged" ? "Cover has not been arranged" : null, evidence: null, href: "/staff-access/leave", ref: {} });
+    add("LEAVE", row.id, { type: "LEAVE", title: `${who(user)} · ${/leave$/i.test(row.type) ? row.type.toLowerCase() : `${row.type.toLowerCase()} leave`}`, summary: row.reason, requester: { id: user.id, name: user.preferredName?.trim() || who(user), role: user.role }, raisedAt: row.createdAt, state: "Awaiting", step: 1, blocking: row.coverState === "Not arranged" ? "Cover has not been arranged" : null, evidence: null, overtaken: overtaken(row)?.line ?? null, href: "/staff-access/leave", ref: {} });
   }
   for (const row of joins) {
     add("JOIN_REQUEST", row.id, { type: "TEACHER_JOIN", title: `${who(row.user)} · asks to join`, summary: `${row.user.jobTitle ?? "Teacher"}${row.subjects.length ? ` · ${row.subjects.slice(0, 3).join(", ")}` : ""}`, requester: { id: row.user.id, name: who(row.user), role: "TEACHER" }, raisedAt: row.createdAt, state: "Awaiting", step: 1, blocking: null, evidence: null, href: "/approvals-workflow/queue", ref: {} });
@@ -160,7 +163,7 @@ export async function loadDecided(schoolId: string, since: Date): Promise<Decide
 /** What a person needs in front of them to decide — not just the change, but what surrounds it. */
 export async function contextOf(schoolId: string, item: Item): Promise<Context> {
   const empty: Context = { request: [], context: [], downstream: [], evidence: [] };
-  const requester = item.requester ? `${item.requester.name} · ${item.requester.role.toLowerCase().replace(/_/g, " ")}` : "Not recorded";
+  const requester = item.requester ? `${item.requester.name} · ${roleWords(item.requester.role)}` : "Not recorded";
 
   if (item.source === "PAYMENT_REVERSAL") {
     const row = (await reversalRequests(schoolId)).find((entry) => entry.code === item.id);
@@ -227,7 +230,7 @@ export async function contextOf(schoolId: string, item: Item): Promise<Context> 
     const total = marks.reduce((sum, entry) => sum + entry._count._all, 0);
     const absent = marks.find((entry) => entry.status === "ABSENT")?._count._all ?? 0;
     return {
-      request: [["Request", `Change ${student?.name ?? "the child"}'s mark on ${shortDay(row.date)} from ${row.fromStatus} to ${row.toStatus}`], ["Requester", requester], ["Kind", row.kind], ["Reason", row.reasonCode], ["Why", `“${row.explanation}”`]],
+      request: [["Request", `Change ${student?.name ?? "the child"}'s mark on ${shortDay(row.date)} from ${row.fromStatus.toLowerCase()} to ${row.toStatus.toLowerCase()}`], ["Requester", requester], ["Kind", CORRECTION_KIND[row.kind] ?? "Correction"], ["Reason", row.reasonCode], ["Why", `“${row.explanation}”`]],
       context: [["This child's record", `${total ? Math.round(((total - absent) / total) * 1000) / 10 : "—"}% present`, `${absent} absences across ${total} marked days`], ["Class", student?.arm ?? "—"]],
       downstream: [["If approved", "The register is changed and the child's percentage recomputed", "Any chronic-absence case is re-read"], ["If declined", "The mark stays", "The requester is told why"]],
       evidence: [["Evidence", row.evidence ? "Seen and filed" : "None", row.evidence ? undefined : "A correction with nothing behind it is worth a question"]],

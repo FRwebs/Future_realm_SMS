@@ -1,3 +1,4 @@
+import { readBellCopy } from "../../common/read-together";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { MessageDeliveryStatus } from "@prisma/client";
 import { z } from "zod";
@@ -93,6 +94,7 @@ export class FamilyInboxService {
     }
     const { row } = await this.mine(session, id);
     if (!row.readAt) await prisma.messageDelivery.update({ where: { id }, data: { readAt: new Date() } });
+    await readBellCopy(row.logId);
     return { id };
   }
 
@@ -100,6 +102,7 @@ export class FamilyInboxService {
     const { row } = await this.mine(session, id);
     if (!row.acknowledgeAsked) throw new BadRequestException("This message did not ask for an acknowledgement.");
     if (!row.acknowledgedAt) await prisma.messageDelivery.update({ where: { id }, data: { acknowledgedAt: new Date(), readAt: row.readAt ?? new Date() } });
+    await readBellCopy(row.logId);
     return { id };
   }
 
@@ -111,6 +114,7 @@ export class FamilyInboxService {
     // The reply goes back to the school that wrote, under that school's own guardian record.
     const made = await openSubmission(row.schoolId, { guardianId: row.guardianId ?? guardian.rows.find((entry) => entry.schoolId === row.schoolId)?.id ?? guardian.id, type: "Reply to a school message", detail: input.text, channel: "Portal", deliveryId: id, office: true });
     if (!row.readAt) await prisma.messageDelivery.update({ where: { id }, data: { readAt: new Date() } });
+    await readBellCopy(row.logId);
     void campaign;
     return { id: made.id };
   }

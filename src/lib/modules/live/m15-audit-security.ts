@@ -1,3 +1,4 @@
+import { roleWords } from "@/lib/auth/roles";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { integrationsTab } from "@/lib/modules/live/m15-integrations";
@@ -126,8 +127,8 @@ function impersonationFacts(entry: AuditEntry, meta: Record<string, unknown>): P
   const approver = text("approvedBy");
   return [
     ["Action", "Future Realm opened an account (view as)"],
-    ["Whose account", text("email") ?? entry.entityId ?? "—", text("role") ? readable(String(meta.role)) : undefined] as PanelFact,
-    ["Opened by", entry.actor ?? "Future Realm", [entry.actorRole ? readable(entry.actorRole) : "", entry.actorEmail ?? ""].filter(Boolean).join(" · ") || undefined] as PanelFact,
+    ["Whose account", text("email") ?? entry.entityId ?? "—", text("role") ? roleWords(String(meta.role)) : undefined] as PanelFact,
+    ["Opened by", entry.actor ?? "Future Realm", [entry.actorRole ? roleWords(entry.actorRole) : "", entry.actorEmail ?? ""].filter(Boolean).join(" · ") || undefined] as PanelFact,
     ["Why", text("reason") ?? "No reason recorded"],
     ["Started", whenLabel(started)],
     [endedAt ? "Ended" : over ? "Ended (time ran out)" : "Ends by", whenLabel(endedAt ?? endsAt)],
@@ -162,7 +163,7 @@ function entryFacts(entry: AuditEntry): PanelFact[] {
     ["Record type", readable(entry.entityType.replace(/-/g, " "))],
     ["Record", typeof meta.name === "string" && meta.name ? `${meta.name}` : entry.entityId ?? "—", typeof meta.name === "string" && entry.entityId ? entry.entityId : undefined] as PanelFact,
     ["Who", entry.actor ?? "system"],
-    ["Role", entry.actorRole ? readable(entry.actorRole) : "—"],
+    ["Role", entry.actorRole ? roleWords(entry.actorRole) : "—"],
     ["Email", entry.actorEmail ?? "—"],
     ["From", where || "not recorded"],
     ["When", whenLabel(entry.createdAt)],
@@ -274,7 +275,7 @@ function auditTab(feed: AuditFeed): TabContent {
                   cells: [
                     nameCell(
                       entry.actor ?? "System",
-                      entry.actorRole ? readable(entry.actorRole) : "automated",
+                      entry.actorRole ? roleWords(entry.actorRole) : "automated",
                     ),
                     pill(readable(entry.action), actionTone(entry.action)),
                     text(recordLabel(entry)),

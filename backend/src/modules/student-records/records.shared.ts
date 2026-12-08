@@ -2,6 +2,7 @@ import { admissionPrefixFor, formatAdmission } from "../../../../src/lib/domain/
 import { prisma } from "../../../../src/lib/db/prisma";
 import { DAY_MS, armName, currentTerm, daysSince, fullName, num } from "../fee-management/fees.shared";
 import { formatDay } from "../../common/date-format";
+import { standingOf } from "../../../../src/lib/domain/standing";
 
 export { DAY_MS, armName, currentTerm, daysSince, fullName, num };
 
@@ -93,8 +94,7 @@ export function gradeOf(bands: Array<{ label: string; min: number; max: number }
   return hit?.label ?? "—";
 }
 
-export const STANDING = (score: number, classAverage: number): string =>
-  score >= classAverage + 8 ? "Well above the class" : score > classAverage ? "Above the class" : score >= classAverage - 8 ? "Around the class" : "Below the class";
+export const STANDING = (score: number, classAverage: number): string => standingOf(score, classAverage);
 
 /** A Nigerian mobile number, in any of the ways people write one. */
 export function normalPhone(value: string | null | undefined): string {

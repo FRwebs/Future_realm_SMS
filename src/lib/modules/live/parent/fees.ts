@@ -470,7 +470,7 @@ function childFees(entry: FeeChild, data: Fees, query: Record<string, string | u
     const planItems: ListItem[] = plan ? plan.items.map((item, index) => {
       const done = item.status === "PAID";
       const late = !done && item.due < today();
-      return { lead: { value: String(index + 1), tone: (done ? "positive" : late ? "negative" : "attention") as PanelTone }, label: `${dLong(item.due)} · ${money(item.amount)}`, sub: item.paid > 0 && !done ? `${money(item.paid)} paid so far` : done ? "Paid" : "Not paid yet", pill: done ? "Paid" : late ? "Overdue" : "Due", tone: (done ? "positive" : late ? "negative" : "attention") as PanelTone };
+      return { lead: { value: String(index + 1), tone: (done ? "positive" : late ? "negative" : "attention") as PanelTone }, label: `${dLong(item.due)} · ${money(done ? item.amount : item.amount - item.paid)}`, sub: item.paid > 0 && !done ? `${money(item.paid)} of ${money(item.amount)} already paid` : done ? "Paid" : "Not paid yet", pill: done ? "Paid" : late ? "Overdue" : "Due", tone: (done ? "positive" : late ? "negative" : "attention") as PanelTone };
     }) : [];
     rows.push(row(plan ? "minmax(0,1.4fr) minmax(0,1fr)" : "1fr", [
       {

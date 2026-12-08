@@ -525,6 +525,8 @@ export function Field({
       {label}
       <input
         type={field.type ?? "text"}
+        min={field.notBefore?.day}
+        max={field.notAfter?.day}
         value={value as string}
         onChange={(event) => setValue(event.target.value)}
         placeholder={tightFor(phoneWidth, "ph", field.placeholder)}

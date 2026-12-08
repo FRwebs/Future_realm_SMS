@@ -341,7 +341,7 @@ function registerTab(h: ArmHistory | PeriodHistory): TabContent {
     return {
       title: `${h.arm.name} · register`, desc: `The history of ${h.arm.name}, the arm you hold.`,
       primary: { label: "Request a correction", icon: PEN, href: `/attendance/register/${h.arm.id}` },
-      launchers: [{ label: "Mark today’s register", href: `/attendance/mark/${h.arm.id}` }],
+      launchers: [{ label: "Mark today’s register", href: `/attendance/mark/${h.arm.id}`, writes: true }],
       rows: [
         row("1fr", [{
           type: "kpi", sub: `${h.arm.name} · ${h.term.name} ${h.term.session} · ${h.schoolDays} school day${h.schoolDays === 1 ? "" : "s"} so far.`, per: 4,

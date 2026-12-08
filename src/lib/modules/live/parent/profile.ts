@@ -2,14 +2,14 @@ import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { name as nameCell, row, text } from "@/lib/modules/panels";
 import type { DrawerSpec, FormField, ListItem, PanelFact, PanelTone, TableRow } from "@/lib/modules/panels";
-import { PW, dLong, loadMe } from "@/lib/modules/live/parent/shared";
+import { PW, dLong, loadMe, stillHere } from "@/lib/modules/live/parent/shared";
 import type { ParentContent } from "@/lib/modules/live/parent/shared";
 
 type Pending = { id: string; type: string; detail: string; state: string; owner: string | null; role: string | null; opened: string };
 type Kid = {
   id: string; name: string; title: string; first: string; initials: string; admissionNumber: string;
   dob: string; gender: string; arm: string; level: string; tutor: string | null; house: string | null;
-  boarding: { boarder: boolean; where: string }; enrolled: string; status: string;
+  boarding: { boarder: boolean; where: string }; enrolled: string; status: string; left?: boolean;
   health: { bloodGroup: string | null; genotype: string | null; allergies: string | null; conditions: string | null; notes: string | null } | null;
   collectors: Array<{ id: string; name: string; relation: string; phone: string | null; hasPhoto: boolean; until: string | null; kind: "guardian" | "named"; authorised: boolean }>;
   guardians: Array<{ id: string; name: string; relation: string; primary: boolean; me: boolean; phone: string | null; email: string | null }>;
@@ -118,7 +118,9 @@ const requestItem = (item: Pending, kid: Kid, withChild: boolean): ListItem => (
 });
 
 function familyProfile(data: Profile): ParentContent {
-  const { school, children: kids } = data;
+  const { school, children: all } = data;
+  const kids = stillHere(all);
+  const gone = all.filter((kid) => !kids.includes(kid));
   const changing: ListItem[] = kids.flatMap((kid) => [
     ...kid.pending.map((item) => requestItem(item, kid, true)),
     ...kid.documents.filter((doc) => !doc.checked).map((doc): ListItem => ({
@@ -158,6 +160,10 @@ function familyProfile(data: Profile): ParentContent {
         }),
         empty: "No child is linked to your account yet.",
       }]),
+      ...(gone.length ? [row("1fr", [{
+        type: "list", title: "Left the school", sub: "Their past records stay here to read.", empty: "",
+        items: gone.map((kid): ListItem => ({ label: kid.name, sub: kid.admissionNumber, pill: "Left the school", tone: "neutral", href: `/portals/parent/profile?child=${kid.id}` })),
+      }])] : []),
       row("minmax(0,1fr) minmax(0,1fr)", [
         { type: "list", title: "Being checked or changed", sub: "Corrections and documents the school is working on.", items: changing, empty: "Nothing is being changed." },
         { type: "list", title: "Health notes the school holds", sub: "Open a child for the full health record.", items: health, empty: "No child is linked to your account yet." },

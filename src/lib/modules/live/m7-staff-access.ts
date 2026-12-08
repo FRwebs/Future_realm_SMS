@@ -113,7 +113,7 @@ export function addStaffFor(directory: Directory, context: DirectoryContext): Dr
   return addStaffDrawer({
     roles: context.roles,
     departments: directory.departmentOptions,
-    people: directory.rows.map((row) => ({ id: row.userId, name: row.name, role: row.role })),
+    people: directory.supervisors ?? directory.rows.map((row) => ({ id: row.userId, name: row.name, role: row.role })),
     subjects: context.subjects,
     arms: context.arms,
     groups: context.groups,
@@ -122,7 +122,10 @@ export function addStaffFor(directory: Directory, context: DirectoryContext): Dr
   });
 }
 
-/** What, if anything, about a person needs somebody to look at it — the one word the People list puts beside their status. */
+/**
+ * What, if anything, about a person's account needs somebody to look at it — the one word the People list puts beside their status.
+ * A missing safeguarding check is counted and shown on its own, because it can be true of somebody whose account is also waiting.
+ */
 export type Attention = { kind: "invite" | "dormant" | "extra"; label: string; tone: PanelTone };
 
 export function attentionOf(row: Pick<DirectoryRow, "account">, extra = 0): Attention | null {
@@ -155,7 +158,9 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
   const addedBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.addedRoles ?? []]));
   const scheduledBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.scheduled ?? null]));
   const attention = new Map(rows.map((row) => [row.userId, attentionOf(row, extraBy.get(row.userId) ?? 0)]));
-  const needs = rows.filter((row) => attention.get(row.userId));
+  const unchecked = rows.filter((row) => row.safeguardingMissing);
+  // Things to look at, not people: one person waiting on an invitation with no check on file is two.
+  const needs = rows.filter((row) => attention.get(row.userId)).length + unchecked.length;
   const teaching = rows.filter((row) => row.periods > 0).length;
 
   const cards: KpiCard[] = [
@@ -169,9 +174,9 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
     },
     {
       label: "Needs attention",
-      value: String(needs.length),
-      tone: needs.length ? "attention" : "positive",
-      ...(needs.length ? { link: "Review", href: showing("Needs attention") } : {}),
+      value: String(needs),
+      tone: needs ? "attention" : "positive",
+      ...(needs ? { link: "Review", href: showing("Needs attention") } : {}),
     },
   ];
 
@@ -187,7 +192,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
     const extra = extraBy.get(row.userId) ?? 0;
     const state =
       row.account === "Never activated" ? ["Invite pending"] : row.account === "Active" || row.account === "Dormant" || row.account === "Suspended" ? [row.account] : [];
-    const stat = [...state, ...(note ? ["Needs attention"] : [])].map((value) => token("stat", value)).join("");
+    const stat = [...state, ...(note || row.safeguardingMissing ? ["Needs attention"] : [])].map((value) => token("stat", value)).join("");
     return {
       id: row.userId,
       cells: [
@@ -199,6 +204,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
           avatar: false,
         },
         row.account === "Never activated" ? { kind: "pill", label: status.label, tone: status.tone, drawer: inviteDrawer([row]) } : pill(status.label, status.tone),
+        ...(unchecked.length ? [row.safeguardingMissing ? pill("Check missing", "negative") : text("")] : []),
         text(lastSeen(row), { tone: row.account === "Dormant" || row.account === "Never activated" ? "attention" : undefined }),
         note
           ? note.kind === "invite"
@@ -251,7 +257,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
               { label: "Suspend", drawer: suspendManyDrawer({}), selection: { key: "userIds", noun: "person" } },
               { label: "Export", primary: true, export: true },
             ],
-            head: ["Name", "Role", "Status", "Last sign-in", ""],
+            head: ["Name", "Role", "Status", ...(unchecked.length ? ["Safeguarding"] : []), "Last sign-in", ""],
             rows: tableRows,
             per: 12,
             empty: "No one matches.",

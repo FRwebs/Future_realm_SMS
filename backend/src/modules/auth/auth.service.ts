@@ -234,7 +234,9 @@ export class AuthService {
         action: "LOGIN",
         entityType: "User",
         entityId: user.id,
-        metadata: { email: user.email, role: user.role, signedInWith: byCode ? "USER_ID" : "EMAIL", mfa: mfaChannel, ...(newDevice ? { newDevice: true } : {}) }
+        // Where it came from, so a sign-in nobody remembers can be traced to a device.
+        ipAddress: context.ipAddress,
+        metadata: { email: user.email, role: user.role, ...(context.device ? { device: context.device.slice(0, 160) } : {}), signedInWith: byCode ? "USER_ID" : "EMAIL", mfa: mfaChannel, ...(newDevice ? { newDevice: true } : {}) }
       }
     });
 

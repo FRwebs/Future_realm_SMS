@@ -395,6 +395,7 @@ export class StudentsService {
         gender: parsed.gender,
         dateOfBirth: new Date(parsed.dateOfBirth),
         admissionDate: new Date(),
+        nationality: "",
         stateOfOrigin: parsed.stateOfOrigin || null,
         religion: parsed.religion || null,
         currentClassId: currentClass?.id,

@@ -78,6 +78,8 @@ export type SubjectArm = {
 export type TeacherLoad = {
   id: string;
   name: string;
+  /** A suspended account is given nothing new. */
+  suspended?: boolean;
   email: string;
   phone: string | null;
   staffNo: string | null;

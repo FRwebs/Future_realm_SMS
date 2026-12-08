@@ -45,9 +45,13 @@ describe("grades and standing", () => {
 
   it("places a score against the class", () => {
     expect(STANDING(80, 70)).toBe("Well above the class");
-    expect(STANDING(72, 70)).toBe("Above the class");
-    expect(STANDING(66, 70)).toBe("Around the class");
-    expect(STANDING(50, 70)).toBe("Below the class");
+    expect(STANDING(73, 70)).toBe("Above the class");
+    // The same distance either side reads the same: two marks above is no more "above" than two marks below is "below".
+    expect(STANDING(72, 70)).toBe("Around the class");
+    expect(STANDING(68, 70)).toBe("Around the class");
+    expect(STANDING(67, 69)).toBe("Around the class");
+    expect(STANDING(66, 70)).toBe("Below the class");
+    expect(STANDING(50, 70)).toBe("Well below the class");
   });
 });
 

@@ -1,3 +1,5 @@
+import { planItems } from "../../common/plan-instalments";
+import { familyAlerts } from "../../common/read-together";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -146,7 +148,12 @@ export class ParentWorkspaceService {
   async me(session: SessionPayload) {
     const { guardian, guardianIds, term, school, children, many, schoolIds, termAt, siteAt, policyAt, sees, todayAt, nowAt, zoneAt, todayLead, nowLead } = await this.context(session);
     // What the rail counts on Messages: what any of this family's schools has sent that has not been opened.
-    const unread = await prisma.messageDelivery.count({ where: { guardianId: { in: guardianIds }, readAt: null, status: { in: ["DELIVERED", "PENDING"] }, campaign: { status: "SENT" } } });
+    // The school's alerts are listed with the messages, so they are counted with them: the rail and the Unread tab give one number.
+    const [unsent, alerting] = await Promise.all([
+      prisma.messageDelivery.count({ where: { guardianId: { in: guardianIds }, readAt: null, status: { in: ["DELIVERED", "PENDING"] }, campaign: { status: "SENT" } } }),
+      prisma.notificationLog.findMany({ where: familyAlerts(session.userId), orderBy: { sentAt: "desc" }, take: 30, select: { status: true } }),
+    ]);
+    const unread = unsent + alerting.filter((alert) => alert.status !== "READ").length;
     const today = todayLead;
     const termWeek = (row: { startDate: Date; endDate: Date } | null, day = today) => {
       if (!row) return { start: null, end: null, week: 0, weeks: 0 };
@@ -208,6 +215,7 @@ export class ParentWorkspaceService {
         admissionNumber: student.admissionNumber,
         arm: enrolled(student) ? armName(student.currentClass?.name, student.currentClass?.arm) : "Left the school",
         level: enrolled(student) ? student.currentClass?.classLevel?.name ?? student.currentClass?.name ?? "" : "Past records",
+        left: !enrolled(student),
         classId: student.currentClassId,
         photoUrl: student.photoUrl ?? null,
         /** Which school this child is at: only ever drawn when the family spans more than one. */
@@ -238,7 +246,7 @@ export class ParentWorkspaceService {
     // Each school runs its own term, so "this term's absences" is one question per school, not one for the family.
     const thisTerm = schoolIds.map((id) => ({ schoolId: id, ...(termAt(id) ? { termId: termAt(id)!.id } : {}) }));
 
-    const [invoices, absences, explanations, consents, meetings, instalments] = await Promise.all([
+    const [invoices, absences, explanations, consents, meetings, plansOwing] = await Promise.all([
       // Only what is still owed. A paid invoice is not a thing that needs you.
       prisma.invoice.findMany({
         // A draft has not been issued to the family, and a void one is withdrawn.
@@ -267,12 +275,15 @@ export class ParentWorkspaceService {
         select: { id: true, studentId: true, title: true, scheduledAt: true, status: true },
         orderBy: { scheduledAt: "asc" },
       }),
-      prisma.installmentPlanItem.findMany({
-        where: { plan: { schoolId: { in: schoolIds }, studentId: { in: ids }, status: { notIn: ["PAID", "CANCELLED"] } }, status: { notIn: ["PAID", "CANCELLED"] } },
-        select: { id: true, dueOn: true, amount: true, paidAmount: true, plan: { select: { studentId: true, invoiceId: true } } },
-        orderBy: { dueOn: "asc" },
+      prisma.installmentPlan.findMany({
+        where: { schoolId: { in: schoolIds }, studentId: { in: ids }, status: { notIn: ["PAID", "CANCELLED"] } },
+        select: { studentId: true, invoiceId: true, invoice: { select: { balance: true } }, items: { select: { id: true, dueOn: true, amount: true, paidAmount: true, status: true } } },
       }),
     ]);
+    // What is still to pay on each instalment today, soonest first.
+    const instalments = plansOwing
+      .flatMap((plan) => planItems(plan.items, plan.invoice?.balance).filter((item) => item.status !== "PAID" && item.status !== "CANCELLED").map((item) => ({ ...item, plan: { studentId: plan.studentId, invoiceId: plan.invoiceId } })))
+      .sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime());
 
     const firstOf = new Map(mine.map((student) => [student.id, student.firstName]));
     const explained = new Set(explanations.flatMap((row) => (row.dates ?? []).map((date) => `${row.studentId ?? ""}:${date}`)));
@@ -337,7 +348,7 @@ export class ParentWorkspaceService {
       }
     }
 
-    for (const form of await this.formsFor(rows, children)) {
+    for (const form of await this.formsFor(rows, current(children))) {
       if (form.answer || form.data.status !== "OPEN") continue;
       items.push({
         kind: "form", childId: null, child: form.children.length ? form.children.map((child) => child.first).join(" and ") : "",
@@ -409,7 +420,7 @@ export class ParentWorkspaceService {
     });
     const plans = await prisma.installmentPlan.findMany({
       where: { schoolId: { in: schoolIds }, studentId: { in: ids }, status: { notIn: ["CANCELLED"] } },
-      include: { items: { orderBy: { dueOn: "asc" } } },
+      include: { items: { orderBy: { dueOn: "asc" } }, invoice: { select: { balance: true } } },
     });
     // What the family has told the bursar they paid, and the bursar has not yet matched to the bank: shown as reported, never as a receipt.
     const asked = await prisma.guardianSubmission.findMany({
@@ -528,9 +539,9 @@ export class ParentWorkspaceService {
         child: firstOf.get(plan.studentId) ?? "",
         number: plan.planNumber,
         total: Number(plan.totalAmount),
-        balance: Number(plan.balance),
+        balance: Number(plan.invoice?.balance ?? plan.balance),
         status: plan.status,
-        items: plan.items.map((item) => ({
+        items: planItems(plan.items, plan.invoice?.balance).map((item) => ({
           id: item.id,
           due: isoDay(item.dueOn),
           amount: Number(item.amount),
@@ -969,7 +980,7 @@ export class ParentWorkspaceService {
       };
     });
     // The school's own alerts to this family — an absence alert, the outcome of an explanation — are messages too, not only a bell entry.
-    const alerts = await prisma.notificationLog.findMany({ where: { userId: session.userId, channel: "IN_APP", OR: [{ title: { contains: "Attendance alert" } }, { title: { contains: "absence explanation" } }] }, orderBy: { sentAt: "desc" }, take: 30 });
+    const alerts = await prisma.notificationLog.findMany({ where: familyAlerts(session.userId), orderBy: { sentAt: "desc" }, take: 30 });
     for (const alert of alerts) {
       const named = children.filter((student) => alert.body.includes(student.firstName));
       items.push({
@@ -1023,7 +1034,7 @@ export class ParentWorkspaceService {
 
   async forms(session: SessionPayload) {
     const { rows, children, siteAt, many, todayLead } = await this.context(session);
-    const forms = await this.formsFor(rows, children);
+    const forms = await this.formsFor(rows, current(children));
     return {
       today: todayLead,
       forms: forms.map((form) => ({
@@ -1039,7 +1050,7 @@ export class ParentWorkspaceService {
   async answerForm(session: SessionPayload, id: string, body: unknown) {
     const input = z.object({ decision: z.enum(["YES", "NO"]), text: z.string().trim().max(400).optional() }).parse(body);
     const { guardian, rows, children } = await this.context(session);
-    const form = (await this.formsFor(rows, children)).find((item) => item.id === id);
+    const form = (await this.formsFor(rows, current(children))).find((item) => item.id === id);
     if (!form) throw new NotFoundException("That form is not one that was sent to you.");
     if (form.data.status !== "OPEN") throw new BadRequestException("The school has closed that form.");
     if (form.data.ask && input.decision === "YES" && (input.text ?? "").length < 2) throw new BadRequestException(`${form.data.ask} — please answer it.`);
@@ -1080,7 +1091,7 @@ export class ParentWorkspaceService {
     };
     return {
       types: types.flatMap((type) => {
-        const kids = children.filter((kid) => kid.schoolId === type.schoolId);
+        const kids = current(children.filter((kid) => kid.schoolId === type.schoolId));
         // The page for one child shows the school that child is at, and nothing from a school they are not at.
         if (one && type.schoolId !== one.schoolId) return [];
         const answerFor = (studentId: string) => rows.find((item) => item.typeCode === type.code && item.guardianId === type.guardianId && item.studentId === studentId) ?? null;
@@ -1214,7 +1225,7 @@ export class ParentWorkspaceService {
       /** Which schools a request about no child in particular can be sent to: named only when the family is at more than one. */
       schools: many ? schoolIds.map((id) => ({ id, name: siteAt(id)?.shortName?.trim() || siteAt(id)?.name || "" })) : [],
       types: types.map((type) => ({ name: type.name, days: type.target, reviewer: type.reviewer, accepted: type.accepted })),
-      children: children.map((student) => ({ id: student.id, holder: holderAt.get(student.schoolId) ?? null, first: student.firstName, name: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "), school: many ? siteAt(student.schoolId)?.shortName?.trim() || siteAt(student.schoolId)?.name || "" : "" })),
+      children: current(children).map((student) => ({ id: student.id, holder: holderAt.get(student.schoolId) ?? null, first: student.firstName, name: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "), school: many ? siteAt(student.schoolId)?.shortName?.trim() || siteAt(student.schoolId)?.name || "" : "" })),
     };
   }
 
@@ -1516,7 +1527,7 @@ export class ParentWorkspaceService {
       name: `${guardian.firstName} ${guardian.lastName}`,
       userId: user?.userCode ?? user?.username ?? null,
       relationship: guardian.relationship,
-      primaryFor: mine.filter((link) => link.isPrimary).map((link) => link.student.firstName),
+      primaryFor: mine.filter((link) => link.isPrimary && current(children).some((student) => student.id === link.student.id)).map((link) => link.student.firstName),
       email: guardian.email ?? user?.email ?? null,
       phone: guardian.phone,
       address: guardian.address ?? null,
@@ -1531,7 +1542,7 @@ export class ParentWorkspaceService {
           name: place?.name ?? "",
           short: place?.shortName?.trim() || place?.name || "",
           place: [place?.city, place?.state].filter(Boolean).join(", "),
-          children: children.filter((student) => student.schoolId === id).map((student) => student.firstName),
+          children: current(children.filter((student) => student.schoolId === id)).map((student) => student.firstName),
         };
       }),
       /** Records other schools wrote with this login's own email that no login holds yet: offered, never linked unasked. */
@@ -1721,15 +1732,16 @@ export class ParentWorkspaceService {
           admissionNumber: student.admissionNumber,
           dob: isoDay(student.dateOfBirth),
           gender: student.gender === "FEMALE" ? "Female" : student.gender === "MALE" ? "Male" : "Not recorded",
-          arm: armName(student.currentClass?.name, student.currentClass?.arm),
-          level: [student.currentClass?.classLevel?.name, student.currentClass?.stream].filter(Boolean).join(" · "),
+          arm: enrolled(student) ? armName(student.currentClass?.name, student.currentClass?.arm) : "Left the school",
+          level: enrolled(student) ? [student.currentClass?.classLevel?.name, student.currentClass?.stream].filter(Boolean).join(" · ") : "Past records",
           school: many ? schoolOf(student.schoolId)?.shortName?.trim() || schoolOf(student.schoolId)?.name || "" : "",
           curriculum: schoolOf(student.schoolId)?.curriculumPreference ?? "",
-          tutor: tutor ? `${tutor.firstName} ${tutor.lastName}` : null,
+          tutor: tutor && enrolled(student) ? `${tutor.firstName} ${tutor.lastName}` : null,
           house: student.houseName ?? null,
           boarding: room ? { boarder: true, where: [room.room.building?.name, room.room.name].filter(Boolean).join(" · ") } : { boarder: false, where: "" },
           enrolled: isoDay(student.admissionDate),
           status: student.status,
+          left: !enrolled(student),
           health: record
             ? { bloodGroup: record.bloodGroup, genotype: record.genotype, allergies: record.allergies, conditions: record.conditions, notes: record.notes }
             : null,

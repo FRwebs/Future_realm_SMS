@@ -398,3 +398,6 @@ export const roleLabels: Record<Role, string> = {
   HOSTEL_MISTRESS: "Hostel Mistress",
   STORE_OFFICER: "Store Officer"
 };
+
+/** A role as the school calls it — "Form Master", never the stored name in lower case. */
+export const roleWords = (role: string) => (roleLabels as Record<string, string>)[role] ?? role.toLowerCase().replace(/_/g, " ").replace(/^./, (letter) => letter.toUpperCase());

@@ -418,7 +418,7 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
                   type: "list" as const,
                   title: "Payment plans",
                   sub: "Each instalment, and whether it has been met.",
-                  items: detail.plans.flatMap((plan) => plan.items.map((item) => ({ label: `${plan.number} · ${naira(item.amount)}`, sub: `Due ${dayLong(item.dueOn)} · ${naira(item.paid)} paid`, pill: item.status === "PAID" ? "Paid" : item.status === "OVERDUE" ? "Overdue" : "Due", tone: (item.status === "PAID" ? "positive" : item.status === "OVERDUE" ? "negative" : "neutral") as PanelTone }))),
+                  items: detail.plans.flatMap((plan) => plan.items.map((item) => ({ label: `${plan.number} · ${naira(item.status === "PAID" ? item.amount : item.amount - item.paid)}`, sub: `Due ${dayLong(item.dueOn)} · ${naira(item.paid)}${item.status === "PAID" ? "" : ` of ${naira(item.amount)}`} paid`, pill: item.status === "PAID" ? "Paid" : item.status === "OVERDUE" ? "Overdue" : "Due", tone: (item.status === "PAID" ? "positive" : item.status === "OVERDUE" ? "negative" : "neutral") as PanelTone }))),
                 },
               ],
             },

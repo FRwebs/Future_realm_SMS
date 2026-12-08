@@ -12,6 +12,9 @@ export const safeguardingOf = (notes: string | null | undefined, teaches: boolea
   needed: teaches || listed(notes).includes(WORKS_WITH_CHILDREN),
 });
 
+/** Owed and not there: the one case that is flagged. */
+export const missingCheck = (check: { onFile: boolean; needed: boolean }) => check.needed && !check.onFile;
+
 /** The record's list with the safeguarding check added or taken off. */
 export const withSafeguarding = (notes: string | null | undefined, onFile: boolean): string | null => {
   const rest = listed(notes).filter((item) => item !== SAFEGUARDING_DOCUMENT);

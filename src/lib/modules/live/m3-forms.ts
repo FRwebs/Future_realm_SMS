@@ -28,11 +28,15 @@ export const NOBODY = "Nobody named yet";
 
 export type Named = { label: string; id: string };
 
-/** "Name · department", with the staff number added only where two labels would collide. */
-export function teacherChoices(teachers: TeacherLoad[]): Named[] {
-  const base = teachers.map((teacher) => ({
+/**
+ * "Name · department", with the staff number added only where two labels would collide. A suspended account is not offered, except to the
+ * one field it already fills (`holding`): leaving it out there would empty the post the next time anything else on the form was saved.
+ */
+export function teacherChoices(teachers: TeacherLoad[], holding?: string | null): Named[] {
+  const offered = teachers.filter((teacher) => !teacher.suspended || teacher.id === holding);
+  const base = offered.map((teacher) => ({
     id: teacher.id,
-    label: teacher.department ? `${teacher.name} · ${teacher.department}` : teacher.name,
+    label: `${teacher.department ? `${teacher.name} · ${teacher.department}` : teacher.name}${teacher.suspended ? " · account suspended" : ""}`,
     staffNo: teacher.staffNo,
   }));
   const counts = new Map<string, number>();
@@ -223,7 +227,7 @@ export function classDrawer(level: ClassRow): DrawerSpec {
 }
 
 export function armEditDrawer(arm: ArmDetail, teachers: TeacherLoad[]): DrawerSpec {
-  const masters = teacherChoices(teachers);
+  const masters = teacherChoices(teachers, arm.formMaster?.id);
   const current = arm.formMaster ? teacherLabel(masters, arm.formMaster.id) ?? NOBODY : NOBODY;
   return {
     mode: "edit",
@@ -545,7 +549,8 @@ export function addSubjectDrawer(teaching: Teaching, overview: Overview): Drawer
 }
 
 export function subjectArmDrawer(row: SubjectArm, teachers: TeacherLoad[]): DrawerSpec {
-  const choices = teacherChoices(teachers);
+  const choices = teacherChoices(teachers, row.teacher?.id);
+  const seconds = teacherChoices(teachers, row.assistant?.id);
   const assigned = Boolean(row.teacher);
   const NOBODY_SECOND = "No second teacher";
   const NOT_ASSIGNED = "Not assigned";
@@ -591,8 +596,8 @@ export function subjectArmDrawer(row: SubjectArm, teachers: TeacherLoad[]): Draw
         {
           label: "Second teacher",
           kind: "select",
-          value: teacherLabel(choices, row.assistant?.id) ?? NOBODY_SECOND,
-          options: [NOBODY_SECOND, ...labels(choices)],
+          value: teacherLabel(seconds, row.assistant?.id) ?? NOBODY_SECOND,
+          options: [NOBODY_SECOND, ...labels(seconds)],
           span: 2,
         },
         { label: "Periods a week", kind: "text", value: String(row.periods), required: true },
@@ -617,7 +622,7 @@ export function subjectArmDrawer(row: SubjectArm, teachers: TeacherLoad[]): Draw
         },
         encode: {
           Teacher: { ...pair(choices), [NOT_ASSIGNED]: "" },
-          "Second teacher": { ...pair(choices), [NOBODY_SECOND]: "" },
+          "Second teacher": { ...pair(seconds), [NOBODY_SECOND]: "" },
         },
         reasonKey: "reason",
         reasonRequired: true,

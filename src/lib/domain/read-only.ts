@@ -23,7 +23,8 @@ export function readOnlyKind(school: { status?: string | null; billingStatus?: s
 /* The routes that let a school get out of this state (plans, payment, support) or prove who it is (sign-in, profile). */
 const OPEN = ["/api/v1/auth", "/api/v1/subscription-billing", "/api/v1/support", "/api/v1/onboarding", "/api/v1/profile", "/api/v1/dashboard/context", "/api/v1/platform-sync", "/api/v1/notifications"];
 /* Asked with POST, but they change no record: working something out before doing it, taking a copy away, or looking at a hidden figure. */
-const LOOKING = /\/(preview|export|print|audit-exports|reveal)$/;
+// A report or a statutory return is a copy taken away too: producing one keeps who asked and when, and changes nothing about the school.
+const LOOKING = /\/(preview|export|print|audit-exports|reveal)$|\/analytics-reports\/(reports\/run|compliance\/[^/]+\/run)$/;
 
 export function writableWhileReadOnly(path: string): boolean {
   const clean = path.split("?")[0]!;

@@ -743,7 +743,7 @@ export class ClassStructureService {
       prisma.user.findMany({
         where: { schoolId, deletedAt: null, role: { in: TEACHING_ROLES } },
         select: {
-          id: true, firstName: true, lastName: true, email: true, phone: true, role: true,
+          id: true, firstName: true, lastName: true, email: true, phone: true, role: true, isActive: true,
           staffProfile: { select: { employeeNo: true, designation: true, department: { select: { name: true } } } }
         },
         orderBy: [{ firstName: "asc" }, { lastName: "asc" }]
@@ -823,6 +823,7 @@ export class ClassStructureService {
       return {
         id: teacher.id,
         name: fullName(teacher),
+        suspended: teacher.isActive === false,
         email: teacher.email,
         phone: teacher.phone,
         staffNo: teacher.staffProfile?.employeeNo ?? null,

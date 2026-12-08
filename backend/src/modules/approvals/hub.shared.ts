@@ -156,6 +156,8 @@ export type Item = {
   step: 1 | 2;
   blocking: string | null;
   evidence: string | null;
+  /** Its moment has gone: it is flagged for a decision and no longer escalated. */
+  overtaken?: string | null;
   /** Where the decision is also visible in its own module. */
   href: string;
   /** A native decision can be named to one person or to a role. */

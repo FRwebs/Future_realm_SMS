@@ -16,7 +16,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
 import { ClassStructureService, refuseWrongSubject } from "../class-structure/class-structure.service";
 import { offeredAtLevel } from "../../../../src/lib/domain/subject-offering";
-import { WORKS_WITH_CHILDREN, safeguardingOf, withSafeguarding } from "../../../../src/lib/domain/safeguarding-check";
+import { WORKS_WITH_CHILDREN, missingCheck, safeguardingOf, withSafeguarding } from "../../../../src/lib/domain/safeguarding-check";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { AccessService } from "./access.service";
 import { accountState, daysSince, fullName, monthYear, roleTitle, store, templateName, type AccountState } from "./staff-access.shared";
@@ -215,12 +215,20 @@ export class StaffAccessService {
           lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
           openTasks: (teacher?.sheetsOwed ?? 0) + (reviewing.get(user.id) ?? 0),
           periods: teacher?.periods ?? 0,
-          isYou: user.id === session.userId
+          isYou: user.id === session.userId,
+          // Somebody who has left or is suspended is not working with children today, so nothing is owed for them.
+          safeguardingMissing: user.isActive && missingCheck(safeguardingOf(profile.notes, getStaffTypeForRole(user.role) === "ACADEMIC"))
         };
       });
 
     const count = (state: AccountState) => rows.filter((row) => row.account === state).length;
+    // Who somebody can be said to report to: anyone on the staff whose account works, and the school's owner, who has no staff record.
+    const owners = users.length ? await prisma.user.findMany({ where: { schoolId, deletedAt: null, isActive: true, role: { in: ["PROPRIETOR", "SCHOOL_OWNER"] }, id: { notIn: rows.map((row) => row.userId) } }, select: { id: true, firstName: true, lastName: true, role: true }, orderBy: { firstName: "asc" } }) : [];
     return {
+      supervisors: [
+        ...owners.map((owner) => ({ id: owner.id, name: fullName(owner), role: templateName(owner.role) })),
+        ...rows.filter((row) => row.account !== "Suspended").map((row) => ({ id: row.userId, name: row.name, role: row.role }))
+      ],
       counts: {
         total: rows.length,
         departments: new Set(rows.map((row) => row.department)).size,

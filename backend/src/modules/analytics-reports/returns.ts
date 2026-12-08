@@ -1,3 +1,4 @@
+import { roleWords } from "../../../../src/lib/auth/roles";
 import { enoughDays } from "../attendance-management/attendance.shared";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { add, armName, currentTerm, emptyTally, loadArms, loadPolicy, rate, termCalendar, today, type Tally } from "../attendance-management/attendance.shared";
@@ -28,7 +29,7 @@ const day = (date: Date | null | undefined) => (date ? date.toISOString().slice(
 const full = (user: { firstName: string; lastName: string } | null | undefined) => (user ? `${user.firstName} ${user.lastName}`.trim() : "");
 const num = (value: unknown) => Number(value ?? 0);
 const genderOf = (value: string) => (value === "MALE" ? "Male" : value === "FEMALE" ? "Female" : "Other");
-const roleName = (role: string) => role.replace(/_/g, " ").toLowerCase().replace(/^./, (letter) => letter.toUpperCase());
+const roleName = roleWords;
 const NOT_RECORDED = "Not recorded";
 
 async function termOf(schoolId: string) {

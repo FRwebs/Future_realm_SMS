@@ -1,3 +1,4 @@
+import { CORRECTION_KIND } from "../../../../src/lib/domain/attendance-words";
 import { hasReason } from "@/lib/domain/attendance-reason";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
@@ -245,7 +246,7 @@ export class CasesService {
         : null,
       contacts: { count: contacts.count, last: contacts.last ? iso(contacts.last) : null, hasNumber: contacts.hasNumber, daysSince: contacts.last ? daysSince(contacts.last) : null },
       absences: rows.filter((row) => row.status === "ABSENT" || row.status === "EXCUSED").slice(-8).reverse().map((row) => ({ date: iso(dayOf(row.date)), label: shortDay(dayOf(row.date)), status: row.status, reason: row.reason ?? row.reasonCode })),
-      corrections: corrections.map((entry) => ({ id: entry.id, date: iso(dayOf(entry.date)), from: entry.fromStatus, to: entry.toStatus, kind: entry.kind, status: entry.status, reason: entry.reasonCode })),
+      corrections: corrections.map((entry) => ({ id: entry.id, date: iso(dayOf(entry.date)), from: entry.fromStatus, to: entry.toStatus, kind: CORRECTION_KIND[entry.kind] ?? "Correction", status: entry.status, reason: entry.reasonCode })),
       outcomes: CASE_OUTCOMES, policy
     };
   }

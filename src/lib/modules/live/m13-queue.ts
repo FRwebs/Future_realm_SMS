@@ -17,7 +17,7 @@ export const loadItem = (key: string) => apiGet(`${HUB}/item/${encodeURIComponen
 
 const CHECK = "M5 12.5l4.5 4.5 9-10";
 const WARN = "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z";
-export const stateTone = (state: string): PanelTone => (state === "Escalated" ? "negative" : state === "In review" ? "submitted" : state === "Approved" ? "positive" : state === "Returned" || state === "Declined" ? "attention" : "attention");
+export const stateTone = (state: string): PanelTone => (state === "Escalated" || state === "Dates passed" ? "negative" : state === "In review" ? "submitted" : state === "Approved" ? "positive" : state === "Returned" || state === "Declined" ? "attention" : "attention");
 const TYPE_TONE: Record<string, PanelTone> = { SCORE_CORRECTION: "submitted", SCORE_SHEET: "progress", FEE_WAIVER: "attention", PAYMENT_REVERSAL: "attention", RECORD_CHANGE: "neutral", LEAVE: "neutral", ATTENDANCE_CORRECTION: "progress" };
 const ageText = (days: number) => (days <= 0 ? "Today" : plural(days, "day"));
 export const dueText = (item: Pick<ItemView, "overdue" | "escalatesIn">) => (item.overdue ? (item.escalatesIn < 0 ? `past its period by ${plural(-item.escalatesIn, "day")}` : "past its period") : item.escalatesIn <= 0 ? "escalates today" : `escalates in ${plural(item.escalatesIn, "day")}`);
@@ -84,7 +84,7 @@ export function queueTab(o: QueueOverview): TabContent {
       meta: `${plural(o.list.length, "decision")} in this view · ${k.decided.count} decided this session`, search: "Find a decision, a person or a type",
       filters: [
         { label: "Type", value: "All", options: ["All", ...o.types.filter((entry) => (o.counts[entry.type] ?? 0) > 0).map((entry) => entry.name)], match: Object.fromEntries(o.types.map((entry) => [entry.name, `type:${entry.type}`])) },
-        { label: "State", value: "All", options: ["All", "Awaiting", "In review", "Escalated"], match: { Awaiting: "state:Awaiting", "In review": "state:In review", Escalated: "state:Escalated" } },
+        { label: "State", value: "All", options: ["All", "Awaiting", "In review", "Escalated", "Dates passed"], match: { Awaiting: "state:Awaiting", "In review": "state:In review", Escalated: "state:Escalated", "Dates passed": "state:Dates passed" } },
       ],
       head: ["Decision", "Type", "Requester", "Blocking", "Age", "State", ""], noun: "decision", nounPlural: "decisions", per: 10, selectable: bulkable && o.scope === "me",
       ...(bulkable && o.scope === "me" ? { bulkActs: [{ label: "Approve the ticked", drawer: bulkDrawer("approve"), selection: { key: "keys", noun: "decision" } }, { label: "Return the ticked", drawer: bulkDrawer("return"), selection: { key: "keys", noun: "decision" } }] } : {}),

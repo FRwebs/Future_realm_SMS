@@ -45,7 +45,8 @@ export const FEES = [
   "Can see full amounts",
   "Can see amounts and record payments",
 ];
-import { APPROVES as APPROVE_CHOICES, KEEP as KEEP_CHOICE, SCOPES as SCOPE_CHOICES } from "@/lib/domain/access-choices";
+import { APPROVES as APPROVE_CHOICES, KEEP as KEEP_CHOICE, SCOPES as SCOPE_CHOICES, TEACHING_TEMPLATES, asChoice } from "@/lib/domain/access-choices";
+import { FEE_CHOICE, TEMPLATE_FEES, feeSightOf } from "@/lib/domain/fee-sight";
 
 export const SCOPES: string[] = [...SCOPE_CHOICES];
 export const APPROVES: string[] = [...APPROVE_CHOICES];
@@ -506,7 +507,14 @@ export function customRoleDrawer(overview: AccessOverview, from?: string): Drawe
   const seeded = start === "An empty role" ? { ticks: [`${schoolModules[0].slug}.${schoolModules[0].tabs[0].slug}|View`], modules: [schoolModules[0].name] } : seedFor(start);
   const sets = Object.fromEntries(["An empty role", ...templates].map((name) => [name, name === "An empty role" ? [`${schoolModules[0].slug}.${schoolModules[0].tabs[0].slug}|View`] : templateTicks(name)]));
   const moduleSets = Object.fromEntries(["An empty role", ...templates].map((name) => [name, name === "An empty role" ? [schoolModules[0].name] : seedFor(name).modules]));
-  const follows = (pick: (template: (typeof builtIn)[number]) => string, allowed: readonly string[]) => Object.fromEntries(builtIn.filter((template) => allowed.includes(pick(template))).map((template) => [template.name, pick(template)]));
+  // A role copied from a template starts with what that template sees, approves and shows of fees — in the template's own words where no
+  // standard choice means the same thing, so a department or a record-keeping scope is not lost for the first on the list.
+  const follows = (pick: (template: (typeof builtIn)[number]) => string) => Object.fromEntries(builtIn.map((template) => [template.name, pick(template)]));
+  const scopeOf = (template: (typeof builtIn)[number]) => asChoice(template.scope);
+  const approveOf = (template: (typeof builtIn)[number]) => asChoice(template.approve);
+  const feesOf = (template: (typeof builtIn)[number]) => FEE_CHOICE[feeSightOf(TEMPLATE_FEES[template.name])];
+  const scopes = Array.from(new Set([...SCOPES, ...builtIn.map(scopeOf)]));
+  const approvals = Array.from(new Set([...APPROVES, ...builtIn.map(approveOf)]));
   const startedFrom = builtIn.find((template) => template.name === start);
   return {
     mode: "form",
@@ -539,10 +547,10 @@ export function customRoleDrawer(overview: AccessOverview, from?: string): Drawe
         ],
         hint: "Tick a module above and its tabs arrive here — then adjust any tick.",
       } as FormField,
-      { ...select("Default data scope", SCOPES, { required: true, span: 2, hint: "Scope decides whose records every tick above operates on.", ...(startedFrom && SCOPES.includes(startedFrom.scope) ? { value: startedFrom.scope } : {}) }), seeds: { field: "Start from", sets: follows((template) => template.scope, SCOPES) } } as FormField,
-      select("Default fee visibility", FEES, { required: true }),
-      { ...select("Can approve", APPROVES, { required: true, ...(startedFrom && APPROVES.includes(startedFrom.approve) ? { value: startedFrom.approve } : {}) }), seeds: { field: "Start from", sets: follows((template) => template.approve, APPROVES) } } as FormField,
-      toggle("Is a teaching role", false, "Asked for subjects and arms on onboarding", "Asked for duties instead", { span: 2 }),
+      { ...select("Default data scope", scopes, { required: true, span: 2, hint: "Scope decides whose records every tick above operates on.", ...(startedFrom ? { value: scopeOf(startedFrom) } : {}) }), seeds: { field: "Start from", sets: follows(scopeOf) } } as FormField,
+      { ...select("Default fee visibility", FEES, { required: true, ...(startedFrom ? { value: feesOf(startedFrom) } : {}) }), seeds: { field: "Start from", sets: follows(feesOf) } } as FormField,
+      { ...select("Can approve", approvals, { required: true, ...(startedFrom ? { value: approveOf(startedFrom) } : {}) }), seeds: { field: "Start from", sets: follows(approveOf) } } as FormField,
+      { ...toggle("Is a teaching role", TEACHING_TEMPLATES.has(start), "Asked for subjects and arms on onboarding", "Asked for duties instead", { span: 2, hint: "A teaching role is never shown fee amounts." }), seeds: { field: "Start from", sets: Object.fromEntries(["An empty role", ...templates].map((name) => [name, TEACHING_TEMPLATES.has(name)])) } } as FormField,
       {
         label: "Map existing staff onto this role now",
         kind: "picker",
@@ -1024,7 +1032,7 @@ export function addStaffDrawer(o: {
           select("Department or unit", Array.from(new Set(["No department", ...o.departments])), { required: true }),
           select("Employment type", ["Full time", "Part time", "Contract", "Locum · cover", "Volunteer", "National Youth Service"], { required: true }),
           text("Start date", { type: "date", value: "", required: true, hint: "Recorded as the day they join. Their link works as soon as you hand it over." }),
-          select("Reports to", ["Nobody in particular", ...reportsTo], { hint: "Where approvals and escalations about them go" }),
+          select("Reports to", ["Select…", ...reportsTo], { value: "Select…", required: true, hint: "Where approvals and escalations about them go" }),
           checks("Documents on file", DOCUMENTS, ["Signed contract", "Means of identification"], { span: 2, hint: "A safeguarding check missing on a staff member who works with children stays flagged on their record until it is on file." }),
         ],
       },
@@ -1153,7 +1161,7 @@ export function addStaffDrawer(o: {
       },
       encode: {
         "Department or unit": { "No department": "" },
-        "Reports to": { "Nobody in particular": "", ...byName },
+        "Reports to": { "Select…": "", ...byName },
         "Subjects taught": pair(o.subjects.map((item) => ({ value: item.id, label: item.label }))),
         "Class arms": pair(o.arms.map((item) => ({ value: item.id, label: item.label }))),
         "Form master of": { "Not a form master": "", ...pair(o.arms.map((item) => ({ value: item.id, label: item.label }))) },

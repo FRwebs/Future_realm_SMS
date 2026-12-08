@@ -2,7 +2,7 @@ import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { name as nameCell, pill, row, text } from "@/lib/modules/panels";
 import type { DrawerSpec, FormField, ListItem, PanelTone, TableCellKind, TableRow } from "@/lib/modules/panels";
-import { PW, dLong, dShort, loadMe } from "@/lib/modules/live/parent/shared";
+import { PW, dLong, dShort, loadMe, stillHere } from "@/lib/modules/live/parent/shared";
 import type { ParentContent, ParentMe } from "@/lib/modules/live/parent/shared";
 
 type Consent = {
@@ -114,7 +114,7 @@ function familyConsents(types: Consent[], me: ParentMe, forms: SchoolForm[], tod
     eyebrow: "Whole family", title: "Forms and consents",
     desc: "Forms waiting for you, then every consent at a glance.",
     rows: [
-      row("1fr", [{ type: "list", title: "Forms waiting for you", sub: `Across ${me.children.length === 1 ? "your child" : `all ${me.children.length} children`}.`, items: forms.filter((form) => form.open && !form.answer).map((form) => formItem(form, today, true)), empty: NO_FORMS_EMPTY }]),
+      row("1fr", [{ type: "list", title: "Forms waiting for you", sub: `Across ${stillHere(me.children).length === 1 ? "your child" : `all ${stillHere(me.children).length} children`}.`, items: forms.filter((form) => form.open && !form.answer).map((form) => formItem(form, today, true)), empty: NO_FORMS_EMPTY }]),
       row("1fr", [{
         type: "table", title: "Consents at a glance", sub: "Each child has their own answer. Open a child to change one.",
         noun: "consent", nounPlural: "consents", dense: true, head: ["Purpose", "Status", "Recorded"],
@@ -147,7 +147,8 @@ function childConsents(child: ParentMe["children"][number], types: Consent[], me
         cells: [
           nameCell(type.name, type.covers, { avatar: false }), pill(type.state, TONE[type.state]),
           { kind: "text", text: type.on ? `${dLong(type.on)}${type.how ? ` · ${type.how}` : ""}` : "Never recorded" },
-          ...actions(type, me.school, child),
+          // A child who has left is read about, not asked about.
+          ...(child.left && type.scope === "child" ? [{ kind: "text", text: "" }, { kind: "text", text: "" }] as TableCellKind[] : actions(type, me.school, child)),
         ],
       })),
       empty: "The school has not asked for any consent.",

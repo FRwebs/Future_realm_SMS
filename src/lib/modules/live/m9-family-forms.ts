@@ -1,8 +1,9 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { PG } from "@/lib/modules/live/m9-forms";
+import { dayAt } from "@/lib/school-clock";
 import { area, checks, choice, select, text } from "@/lib/modules/live/m7-forms";
-import { name as nameCell, pill, type DrawerSpec, type KpiCard, type PanelFact, type TabContent, type TableRow } from "@/lib/modules/panels";
+import { name as nameCell, pill, type DrawerSpec, type FormField, type KpiCard, type PanelFact, type TabContent, type TableRow } from "@/lib/modules/panels";
 
 /**
  * Forms the school sends its families to answer — a trip, a leave, an agreement — and who has answered each. A family answers once for all
@@ -28,7 +29,7 @@ function sendDrawer(data: FormsOverview): DrawerSpec {
     fields: [
       text("Title", { span: 2, required: true, placeholder: "For example: Primary 4 excursion to Zuma Rock" }),
       select("Kind", data.kinds, { value: data.kinds[0] }),
-      text("Reply by", { type: "date", hint: "Families who have not answered by then are shown as past their date." }),
+      { ...text("Reply by", { type: "date", hint: "Families who have not answered by then are shown as past their date." }), notBefore: { day: dayAt(new Date()), says: "That day has passed. Choose today or a later day." } } as FormField,
       choice("Who it goes to", ["Every family", "Chosen classes"], { span: 2, value: "Every family" }),
       { ...checks("Which classes", data.classes.map((room) => room.name), [], { span: 2 }), when: { field: "Who it goes to", equals: "Chosen classes" } },
       area("What the form says", { span: 2, required: true, value: "", placeholder: "Date: Friday 6 November\nWhere: Zuma Rock visitor centre\nCost: ₦8,500, added to the invoice only if you agree", hint: "One “Label: value” to a line reads as a list to families; plain sentences read as a paragraph." }),

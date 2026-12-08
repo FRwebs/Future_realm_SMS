@@ -13,11 +13,15 @@ import { submissionTypes } from "../guardian-management/submission-intake";
 import { daysSince } from "../student-records/records.shared";
 import { TeacherWorkspaceService } from "./workspace.service";
 import { flag } from "../../../../src/lib/domain/flag";
+import { formatDay } from "../../../../src/lib/date-format";
+import { dayAt } from "../../../../src/lib/school-clock";
 
 /**
  * Guardians, as a form master holds them: a number to call, and what the families of their class have sent in. Contact details only —
  * never a fee, never consent files, never a restricted contact (which is simply not here, and the teacher is not told why).
  */
+const inWords = (day: string) => formatDay(new Date(`${day}T00:00:00Z`), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
 @Injectable()
 export class TeacherFamiliesService {
   constructor(private readonly workspace: TeacherWorkspaceService, private readonly cases: CasesService) {}
@@ -122,6 +126,10 @@ export class TeacherFamiliesService {
       const collection = row.type === "Collection change";
       const absences = open && absence && row.studentId ? absent.get(row.studentId) ?? [] : [];
       const claimed = absences.filter((entry) => row.dates.includes(entry.date));
+      // A day the family named that is not down as an absence is either still to come (a notice) or already gone (nothing to excuse).
+      const unmarked = row.dates.filter((day) => !absences.some((entry) => entry.date === day));
+      const ahead = unmarked.filter((day) => day >= dayAt(new Date()));
+      const lapsed = open && absence ? unmarked.filter((day) => day < dayAt(new Date())) : [];
       const who = (row.payload ?? {}) as { name?: string; relation?: string; phone?: string; date?: string };
       items.push({
         id: row.id, type: row.type, child: row.student ? fullName(row.student) : "—", childId: row.studentId, arm: row.student?.currentClass ? armName(row.student.currentClass) : "",
@@ -129,13 +137,14 @@ export class TeacherFamiliesService {
         days: daysSince(row.createdAt), outcome: row.outcome, at: row.createdAt.toISOString(), decidedAt: row.resolvedAt?.toISOString() ?? null,
         evidence: row.evidence, claimedDates: row.dates, kind: absence ? "absence" : collection ? "collection" : "other",
         collector: collection ? { name: who.name ?? "", relation: who.relation ?? "", phone: who.phone ?? "", date: who.date ?? null } : null,
-        absences, claimed: claimed.map((entry) => entry.date),
+        absences, claimed: claimed.map((entry) => entry.date), lapsed,
         // What accepting and declining would do, in words the form master can check before they decide.
-        ifAccept: absence ? (() => {
-          const ahead = row.dates.filter((day) => !absences.some((entry) => entry.date === day));
-          const now = claimed.length;
-          return [now ? `${now} ${now === 1 ? "absence becomes" : "absences become"} excused` : "", ahead.length ? `notice is recorded for ${ahead.length === 1 ? "the day" : "the days"} to come (${ahead.join(", ")}) and the child shows as excused when the register is taken` : "", !now && !ahead.length ? "The absence becomes excused" : ""].filter(Boolean).join("; ");
-        })() : collection ? `${who.name ?? "The named adult"} is added as a collector${who.date ? ` for ${who.date} only` : ""}` : "",
+        ifAccept: absence ? [
+          claimed.length ? `${claimed.length} ${claimed.length === 1 ? "absence becomes" : "absences become"} excused` : "",
+          ahead.length ? `notice is recorded for ${ahead.map(inWords).join(", ")} and the child shows as excused when the register is taken` : "",
+          lapsed.length ? `${lapsed.map(inWords).join(", ")} ${lapsed.length === 1 ? "has" : "have"} passed with no absence on the register, so there is nothing to excuse` : "",
+          !claimed.length && !ahead.length && !lapsed.length ? "The absence becomes excused" : "",
+        ].filter(Boolean).join("; ") : collection ? `${who.name ?? "The named adult"} is added as a collector${who.date ? ` for ${inWords(who.date)} only` : ""}` : "",
         ifDecline: absence ? "The absences stand" : collection ? "Only the usual adults may collect" : ""
       });
     }

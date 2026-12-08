@@ -23,6 +23,7 @@ export type DirectoryRow = {
   openTasks: number;
   periods: number;
   isYou: boolean;
+  safeguardingMissing?: boolean;
 };
 
 export type DelegationRow = {
@@ -54,6 +55,7 @@ export type Directory = {
   delegations: DelegationRow[];
   roleOptions: string[];
   departmentOptions: string[];
+  supervisors?: Array<{ id: string; name: string; role: string }>;
 };
 
 export type Person = {

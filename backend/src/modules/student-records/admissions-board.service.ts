@@ -12,6 +12,7 @@ import { daysSince, fullName, genderLabel, nextAdmissionNumber } from "./records
 import { formatDay } from "../../common/date-format";
 import { flag } from "../../../../src/lib/domain/flag";
 import { likelyDuplicates } from "../../common/likely-duplicate";
+import { closedDays } from "../../common/school-calendar";
 
 /**
  * The admissions board: every applicant, where they are, and what moves them on. The pipeline is
@@ -331,7 +332,7 @@ export class AdmissionsBoardService {
       }),
       missingDocuments: required.filter((label) => !have.has(label.toLowerCase())),
       said: [
-        ...row.history.slice(-6).reverse().map((entry) => ({ label: entry.note ?? `Moved to ${entry.toStatus.replace(/_/g, " ").toLowerCase()}`, sub: `${formatDay(entry.createdAt, { day: "numeric", month: "long" })}${entry.changedBy ? ` · ${fullName(entry.changedBy)}` : ""}` })),
+        ...row.history.slice(-6).reverse().map((entry) => ({ label: (entry.note === "Admission offer sent." ? "Place offered." : entry.note) ?? `Moved to ${entry.toStatus.replace(/_/g, " ").toLowerCase()}`, sub: `${formatDay(entry.createdAt, { day: "numeric", month: "long" })}${entry.changedBy ? ` · ${fullName(entry.changedBy)}` : ""}` })),
         ...row.comments.slice(0, 4).map((comment) => ({ label: comment.body.slice(0, 90), sub: `${formatDay(comment.createdAt, { day: "numeric", month: "long" })}${comment.author ? ` · ${fullName(comment.author)}` : ""}` }))
       ],
       placesLeft,
@@ -413,7 +414,7 @@ export class AdmissionsBoardService {
       case "schedule": {
         if (!input.date) throw new BadRequestException("Choose the date of the screening.");
         await this.admissions.scheduleScreening(schoolId, actor, id, { scheduledAt: `${input.date}T${input.time || "09:00"}:00`, venue: input.venue || "Main hall", note: input.note || "" });
-        break;
+        return { id, warnings: await this.dayWarnings(schoolId, input.date) };
       }
       case "result":
         if (input.score === undefined) throw new BadRequestException("Give the score.");
@@ -483,7 +484,17 @@ export class AdmissionsBoardService {
         skipped.push(`${fullName(candidate)}: ${(error as Error).message}`);
       }
     }
-    return { booked: booked.length, skipped };
+    return { booked: booked.length, skipped, warnings: booked.length ? await this.dayWarnings(schoolId, date!) : [] };
+  }
+
+  /** A seat can be booked on any day to come, but a weekend or a day the school is closed is said out loud. */
+  private async dayWarnings(schoolId: string, date: string): Promise<string[]> {
+    const day = new Date(`${date}T00:00:00.000Z`);
+    const closed = (await closedDays(schoolId, day, day))[date];
+    return [
+      ...(day.getUTCDay() === 0 || day.getUTCDay() === 6 ? [`${formatDay(day, { weekday: "long", day: "numeric", month: "long" })} is a weekend.`] : []),
+      ...(closed ? [`The school calendar has the school closed that day (${closed}).`] : []),
+    ];
   }
 
   /** Issue offers or close applications for everyone ticked, saying who could not be moved and why. */

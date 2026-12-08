@@ -5,7 +5,7 @@ import { loadCalendar, item as eventItem } from "@/lib/modules/live/parent/calen
 import { liveLesson, loadLearning } from "@/lib/modules/live/parent/learning";
 import { loadInbox } from "@/lib/modules/live/parent/messages";
 import { loadRequests, requestItem } from "@/lib/modules/live/parent/requests";
-import { clocksOf, dDow, greeting, loadMe, loadNeeds } from "@/lib/modules/live/parent/shared";
+import { clocksOf, dDow, greeting, loadMe, loadNeeds, stillHere } from "@/lib/modules/live/parent/shared";
 import type { NeedItem, ParentContent, ParentMe } from "@/lib/modules/live/parent/shared";
 
 /**
@@ -116,7 +116,7 @@ function familyOverview(me: ParentMe, needs: NeedItem[], more: PanelRow[]): Pare
   return {
     eyebrow: `${dDow(me.today)} · ${me.now}${me.term ? ` · ${me.term.name}, week ${me.term.week}` : ""}`,
     title: `${greeting(me.now)}, ${me.first}`,
-    desc: `${me.children.length === 1 ? "Your child is" : `Your ${me.children.length} children are`} at ${me.school}. ${sub}`,
+    desc: `${stillHere(me.children).length === 1 ? "Your child is" : `Your ${stillHere(me.children).length} children are`} at ${me.school}. ${sub}`,
     primary: { label: "Start a request", href: "/portals/parent/requests?new=1" },
     // The phone opens on the greeting and the date, then who is in the family and what is asked of the parent, the way its mockup does.
     phoneEyebrow: "", phoneTitle: `${greeting(me.now)}, ${me.first}`, phoneDesc: `${dDow(me.today)} · ${me.now}${me.term ? ` · ${me.term.name}, week ${me.term.week}` : ""}`,

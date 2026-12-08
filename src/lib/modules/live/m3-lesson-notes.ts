@@ -50,7 +50,7 @@ export async function lessonNotesTab(): Promise<TabContent> {
   // A subject taught with no scheme of work has no weeks and so nothing "due": it is named, not counted as up to date.
   const planned = new Set(review.rows.flatMap((entry) => entry.arms.map((arm) => `${entry.subject}|${arm}`)));
   const taught = await loadTeaching().then((teaching) => teaching.subjectArms).catch(() => []);
-  const unplanned = taught.filter((item) => item.teacher && !planned.has(`${item.subject}|${item.armLabel}`) && !planned.has(`${item.subject}|${item.arm}`));
+  const unplanned = taught.filter((item) => item.teacher && !planned.has(`${item.subject}|${item.arm}`)).sort((a, b) => a.arm.localeCompare(b.arm) || a.subject.localeCompare(b.subject));
 
   // One figure set per arm, read from the notes that apply to it. A note shared by several arms counts once for each.
   const byArm = new Map<string, ArmFigures>();
@@ -115,7 +115,7 @@ export async function lessonNotesTab(): Promise<TabContent> {
           { label: "Arms up to date", value: String(upToDate), unit: `of ${armList.length}`, tone: armList.length && upToDate === armList.length ? "positive" : "neutral", icon: "board" }
         ]
       }]),
-      ...(unplanned.length ? [row("1fr", [{ type: "note", tone: "attention", icon: "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z", title: `${unplanned.length} ${unplanned.length === 1 ? "subject is" : "subjects are"} taught with no scheme of work`, body: `${unplanned.slice(0, 8).map((item) => `${item.subject} · ${item.armLabel || item.arm}`).join("; ")}${unplanned.length > 8 ? ` and ${unplanned.length - 8} more` : ""}. Nothing can fall due for these until the teacher plans the term.` }])] : []),
+      ...(unplanned.length ? [row("1fr", [{ type: "table", title: `${unplanned.length} ${unplanned.length === 1 ? "subject is" : "subjects are"} taught with no scheme of work`, sub: "Nothing can fall due for these until the teacher plans the term.", noun: "subject", nounPlural: "subjects", head: ["Subject", "Class", "Teacher"], rows: unplanned.map((item) => ({ cells: [text(item.subject, { strong: true }), text(item.arm), text(item.teacher?.name ?? "")] })), per: 10, noRowOpen: true }])] : []),
       row("1fr", [{
         type: "table", title: "Waiting for review", tag: `${waiting.length} ${waiting.length === 1 ? "note" : "notes"}`, tagTone: waiting.length ? "submitted" : "positive",
         sub: "Oldest first. A resubmitted note came back from rework.", noun: "note", nounPlural: "notes",

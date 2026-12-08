@@ -124,7 +124,7 @@ export function armResultPage(a: ArmBroadsheet, corrections: Correction[], optio
             sub: "A blocked subject is excluded until it arrives — never a zero.", meta: `${s.roll} children · ${subjects.length} subjects · arm average ${num(s.average)}`, search: "Find a child by name or admission number",
             filters: [{ label: "Result", value: "All", options: ["All", "Computed", "Blocked"], match: { Computed: "result:Computed", Blocked: "result:Blocked" } }],
             acts: [{ label: "Export CSV", primary: true, export: true }],
-            head: ["Child", ...subjects.map((subject) => subject.name), "Total", "Average", "Pos", ""], noun: "child", nounPlural: "children", per: 15, noRowOpen: true,
+            head: ["Child", ...subjects.map((subject) => subject.name), "Total", "Average", "Pos", ""], noun: "child", nounPlural: "children", per: 0, noRowOpen: true,
             rows: a.students.map((student) => ({
               keywords: `${student.name} ${student.adm} result:${student.ready ? "Computed" : "Blocked"}`,
               cells: student.ready

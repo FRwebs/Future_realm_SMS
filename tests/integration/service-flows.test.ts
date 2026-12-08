@@ -105,7 +105,7 @@ describe("service flows", () => {
       fx.schoolId,
       fx.principal.userId,
       reviewed.id,
-      { scheduledAt: "2026-04-15", venue: "ICT Lab", note: "Entrance screening booked." },
+      { scheduledAt: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10), venue: "ICT Lab", note: "Entrance screening booked." },
     );
     expect(screening.status).toBe("SCREENING_SCHEDULED");
 

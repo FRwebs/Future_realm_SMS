@@ -1,3 +1,5 @@
+import { roleWords } from "@/lib/auth/roles";
+import { STANDINGS } from "@/lib/domain/standing";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { nudgeDrawer } from "@/lib/modules/live/m4-forms";
@@ -148,7 +150,7 @@ export function armReviewPage(a: ArmReview): { content: TabContent & Crumb } {
           panels: [{
             type: "table", title: "By student", tag: plural(a.students.length, "child", "children"), tagTone: "neutral", sub: "The same sheets read per child. Open one for their whole result.", meta: `Positions are provisional until every sheet is approved${a.armMean === null ? "" : ` · arm average ${a.armMean}`}`, search: "Find a child by name or admission number",
             filters: [{ label: "Result", value: "All", options: ["All", "Ready", "Blocked"], match: { Ready: "result:Ready", Blocked: "result:Blocked" } }],
-            head: ["Child", "Admission no", "Subjects", "Average", "Pos", "Grade", "State", ""], noun: "child", nounPlural: "children", per: 12, noRowOpen: true,
+            head: ["Child", "Admission no", "Subjects", "Average", "Pos", "Grade", "State", ""], noun: "child", nounPlural: "children", per: 0, noRowOpen: true,
             rows: a.students.map((student) => ({
               keywords: `${student.name} ${student.adm} result:${student.ready ? "Ready" : "Blocked"}`,
               cells: [nameCell(student.name, student.absences ? `${plural(student.absences, "absence")} · excluded, never zero` : a.arm.name), text(student.adm, { mono: true }), text(`${student.scored} of ${student.expected}`, { mono: true }), text(num(student.average), { mono: true, strong: true }), text(student.pos === null ? "—" : String(student.pos), { mono: true }), student.grade ? pill(student.grade, gradeTone(student.grade)) : text("—"), student.ready ? text("Every sheet in · card can generate", { tone: "positive" }) : text(student.blockedBy.length ? `Blocked — ${student.blockedBy[0]}` : "Blocked", { tone: "attention" }), { kind: "action" as const, label: "Open", href: reviewStudentHref(a.arm.id, student.id) }],
@@ -205,7 +207,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
       meta: `${s.subject.name} · ${s.subject.category} · ${owner?.name ?? "no teacher mapped"}${s.frameworkAt ? ` · framework pinned ${when(s.frameworkAt)}` : ""}`, search: "Find a child by name or admission number",
       filters: [
         { label: "Grade", value: "All", options: ["All", ...s.distribution.map((band) => band.label)], match: Object.fromEntries(s.distribution.map((band) => [band.label, `grade:${band.label}`])) },
-        { label: "Standing", value: "All", options: ["All", "Well above the class", "Above the class", "Around the class", "Below the class"] },
+        { label: "Standing", value: "All", options: ["All", ...STANDINGS] },
       ],
       acts: [{ label: "Export CSV", primary: true, href: `${sheetHref(s.arm.id, s.subject.id)}/export` }, ...(s.state !== "Approved" && s.state !== "Submitted" ? [{ label: "Enter or correct scores", href: gridHref(s.arm.id, s.subject.id) }] : [])],
       head: ["Pos", "Child", "Admission no", ...s.columns.map((column) => column.short), "Total", "Grade", "Rating", "Standing", ""], noun: "child", nounPlural: "children", per: 0, selectable: true,
@@ -235,10 +237,10 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
     panels: [
       { type: "bars", title: "Grade distribution", sub: "Where the class actually landed.", rows: s.distribution.filter((band) => band.count).map((band) => ({ label: `${band.label} · ${bandSpan(band, s.distribution, band.max)}`, value: Math.round((band.count / Math.max(1, st.scored)) * 100), display: `${band.count} ${band.count === 1 ? "child" : "children"}`, tone: gradeTone(band.label) })) },
       {
-        type: "facts", title: "Who teaches this subject here", tag: owner ? owner.role.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()) : "Unassigned", tagTone: owner ? "positive" : "negative", sub: "The only person who can enter a score against these children.", meta: owner ? `${owner.staffNo ? `Staff number ${owner.staffNo}` : "Staff"}${owner.dept ? ` · ${owner.dept}` : ""}` : "Nobody mapped", per: 1,
+        type: "facts", title: "Who teaches this subject here", tag: owner ? roleWords(owner.role) : "Unassigned", tagTone: owner ? "positive" : "negative", sub: "The only person who can enter a score against these children.", meta: owner ? `${owner.staffNo ? `Staff number ${owner.staffNo}` : "Staff"}${owner.dept ? ` · ${owner.dept}` : ""}` : "Nobody mapped", per: 1,
         acts: owner?.id ? [{ label: "Notify them", drawer: notifyTeacher }, { label: "Open their record", primary: true, href: `/staff-access/directory/${owner.id}` }] : [{ label: "Assign a teacher", primary: true, href: "/class-timetable/teaching" }],
         facts: [
-          ["Teacher", owner?.name ?? "Nobody named", owner ? (owner.role.replace(/_/g, " ").toLowerCase()) : "No scores can exist for this subject"],
+          ["Teacher", owner?.name ?? "Nobody named", owner ? roleWords(owner.role) : "No scores can exist for this subject"],
           ["Phone", owner?.phone ?? "—"],
           ["Sheet state", s.state, s.state === "Returned" ? `Sent back ${when(s.decision.returnedAt)} and not resubmitted` : s.state === "Submitted" ? "Awaiting a decision" : ""],
           ["Submitted on", s.decision.submittedAt ? when(s.decision.submittedAt) : "—", s.decision.submittedBy ?? ""],

@@ -8,6 +8,7 @@ import {
 } from "./scores.shared";
 import { absenceRuleFor } from "../../common/absence-rule";
 import type { AbsenceRule } from "../../../../src/lib/domain/score-total";
+import { standingOf } from "../../../../src/lib/domain/standing";
 
 /**
  * One arm, read once: its children, the subjects it offers and who teaches each, every sheet and what
@@ -34,7 +35,7 @@ export type RowView = {
   grade: string | null;
   rating: string;
   pos: number | null;
-  /** Well above, above, around or below the arm's own average for this subject. */
+  /** Where the total reads against the arm's own average for this subject (lib/domain/standing). */
   standing: string;
 };
 
@@ -172,7 +173,7 @@ export async function loadArm(schoolId: string, term: Term, classId: string, sha
       const ranks = rank(scoredRows.map((row) => ({ id: row.id, value: row.total as number })));
       for (const row of rows) {
         row.pos = ranks.get(row.id) ?? null;
-        row.standing = row.total === null || average === null ? "—" : row.total >= average + 8 ? "Well above the class" : row.total > average ? "Above the class" : row.total >= average - 8 ? "Around the class" : "Below the class";
+        row.standing = row.total === null || average === null ? "—" : standingOf(row.total, average);
       }
       const sorted = scoredRows.slice().sort((a, b) => (b.total as number) - (a.total as number));
       const state: SheetState = !entry.teacherId && !sheet ? "Unassigned" : sheet ? (STATE_OF[sheet.status] ?? "In progress") : "Not started";

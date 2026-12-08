@@ -1,4 +1,5 @@
 import { loadCompletion } from "@/lib/modules/live/m6-completion";
+import type { CompletionArm } from "@/lib/modules/live/m6-types";
 import { roleLabels } from "@/lib/auth/roles";
 import type { Role } from "@/lib/domain/types";
 import { formatDay } from "@/lib/date-format";
@@ -44,6 +45,7 @@ type ApiToday = {
     entityType: string;
     at: string;
     count: number;
+    said?: string;
   }>;
   term: { id: string; name: string; startsOn: string | null; endsOn: string | null } | null;
 };
@@ -111,10 +113,12 @@ const CALLED: Record<string, string> = { user: "account", approval: "request", "
 
 export function auditSentence(entry: ApiToday["activity"][number]): string {
   const who = entry.actor ?? "Someone";
+  if (entry.said) return `${who} ${entry.said}`;
   const times = entry.count > 1 ? ` ${entry.count} times` : "";
   if (entry.action === "LOGIN") return `${who} signed in${times}`;
   if (entry.action === "LOGOUT") return `${who} signed out${times}`;
   if (entry.action === "IMPERSONATE") return `${who} opened a support session as one of the school's accounts${times}`;
+  if (entry.action === "PAYMENT" && entry.entityType === "Payment") return entry.count > 1 ? `${who} recorded ${entry.count} payments` : `${who} recorded a payment`;
   const stored = entry.entityType
     .replace(/[-_]/g, " ")
     .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -336,8 +340,10 @@ export function oversightTab(
   off: Set<string>,
   structure: Overview | null,
   /** Report-card completion's own figures, so "blocked" means the same here as it does there. */
-  completion: { blocked: number; blockedArms: string[] } | null = null,
+  completion: { blocked: number; blockedArms: string[]; rows?: CompletionArm[] } | null = null,
 ): TabContent {
+  // A class is compiled once any child in it has a full set of scores, read from the same results the Completion page reads.
+  const compiled = (completion?.rows ?? []).filter((arm) => arm.roll > arm.blocked);
   const ready = cards.filter((card) => card.status.toUpperCase() === "PUBLISHED").length;
   const blockedSheets = sheets.filter((sheet) => sheet.metrics.incompleteStudents > 0);
   const blockedStudents = blockedSheets.reduce((sum, s) => sum + s.metrics.incompleteStudents, 0);
@@ -372,10 +378,11 @@ export function oversightTab(
   const liveArms = structure ? structure.arms.filter((arm) => arm.isActive) : null;
   const noMaster = liveArms ? liveArms.filter((arm) => !arm.formMaster).length : teacherless.length;
   const noTeacher = liveArms ? liveArms.reduce((sum, arm) => sum + arm.uncoveredSubjects, 0) : 0;
-  if (liveArms && liveArms.length && !sheets.length) {
+  const uncompiled = liveArms ? (completion?.rows ? Math.max(0, liveArms.length - compiled.length) : sheets.length ? 0 : liveArms.length) : 0;
+  if (uncompiled) {
     blockers.push({
       label: "Classes not yet compiled",
-      count: liveArms.length,
+      count: uncompiled,
       owner: "class teachers",
       clears: "Compiling each class's broadsheet once its scores are in",
     });
@@ -455,7 +462,7 @@ export function oversightTab(
                 tone: "attention" as const,
               })),
             }
-          : sheets.length
+          : sheets.length || compiled.length
             ? {
                 type: "note",
                 tone: "positive",
@@ -470,7 +477,30 @@ export function oversightTab(
               },
       ]),
       row("1fr", [
-        sheets.length
+        compiled.length
+          ? {
+              type: "table",
+              title: "Class by class",
+              sub: "Where each compiled class stands, most blocked first.",
+              meta: `${compiled.length} compiled`,
+              head: ["Class", "Form master", "Ready", "Blocked", "Average", "State"],
+              per: 10,
+              rows: compiled
+                .slice()
+                .sort((a, b) => b.blocked - a.blocked)
+                .map((arm) => ({
+                  cells: [
+                    text(arm.name, { strong: true }),
+                    text(arm.master ?? "none assigned", { tone: arm.master ? undefined : "negative", strong: !arm.master }),
+                    text(`${arm.roll - arm.blocked}/${arm.roll}`, { tone: arm.blocked ? "attention" : "positive" }),
+                    text(String(arm.blocked), { tone: arm.blocked ? "negative" : undefined, strong: arm.blocked > 0 }),
+                    text(arm.average === null ? "—" : `${arm.average}%`),
+                    pill(arm.state, arm.state === "Published" || arm.state === "Ready" ? "positive" : "attention"),
+                  ],
+                  keywords: `${arm.name} ${arm.master ?? ""}`,
+                })),
+            }
+          : sheets.length
           ? {
               type: "table",
               title: "Class by class",
@@ -563,7 +593,7 @@ export async function commandCenterLiveTab(
       apiGet("/api/v1/command-center/today", observe<ApiToday>(localContracts["src/lib/modules/live/m1-command-center.ts#7bd6f981"])),
       loadClassOverview().catch(() => null),
     ]);
-    const completion = await loadCompletion().then((view) => view.kpis).catch(() => null);
+    const completion = await loadCompletion().then((view) => ({ ...view.kpis, rows: view.arms })).catch(() => null);
     return oversightTab(sheets ?? [], cards ?? [], queue ?? [], data?.term ?? null, off, structure, completion);
   }
 

@@ -1,4 +1,4 @@
-import { roleLabels } from "@/lib/auth/roles";
+import { roleLabels, roleWords } from "@/lib/auth/roles";
 import type { Role } from "@/lib/domain/types";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
@@ -94,7 +94,7 @@ export function reviewTab(data: Review): TabContent {
             noun: "recorder",
             nounPlural: "recorders",
             head: ["Person", "Payments", "Value", "Reversals", "Duplicates"],
-            rows: data.recorders.map((row): TableRow => ({ cells: [nameCell(row.name, row.role.replace(/_/g, " ").toLowerCase() || undefined), text(row.n.toLocaleString("en-NG")), text(naira(row.value), { mono: true }), text(String(row.reversals), { tone: row.reversals ? "attention" : undefined }), text(String(row.duplicates), { tone: row.duplicates ? "attention" : undefined })] })),
+            rows: data.recorders.map((row): TableRow => ({ cells: [nameCell(row.name, row.role ? roleWords(row.role) : undefined), text(row.n.toLocaleString("en-NG")), text(naira(row.value), { mono: true }), text(String(row.reversals), { tone: row.reversals ? "attention" : undefined }), text(String(row.duplicates), { tone: row.duplicates ? "attention" : undefined })] })),
             emptyTitle: "No payment recorded",
             emptyBody: "Recorders appear once money has been taken.",
           },

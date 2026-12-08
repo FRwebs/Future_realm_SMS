@@ -1,3 +1,4 @@
+import { readInboxCopies } from "../../common/read-together";
 import { Body, Controller, Get, Module, Post, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 
@@ -59,7 +60,13 @@ export class NotificationsController {
   read(@CurrentSession() session: SessionPayload, @Body() body?: { id?: unknown }) {
     // One notice when one is named (it was opened); every one only when the person asks for that.
     const one = typeof body?.id === "string" && body.id ? { id: body.id } : {};
-    return ok(prisma.notificationLog.updateMany({ where: { ...one, schoolId: session.schoolId, userId: session.userId, channel: "IN_APP", status: { not: "READ" } }, data: { status: "READ" } }).then((result) => ({ marked: result.count })));
+    // The person's own, whichever school wrote it: a parent with children at two schools has one bell.
+    const mine = { ...one, userId: session.userId, channel: "IN_APP" as const };
+    return ok(prisma.notificationLog.findMany({ where: mine, select: { id: true } }).then(async (rows) => {
+      const result = await prisma.notificationLog.updateMany({ where: { ...mine, status: { not: "READ" } }, data: { status: "READ" } });
+      await readInboxCopies(rows.map((row) => row.id));
+      return { marked: result.count };
+    }));
   }
 }
 

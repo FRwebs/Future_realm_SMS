@@ -343,13 +343,14 @@ const ASK_SUB: Record<string, string> = { "Ask for more time": "Your teacher dec
  * what it does, and one line on what happens next.
  */
 function PhoneAsks({ launchers, openDrawer }: { launchers: PanelAction[]; openDrawer: (spec: DrawerSpec) => void }) {
+  const blocked = useBlocked();
   return (
     <ul className="grid grid-cols-2 gap-[10px] md:hidden">
       {launchers.slice(0, 4).map((act) => {
         const Icon = /time/i.test(act.label) ? Clock : MessageCircle;
         return (
           <li key={act.label} className="min-w-0 [&:last-child:nth-child(odd)]:col-span-2">
-            <button type="button" onClick={() => (act.drawer ? openDrawer(act.drawer) : undefined)} className="flex min-h-[86px] w-full items-start gap-[11px] rounded-[18px] bg-white p-[14px] text-left" style={{ boxShadow: "0 1px 2px rgba(13,35,21,0.05), 0 8px 22px -16px rgba(13,35,21,0.22)" }}>
+            <button type="button" disabled={Boolean(blocked(act))} title={blocked(act) ?? undefined} onClick={() => (act.drawer ? openDrawer(act.drawer) : undefined)} className="disabled:cursor-not-allowed disabled:opacity-50 flex min-h-[86px] w-full items-start gap-[11px] rounded-[18px] bg-white p-[14px] text-left" style={{ boxShadow: "0 1px 2px rgba(13,35,21,0.05), 0 8px 22px -16px rgba(13,35,21,0.22)" }}>
               <span className="flex h-[40px] w-[40px] flex-none items-center justify-center rounded-full bg-[#EEF4F0] text-[#17604F]"><Icon className="h-[19px] w-[19px]" strokeWidth={2} /></span>
               <span className="min-w-0">
                 <span className="block text-pretty text-[14px] font-bold leading-[1.3] text-[#0D2315]">{act.label}</span>

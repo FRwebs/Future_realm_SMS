@@ -436,10 +436,51 @@ export class PayrollService {
     return { setup, bands: bands.map((row) => this.toBand(row)), profiles: profiles.filter((profile) => isSchoolStaffRole(profile.user.role)), periods, formTeachers, unpaid, run, when, ceiling: teaching.schoolCeiling };
   }
 
-  async overview(session: SessionPayload) {
+  /**
+   * Every change to what people are paid goes through here. A run already waiting for approval is no longer the one the approver was
+   * sent, so it goes back, saying who changed what and whose pay moved.
+   */
+  async changingPay<T>(session: SessionPayload, what: string, change: () => Promise<T>): Promise<T> {
+    const when = this.month();
+    const run = await prisma.payrollRun.findUnique({ where: { schoolId_month_year: { schoolId: session.schoolId, month: when.month, year: when.year } } });
+    const meta = (run?.metadata ?? {}) as Record<string, unknown> & { stage?: string };
+    if (!run || run.status !== "DRAFT" || meta.stage !== "approval") return change();
+    const before = this.figures((await this.overview(session, true)).rows);
+    const result = await change();
+    const moved = changedSince(before, (await this.overview(session, true)).rows);
+    if (moved.length) {
+      const sentBack = { what, by: await this.actorName(session), at: new Date().toISOString(), changes: moved.slice(0, 20) };
+      await this.sendBack(session, run.id, { ...meta, sentBack }, "Payroll run sent back: it changed after it was sent for approval", moved);
+    }
+    return result;
+  }
+
+  private figures(rows: Array<{ id: string; name: string; net: number | null }>): SentFigures {
+    return Object.fromEntries(rows.map((row) => [row.id, { name: row.name, net: row.net ?? null }]));
+  }
+
+  private async sendBack(session: SessionPayload, runId: string, meta: Record<string, unknown>, summary: string, moved: string[]) {
+    await prisma.payrollRun.update({ where: { id: runId }, data: { metadata: { ...meta, stage: "building" } as unknown as Prisma.InputJsonValue } });
+    await prisma.payrollItem.updateMany({ where: { payrollRunId: runId, status: "AWAITING_APPROVAL" }, data: { status: "DRAFT" } });
+    await this.audit(session, AuditAction.UPDATE, "PayrollRun", runId, { summary, changes: moved.slice(0, 20) });
+  }
+
+  /** What has moved since the run was sent: still waiting, or already sent back for it and not yet sent again. */
+  private runChanges(metadata: unknown, rows: Array<{ id: string; name: string; net: number | null }>, mask: boolean) {
+    const meta = (metadata ?? {}) as { stage?: string; sent?: SentFigures; sentBack?: { what: string; by: string; changes: string[] } };
+    if (meta.sentBack && meta.stage !== "approval") {
+      const label = `Sent back · ${meta.sentBack.what} by ${meta.sentBack.by}`;
+      return (mask ? ["The figures changed after it was sent"] : meta.sentBack.changes).map((detail) => ({ kind: "changed", label, detail, tone: "negative" }));
+    }
+    if (meta.stage !== "approval" || mask) return [];
+    return changedSince(meta.sent, rows).map((detail) => ({ kind: "changed", label: "Changed since it was sent", detail, tone: "negative" }));
+  }
+
+  /** `unmasked` is for the figures a run is compared by, which are kept whoever is looking. Nothing masked is sent from it. */
+  async overview(session: SessionPayload, unmasked = false) {
     const data = await this.gather(session);
     const { setup, bands, profiles, run, when } = data;
-    const mask = !this.canSeeAmounts(session, setup);
+    const mask = !unmasked && !this.canSeeAmounts(session, setup);
     const working = this.weekdaysIn(when.year, when.month);
     const items = new Map((run?.items ?? []).map((item) => [item.staffId, item]));
     const byId = new Map(bands.map((band) => [band.id, band]));
@@ -526,7 +567,7 @@ export class PayrollService {
       offCycle: offCycle.map((item) => ({ id: item.id, name: fullName(item.staff.user), kind: item.kind, amount: mask ? null : Number(item.amount), payOn: item.payOn.toISOString(), status: item.status, reason: item.reason })),
       flow,
       variations: [
-        ...(run && ((run.metadata ?? {}) as { stage?: string }).stage === "approval" && !mask ? changedSince(((run.metadata ?? {}) as { sent?: SentFigures }).sent, rows).map((change) => ({ kind: "changed", label: "Changed since it was sent", detail: change, tone: "negative" })) : []),
+        ...(run ? this.runChanges(run.metadata, rows, mask) : []),
         ...(await this.variations(session, rows, data, profiles.length))
       ]
     };
@@ -771,9 +812,8 @@ export class PayrollService {
     if (run.status !== "DRAFT") throw new BadRequestException("This run has already left review.");
     const meta = (run.metadata ?? {}) as Record<string, unknown>;
     // The figures as they stood when it was sent: an approver approves these, not whatever the bands say by then.
-    // Somebody who is not shown amounts cannot record them, and nothing is compared against what was never kept.
-    const view = await this.overview(session);
-    const sent = view.amountsHidden ? undefined : Object.fromEntries(view.rows.map((row) => [row.id, { name: row.name, net: row.net ?? null }]));
+    const sent = this.figures((await this.overview(session, true)).rows);
+    delete meta.sentBack;
     await prisma.payrollRun.update({ where: { id: run.id }, data: { metadata: { ...meta, stage: "approval", sentAt: new Date().toISOString(), sentById: session.userId, sent } as unknown as Prisma.InputJsonValue } });
     await prisma.payrollItem.updateMany({ where: { payrollRunId: run.id, status: "DRAFT" }, data: { status: "AWAITING_APPROVAL" } });
     await this.audit(session, AuditAction.UPDATE, "PayrollRun", run.id, { summary: "Payroll run sent for approval" });
@@ -789,12 +829,9 @@ export class PayrollService {
     const setup = await this.setup(session.schoolId);
     const may = isPlatformRole(session.role as never) || session.role === "SCHOOL_OWNER" || session.role === "PROPRIETOR" || (setup.approver !== "The Proprietor only" && (session.role === "PRINCIPAL" || session.role === "VICE_PRINCIPAL_ADMINISTRATION"));
     if (!may) throw new ForbiddenException(`${setup.approver} approves a run.`);
-    const now = await this.overview(session);
-    const moved = now.amountsHidden ? [] : changedSince((meta as { sent?: SentFigures }).sent, now.rows);
+    const moved = changedSince((meta as { sent?: SentFigures }).sent, (await this.overview(session, true)).rows);
     if (moved.length) {
-      await prisma.payrollRun.update({ where: { id: run.id }, data: { metadata: { ...meta, stage: "building" } as unknown as Prisma.InputJsonValue } });
-      await prisma.payrollItem.updateMany({ where: { payrollRunId: run.id, status: "AWAITING_APPROVAL" }, data: { status: "DRAFT" } });
-      await this.audit(session, AuditAction.UPDATE, "PayrollRun", run.id, { summary: "Payroll run sent back: it changed after it was sent for approval", changes: moved.slice(0, 20) });
+      await this.sendBack(session, run.id, { ...meta, sentBack: { what: "The figures changed", by: "the school’s records", at: new Date().toISOString(), changes: moved.slice(0, 20) } }, "Payroll run sent back: it changed after it was sent for approval", moved);
       throw new BadRequestException(`The run changed after it was sent for approval (${moved.slice(0, 3).join("; ")}${moved.length > 3 ? ` and ${moved.length - 3} more` : ""}). It has gone back: check it and send it again.`);
     }
     await prisma.payrollRun.update({

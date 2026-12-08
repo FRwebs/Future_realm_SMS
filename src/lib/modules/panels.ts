@@ -265,6 +265,8 @@ export type Trigger = {
    * do nothing at all. Marked this way it is drawn as a plain link the browser downloads.
    */
   download?: boolean;
+  /** The link leads somewhere whose purpose is to change a record, so a read-only school is shown it switched off. */
+  writes?: boolean;
   /** Runs in the browser — for a surface that is built on the client and holds its own state. Never authored on the server. */
   run?: () => void;
 };
@@ -535,9 +537,10 @@ const PHONE_LABEL = /^(mobile( number)?|phone( number)?|(second contact|next of 
 const EMAIL_LABEL = /^(work |personal |guardian )?email( address)?$/i;
 
 /** Why an amount typed into a field is not acceptable, in words — or null when it is, or when the field has no limits. */
-export function amountProblem(field: { kind: string; label?: string; amount?: { min?: number; max?: number; over?: string; under?: string }; age?: { min: number; max: number }; notAfter?: { day: string; says: string } }, value: unknown): string | null {
+export function amountProblem(field: { kind: string; label?: string; amount?: { min?: number; max?: number; over?: string; under?: string }; age?: { min: number; max: number }; notAfter?: { day: string; says: string }; notBefore?: { day: string; says: string } }, value: unknown): string | null {
   if (field.kind === "text" && field.age) return birthDateProblem(String(value ?? ""), field.age);
   if (field.kind === "text" && field.notAfter && String(value ?? "") > field.notAfter.day) return field.notAfter.says;
+  if (field.kind === "text" && field.notBefore && String(value ?? "") && String(value) < field.notBefore.day) return field.notBefore.says;
   if (field.kind === "text" && "label" in field) {
     const label = String((field as { label?: unknown }).label ?? "");
     // A phone number or an email address is checked for its shape as it is typed; the country's own rule is the server's.
@@ -577,10 +580,12 @@ export type FormField = {
       check?: string;
       /** The latest day a date may be, as YYYY-MM-DD — a payment cannot have been made tomorrow. */
       notAfter?: { day: string; says: string };
+      /** The earliest day a date may be — a reply cannot be due yesterday. */
+      notBefore?: { day: string; says: string };
     }
   | { kind: "area"; value?: string; placeholder?: string }
   | { kind: "select"; value?: string; options: string[]; /** Takes this value whenever another field changes to the key. */ seeds?: { field: string; sets: Record<string, string> }; /** The options depend on another field: what that field holds picks the list, and the field falls back to the list's first option when its answer is no longer in it. */ optionsBy?: { field: string; options: Record<string, string[]> } }
-  | { kind: "toggle"; on?: boolean; onLabel?: string; offLabel?: string }
+  | { kind: "toggle"; on?: boolean; onLabel?: string; offLabel?: string; seeds?: { field: string; sets: Record<string, boolean> } }
   | { kind: "choice"; value?: string; options: string[] }
   | {
       kind: "checks";

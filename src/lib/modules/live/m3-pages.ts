@@ -183,7 +183,7 @@ export async function armPage(armId: string): Promise<(TabContent & { heading: s
     heading: detail.name,
     title: detail.name,
     desc: `${detail.level}${detail.stream ? ` · ${detail.stream} stream` : ""} · ${plural(detail.roll, "student")} · form master ${master?.name ?? "not named"}.`,
-    primary: { label: "Mark today’s register", href: "/attendance/mark", icon: "M5 12.5l4.5 4.5 9-10" },
+    primary: { label: "Mark today’s register", href: "/attendance/mark", writes: true, icon: "M5 12.5l4.5 4.5 9-10" },
     launchers: [
       { label: "Edit this arm", drawer: edit },
       { label: "Open the score review", href: "/score-entry-results/review" },
@@ -314,7 +314,7 @@ export async function armPage(armId: string): Promise<(TabContent & { heading: s
             acts: [
               { label: "Export this roster", export: true },
               { label: "Move students out", drawer: moveOut },
-              { label: "Add a student to this arm", primary: true, href: "/student-records/admissions" },
+              { label: "Add a student to this arm", primary: true, href: "/student-records/admissions", writes: true },
             ],
             selectable: true,
             bulkActs: [

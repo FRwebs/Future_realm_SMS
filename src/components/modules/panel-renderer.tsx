@@ -23,7 +23,8 @@ import {
 
 import { usePhoneKind } from "@/components/layout/phone-shell";
 import { RetryWhenAwake } from "@/components/layout/retry-when-awake";
-import { ReadOnlyFence, useBlocked } from "@/components/layout/read-only";
+import { ReadOnlyFence, useBlocked, useReadOnly } from "@/components/layout/read-only";
+import { writableWhileReadOnly } from "@/lib/domain/read-only";
 import { useTightLine } from "@/components/modules/tight-line";
 import { Field, initialValue } from "@/components/modules/field";
 import { buildBody } from "@/components/modules/module-drawer";
@@ -291,6 +292,7 @@ export function PanelHeader({
   const { node: line, hidePhone: subOffPhone } = useTightLine("bsub", sub, "sub");
   // The figure at the top right is a count, not a sentence.
   const metaLine = deskTrim("meta", meta);
+  const blocked = useBlocked();
 
   return (
     <div
@@ -368,7 +370,10 @@ export function PanelHeader({
               {more.length ? (
                 <ActionMenu compact triggerLabel="More actions" icon="dots">
                   {more.map((act) =>
-                    act.export ? (
+                    // What a read-only school may not do is listed switched off, whichever way it would have been done.
+                    blocked(act) ? (
+                      <ActionMenuButton key={act.label} blocked={blocked(act)}>{act.label}</ActionMenuButton>
+                    ) : act.export ? (
                       <ActionMenuButton key={act.label} onClick={onExport}>{act.label}</ActionMenuButton>
                     ) : act.run ? (
                       <ActionMenuButton key={act.label} onClick={act.run}>{act.label}</ActionMenuButton>
@@ -2628,6 +2633,9 @@ function FormPanel({
   }, [savedKey]);
   const minCol = panel.per === 1 ? 300 : 210;
   const submit = panel.submit;
+  // A form that saves somewhere a read-only school may not write is switched off before anything is typed into it.
+  const readOnly = useReadOnly();
+  const locked = Boolean(readOnly && submit && !writableWhileReadOnly(submit.endpoint));
   // Which required boxes are still empty, and whether anyone has tried to save over them yet. The
   // button is never dead: the press that cannot go through says what is stopping it.
   const [tried, setTried] = useState(false);
@@ -2725,16 +2733,18 @@ function FormPanel({
     }
   }
 
-  const note =
-    state.kind === "saved"
+  const note = locked
+    ? readOnly!
+    : state.kind === "saved"
       ? state.message
       : state.kind === "failed"
         ? state.message
         : state.kind === "saving"
           ? "Saving…"
           : (panel.formNote ?? "");
-  const noteColour =
-    state.kind === "saved"
+  const noteColour = locked
+    ? "#7A5B0E"
+    : state.kind === "saved"
       ? "#17714F"
       : state.kind === "failed" || panel.formNoteTone === "critical"
         ? "#B23B3B"
@@ -2750,6 +2760,7 @@ function FormPanel({
         tagTone={panel.tagTone}
         openDrawer={openDrawer}
       />
+      <fieldset disabled={locked} className="contents [&_:disabled]:cursor-not-allowed [&_button:disabled]:opacity-45">
       <div
         className="grid gap-x-4 gap-y-[14px] pb-[4px]"
         style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minCol}px, 1fr))` }}
@@ -2771,6 +2782,7 @@ function FormPanel({
           />
         ))}
       </div>
+      </fieldset>
       {confirm ? (
         <div className="mt-[14px] rounded-[12px] border px-[14px] py-[12px]" style={{ background: "#F7FAF8", borderColor: CARD_BORDER }} role="region" aria-label="Check before sending">
           <p className="mb-[8px] text-[12px] font-bold" style={{ color: INK }}>Check before it goes</p>
@@ -2793,7 +2805,7 @@ function FormPanel({
             role={state.kind === "failed" ? "alert" : undefined}
             style={{
               color: noteColour,
-              fontWeight: state.kind === "idle" && panel.formNoteTone !== "critical" ? 400 : 600,
+              fontWeight: !locked && state.kind === "idle" && panel.formNoteTone !== "critical" ? 400 : 600,
             }}
           >
             {note}
@@ -2815,7 +2827,7 @@ function FormPanel({
                       key={act.label}
                       type="button"
                       onClick={() => void save({ body: act.submitBody, done: act.submitDone })}
-                      disabled={state.kind === "saving"}
+                      disabled={state.kind === "saving" || locked}
                       className={className}
                       style={act.primary ? undefined : { borderColor: CARD_BORDER }}
                     >
@@ -2843,8 +2855,8 @@ function FormPanel({
                       key={act.label}
                       type="button"
                       onClick={submit.preview ? review : () => void save()}
-                      disabled={state.kind === "saving"}
-                      className={className}
+                      disabled={state.kind === "saving" || locked}
+                      className={cn(className, locked && "cursor-not-allowed opacity-45")}
                     >
                       {state.kind === "saving" ? (submit.preview ? "Checking…" : "Saving…") : act.label}
                     </button>

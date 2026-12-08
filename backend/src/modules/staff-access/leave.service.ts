@@ -45,6 +45,13 @@ const OWNERS = new Set<string>(["SCHOOL_OWNER", "PROPRIETOR"]);
 
 type RequestRow = Awaited<ReturnType<LeaveService["loadRequests"]>>[number];
 
+/** A request still waiting once its days have begun needs a decision now, not another escalation. */
+export function overtaken(request: { startDate: Date; endDate: Date }, now = new Date()): { short: string; line: string } | null {
+  const day = (value: Date) => value.toISOString().slice(0, 10);
+  if (day(request.endDate) < day(now)) return { short: "dates passed", line: "Its dates have passed — approve or decline it" };
+  return day(request.startDate) <= day(now) ? { short: "already started", line: "The leave has started — approve or decline it now" } : null;
+}
+
 @Injectable()
 export class LeaveService {
   constructor(private readonly flows: FlowsService) {}
@@ -172,7 +179,8 @@ export class LeaveService {
       const mine = request.status === "PENDING" && request.staff.userId !== session.userId && Boolean(current) && this.holds(current as FlowStageData, session, supervisor);
       const taken = request.status === "APPROVED" && request.endDate < now;
       const status = request.status === "REJECTED" ? "Declined" : request.status === "APPROVED" ? (taken ? "Taken" : "Approved") : position === 0 ? "Waiting" : "In sequence";
-      const sequence = request.status === "PENDING" ? (mine ? "With you" : current ? `With ${current.who.replace(/^The /, "the ")}` : "No stage") : "Complete";
+      const holder = mine ? "With you" : current ? `With ${current.who.replace(/^The /, "the ")}` : "No stage";
+      const sequence = request.status === "PENDING" ? `${holder}${overtaken(request) ? ` · ${overtaken(request)!.short}` : ""}` : "Complete";
       const type = policy.get(request.type);
       return {
         id: request.id,
@@ -276,16 +284,22 @@ export class LeaveService {
     const policy = types.find((item) => item.name === request.type);
 
     const notifiedOnly = (does: string | undefined) => /Notified only|Comments only/.test(does ?? "");
-    // Nobody is asked twice for the same request: later stages that the same person holds are decided along with this one.
+    const confirmsCover = (stage: FlowStageData | undefined) => /Confirms cover only/.test(stage?.does ?? "");
+    // Cover named here, or by the person asking, is cover arranged.
+    const cover = input.cover || (confirmsCover(current) ? input.note : "") || request.cover || "";
+    const arranged = cover ? { cover, coverState: "Arranged" } : {};
+    const coverSettled = Boolean(cover) || request.coverState !== "Not arranged" || !policy?.coverRequired;
+
+    // Nobody is asked twice for the same request: later stages that the same person holds are decided along with this one. A cover check
+    // is passed that way only once its fact is settled, so it is asked for here rather than at a second visit.
     let position = flow.indexOf(current);
-    if (input.decision === "approve" && !/Confirms cover only/.test(current.does)) {
-      while (position + 1 < flow.length && !notifiedOnly(flow[position + 1].does) && !/Confirms cover only/.test(flow[position + 1].does) && this.holds(flow[position + 1], session, request.staff.supervisorId)) position += 1;
+    const mineNext = () => position + 1 < flow.length && !notifiedOnly(flow[position + 1].does) && this.holds(flow[position + 1], session, request.staff.supervisorId);
+    if (input.decision === "approve") {
+      if (!coverSettled && confirmsCover(current) && mineNext()) throw new BadRequestException("Name who covers the classes, then approve: you hold the next stage too, so it is decided along with this one.");
+      while (mineNext() && (coverSettled || !confirmsCover(flow[position + 1]))) position += 1;
     }
     const last = position === flow.length - 1 || notifiedOnly(flow[position + 1]?.does);
-    const coverOnly = /Confirms cover only/.test(current.does);
-    // Cover named here, or by the person asking, is cover arranged.
-    const cover = input.cover || (coverOnly ? input.note : "") || request.cover || "";
-    const arranged = cover ? { cover, coverState: "Arranged" } : {};
+    const coverOnly = confirmsCover(flow[position]);
 
     if (input.decision === "decline") {
       await prisma.leaveRequest.update({ where: { id }, data: { status: "REJECTED", reviewedAt: new Date(), decisionNote: input.note, decidedById: session.userId, stage: current.name } });
@@ -309,7 +323,7 @@ export class LeaveService {
       await notifyStaff(session.schoolId, session.userId, [request.staff.userId], { title: `Your leave was ${word}`, body: `${request.type} · ${request.startDate.toISOString().slice(0, 10)} to ${request.endDate.toISOString().slice(0, 10)}${input.note ? ` — ${input.note}` : ""}`, channels: ["In-app"], link: "/my-employment/leave" });
     }
     await this.audit(session, input.decision === "approve" ? AuditAction.APPROVE : AuditAction.UPDATE, "LeaveRequest", id, { summary: `Leave ${input.decision} · ${fullName(request.staff.user)} · ${request.type}`, note: input.note ?? null, stage: current.name });
-    return { id, decision: input.decision, ...(advancedTo ? { state: `Sent on to ${advancedTo}` } : {}) };
+    return { id, decision: input.decision, ...(advancedTo ? { state: `Sent on to ${advancedTo}`, done: { title: "Sent on", body: `Sent on to ${advancedTo}. It is not approved yet.` } } : {}) };
   }
 
   async decideMany(session: SessionPayload, body: unknown) {

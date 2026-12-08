@@ -1,3 +1,4 @@
+import { planItems } from "../../common/plan-instalments";
 import { reversalRequests } from "./reversal.service";
 import { dayAt } from "../../../../src/lib/school-clock";
 import { SMS_NAIRA } from "../communications/family-dispatch.service";
@@ -351,7 +352,7 @@ export class CollectionsService {
         include: { student: { include: { currentClass: true } }, recordedBy: { select: { firstName: true, lastName: true } }, invoice: { select: { invoiceNumber: true, total: true, balance: true, status: true } }, receipts: { select: { receiptNumber: true } } },
         orderBy: [{ paidAt: "desc" }]
       }),
-      prisma.installmentPlan.findMany({ where: { schoolId, studentId: { in: studentIds } }, include: { items: { orderBy: { dueOn: "asc" } } }, orderBy: { createdAt: "desc" } }),
+      prisma.installmentPlan.findMany({ where: { schoolId, studentId: { in: studentIds } }, include: { items: { orderBy: { dueOn: "asc" } }, invoice: { select: { balance: true } } }, orderBy: { createdAt: "desc" } }),
       this.finance.getFinanceSettings(schoolId).catch(() => null),
       prisma.invoiceAdjustment.findMany({ where: { schoolId, invoice: { studentId: { in: studentIds } } }, include: { invoice: { select: { invoiceNumber: true, student: { select: { firstName: true, lastName: true } } } } }, orderBy: { createdAt: "desc" }, take: 50 })
     ]);
@@ -374,7 +375,7 @@ export class CollectionsService {
       children,
       receipts: payments.map((payment) => ({ ...this.mapPayment({ ...payment, student: payerOf(payment) }), reversalWaiting: waiting.has(payment.id) })),
       contacts: family.contacts.map((contact) => ({ id: contact.id, kind: contact.kind, channel: contact.channel, summary: contact.summary, at: contact.at.toISOString(), meetingAt: contact.meetingAt?.toISOString() ?? null })),
-      plans: plans.map((plan) => ({ id: plan.id, number: plan.planNumber, status: String(plan.status), total: num(plan.totalAmount), balance: num(plan.balance), notes: plan.notes, items: plan.items.map((item) => ({ id: item.id, dueOn: item.dueOn.toISOString(), amount: num(item.amount), paid: num(item.paidAmount), status: String(item.status) })) })),
+      plans: plans.map((plan) => ({ id: plan.id, number: plan.planNumber, status: String(plan.status), total: num(plan.totalAmount), balance: num(plan.invoice?.balance ?? plan.balance), notes: plan.notes, items: planItems(plan.items, plan.invoice?.balance).map((item) => ({ id: item.id, dueOn: item.dueOn.toISOString(), amount: num(item.amount), paid: num(item.paidAmount), status: String(item.status) })) })),
       adjustments: adjustments.map((item) => {
         const meta = adjustmentMeta(item.metadata);
         const source = meta.carriedFrom ? adjustments.find((row) => row.id === meta.carriedFrom) : item;

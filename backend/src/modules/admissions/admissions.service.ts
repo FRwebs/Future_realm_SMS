@@ -369,8 +369,9 @@ function mapAdmission(item: AdmissionRow): AdmissionApplicationView {
 
 @Injectable()
 export class AdmissionsService {
-  private async notify(schoolId: string, application: AdmissionApplicationView, title: string, body: string) {
-    await sendNotification({
+  /** True only when a carrier took it: with no mail server the words are logged, and nothing reaches the family. */
+  private async notify(schoolId: string, application: AdmissionApplicationView, title: string, body: string): Promise<boolean> {
+    const sent = await sendNotification({
       channel: "EMAIL",
       recipient: application.guardianEmail || application.guardianPhone,
       title,
@@ -391,6 +392,7 @@ export class AdmissionsService {
         }
       }
     });
+    return Boolean(sent?.delivered);
   }
 
   private async audit(
@@ -844,6 +846,9 @@ export class AdmissionsService {
     if (!isFeeCleared(application)) {
       throw new BadRequestException("Application fee must be verified or waived before screening.");
     }
+    if (new Date(parsed.scheduledAt).getTime() < Date.now()) {
+      throw new BadRequestException("That date and time have passed. Choose a time still to come.");
+    }
 
     await prisma.admissionScreening.create({
       data: {
@@ -940,12 +945,12 @@ export class AdmissionsService {
       }
     });
 
-    const updated = await this.setStatus(schoolId, actorId, applicationId, "OFFER_SENT", "Admission offer sent.", {
+    const emailed = await this.notify(schoolId, application, "Admission offer", `Your admission offer for application ${application.applicationNo} is ready.`);
+    const updated = await this.setStatus(schoolId, actorId, applicationId, "OFFER_SENT", emailed ? "Place offered — the family was emailed." : "Place offered — nothing was sent to the family.", {
       notes: parsed.conditions || null
     });
     updated.offerStatus = "SENT";
     updated.offerExpiresAt = expiresAt.toISOString();
-    await this.notify(schoolId, updated, "Admission offer sent", `Your admission offer ${updated.applicationNo} is ready.`);
     return updated;
   }
 
@@ -1066,6 +1071,8 @@ export class AdmissionsService {
           gender: dbApplication.gender,
           dateOfBirth: dbApplication.dateOfBirth,
           admissionDate: new Date(),
+          // The application never asks, so the record does not say.
+          nationality: "",
           currentClassId: currentClass?.id ?? dbApplication.desiredClassId,
           currentSessionId: currentSession?.id,
           guardians: { create: { guardianId: guardian.id, isPrimary: true } },

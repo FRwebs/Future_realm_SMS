@@ -325,42 +325,42 @@ export class StaffAccessController {
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.payroll.edit")
   updateBand(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
-    return this.payroll.ok(this.payroll.updateBand(session, id, body), "Band saved.");
+    return this.payroll.ok(this.payroll.changingPay(session, "Pay band changed", () => this.payroll.updateBand(session, id, body)), "Band saved.");
   }
 
   @Patch("payroll/bands/:id/ladder")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.payroll.edit")
   saveLadder(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
-    return this.payroll.ok(this.payroll.saveLadder(session, id, body), "Ladder saved.");
+    return this.payroll.ok(this.payroll.changingPay(session, "Ladder changed", () => this.payroll.saveLadder(session, id, body)), "Ladder saved.");
   }
 
   @Post("payroll/bands/:id/steps")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.payroll.edit")
   addStep(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
-    return this.payroll.ok(this.payroll.addStep(session, id, body), "Rung added.");
+    return this.payroll.ok(this.payroll.changingPay(session, "Rung added", () => this.payroll.addStep(session, id, body)), "Rung added.");
   }
 
   @Patch("payroll/bands/:id/allowances")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.payroll.edit")
   saveAllowances(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
-    return this.payroll.ok(this.payroll.saveAllowances(session, id, body), "Allowances saved.");
+    return this.payroll.ok(this.payroll.changingPay(session, "Allowances changed", () => this.payroll.saveAllowances(session, id, body)), "Allowances saved.");
   }
 
   @Post("payroll/bands/:id/allowances")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.payroll.edit")
   addAllowance(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
-    return this.payroll.ok(this.payroll.addAllowance(session, id, body), "Allowance added.");
+    return this.payroll.ok(this.payroll.changingPay(session, "Allowance added", () => this.payroll.addAllowance(session, id, body)), "Allowance added.");
   }
 
   @Delete("payroll/bands/:id/allowances/:index")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.payroll.edit")
   removeAllowance(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Param("index", ParseIntPipe) index: number) {
-    return this.payroll.ok(this.payroll.removeAllowance(session, id, index), "Allowance removed.");
+    return this.payroll.ok(this.payroll.changingPay(session, "Allowance removed", () => this.payroll.removeAllowance(session, id, index)), "Allowance removed.");
   }
 
   @Post("payroll/bands/:id/open")
@@ -381,14 +381,14 @@ export class StaffAccessController {
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.payroll.edit")
   mapStaff(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
-    return this.payroll.ok(this.payroll.mapStaff(session, body), "Mapped to a band.");
+    return this.payroll.ok(this.payroll.changingPay(session, "Staff mapped to a band", () => this.payroll.mapStaff(session, body)), "Mapped to a band.");
   }
 
   @Post("payroll/move-step")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.payroll.edit")
   moveStep(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
-    return this.payroll.ok(this.payroll.moveStep(session, body), "Moved.");
+    return this.payroll.ok(this.payroll.changingPay(session, "Step changed", () => this.payroll.moveStep(session, body)), "Moved.");
   }
 
   @Post("payroll/status")
@@ -409,7 +409,7 @@ export class StaffAccessController {
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.payroll.edit")
   paySetup(@CurrentSession() session: SessionPayload, @Body() body: Record<string, unknown>) {
-    return this.payroll.ok(this.payroll.saveSetup(session, body), "Payroll setup saved.");
+    return this.payroll.ok(this.payroll.changingPay(session, "Payroll setup changed", () => this.payroll.saveSetup(session, body)), "Payroll setup saved.");
   }
 
   @Post("payroll/run/open")

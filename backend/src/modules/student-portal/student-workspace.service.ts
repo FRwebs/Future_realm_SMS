@@ -1,3 +1,4 @@
+import { roleWords } from "../../../../src/lib/auth/roles";
 import { STUDENT_ACCOUNT_REFUSAL, studentAccountAllowed } from "../../common/student-account";
 import { collectorsFor } from "../../common/collectors";
 import { randomBytes } from "node:crypto";
@@ -496,7 +497,7 @@ export class StudentWorkspaceService {
     return {
       formMaster: formMaster ? { id: formMaster.id, name: fullName(formMaster) } : null,
       items: [
-        ...received.map((message) => ({ id: message.id, cat: "From teachers", from: fullName(message.sender), fromId: message.sender.id, role: String(message.sender.role).replace(/_/g, " ").toLowerCase(), title: message.subject, body: message.body.split(/\n{2,}/), at: message.createdAt.toISOString(), read: Boolean(message.readAt), to: "" })),
+        ...received.map((message) => ({ id: message.id, cat: "From teachers", from: fullName(message.sender), fromId: message.sender.id, role: roleWords(String(message.sender.role)), title: message.subject, body: message.body.split(/\n{2,}/), at: message.createdAt.toISOString(), read: Boolean(message.readAt), to: "" })),
         ...notices.filter((notice) => audience(notice.audience)).map((notice) => ({ id: `a-${notice.id}`, cat: "School", from: "The school office", fromId: "", role: "", title: notice.title, body: notice.body.split(/\n{2,}/), at: notice.publishedAt.toISOString(), read: readNotices.has(notice.id), to: "" })),
         ...sent.map((message) => ({ id: message.id, cat: "Sent", from: "You", fromId: "", role: "", title: message.subject, body: message.body.split(/\n{2,}/), at: message.createdAt.toISOString(), read: true, to: fullName(message.recipient) }))
       ].sort((a, b) => b.at.localeCompare(a.at))

@@ -1,3 +1,4 @@
+import { planItems } from "../../common/plan-instalments";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { randomUUID } from "crypto";
@@ -2722,6 +2723,7 @@ export class FinanceService {
     };
     invoice?: {
       invoiceNumber: string;
+      balance?: unknown;
       academicSessionId?: string | null;
       termId?: string | null;
       academicSession?: { name: string } | null;
@@ -2743,10 +2745,10 @@ export class FinanceService {
       term: plan.invoice?.term?.name ?? undefined,
       invoiceNumber: plan.invoice?.invoiceNumber,
       totalAmount: Number(plan.totalAmount),
-      balance: Number(plan.balance),
+      balance: Number(plan.invoice?.balance ?? plan.balance),
       status: plan.status,
       notes: plan.notes ?? undefined,
-      items: plan.items.map((item) => ({
+      items: planItems(plan.items, plan.invoice?.balance).map((item) => ({
         id: item.id,
         dueOn: item.dueOn.toISOString(),
         amount: Number(item.amount),

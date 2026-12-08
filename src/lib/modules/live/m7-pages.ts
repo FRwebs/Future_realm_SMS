@@ -1,5 +1,6 @@
 import { schoolModules } from "@/lib/modules/school-modules";
 import { scopeShown } from "@/lib/domain/access-choices";
+import { missingCheck } from "@/lib/domain/safeguarding-check";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import {
@@ -160,6 +161,9 @@ export function overviewRows(
     };
   }
   if (note) rows.push({ cols: "1fr", panels: [{ type: "note", tone: note.tone, title: note.title, body: note.body, acts: note.acts }] });
+  if (record.safeguarding && missingCheck(record.safeguarding) && record.account !== "Suspended") {
+    rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", title: "No safeguarding check on file", body: `${first} works with children. Record the check with “Edit this record” once it has been seen.` }] });
+  }
   const waiting = overview?.people.find((item) => item.userId === record.userId)?.scheduled;
   if (waiting && person) {
     rows.push({
@@ -221,7 +225,9 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
   const record = await loadRecord(id).catch(() => null);
   if (!record) return null;
   const [directory, context] = await Promise.all([loadDirectory(), loadDirectoryContext()]);
-  const people = directory.rows.filter((row) => row.userId !== record.userId).map((row) => ({ id: row.userId, name: row.name }));
+  const people = (directory.supervisors ?? directory.rows.map((row) => ({ id: row.userId, name: row.name }))).filter((person) => person.id !== record.userId).map((person) => ({ id: person.id, name: person.name }));
+  // Whoever they report to now stays in the list, suspended or not, so saving something else does not quietly change it.
+  if (record.reportsTo && !people.some((person) => person.id === record.reportsTo!.id)) people.push(record.reportsTo);
   const first = record.name.split(" ")[0];
 
   const edit = editRecordDrawer(record, { departments: directory.departmentOptions, people });
@@ -266,7 +272,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
       ["Joined", dayLong(record.since)],
       ["Reports to", record.reportsTo?.name ?? "Nobody named", "Where approvals and escalations about them go"],
       ["Campus", record.campus],
-      ["Safeguarding check", record.safeguarding?.onFile ? "On file" : record.safeguarding?.needed ? "Missing" : "Not on file", record.safeguarding?.needed && !record.safeguarding.onFile ? "They work with children. Record it with Edit once it is seen." : undefined, record.safeguarding?.needed && !record.safeguarding.onFile ? "attention" : ""],
+      ["Safeguarding check", record.safeguarding?.onFile ? "On file" : record.safeguarding && missingCheck(record.safeguarding) ? "Missing" : "Not on file", record.safeguarding && missingCheck(record.safeguarding) ? "They work with children. Record it with Edit once it is seen." : undefined, record.safeguarding && missingCheck(record.safeguarding) ? "negative" : ""],
       ["Likely cover", record.cover?.name ?? "Nobody in the department", "Someone in the same department; not a formal cover"],
     ];
     const about: PanelFact[] = [

@@ -1,3 +1,4 @@
+import { STANDINGS } from "@/lib/domain/standing";
 import { toldApart } from "@/lib/domain/namesakes";
 import { absenceWords } from "@/lib/domain/score-total";
 import { apiGet, observe } from "@/lib/api/server";
@@ -183,7 +184,7 @@ export function previewPage(g: Grid): { content: TabContent & Crumb } {
       meta: `${g.subject.name} · ${g.subject.category} · ${g.subject.teacher ?? "no teacher mapped"}${g.pinned ? ` · framework pinned ${when(g.frameworkAt)}` : ""}`, search: "Find a child by name or admission number",
       filters: [
         { label: "Grade", value: "All", options: ["All", ...g.bands.map((band) => band.label)], match: Object.fromEntries(g.bands.map((band) => [band.label, `grade:${band.label}`])) },
-        { label: "Standing", value: "All", options: ["All", "Well above the class", "Above the class", "Around the class", "Below the class"] },
+        { label: "Standing", value: "All", options: ["All", ...STANDINGS] },
       ],
       acts: [{ label: "Keep editing", href: gridHref(g.arm.id, g.subject.id) }, { label: "Submit for approval", primary: true, drawer: submit }],
       head: ["Pos", "Child", "Admission no", ...g.columns.map((column) => column.short), "Total", "Grade", "Rating", "Standing", ""], noun: "child", nounPlural: "children", noRowOpen: true, per: 0,

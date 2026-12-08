@@ -22,6 +22,19 @@ export const APPROVES = [
   "Everything routed to this role",
 ] as const;
 
+/** The role templates word some of these their own way; a role copied from one carries the same choice under the name the forms use. */
+const SAME_AS: Record<string, string> = {
+  "Their own subject-arms only": "Only their own subject-arms",
+  "Their form class and subject-arms": "Their form class and their subject-arms",
+  Everything: "Everything routed to this role",
+  "Score sheets": "Score sheets only",
+  "Score sheets and cards": "Score sheets and report cards",
+};
+export const asChoice = (words: string): string => SAME_AS[words] ?? words;
+
+/** The built-in templates whose holders teach. Teaching staff are never sent fee amounts. */
+export const TEACHING_TEMPLATES: ReadonlySet<string> = new Set(["Head of Department", "Form Master", "Subject Teacher", "Teaching Assistant", "Cover / Substitute"]);
+
 /** The default on Change role: nothing is set for the person, so the new role's own template applies. */
 export const KEEP = "As the new template has it";
 

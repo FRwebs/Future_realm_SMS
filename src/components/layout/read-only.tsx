@@ -18,14 +18,15 @@ export const useReadOnly = () => useContext(ReadOnly);
 const CREATE_PAGES = /\/(new|create|build|import)(\/|\?|$)/;
 
 /** Whether this action would try to change a record the school may not change just now. */
-export function writes(act: { drawer?: DrawerSpec; href?: string }): boolean {
+export function writes(act: { drawer?: DrawerSpec; href?: string; writes?: boolean }): boolean {
+  if (act.writes) return true;
   const endpoint = act.drawer?.submit?.endpoint;
   if (endpoint) return !writableWhileReadOnly(endpoint);
   return Boolean(act.href && !act.href.startsWith("/api/") && CREATE_PAGES.test(act.href));
 }
 
 /** The reason an action cannot be used right now, or null when it can. */
-export function useBlocked(): (act: PanelAction | { drawer?: DrawerSpec; href?: string }) => string | null {
+export function useBlocked(): (act: PanelAction | { drawer?: DrawerSpec; href?: string; writes?: boolean }) => string | null {
   const reason = useReadOnly();
   return (act) => (reason && writes(act) ? reason : null);
 }
@@ -49,9 +50,11 @@ export function ReadOnlyFence({ children }: { children: React.ReactNode }) {
   const reason = useReadOnly();
   if (!reason) return children;
   return (
-    <>
+    // One box, so the reason stays above what it is about wherever this sits.
+    <div className="flex min-w-0 flex-col">
       <p role="status" className="mb-[10px] rounded-[10px] border border-[#E9D49B] bg-[#FBF5E1] px-[12px] py-[9px] text-[11.5px] font-semibold text-[#7A5B0E]">{reason}</p>
-      <fieldset disabled className="contents">{children}</fieldset>
-    </>
+      {/* A switched-off control has to look switched off, or a press that does nothing reads as a fault. */}
+      <fieldset disabled className="contents [&_:is(input,select,textarea):disabled]:cursor-not-allowed [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-45">{children}</fieldset>
+    </div>
   );
 }

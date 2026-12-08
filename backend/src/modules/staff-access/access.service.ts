@@ -1,4 +1,4 @@
-import { APPROVES, KEEP, LEGACY_SCOPES, SCOPES, scopeShown } from "@/lib/domain/access-choices";
+import { APPROVES, KEEP, LEGACY_SCOPES, SCOPES, TEACHING_TEMPLATES, scopeShown } from "@/lib/domain/access-choices";
 import { ENFORCED_SCOPES } from "@/lib/domain/data-scope";
 import { forgetDataScopes, scopesOpenTo } from "../../common/data-scope";
 import { forgetTeachingScope } from "../../common/teaching-scope";
@@ -167,7 +167,8 @@ const customRoleSchema = z.object({
   scope: z.string().default("Only their own subject-arms"),
   fees: z.string().default("Cannot see fee information"),
   approve: z.string().default("Nothing"),
-  teaching: flag().default(false),
+  /** Left unsaid, a role copied from a teaching template is a teaching role. */
+  teaching: flag().optional(),
   people: z.array(z.string()).default([]),
   mode: z.string().default("Add this role on top of what they hold"),
   tell: flag().default(true)
@@ -1077,7 +1078,8 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     if (!keys.size) throw new BadRequestException("A role that grants nothing is not a role. Tick at least one action.");
     await this.assertCanUse(session, Array.from(keys));
     await this.assertMayGiveFees(session, input.fees);
-    await this.assertNoTeachingAmounts(schoolId, input.fees, input.people, Boolean(input.teaching));
+    const teaching = input.teaching ?? TEACHING_TEMPLATES.has(input.startFrom);
+    await this.assertNoTeachingAmounts(schoolId, input.fees, input.people, teaching);
     const permissions = await prisma.permission.findMany({ where: { key: { in: Array.from(keys) } } });
     const role = await prisma.role.create({
       data: {
@@ -1090,7 +1092,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       }
     });
     // Filed by id on both counts: a deleted role's entry keeps its place, and a new role may take its name.
-    await store(schoolId, "role-profiles").put(role.id, role.id, { scope: input.scope, fees: input.fees, approve: input.approve, teaching: input.teaching, purpose: input.purpose, startedFrom: input.startFrom });
+    await store(schoolId, "role-profiles").put(role.id, role.id, { scope: input.scope, fees: input.fees, approve: input.approve, teaching, purpose: input.purpose, startedFrom: input.startFrom });
     let mapped = 0;
     for (const userId of input.people) {
       const user = await prisma.user.findFirst({ where: { id: userId, schoolId, deletedAt: null } });

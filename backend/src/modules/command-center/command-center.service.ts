@@ -1,3 +1,4 @@
+import { moneyWords, paymentWords } from "../../../../src/lib/domain/activity-words";
 import { unbilledAdmissionMoney } from "../../common/admission-money";
 import { Injectable } from "@nestjs/common";
 import { refuseTeaching } from "../../common/teaching-scope";
@@ -30,6 +31,8 @@ export type CommandCenterActivity = {
   at: string;
   /** How many rows this line stands for, once like ones are folded together. */
   count: number;
+  /** What was done, in words that name it — money coming in and going back. Such a line is never folded. */
+  said?: string;
 };
 
 export type CommandCenterToday = {
@@ -142,6 +145,8 @@ export class CommandCenterService {
           entityType: true,
           createdAt: true,
           actorId: true,
+          entityId: true,
+          metadata: true,
           actor: { select: { firstName: true, lastName: true, preferredName: true, role: true } },
         },
       }),
@@ -198,7 +203,7 @@ export class CommandCenterService {
         configured: Boolean(wallet),
       },
       sync: { pending: pendingSync, lastSyncedAt: lastSynced?.syncedAt?.toISOString() ?? null },
-      activity: this.foldActivity(auditRows),
+      activity: this.foldActivity(await this.sayMoney(schoolId, auditRows)),
       term: term
         ? {
             id: term.id,
@@ -208,6 +213,31 @@ export class CommandCenterService {
           }
         : null,
     };
+  }
+
+  /**
+   * Money is said in full: whose and how much. A payment recorded at the bursary writes two entries — the money itself and the note
+   * of it — and only one of them is shown.
+   */
+  private async sayMoney<T extends { id: string; action: string; entityType: string; entityId: string; metadata: unknown }>(schoolId: string, rows: T[]): Promise<Array<T & { said?: string }>> {
+    const money = rows.filter((row) => row.entityType === "Payment");
+    if (!money.length) return rows;
+    const payments = await prisma.payment.findMany({
+      where: { schoolId, id: { in: money.map((row) => row.entityId) } },
+      select: { id: true, amount: true, student: { select: { firstName: true, lastName: true } } },
+    });
+    const paid = new Map(payments.map((payment) => [payment.id, payment]));
+    const received = new Set(money.filter((row) => row.action === "PAYMENT" && paid.has(row.entityId)).map((row) => row.entityId));
+
+    return rows.flatMap((row) => {
+      if (row.entityType !== "Payment") return [row];
+      const summary = String((row.metadata as { summary?: unknown } | null)?.summary ?? "");
+      if (received.has(row.entityId) && summary.startsWith("Payment recorded")) return [];
+      const payment = paid.get(row.entityId);
+      const child = payment?.student ? `${payment.student.firstName} ${payment.student.lastName}` : null;
+      const said = row.action === "PAYMENT" && payment ? paymentWords(Number(payment.amount), child) : moneyWords(summary, child);
+      return [said ? { ...row, said } : row];
+    });
   }
 
   /**
@@ -229,6 +259,7 @@ export class CommandCenterService {
         preferredName: string | null;
         role: string;
       } | null;
+      said?: string;
     }>,
   ): CommandCenterActivity[] {
     const folded: CommandCenterActivity[] = [];
@@ -242,6 +273,8 @@ export class CommandCenterService {
 
       if (
         previous &&
+        !previous.said &&
+        !row.said &&
         previous.actor === name &&
         previous.action === row.action &&
         previous.entityType === row.entityType
@@ -258,6 +291,7 @@ export class CommandCenterService {
         entityType: row.entityType,
         at: row.createdAt.toISOString(),
         count: 1,
+        ...(row.said ? { said: row.said } : {}),
       });
 
       if (folded.length >= 6) break;

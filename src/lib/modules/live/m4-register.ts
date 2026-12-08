@@ -200,7 +200,7 @@ export function registerTab(o: Overview, options: Options): TabContent {
      */
     primary: { label: "Export the day", icon: "M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 19.5h15", href: dayExportHref(o.date), download: true },
     launchers: [
-      { label: "Mark a register", href: "/attendance/mark" },
+      { label: "Mark a register", href: "/attendance/mark", writes: true },
       { label: "Spool an official record", drawer: spoolDrawer(options, { for: "The whole school", label: "Attendance · Register" }) },
       { label: "See who has not marked", href: "/attendance/compliance" },
     ],

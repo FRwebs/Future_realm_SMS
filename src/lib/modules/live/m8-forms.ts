@@ -45,7 +45,7 @@ export function enrolDrawer(data: EnrolOptions): DrawerSpec {
           text("Date of birth", { type: "date", required: true, age: { min: 1, max: 25 } }),
           choice("Gender", ["Female", "Male"], { required: true }),
           text("Admission number", { value: data.admissionNumber, hint: "Generated — change it if your school numbers differently." }),
-          select("Nationality", ["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "Other"]),
+          select("Nationality", ["Not given", "Nigerian", "Ghanaian", "Kenyan", "South African", "British", "Other"]),
         ],
       },
       {
@@ -107,6 +107,7 @@ export function enrolDrawer(data: EnrolOptions): DrawerSpec {
         "Consent recorded": "consent",
         "Duplicate check": "allowDuplicate",
       },
+      encode: { Nationality: { "Not given": "" } },
     },
   };
 }
@@ -494,7 +495,7 @@ const ADMISSION_METHODS: Record<string, string> = { Cash: "CASH", "Bank transfer
 
 export function advanceDrawer(a: Applicant, arms: Array<{ name: string }>): DrawerSpec | null {
   if (!a.next) return null;
-  const base = { mode: "form" as const, kicker: `${a.name} · ${a.ref}`, title: a.next.label, commitDone: "Application moved on", commitDoneBody: "Nothing is sent to the family from here: tell them what happens next yourself.", reviewNote: "A stage cannot be skipped. Each step is recorded with your name. No message or letter goes to the family." };
+  const base = { mode: "form" as const, kicker: `${a.name} · ${a.ref}`, title: a.next.label, commitDone: "Application moved on", commitDoneBody: "Tell the family what happens next yourself: the family log says what, if anything, reached them.", reviewNote: "A stage cannot be skipped. Each step is recorded with your name. No letter goes to the family from here." };
   const post = (map: Record<string, string>, encode?: Record<string, Record<string, string>>) => ({ endpoint: `${SR}/admissions/${a.id}/advance`, method: "POST" as const, body: { step: a.next?.step }, map, encode });
   switch (a.next.step) {
     case "submit":
@@ -504,7 +505,7 @@ export function advanceDrawer(a: Applicant, arms: Array<{ name: string }>): Draw
     case "fee":
       return { ...base, sub: "Money received is receipted in Fees at once. Waiving is for the bursar or a leader, with a reason.", commitLabel: "Record the fee", fields: [choice("The application fee", ["Verified", "Waived"], { span: 2, value: "Verified" }), text("Amount paid", { unit: "₦", value: "0" }), choice("How it was paid", Object.keys(ADMISSION_METHODS), { value: "Cash" }), text("Reference", { placeholder: "Bank, teller or receipt reference", hint: "Needed when money was paid" }), area("Note", { span: 2, optional: true, hint: "Required to waive — say why" })], submit: post({ "The application fee": "waived", "Amount paid": "amount", "How it was paid": "method", Reference: "reference", Note: "note" }, { "The application fee": { Verified: "false", Waived: "true" }, "How it was paid": ADMISSION_METHODS }) };
     case "schedule":
-      return { ...base, sub: "Book the entrance assessment. Tell the family the date and where to go: nothing is sent from here.", commitLabel: "Book the seat", fields: [text("Date", { type: "date", required: true }), text("Start time", { value: "09:00", required: true }), text("Venue", { value: "Main hall" }), area("Note", { span: 2, optional: true })], submit: post({ Date: "date", "Start time": "time", Venue: "venue", Note: "note" }) };
+      return { ...base, sub: "Book the entrance assessment, today or later. Tell the family the date and where to go yourself.", commitLabel: "Book the seat", fields: [text("Date", { type: "date", required: true }), text("Start time", { value: "09:00", required: true }), text("Venue", { value: "Main hall" }), area("Note", { span: 2, optional: true })], submit: post({ Date: "date", "Start time": "time", Venue: "venue", Note: "note" }) };
     case "result":
       return { ...base, sub: "What they scored, and what the assessor makes of it.", commitLabel: "Record the result", fields: [text("Score out of 100", { required: true }), select("Result", ["PASS", "BORDERLINE", "FAIL"], { required: true }), text("Recommendation", { span: 2, placeholder: "Offer a place in JSS 1" }), area("Remarks", { span: 2, required: true })], submit: post({ "Score out of 100": "score", Result: "result", Recommendation: "recommendation", Remarks: "note" }) };
     case "recommend":
@@ -512,13 +513,17 @@ export function advanceDrawer(a: Applicant, arms: Array<{ name: string }>): Draw
     case "decide":
       return { ...base, sub: "The decision is the principal's, and is recorded with the reason.", commitLabel: "Record the decision", fields: [choice("Decision", ["Approve", "Approve with conditions", "Decline", "Waitlist"], { span: 2, value: "Approve" }), area("Notes", { span: 2, required: true }), text("Conditions", { span: 2, optional: true })], submit: post({ Decision: "decision", Notes: "note", Conditions: "conditions" }, { Decision: { Approve: "APPROVED", "Approve with conditions": "CONDITIONALLY_APPROVED", Decline: "REJECTED", Waitlist: "WAITLISTED" } }) };
     case "offer":
-      return { ...base, sub: "Records that a place is offered. Give the family the offer yourself: no letter or message is sent from here.", commitLabel: "Issue the offer", fields: [text("Valid for", { unit: "days", value: "14" }), area("Conditions", { span: 2, optional: true })], submit: post({ "Valid for": "expiryDays", Conditions: "conditions" }) };
+      return { ...base, sub: "Records that a place is offered. Give the family the offer yourself: no letter is sent from here.", commitLabel: "Issue the offer", fields: [text("Valid for", { unit: "days", value: "14" }), area("Conditions", { span: 2, optional: true })], submit: post({ "Valid for": "expiryDays", Conditions: "conditions" }) };
     case "accept":
       return { ...base, sub: "Record the family's answer to the offer.", commitLabel: "Record the answer", fields: [choice("The family has", ["Accepted", "Declined"], { span: 2, value: "Accepted" }), area("Note", { span: 2, optional: true })], submit: post({ "The family has": "answer", Note: "note" }, { "The family has": { Accepted: "accept", Declined: "decline" } }) };
     case "clear":
       return { ...base, sub: "A deposit paid is receipted in Fees and credited to the child's first bill. Waiving is for the bursar or a leader, with a reason.", commitLabel: "Clear the deposit", fields: [choice("The deposit", ["Verified", "Waived"], { span: 2, value: "Verified" }), text("Amount", { unit: "₦", value: "0" }), choice("How it was paid", Object.keys(ADMISSION_METHODS), { value: "Cash" }), text("Reference", { placeholder: "Bank, teller or receipt reference", hint: "Needed when money was paid" }), area("Note", { span: 2, optional: true, hint: "Required to waive — say why" })], submit: post({ "The deposit": "waived", Amount: "amount", "How it was paid": "method", Reference: "reference", Note: "note" }, { "The deposit": { Verified: "false", Waived: "true" }, "How it was paid": ADMISSION_METHODS }) };
-    case "enrol":
-      return { ...base, sub: "This creates the student record and the guardian, and puts the child in an arm.", commitLabel: "Convert to a student record", commitDone: "Student enrolled", commitDoneBody: "They are on the registry and in their arm. The application is closed as Enrolled.", fields: [select("Place them in", arms.map((arm) => arm.name), { required: true, span: 2 }), select("Guardian's relation", ["Mother", "Father", "Parent", "Guardian", "Sponsor"]), text("Admission number", { optional: true, hint: "Leave blank to generate the next one." })], submit: post({ "Place them in": "className", "Guardian's relation": "relation", "Admission number": "admission" }) };
+    case "enrol": {
+      // The picker starts on an arm of the class applied for. Where that class has none, nothing is chosen for them.
+      const fits = arms.map((arm) => arm.name).filter((name) => name === a.forClass || name.startsWith(`${a.forClass} `));
+      const ordered = [...fits, ...arms.map((arm) => arm.name).filter((name) => !fits.includes(name))];
+      return { ...base, sub: "This creates the student record and the guardian, and puts the child in an arm.", commitLabel: "Convert to a student record", commitDone: "Student enrolled", commitDoneBody: "They are on the registry and in their arm. The application is closed as Enrolled.", fields: [select("Place them in", fits.length ? ordered : ["Select…", ...ordered], { value: fits[0] ?? "Select…", required: true, span: 2, hint: `They applied for ${a.forClass}` }), select("Guardian's relation", ["Mother", "Father", "Parent", "Guardian", "Sponsor"]), text("Admission number", { optional: true, hint: "Leave blank to generate the next one." })], submit: post({ "Place them in": "className", "Guardian's relation": "relation", "Admission number": "admission" }) };
+    }
     default:
       return null;
   }
