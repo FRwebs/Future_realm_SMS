@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { termWeeks, weekOn } from "@/lib/domain/term-weeks";
+import { ageFitProblem } from "@/lib/domain/usual-age";
 import { smsPriceLine } from "@/lib/messaging/merge";
 import { samePerson } from "@/lib/domain/same-person";
 import { typedMark } from "@/lib/domain/score-typing";
 import { lineAmountProblem, typedAmount } from "@/lib/domain/typed-amount";
 import { amountProblem } from "@/lib/modules/panels";
+import { allowanceRate } from "../../backend/src/modules/staff-access/payroll.service";
 import { daysToOpen } from "../../backend/src/modules/attendance-management/attendance.shared";
 
 describe("what a mark cell holds", () => {
@@ -63,5 +66,44 @@ describe("the days a register can be opened for", () => {
     const days = daysToOpen(term, new Date("2026-12-08"));
     expect(days.length).toBeGreaterThan(40);
     expect(days[days.length - 1]!.toISOString().slice(0, 10)).toBe("2026-09-07");
+  });
+});
+
+describe("payroll allowance rates", () => {
+  it("keeps what was typed, or refuses it", () => {
+    expect(allowanceRate("Transport", "5,000")).toBe(5000);
+    expect(allowanceRate("Housing", "7.5%")).toBe(7.5);
+    expect(() => allowanceRate("Transport", "-5000")).toThrow(/less than 0/);
+    expect(() => allowanceRate("Transport", "8,5")).toThrow(/as a number/);
+    expect(() => allowanceRate("Transport", "")).toThrow(/no rate/);
+  });
+});
+
+describe("a child's age against the class", () => {
+  it("questions an age that cannot belong, and nothing else", () => {
+    expect(ageFitProblem("Ada", "Nursery 1", 14)).toMatch(/Ada is 14, and children in Nursery 1 are usually 1 to 6/);
+    expect(ageFitProblem("Ada", "Nursery 1", 4)).toBeNull();
+    expect(ageFitProblem("Ada", "JSS 1", 13)).toBeNull();
+    expect(ageFitProblem("Ada", "SSS 3", 9)).toMatch(/usually 14 to 20/);
+    expect(ageFitProblem("Ada", "Reception Gold", 30)).toBeNull();
+  });
+});
+
+describe("a term's weeks", () => {
+  const start = new Date("2026-01-08T00:00:00Z"); // a Thursday
+  const end = new Date("2026-04-30T00:00:00Z");
+  it("run Monday to Friday from the week the term opens, and skip a break that covers one whole", () => {
+    const weeks = termWeeks(start, end, new Date("2026-02-16T00:00:00Z"), new Date("2026-02-20T00:00:00Z"));
+    expect(weeks[0]).toMatchObject({ week: 1 });
+    expect(weeks[0]!.from.toISOString().slice(0, 10)).toBe("2026-01-08");
+    expect(weeks[0]!.to.toISOString().slice(0, 10)).toBe("2026-01-09");
+    expect(weeks[1]!.from.toISOString().slice(0, 10)).toBe("2026-01-12");
+    expect(weeks.some((entry) => entry.from.toISOString().slice(0, 10) === "2026-02-16")).toBe(false);
+    expect(weeks.find((entry) => entry.from.toISOString().slice(0, 10) === "2026-02-23")!.week).toBe(weeks.find((entry) => entry.from.toISOString().slice(0, 10) === "2026-02-09")!.week + 1);
+  });
+  it("keeps a weekend or a break with the week before it", () => {
+    const weeks = termWeeks(start, end, new Date("2026-02-16T00:00:00Z"), new Date("2026-02-20T00:00:00Z"));
+    expect(weekOn(weeks, new Date("2026-01-10T00:00:00Z"))).toBe(1);
+    expect(weekOn(weeks, new Date("2026-02-18T00:00:00Z"))).toBe(weekOn(weeks, new Date("2026-02-13T00:00:00Z")));
   });
 });

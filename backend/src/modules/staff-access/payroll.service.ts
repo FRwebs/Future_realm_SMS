@@ -11,6 +11,7 @@ import { ClassStructureService } from "../class-structure/class-structure.servic
 import { FlowsService } from "./flows.service";
 import { fullName, store, templateName } from "./staff-access.shared";
 import { flag } from "../../../../src/lib/domain/flag";
+import { typedAmount } from "../../../../src/lib/domain/typed-amount";
 
 /**
  * Pay: one structure, and every person mapped into it.
@@ -22,6 +23,14 @@ import { flag } from "../../../../src/lib/domain/flag";
  */
 
 const naira = (value: number) => Math.round(value);
+
+/** An allowance's rate as typed — naira, or a percentage with its sign. Never a different figure than the one in the box. */
+export function allowanceRate(name: string, value: unknown): number {
+  const rate = typedAmount(typeof value === "string" ? value.replace(/%/g, "") : value);
+  if (rate === null) throw new BadRequestException(String(value ?? "").trim() ? `${name}: write the rate as a number, like 5000 or 7.5.` : `${name} has no rate. Type one, or 0 if it pays nothing.`);
+  if (rate < 0) throw new BadRequestException(`${name} cannot be less than 0.`);
+  return rate;
+}
 
 export type BandRecord = {
   id: string;
@@ -92,7 +101,7 @@ const bandSchema = z.object({
   bottom: z.coerce.number().min(1, "Enter the bottom step's monthly gross."),
   shape: z.string().default("Even · 8% a step"),
   naming: z.string().default("Step 1 to Step N"),
-  allowances: z.array(z.object({ name: z.string().trim().default(""), who: z.string().default("Everyone on the band"), basis: z.string().default("Flat monthly"), rate: z.coerce.number().default(0), treat: z.string().default("Taxable") })).default([]),
+  allowances: z.array(z.object({ name: z.string().trim().default(""), who: z.string().default("Everyone on the band"), basis: z.string().default("Flat monthly"), rate: z.coerce.number().min(0, "An allowance cannot be less than 0.").default(0), treat: z.string().default("Taxable") })).default([]),
   employerPension: z.coerce.number().min(0).max(30).default(10),
   nextReview: z.string().optional(),
   isOpen: flag().default(true)
@@ -222,10 +231,14 @@ export class PayrollService {
   async saveLadder(session: SessionPayload, id: string, body: unknown) {
     const band = await this.bandOrThrow(session.schoolId, id);
     const input = z.object({ rows: z.array(z.object({ id: z.string().optional(), values: z.record(z.string(), z.string()) })) }).parse(body);
-    const steps = input.rows.map((row, index) => ({
-      name: (row.values.name ?? "").trim() || band.steps[index]?.name || `Step ${index + 1}`,
-      gross: naira(Number(String(row.values.gross ?? "0").replace(/[^0-9.]/g, "")))
-    }));
+    const steps = input.rows.map((row, index) => {
+      const name = (row.values.name ?? "").trim() || band.steps[index]?.name || `Step ${index + 1}`;
+      // What was typed is what is saved: a minus stays a minus and "8,5" is not 85, so neither is quietly turned into a different pay.
+      const typed = typedAmount(row.values.gross ?? "");
+      if (typed === null && String(row.values.gross ?? "").trim()) throw new BadRequestException(`${name}: write the monthly gross as a number, like 150000.`);
+      if (typed !== null && typed < 0) throw new BadRequestException(`${name} cannot pay less than ₦0.`);
+      return { name, gross: naira(typed ?? 0) };
+    });
     steps.forEach((step, index) => {
       if (!step.gross) throw new BadRequestException(`${step.name} needs a monthly gross.`);
       if (index > 0 && step.gross < steps[index - 1].gross) throw new BadRequestException(`${step.name} pays less than the rung below it.`);
@@ -249,13 +262,14 @@ export class PayrollService {
   async saveAllowances(session: SessionPayload, id: string, body: unknown) {
     const band = await this.bandOrThrow(session.schoolId, id);
     const input = z.object({ rows: z.array(z.object({ id: z.string().optional(), values: z.record(z.string(), z.string()) })) }).parse(body);
+    const name = (row: { values: Record<string, string> }, fallback: string) => (row.values.name ?? fallback).trim() || fallback;
     const allowances = band.allowances.map((item, index) => {
       const row = input.rows[index];
       if (!row) return item;
       return {
         ...item,
-        name: (row.values.name ?? item.name).trim() || item.name,
-        rate: Number(String(row.values.rate ?? item.rate).replace(/[^0-9.]/g, "")) || 0,
+        name: name(row, item.name),
+        rate: allowanceRate(name(row, item.name), row.values.rate ?? item.rate),
         who: (row.values.who ?? item.who) || item.who,
         basis: (row.values.basis ?? item.basis) || item.basis,
         treat: (row.values.treat ?? item.treat) || item.treat
@@ -269,9 +283,9 @@ export class PayrollService {
   async addAllowance(session: SessionPayload, id: string, body: unknown) {
     const band = await this.bandOrThrow(session.schoolId, id);
     const input = z
-      .object({ name: z.string().trim().min(1, "Name the allowance."), rate: z.coerce.number().min(0), who: z.string().optional(), basis: z.string().optional(), treat: z.string().optional() })
+      .object({ name: z.string().trim().min(1, "Name the allowance."), rate: z.union([z.string(), z.number()]), who: z.string().optional(), basis: z.string().optional(), treat: z.string().optional() })
       .parse(body);
-    const allowances = [...band.allowances, { name: input.name, who: input.who || "Everyone on the band", basis: input.basis || "Flat monthly", rate: input.rate, treat: input.treat || "Taxable" }];
+    const allowances = [...band.allowances, { name: input.name, who: input.who || "Everyone on the band", basis: input.basis || "Flat monthly", rate: allowanceRate(input.name, input.rate), treat: input.treat || "Taxable" }];
     await prisma.payBand.update({ where: { id }, data: { allowances: allowances as unknown as Prisma.InputJsonValue } });
     await this.audit(session, AuditAction.UPDATE, "PayBand", id, { summary: `Allowance added · ${band.code} · ${input.name}` });
     return { id };

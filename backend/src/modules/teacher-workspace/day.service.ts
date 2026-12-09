@@ -111,6 +111,14 @@ export class MyDayService {
     }));
     const next = periods.find((period) => period.state === "later");
     if (next) next.state = "next";
+    /* the registers a per-period school asks of this person's lessons today — the same ones Attendance › Mark lists after the daily one */
+    const periodMarks = schoolDay ? await prisma.periodRegister.findMany({ where: { schoolId, markedById: session.userId, date }, select: { classId: true, periodNumber: true, status: true } }) : [];
+    const periodRegisters = entries
+      .filter((entry) => entry.slotType === "lesson" && entry.subjectId && takesPeriodRegister(mode, entry.classRoom.classLevel))
+      .map((entry) => {
+        const row = periodMarks.find((mark) => mark.classId === entry.classId && mark.periodNumber === entry.periodNumber);
+        return { classId: entry.classId, periodNumber: entry.periodNumber, state: row?.status === "SUBMITTED" ? ("Marked" as const) : row?.status === "DRAFT" ? ("In progress" as const) : ("Not started" as const) };
+      });
 
     /* what the device has queued that the server knows about */
     const [pending, lastSynced, queuedRows] = await Promise.all([
@@ -205,7 +213,7 @@ export class MyDayService {
     return {
       date: iso(date), label: longDay(date), weekday: DOW_NAMES[dow], clock, schoolDay, closed: closureOn(term, date), cutoff: policy.markCutoff,
       week: me.term.week, weeks: me.term.weeks, termName: `${me.term.name} ${me.term.session}`,
-      registers, sheets, returned: sheets.filter((sheet) => sheet.returned).map((sheet) => ({ ...sheet.returned!, label: `${sheet.subject} · ${sheet.arm}`, classId: sheet.classId, subjectId: sheet.subjectId, at: sheet.returned!.at?.toISOString() ?? null })),
+      registers, periodRegisters, sheets, returned: sheets.filter((sheet) => sheet.returned).map((sheet) => ({ ...sheet.returned!, label: `${sheet.subject} · ${sheet.arm}`, classId: sheet.classId, subjectId: sheet.subjectId, at: sheet.returned!.at?.toISOString() ?? null })),
       closes: closes?.toISOString() ?? null, remarks, periods, queue,
       sync: { pending, lastSyncedAt: lastSynced?.syncedAt?.toISOString() ?? null, items: queuedRows.map((row) => ({ kind: row.type, at: row.createdAt.toISOString() })) }
     };

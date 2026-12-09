@@ -33,7 +33,7 @@ const shortDate = (iso: string) => formatDay(new Date(`${iso}T00:00:00Z`), { day
 export async function teacherReportCardsTab(tabSlug: string, me: TeacherWorkspaceView, query: Record<string, string | undefined> = {}): Promise<TabContent | null | undefined> {
   if (tabSlug === "remarks") {
     const [o, to] = await Promise.all([apiGet(`${RC}/remarks`, observe<RemarksOverview>(localContracts["src/lib/modules/live/t6-report-cards.ts#c6bfd201"])), apiGet(`${API}/remarks/recipient`, observe<string | null>(localContracts["src/lib/modules/live/t6-report-cards.ts#cdb686ad"])).catch(() => null)]);
-    return remarksTab(o, me, to);
+    return remarksTab(o, me, to, query.arm);
   }
   if (tabSlug === "completion") return completionTab(await apiGet(`${RC}/completion`, observe<CompletionOverview>(localContracts["src/lib/modules/live/t6-report-cards.ts#f6bbf96f"])), me);
   if (tabSlug === "archive") return archiveTab(await apiGet(`${RC}/archive`, observe<ArchiveOverview>(localContracts["src/lib/modules/live/t6-report-cards.ts#d068c297"])), me, query.arm);
@@ -51,8 +51,9 @@ function noArm(title: string, desc: string, body: string): TabContent {
   return { title, desc, rows: [row("1fr", [{ type: "note", tone: "neutral", icon: EYE, title: "You hold no form class this term", body }])] };
 }
 
-function remarksTab(o: RemarksOverview, me: TeacherWorkspaceView, to: string | null): TabContent {
-  const own = me.formArms[0];
+function remarksTab(o: RemarksOverview, me: TeacherWorkspaceView, to: string | null, armId?: string): TabContent {
+  // A form master of two arms writes for whichever one the link names; the first is only where the page starts.
+  const own = me.formArms.find((arm) => arm.id === armId) ?? me.formArms[0];
   if (!own) return noArm("Remarks", "A teacher writes a remark; a Principal publishes a document.", "Remarks are written by the form master of an arm. When the school gives you a class, its children appear here.");
   const students = o.students.filter((student) => student.classId === own.id);
   const n = students.length;
@@ -103,7 +104,7 @@ function remarksTab(o: RemarksOverview, me: TeacherWorkspaceView, to: string | n
       type: "table", title: `${own.name} · every child`, tag: `${written} of ${n} written`, tagTone: written === n ? "positive" : "attention", sub: "Open a child to write. The record you need is on the same page.", meta: `${n} children · your class`, noun: "remark", nounPlural: "children",
       search: "Find a child by name or admission number", head: ["Student", "Admission no", "Attend", "Remark", ""], rows: tableRows, per: 10, noRowOpen: true, empty: "Nobody is on this class’s roll.",
     }]),
-    me.formArms.length > 1 ? row("1fr", [{ type: "note", tone: "neutral", icon: EYE, title: `You hold ${me.formArms.length} classes`, body: `${me.formArms.map((arm) => arm.name).join(" and ")} are both yours. This page shows ${own.name}; the others follow from their own class page.` }]) : null,
+    me.formArms.length > 1 ? row("1fr", [{ type: "note", tone: "neutral", icon: EYE, title: `You hold ${me.formArms.length} classes`, body: `This page shows ${own.name}. Open another of yours to write its remarks.`, acts: me.formArms.filter((arm) => arm.id !== own.id).map((arm) => ({ label: `Write for ${arm.name}`, href: `/report-cards/remarks?arm=${encodeURIComponent(arm.id)}` })) }]) : null,
   ];
   return {
     title: "Remarks", desc: `${own.name}. A teacher writes a remark; a Principal publishes a document.`,
@@ -120,6 +121,9 @@ function completionTab(o: CompletionOverview, me: TeacherWorkspaceView): TabCont
   const own = new Set(me.formArms.map((arm) => arm.id));
   const total = (key: "roll" | "ready" | "blocked" | "owed" | "inReview" | "published") => arms.reduce((sum, arm) => sum + arm[key], 0);
   const mineOwed = arms.filter((arm) => own.has(arm.id)).reduce((sum, arm) => sum + arm.owed, 0);
+  // The remarks are owed in a particular arm, and that is the page the link opens.
+  const owing = arms.find((arm) => own.has(arm.id) && arm.owed > 0);
+  const owedHref = owing ? `/report-cards/remarks?arm=${encodeURIComponent(owing.id)}` : "/report-cards/remarks";
   const rows: TableRow[] = arms.map((arm) => ({
     cells: [
       text(arm.name, { strong: true }), pill(own.has(arm.id) ? (me.persona === "early-years" ? "Class teacher" : "Form master") : "Assistant form master", own.has(arm.id) ? "positive" : "progress"),
@@ -173,8 +177,8 @@ function completionTab(o: CompletionOverview, me: TeacherWorkspaceView): TabCont
   return {
     title: "Completion", desc: `Report cards for the ${arms.length === 1 ? "arm" : `${arms.length} arms`} you answer for. Read any card exactly as the family will; the Principal publishes them.`,
     phoneTitle: arms.length === 1 ? "Your class" : "Your classes", phoneDesc: "Choose a class to see where every card stands before the Principal publishes.",
-    primary: arms.length === 1 ? { label: `Open ${arms[0]!.name}`, icon: ARROW, href: completionHref(arms[0]!.id) } : mineOwed ? { label: `Write the ${mineOwed} remarks you owe`, icon: PEN, href: "/report-cards/remarks" } : undefined,
-    launchers: arms.length === 1 && mineOwed ? [{ label: "Write the remarks you owe", href: "/report-cards/remarks" }] : [],
+    primary: arms.length === 1 ? { label: `Open ${arms[0]!.name}`, icon: ARROW, href: completionHref(arms[0]!.id) } : mineOwed ? { label: `Write the ${mineOwed} remarks you owe`, icon: PEN, href: owedHref } : undefined,
+    launchers: arms.length === 1 && mineOwed ? [{ label: "Write the remarks you owe", href: owedHref }] : [],
     rows: [...phone, ...desktopOnly(panels)],
   };
 }

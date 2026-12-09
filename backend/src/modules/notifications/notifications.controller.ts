@@ -30,6 +30,9 @@ const DESTINATIONS: Array<[RegExp, string]> = [
   [/incident reported/i, "/student-records/registry"]
 ];
 
+/** Notices stored before a page moved still carry its old address: /guardians/… was written for what is /parents-guardians/… . */
+const currentLink = (link: string) => link.replace(/^\/guardians\//, "/parents-guardians/");
+
 /**
  * A person's own notices — the same feed for a teacher, a head of department, a principal or a counsellor. Anything the product tells
  * somebody (a leave request waiting, a note to sign, cover given, a concern raised) lands here and links to where it is dealt with,
@@ -50,7 +53,7 @@ export class NotificationsController {
         const chosen = (me?.preferences as Preferences | null) ?? null;
         return all.filter((row) => decideNotice(chosen, { channel: "IN_APP", title: row.title, urgency: typeof (row.metadata as { urgency?: unknown } | null)?.urgency === "string" ? (row.metadata as { urgency: string }).urgency : null }) !== "suppress");
       }).then((rows) =>
-        rows.map((row) => ({ id: row.id, title: row.title, body: row.body, status: row.status, sentAt: row.sentAt?.toISOString() ?? null, href: (typeof (row.metadata as { link?: unknown } | null)?.link === "string" ? (row.metadata as { link: string }).link : null) ?? (session.role === "PARENT" || session.role === "STUDENT" ? noticeDestination(session.role === "PARENT" ? "parent" : "student", row.title) : DESTINATIONS.find(([pattern]) => pattern.test(row.title))?.[1] ?? null) }))
+        rows.map((row) => ({ id: row.id, title: row.title, body: row.body, status: row.status, sentAt: row.sentAt?.toISOString() ?? null, href: (typeof (row.metadata as { link?: unknown } | null)?.link === "string" ? currentLink((row.metadata as { link: string }).link) : null) ?? (session.role === "PARENT" || session.role === "STUDENT" ? noticeDestination(session.role === "PARENT" ? "parent" : "student", row.title) : DESTINATIONS.find(([pattern]) => pattern.test(row.title))?.[1] ?? null) }))
       )
     );
   }

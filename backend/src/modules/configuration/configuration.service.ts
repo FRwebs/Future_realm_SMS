@@ -937,7 +937,28 @@ export class ConfigurationService {
     return { id };
   }
 
-  private async updateSchool(session: SessionPayload, body: Record<string, unknown>) {
+  /**
+   * A form that says what it started from (`was`) is saved against that, not over whatever is there now. A field the person did not change
+   * is left alone — so a second tab that only touched the motto cannot put back the name the first tab just saved — and one they did
+   * change, that someone else changed too since the form opened, is refused rather than silently overwritten.
+   */
+  private async keepWhatWasNotEdited(schoolId: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const { was, ...body } = input;
+    if (!was || typeof was !== "object") return body;
+    const row = (await prisma.school.findUnique({ where: { id: schoolId } })) as unknown as Record<string, unknown> | null;
+    const text = (value: unknown) => (Array.isArray(value) ? [...value].map(String).sort().join("|") : String(value ?? "").trim());
+    for (const [key, started] of Object.entries(was as Record<string, unknown>)) {
+      if (!(key in body)) continue;
+      if (text(body[key]) === text(started)) { delete body[key]; continue; }
+      if (text(row?.[key]) !== text(started)) {
+        throw new BadRequestException(`${key} was changed by someone else after you opened this: it now reads “${text(row?.[key])}”. Close this, reload the page, and make your change again.`);
+      }
+    }
+    return body;
+  }
+
+  private async updateSchool(session: SessionPayload, input: Record<string, unknown>) {
+    const body = await this.keepWhatWasNotEdited(session.schoolId, input);
     const parsed = schoolSchema.parse(body);
     await checkContacts(session.schoolId, [{ field: "School phone", phone: parsed.mainPhone, kind: "line" }, { field: "Owner's mobile", phone: parsed.ownerPhone, email: parsed.ownerEmail }]);
 

@@ -132,7 +132,7 @@ export class PlanService {
     const rows = invoices.map((invoice) => {
       const meta = metaOf(invoice.metadata);
       const total = round2(num(invoice.amount) + num(invoice.taxAmount));
-      return { id: invoice.id, no: invoice.invoiceNo, kind: KIND(meta), kindLabel: KIND_LABEL[KIND(meta)], period: meta.description ?? (meta.plan ? `Plan · ${String(meta.billingCycle ?? "")}`.trim() : "Invoice"), amount: num(invoice.amount), tax: num(invoice.taxAmount), total, issued: invoice.issuedAt.toISOString(), due: invoice.dueAt.toISOString(), paidAt: invoice.paidAt?.toISOString() ?? null, state: invoice.status === "PAID" ? "Paid" : new Date(invoice.dueAt) < new Date() ? "Overdue" : "Outstanding", termLabel: meta.termLabel ?? null };
+      return { units: typeof meta.units === "number" ? meta.units : null, unitRate: typeof meta.rate === "number" ? meta.rate : null, id: invoice.id, no: invoice.invoiceNo, kind: KIND(meta), kindLabel: KIND_LABEL[KIND(meta)], period: meta.description ?? (meta.plan ? `Plan · ${String(meta.billingCycle ?? "")}`.trim() : "Invoice"), amount: num(invoice.amount), tax: num(invoice.taxAmount), total, issued: invoice.issuedAt.toISOString(), due: invoice.dueAt.toISOString(), paidAt: invoice.paidAt?.toISOString() ?? null, state: invoice.status === "PAID" ? "Paid" : new Date(invoice.dueAt) < new Date() ? "Overdue" : "Outstanding", termLabel: meta.termLabel ?? null };
     });
     const outstanding = rows.filter((row) => row.state !== "Paid");
     const termly = rows.filter((row) => row.kind === "TERMLY");
@@ -157,7 +157,8 @@ export class PlanService {
       tierName: TIERS[tier].name,
       rate,
       roll,
-      thisTerm: { amount: thisTerm?.total ?? roll * rate, students: roll, billed: Boolean(thisTerm), invoice: thisTerm?.no ?? null },
+      // An issued invoice is for the students and the rate it was raised at, and carries VAT; the live roll is only an estimate until one is.
+      thisTerm: { amount: thisTerm?.total ?? roll * rate, students: thisTerm?.units ?? roll, rate: thisTerm?.unitRate ?? rate, vat: thisTerm ? thisTerm.tax > 0 : false, billed: Boolean(thisTerm), invoice: thisTerm?.no ?? null },
       account: { state: outstanding.some((row) => row.state === "Overdue") ? "Overdue" : outstanding.length ? "Awaiting payment" : String(school.billingStatus) === "TRIAL" && !lastPaid ? "Trial · nothing paid yet" : "Paid and current", outstanding: outstanding.reduce((sum, row) => sum + row.total, 0), outstandingCount: outstanding.length, lastSettled: lastPaid?.paidAt ?? null },
       running,
       value: facts,

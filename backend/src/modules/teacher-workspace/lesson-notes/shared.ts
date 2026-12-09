@@ -1,3 +1,4 @@
+import { termWeeks, weekOn } from "../../../../../src/lib/domain/term-weeks";
 import { prisma } from "../../../../../src/lib/db/prisma";
 import type { SessionPayload } from "../../../../../src/lib/auth/session-core";
 import { armName } from "../../fee-management/fees.shared";
@@ -62,9 +63,10 @@ export type Term = { id: string; name: string; session: string; academicSessionI
 export async function termsOf(schoolId: string): Promise<{ current: Term | null; next: Term | null }> {
   const now = Date.now();
   const make = (row: { id: string; name: string; startDate: Date; endDate: Date; isCurrent: boolean; academicSessionId: string; breakStart: Date | null; breakEnd: Date | null; academicSession: { name: string } | null }): Term => {
-    const weeks = Math.min(20, Math.max(8, Math.ceil((row.endDate.getTime() - row.startDate.getTime()) / (7 * DAY))));
+    const calendar = termWeeks(row.startDate, row.endDate, row.breakStart, row.breakEnd);
+    const weeks = Math.min(20, Math.max(8, calendar.length));
     const phase = now < row.startDate.getTime() ? "before" : now > row.endDate.getTime() + DAY ? "after" : "during";
-    return { id: row.id, name: row.name, session: row.academicSession?.name ?? "", academicSessionId: row.academicSessionId, startsOn: row.startDate, endsOn: row.endDate, weeks, isCurrent: row.isCurrent, phase, current: phase === "during" ? Math.min(weeks, Math.floor((now - row.startDate.getTime()) / (7 * DAY)) + 1) : null, breakStart: row.breakStart, breakEnd: row.breakEnd };
+    return { id: row.id, name: row.name, session: row.academicSession?.name ?? "", academicSessionId: row.academicSessionId, startsOn: row.startDate, endsOn: row.endDate, weeks, isCurrent: row.isCurrent, phase, current: phase === "during" ? Math.min(weeks, weekOn(calendar, new Date(now)) ?? 1) : null, breakStart: row.breakStart, breakEnd: row.breakEnd };
   };
   const select = { id: true, name: true, startDate: true, endDate: true, isCurrent: true, academicSessionId: true, breakStart: true, breakEnd: true, academicSession: { select: { name: true } } } as const;
   const current = await prisma.term.findFirst({ where: { schoolId, isCurrent: true }, select });
@@ -73,7 +75,15 @@ export async function termsOf(schoolId: string): Promise<{ current: Term | null;
   return { current: make(current), next: next ? make(next) : null };
 }
 
-export const weekRange = (term: Term, week: number) => ({ from: new Date(term.startsOn.getTime() + (week - 1) * 7 * DAY), to: new Date(term.startsOn.getTime() + (week - 1) * 7 * DAY + 4 * DAY) });
+export const weekRange = (term: Term, week: number) => {
+  const calendar = termWeeks(term.startsOn, term.endsOn, term.breakStart, term.breakEnd);
+  const found = calendar[week - 1];
+  if (found) return { from: found.from, to: found.to };
+  // A week past the last the calendar holds (a short term padded to eight) carries on from it, five days at a time.
+  const tail = calendar[calendar.length - 1];
+  const base = (tail ? tail.from.getTime() : term.startsOn.getTime()) + (week - (tail?.week ?? 1)) * 7 * DAY;
+  return { from: new Date(base), to: new Date(base + 4 * DAY) };
+};
 export const rangeLabel = (term: Term, week: number) => {
   const { from, to } = weekRange(term, week);
   const f = (date: Date, month: boolean) => month ? formatDay(date, { day: "numeric", month: "short", timeZone: "UTC" }) : date.toLocaleDateString("en-GB", { day: "numeric", timeZone: "UTC" });

@@ -27,6 +27,8 @@ type DayView = {
   weeks: number;
   termName: string;
   registers: Array<{ classId: string; arm: string; role: string; state: "Marked" | "In progress" | "Not started"; markedAt: string | null; roll: number; pastCutoff: boolean }>;
+  /** The period registers a per-period school asks of this person today, after the daily one. */
+  periodRegisters: Array<{ classId: string; periodNumber: number; state: "Marked" | "In progress" | "Not started" }>;
   sheets: Array<{ classId: string; subjectId: string; subject: string; arm: string; state: string; roll: number; entered: number; blanks: number }>;
   returned: Array<{ label: string; classId: string; subjectId: string; by: string; byRole: string; at: string | null; note: string }>;
   closes: string | null;
@@ -87,17 +89,21 @@ function todayTab(d: DayView, me: TeacherWorkspaceView, permissions: string[]): 
   const early = me.persona === "early-years";
   // Nothing is due on a day with no school, whatever the register list says.
   const open = d.schoolDay ? d.registers.filter((entry) => entry.state !== "Marked") : [];
+  // What Attendance › Mark lists: the daily registers and, where the school marks per period, each lesson's too.
+  const openPeriods = d.schoolDay ? d.periodRegisters.filter((entry) => entry.state !== "Marked") : [];
+  const registerCount = d.registers.length + d.periodRegisters.length;
+  const registersOwed = open.length + openPeriods.length;
   const dueSheets = d.sheets.filter((sheet) => sheet.state !== "Submitted" && sheet.state !== "Approved");
   const first = d.queue[0];
 
   const cards: KpiCard[] = [];
-  if (d.registers.length && d.closed) {
+  if (registerCount && d.closed) {
     cards.push({ label: "Registers to mark", value: "None", unit: `School closed — ${d.closed}`, tone: "positive", link: "Open the registers", href: "/attendance/mark" });
-  } else if (d.registers.length) {
+  } else if (registerCount) {
     cards.push({
-      label: "Registers to mark", value: String(open.length), unit: `of ${d.registers.length}`,
-      tone: open.length && d.schoolDay ? "negative" : "positive",
-      link: open.length ? "Mark one now" : "Open the registers",
+      label: "Registers to mark", value: String(registersOwed), unit: `of ${registerCount}`,
+      tone: registersOwed && d.schoolDay ? "negative" : "positive",
+      link: registersOwed ? "Mark one now" : "Open the registers",
       href: open.length ? `/attendance/mark/${open[0].classId}` : "/attendance/mark",
     });
   }

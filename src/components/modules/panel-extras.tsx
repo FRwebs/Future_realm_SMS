@@ -69,6 +69,9 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
     setSeen(saved);
     setValues(original.map((row) => [...row]));
   }
+  // The pass that notices a changed record still runs to the end before React starts over, and `values` is the old list in it: a new row has
+  // no entry there, and drawing it would stop the page. So that pass reads what the record says.
+  const held = seen === saved ? values : original;
   const [draft, setDraft] = useState<string[]>(() => (panel.draft?.cells ?? []).map((cell) => cell.value));
   const [state, setState] = useState<{ kind: "idle" | "saving" | "saved" | "failed"; text?: string }>({ kind: "idle" });
   const [removing, setRemoving] = useState<number | null>(null);
@@ -78,22 +81,22 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
   const gridStyle = { gridTemplateColumns: `${template}${panel.rows.some((row) => row.remove) ? " 70px" : ""}` };
   const align = (index: number) => (panel.right?.includes(index) ? "text-right" : "text-left");
 
-  const dirty = values.some((row, r) => row.some((value, c) => value !== original[r][c]));
+  const dirty = held.some((row, r) => row.some((value, c) => value !== original[r][c]));
 
   /** The figure a cell shows: typed, or worked out from its row. */
   function shown(r: number, c: number): string {
     const cell = panel.rows[r].cells[c];
     if (cell.calc) {
-      const numbers = values[r].map((value, index) => (panel.rows[r].cells[index].calc ? 0 : toNumber(value)));
+      const numbers = held[r].map((value, index) => (panel.rows[r].cells[index].calc ? 0 : toNumber(value)));
       // A calculated cell may read another calculated one; settle in column order.
-      for (let index = 0; index < values[r].length; index += 1) {
+      for (let index = 0; index < held[r].length; index += 1) {
         const calc = panel.rows[r].cells[index].calc;
         if (calc) numbers[index] = evaluate(calc, numbers);
       }
       const result = numbers[c];
       return cell.naira ? naira(result) : String(Math.round(result * 100) / 100);
     }
-    const raw = values[r][c];
+    const raw = held[r][c];
     return cell.naira && cell.static ? naira(toNumber(raw)) : raw;
   }
 
@@ -127,7 +130,7 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
         ...(panel.save.body ?? {}),
         rows: panel.rows.map((row, r) => ({
           id: row.id,
-          values: Object.fromEntries(panel.save!.keys.map((key, c) => [key, values[r][c]])),
+          values: Object.fromEntries(panel.save!.keys.map((key, c) => [key, held[r][c]])),
         })),
       });
       setState({ kind: "saved", text: panel.save.done });
@@ -169,10 +172,10 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
 
   const meter = panel.meter
     ? (() => {
-        const total = values.reduce((sum, row, r) => sum + toNumber(shown(r, panel.meter!.column)), 0);
+        const total = held.reduce((sum, row, r) => sum + toNumber(shown(r, panel.meter!.column)), 0);
         // A total that comes right only because one line is negative, over the limit or part of a percent is not right.
         const each = panel.meter!.each;
-        const sound = !each || values.every((row, r) => { const text = String(shown(r, panel.meter!.column)).trim(); const value = toNumber(text); return !text || (Number.isInteger(value) && value >= each[0] && value <= each[1]); });
+        const sound = !each || held.every((row, r) => { const text = String(shown(r, panel.meter!.column)).trim(); const value = toNumber(text); return !text || (Number.isInteger(value) && value >= each[0] && value <= each[1]); });
         const ok = sound && Math.round(total) === panel.meter!.target;
         const pct = Math.min(100, Math.max(0, (total / panel.meter!.target) * 100));
         return { total, ok, sound, pct, over: total > panel.meter!.target };
@@ -255,7 +258,7 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
           </div>
           {panel.rows.map((row, r) => (
             <div key={row.id ?? r} className="grid items-center gap-[8px]" style={gridStyle}>
-              {row.cells.map((cell, c) => cellView(cell, c, values[r][c], shown(r, c), (next) => change(r, c, next), `${r}-${c}`))}
+              {row.cells.map((cell, c) => cellView(cell, c, held[r][c], shown(r, c), (next) => change(r, c, next), `${r}-${c}`))}
               {row.remove ? (
                 removing === r ? (
                   <span className="flex items-center gap-[4px]">

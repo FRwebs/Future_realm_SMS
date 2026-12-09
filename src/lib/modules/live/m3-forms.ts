@@ -97,11 +97,12 @@ export function addClassDrawer(overview: Overview): DrawerSpec {
       {
         label: "Curriculum offering",
         kind: "select",
-        value: copy[0]?.label ?? scratch,
-        options: [...labels(copy), scratch],
+        // Never the first class in the list by default: that put Nursery 1's subjects on a Senior class nobody chose them for.
+        value: scratch,
+        options: [scratch, ...labels(copy)],
         required: true,
         span: 2,
-        hint: "Copying gives each new arm the subjects of the class you pick — nobody is named to teach them yet",
+        hint: "Starts with no subjects. Pick a class to copy its subjects onto each new arm — nobody is named to teach them yet",
       },
       { label: "Show this class to parents", kind: "toggle", on: true, onLabel: "Visible in the portal", offLabel: "Hidden until published" },
     ],

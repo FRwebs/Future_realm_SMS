@@ -89,5 +89,5 @@ export function insightsTab(d: Insights): TabContent {
       },
     ],
   });
-  return { title: "Insights", desc: "Four segments: academic, attendance, financial, engagement.", primary: { label: "Export board", icon: DOWNLOAD, href: `${AR}/reports/generate/standard/term-performance` }, launchers: [{ label: "Reports", href: "/analytics-reports/reports" }, { label: "Compliance", href: "/analytics-reports/compliance" }], rows };
+  return { title: "Insights", desc: "Four segments: academic, attendance, financial, engagement.", primary: { label: "Export board", icon: DOWNLOAD, href: `${AR}/reports/generate/standard/term-performance`, download: true }, launchers: [{ label: "Reports", href: "/analytics-reports/reports" }, { label: "Compliance", href: "/analytics-reports/compliance" }], rows };
 }

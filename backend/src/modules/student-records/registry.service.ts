@@ -23,6 +23,7 @@ import {
   type StudentState
 } from "./records.shared";
 import { birthDateProblem } from "../../../../src/lib/domain/birth-date";
+import { ageFitProblem } from "../../../../src/lib/domain/usual-age";
 import { flag } from "../../../../src/lib/domain/flag";
 import { billNewArrivals } from "../../common/fee-billing";
 
@@ -69,7 +70,9 @@ const enrolSchema = z.object({
   email: emailText().optional(),
   consent: z.array(z.string()).default([]),
   /** Set after the person has seen a likely duplicate and says the child is someone else. */
-  allowDuplicate: z.union([z.boolean(), z.string()]).optional()
+  allowDuplicate: z.union([z.boolean(), z.string()]).optional(),
+  /** Set after the person has been told the age does not fit the class and says it is right. */
+  allowAge: z.union([z.boolean(), z.string()]).optional()
 });
 
 @Injectable()
@@ -219,6 +222,12 @@ export class RegistryService {
 
     const level = await prisma.classLevel.findFirst({ where: { schoolId, name: input.level } });
     if (!level) throw new BadRequestException("That level does not exist at this school.");
+    if (!(input.allowAge === true || input.allowAge === "true")) {
+      const now = new Date();
+      const years = now.getUTCFullYear() - dateOfBirth.getUTCFullYear() - (now.getUTCMonth() < dateOfBirth.getUTCMonth() || (now.getUTCMonth() === dateOfBirth.getUTCMonth() && now.getUTCDate() < dateOfBirth.getUTCDate()) ? 1 : 0);
+      const misfit = ageFitProblem(firstName!, level.name, years);
+      if (misfit) throw new BadRequestException(`${misfit} If the date of birth is right, turn on “Enrol even if the age does not fit the class” in Review, and enrol again.`);
+    }
     const rooms = await prisma.classRoom.findMany({ where: { schoolId, classLevelId: level.id }, include: { _count: { select: { students: true } } }, orderBy: { arm: "asc" } });
     const picked =
       input.arm === "Any arm with space"

@@ -80,6 +80,7 @@ export function enrolDrawer(data: EnrolOptions): DrawerSpec {
         hint: "Everything you entered, and the consent that has to be recorded.",
         fields: [
           checks("Consent recorded", CONSENTS, ["Core record processing"], { required: true, span: 2, hint: "Core record processing cannot be waived." }),
+          toggle("Age check", false, "Enrol even if the age does not fit the class", "Stop me if the date of birth does not suit the class", { span: 2, hint: "Children are usually within a few years of a class's age. Turn this on only after checking the date of birth is right." }),
           toggle("Duplicate check", false, "Enrol even if the school already has a child with this name", "Stop me if this looks like a child already on the roll", { span: 2, hint: "Two children can share a name. Turn this on only after checking the existing child is someone else." }),
         ],
       },
@@ -106,6 +107,7 @@ export function enrolDrawer(data: EnrolOptions): DrawerSpec {
         Email: "email",
         "Consent recorded": "consent",
         "Duplicate check": "allowDuplicate",
+        "Age check": "allowAge",
       },
       encode: { Nationality: { "Not given": "" } },
     },

@@ -238,11 +238,14 @@ export class StructuresService {
       .map((item) => {
         const takers = item.itemType === "Mandatory" ? students : invoices.filter((invoice) => invoice.items.some((line) => line.description === item.label)).length;
         let collected = 0;
+        // Money lands on an invoice's lines in the order they are listed, until it runs out — the rule a receipt shows, so the two agree.
         for (const invoice of invoices) {
-          const received = receivedOn(invoice);
-          const share = num(invoice.total) > 0 ? received / num(invoice.total) : 0;
-          const line = invoice.items.find((entry) => entry.description === item.label);
-          if (line) collected += num(line.amount) * line.quantity * share;
+          let left = receivedOn(invoice);
+          for (const line of invoice.items) {
+            const taken = Math.min(left, num(line.amount) * line.quantity);
+            left -= taken;
+            if (line.description === item.label) collected += taken;
+          }
         }
         const expected = num(item.amount) * takers;
         return { id: item.id, name: item.label, type: item.itemType, freq: item.frequency, amount: num(item.amount), takers, expected, collected: Math.round(collected), pct: expected ? Math.round((collected / expected) * 100) : null };

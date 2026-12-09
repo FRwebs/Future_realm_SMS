@@ -553,7 +553,7 @@ function coverageTab(v: Coverage): TabContent {
   return {
     title: "Coverage", desc: "What the scheme says should have been taught by now, against what has been.",
     // Taking the audit away is what this page is for: it is the thing a head is asked for.
-    primary: { label: "Export the coverage audit", icon: DOWNLOAD_ICON, href: `${API}/notes/coverage/export` },
+    primary: { label: "Export the coverage audit", icon: DOWNLOAD_ICON, href: `${API}/notes/coverage/export`, download: true },
     rows: [
       row("1fr", [{
         type: "kpi", sub: "Expected is the weeks of each scheme due by now; reached is what the teacher has ticked off or marked taught — the calendar’s guess does not count.", per: 4,

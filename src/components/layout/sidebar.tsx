@@ -145,11 +145,11 @@ function SidebarContent({
       .filter((group) => group.items.length > 0);
   }, [query, visibleGroups]);
 
-  // A person, too: the office looks a child or a colleague up while somebody waits. Only what this person may open is asked for, and a
+  // A person, too: the office, and a teacher, looks a child or a colleague up while somebody waits. Only what this person may open is asked for, and a
   // refusal simply finds nothing.
   const [people, setPeople] = useState<{ for: string; items: Array<{ id: string; name: string; detail: string; href: string }> }>({ for: "", items: [] });
   useEffect(() => {
-    if (portalType !== "school" || teacherRail?.groups || query.length < 2) return;
+    if (portalType !== "school" || query.length < 2) return;
     const controller = new AbortController();
     const ask = async (url: string, to: (id: string) => string) => {
       const response = await fetch(`${url}?q=${encodeURIComponent(query)}`, { credentials: "include", signal: controller.signal });
@@ -163,7 +163,7 @@ function SidebarContent({
         .catch(() => undefined);
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [query, portalType, teacherRail]);
+  }, [query, portalType]);
   const found = query.length >= 2 && people.for === query ? people.items : [];
 
   async function handleSignOut() {

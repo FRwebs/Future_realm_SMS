@@ -209,7 +209,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
         { label: "Grade", value: "All", options: ["All", ...s.distribution.map((band) => band.label)], match: Object.fromEntries(s.distribution.map((band) => [band.label, `grade:${band.label}`])) },
         { label: "Standing", value: "All", options: ["All", ...STANDINGS] },
       ],
-      acts: [{ label: "Export CSV", primary: true, href: `${sheetHref(s.arm.id, s.subject.id)}/export` }, ...(s.state !== "Approved" && s.state !== "Submitted" ? [{ label: "Enter or correct scores", href: gridHref(s.arm.id, s.subject.id) }] : [])],
+      acts: [{ label: "Export CSV", primary: true, href: `${sheetHref(s.arm.id, s.subject.id)}/export`, download: true }, ...(s.state !== "Approved" && s.state !== "Submitted" ? [{ label: "Enter or correct scores", href: gridHref(s.arm.id, s.subject.id) }] : [])],
       head: ["Pos", "Child", "Admission no", ...s.columns.map((column) => column.short), "Total", "Grade", "Rating", "Standing", ""], noun: "child", nounPlural: "children", per: 0, selectable: true,
       bulkActs: [{ label: "Export selected", primary: true, export: true }],
       rows: ranked.map((row) => ({
@@ -269,7 +269,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
         // Sending back is always open to a reviewer, even on a sheet they cannot approve — otherwise it is stuck for good.
         ...(s.canReturn ?? s.canDecide ? [{ label: "Send back for rework", drawer: rework }, { label: "Void this sheet", drawer: voiding }] : []),
         ...(s.state !== "Approved" && s.state !== "Submitted" ? [{ label: "Enter or correct scores", href: gridHref(s.arm.id, s.subject.id) }] : []),
-        { label: "Export this sheet", href: `${sheetHref(s.arm.id, s.subject.id)}/export` },
+        { label: "Export this sheet", href: `${sheetHref(s.arm.id, s.subject.id)}/export`, download: true },
       ],
       rows,
     },

@@ -36,7 +36,7 @@ export type Plan = {
   tierName: string;
   rate: number;
   roll: number;
-  thisTerm: { amount: number; students: number; billed: boolean; invoice: string | null };
+  thisTerm: { amount: number; students: number; rate: number; vat: boolean; billed: boolean; invoice: string | null };
   account: { state: string; outstanding: number; outstandingCount: number; lastSettled: string | null };
   running: Array<{ name: string; basis: string; units: number | null; rate: number | null; thisTerm: number | null; renews: string | null; state: string; action: string | null }>;
   value: Array<[string, string, string]>;

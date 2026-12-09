@@ -1,3 +1,4 @@
+import { termWeeks, weekOn } from "../../../../src/lib/domain/term-weeks";
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -7,7 +8,6 @@ import { activeCovers } from "../../common/teaching-scope";
 import { armName, fullName } from "../fee-management/fees.shared";
 import { initials } from "../student-records/records.shared";
 
-const DAY = 86_400_000;
 const EARLY_YEARS = new Set(["CRECHE", "NURSERY"]);
 
 export type Hat = { role: string; scope: string; detail: string };
@@ -88,8 +88,9 @@ export class TeacherWorkspaceService {
     const reportsTo = above ? { name: fullName(above), title: above.jobTitle ?? above.role.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()) } : null;
 
     const now = Date.now();
-    const weeks = term ? Math.max(1, Math.ceil((term.endDate.getTime() - term.startDate.getTime()) / (7 * DAY))) : 0;
-    const week = term ? Math.min(weeks, Math.max(1, Math.floor((now - term.startDate.getTime()) / (7 * DAY)) + 1)) : 0;
+    const calendar = term ? termWeeks(term.startDate, term.endDate, term.breakStart, term.breakEnd) : [];
+    const weeks = term ? Math.max(1, calendar.length) : 0;
+    const week = term ? Math.min(weeks, Math.max(1, weekOn(calendar, new Date(now)) ?? 1)) : 0;
 
     const name = fullName(user);
     return {

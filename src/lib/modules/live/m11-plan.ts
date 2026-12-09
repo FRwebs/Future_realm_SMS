@@ -70,10 +70,14 @@ export function planTab(p: Plan, credits: Credits, ledger?: BillingLedger): TabC
     : { label: renewLabel, drawer: renew };
 
   const cards: KpiCard[] = [
-    { label: "This term", value: naira(p.thisTerm.amount), unit: p.thisTerm.billed ? `${p.thisTerm.students.toLocaleString("en-NG")} students · ${naira(p.rate)} each` : `estimate · ${p.thisTerm.students.toLocaleString("en-NG")} students · ${naira(p.rate)} each`, tone: "neutral" },
+    // The figure and its words are one thing: an issued invoice says what it was raised for, and an estimate says it is one.
+    { label: "This term", value: naira(p.thisTerm.amount), unit: p.thisTerm.billed ? `invoice ${p.thisTerm.invoice ?? ""} · ${p.thisTerm.students.toLocaleString("en-NG")} students × ${naira(p.thisTerm.rate)}${p.thisTerm.vat ? " + VAT" : ""}`.replace("invoice  ·", "invoice ·") : `estimate · ${p.thisTerm.students.toLocaleString("en-NG")} students · ${naira(p.thisTerm.rate)} each`, tone: "neutral" },
     { label: "Plan", value: p.tierName, tone: "positive" },
     { label: "Students billed", value: p.roll.toLocaleString("en-NG"), },
-    {
+    // On a trial nothing renews: the date that matters is the one the trial ends, and what follows it is paying.
+    ...(trial && p.school.trialEndsAt && !renewed
+      ? [{ label: "Trial ends", value: dayLabel(p.school.trialEndsAt), unit: `${(() => { const days = Math.ceil((new Date(p.school.trialEndsAt).getTime() - Date.now()) / 86_400_000); return days >= 0 ? `in ${plural(days, "day")}` : "ended"; })()}${p.next ? ` · then pay for ${shortTerm(p.next)}` : ""}`, tone: "attention" as const }]
+      : [{
       label: "Renews",
       value: p.next ? dayLabel(p.next.start) : "Not set",
       unit: renewed
@@ -81,7 +85,7 @@ export function planTab(p: Plan, credits: Credits, ledger?: BillingLedger): TabC
         : p.next ? ((p.daysToRenew ?? 0) >= 0 ? `in ${plural(p.daysToRenew ?? 0, "day")}` : `began ${plural(-(p.daysToRenew ?? 0), "day")} ago`) : undefined,
       tone: renewed ? (renewed.state === "Paid" ? "positive" : "attention") : p.daysToRenew !== null && p.daysToRenew < 30 ? "attention" : "neutral",
       ...(renewed ? { link: renewed.state === "Paid" ? "Open the invoice" : "Pay it", drawer: renewed.state === "Paid" ? invoiceDocDrawer(renewed.id, renewed.no) : payOneDrawer(renewed, p) } : {}),
-    },
+    }] as KpiCard[]),
     { label: "Account state", value: p.account.state, tone: accountTone(p.account.state) },
     { label: "Outstanding", value: naira(p.account.outstanding), tone: p.account.outstanding ? "attention" : "positive", link: payNow ? "Pay it" : undefined, drawer: payNow },
   ];

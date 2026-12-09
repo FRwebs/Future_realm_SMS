@@ -62,7 +62,7 @@ export async function teacherCalendarTab(tabSlug: string): Promise<TabContent | 
   return {
     title: "School Calendar", desc: "Every deadline you have is driven by these dates.",
     phoneEyebrow: `${ORDINAL[t.order] ?? t.name} Term`, phoneTitle: "This term", phoneDesc: "Your deadlines follow these dates. Set by the school; read-only for staff.",
-    primary: { label: "Add to my phone calendar", phoneLabel: "Add to calendar", icon: DOWNLOAD, href: "/api/v1/teacher-workspace/calendar/export" },
+    primary: { label: "Add to my phone calendar", phoneLabel: "Add to calendar", icon: DOWNLOAD, href: "/api/v1/teacher-workspace/calendar/export", download: true },
     rows: [
       // The phone opens on the week, with the term's dates under it; the term's own card is the desktop's.
       { ...row("1fr", [{

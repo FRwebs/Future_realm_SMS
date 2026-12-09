@@ -101,7 +101,7 @@ export function armResultPage(a: ArmBroadsheet, corrections: Correction[], optio
     content: {
       crumb: { label: "Back to the whole school", href: "/score-entry-results/results" },
       title: `${a.arm.name} · broadsheet`, desc: "Every child against every subject, with totals and positions.",
-      primary: { label: "Export CSV", icon: DOWNLOAD, href: `${resultArmHref(a.arm.id)}/export` },
+      primary: { label: "Export CSV", icon: DOWNLOAD, href: `${resultArmHref(a.arm.id)}/export`, download: true },
       launchers: [{ label: "Request a correction", drawer: request }, { label: "Open the review queue", href: armReviewHref(a.arm.id) }],
       rows: [
         {

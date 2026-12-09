@@ -23,7 +23,7 @@ function plan(over: Partial<Plan> = {}): Plan {
     next: { id: "t-3", label: "Third Term 2025/2026", start: "2027-01-02T00:00:00.000Z", end: "2027-04-08T00:00:00.000Z" },
     daysToRenew: 77,
     tier: "ELITE", tierName: "Elite", rate: 1200, roll: 185,
-    thisTerm: { amount: 222000, students: 185, billed: false, invoice: null },
+    thisTerm: { amount: 222000, students: 185, rate: 1200, vat: false, billed: false, invoice: null },
     account: { state: "Paid and current", outstanding: 0, outstandingCount: 0, lastSettled: "2026-04-01T00:00:00.000Z" },
     running: [
       { name: "Elite plan", basis: "Per student, per term", units: 185, rate: 1200, thisTerm: 222000, renews: "2027-01-02T00:00:00.000Z", state: "Active", action: "Switch" },
@@ -72,6 +72,19 @@ describe("M11 Plan", () => {
     const html = markup(planTab(plan(), credits()));
     expect(html).toContain("₦222,000");
     expect(html).toContain("estimate · 185 students · ₦1,200 each");
+  });
+
+  it("says what an issued invoice was raised for, with its own students and VAT, not the live roll", () => {
+    const html = markup(planTab(plan({ thisTerm: { amount: 29025, students: 30, rate: 900, vat: true, billed: true, invoice: "FR-INV-2026-0003" } }), credits()));
+    expect(html).toContain("₦29,025");
+    expect(html).toContain("invoice FR-INV-2026-0003 · 30 students × ₦900 + VAT");
+  });
+
+  it("shows when a trial ends instead of a renewal date", () => {
+    const future = new Date(Date.now() + 11 * 86_400_000).toISOString();
+    const html = markup(planTab(plan({ school: { name: "Greenfield College", currency: "NGN", billingStatus: "TRIAL", status: "ACTIVE", trialEndsAt: future } }), credits()));
+    expect(html).toContain("Trial ends");
+    expect(html).toContain("in 11 days · then pay for Third Term");
   });
 
   it("says a term has begun rather than counting a negative number of days", () => {

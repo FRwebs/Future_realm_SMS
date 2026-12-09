@@ -33,6 +33,12 @@ type Panel = null | "publish" | "delete" | "copy";
  * running one can only be copied, because changing it in place would change what
  * families see before anybody has checked it.
  */
+/** A panel opened from a button at the top of a long page appears far below it; bring it into view so the click visibly does something. */
+const reveal = (element: HTMLElement | null) => {
+  element?.scrollIntoView({ block: "center", behavior: "smooth" });
+  element?.querySelector("input")?.focus({ preventScroll: true });
+};
+
 export function TimetablePreview({
   detail,
   initialArmId,
@@ -349,7 +355,7 @@ export function TimetablePreview({
       </section>
 
       {panel === "publish" ? (
-        <section className={cn(CARD, "p-[18px] print:hidden")}>
+        <section ref={reveal} className={cn(CARD, "p-[18px] print:hidden")}>
           <h2 className="text-[12.5px] font-semibold text-[#0D2315]">Publish {version.name}?</h2>
           <p className="mt-[4px] text-[11px] leading-normal text-[#5E6D64]">
             It replaces the running timetable when it takes effect. The one it replaces is archived and can be published again. A timetable with a teacher in two rooms in one period is refused, and the answer names who.
@@ -412,7 +418,7 @@ export function TimetablePreview({
       ) : null}
 
       {panel === "copy" ? (
-        <section className={cn(CARD, "p-[18px] print:hidden")}>
+        <section ref={reveal} className={cn(CARD, "p-[18px] print:hidden")}>
           <h2 className="text-[12.5px] font-semibold text-[#0D2315]">Make an editable draft from {version.name}</h2>
           <p className="mt-[4px] text-[11px] leading-normal text-[#5E6D64]">The running timetable is not changed. The draft is yours to edit and publish when it is ready.</p>
           <input

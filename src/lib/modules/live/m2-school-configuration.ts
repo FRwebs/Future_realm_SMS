@@ -431,6 +431,8 @@ function identityDrawer(school: SchoolRecord) {
       method: "PATCH" as const,
       reasonKey: "reason",
       reasonRequired: true,
+      // What this form started from, so a second tab saving later cannot silently put its old values back over this one's.
+      body: { was: { name: school.name, shortName: school.shortName ?? "", admissionPrefix: school.admissionPrefix ?? "", motto: school.motto ?? "", vision: school.vision ?? "", foundedYear: school.foundedYear ?? "" } },
       map: {
         "School name": "name",
         "Short name": "shortName",
