@@ -226,7 +226,7 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
   /* ───────────────────────── wallets: the floor, the automatic top-up, the register ───────────────────────── */
 
   /**
-   * One pass over every school's wallet. A school below its floor is told once a week. A school that has switched automatic
+   * One pass over every school's wallet. A school below its floor is told once, and again only after it has topped up and dropped below again. A school that has switched automatic
    * top-up on is given an invoice for the quantity it chose; the card cannot be charged from here (the gateway adapter has no
    * saved-card charge), so the "charge" is an invoice and a message, retried daily. Three unpaid in a row and it stops, tells
    * the school and the account manager, and waits for a person — it never keeps trying.
@@ -242,14 +242,17 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
       const channels = [["SMS", wallet.smsBalance], ["WHATSAPP", wallet.whatsappBalance]] as const;
       const below = channels.filter(([, balance]) => balance < floor);
       if (!below.length) continue;
-      const weekAgo = new Date(Date.now() - 7 * DAY);
-      const told = await prisma.auditLog.findFirst({ where: { schoolId: wallet.schoolId, entityType: "WalletLowAlert", createdAt: { gte: weekAgo } }, select: { id: true } });
+      // Told once per drop: not again until credit has been added since the last notice, however many days pass or sends are made.
+      const lastTold = await prisma.auditLog.findFirst({ where: { schoolId: wallet.schoolId, entityType: "WalletLowAlert" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+      const toppedUp = lastTold ? await prisma.creditLedger.findFirst({ where: { schoolId: wallet.schoolId, kind: "TOPUP", createdAt: { gt: lastTold.createdAt } }, select: { id: true } }) : null;
+      const told = lastTold && !toppedUp;
       if (!told) {
+        // The record of having told them is written first, so a second pass running at the same moment finds it and stays quiet.
+        await this.audit(null, AuditAction.UPDATE, "WalletLowAlert", wallet.id, { channels: below.map(([channel]) => channel), floor }, wallet.schoolId);
         const names = below.map(([channel, balance]) => `${channel === "SMS" ? "SMS" : "WhatsApp"} (${balance.toLocaleString("en-NG")} left)`).join(" and ");
         const owners = await prisma.user.findMany({ where: { schoolId: wallet.schoolId, role: { in: [...OWNER_ROLES] }, isActive: true }, select: { id: true } });
         if (owners.length) await prisma.notificationLog.createMany({ data: owners.map((owner) => ({ schoolId: wallet.schoolId, userId: owner.id, channel: "IN_APP" as const, title: "Message credit is running low", body: `${wallet.school.name}'s ${names} balance is under its floor of ${floor.toLocaleString("en-NG")}. Top up in Subscription & Billing so messages keep going out.`, status: "SENT" as const, metadata: json({ kind: "WALLET_LOW" }) })) });
         if (wallet.school.ownerEmail) await sendNotification({ channel: "EMAIL", recipient: wallet.school.ownerEmail, title: "Your message credit is running low", body: `${names} is under your floor of ${floor.toLocaleString("en-NG")} credits. Top up in Subscription & Billing so messages keep going out.` }).catch(() => undefined);
-        await this.audit(null, AuditAction.UPDATE, "WalletLowAlert", wallet.id, { channels: below.map(([channel]) => channel), floor }, wallet.schoolId);
         alerted += 1;
       }
       if (!auto?.on) continue;

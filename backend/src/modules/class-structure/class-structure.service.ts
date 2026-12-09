@@ -32,6 +32,9 @@ const CEILING_RESOURCE = "teaching-ceilings";
 const SCHOOL_CEILING_CODE = "school";
 const DAY_MS = 86_400_000;
 
+/** A name as it reads to a person: "JSS 1" and "jss1" are the same class, "A" and "a " the same arm. */
+const bareName = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
 export const STREAMS = ["Science", "Commercial", "Arts", "Technical"] as const;
 
 const stageSections: Record<string, { category: SchoolCategory; section: SchoolSection | null }> = {
@@ -379,7 +382,7 @@ export class ClassStructureService {
 
   /** A class whose name reads the same, ignoring case, spaces and punctuation. */
   private async classNamedLike(schoolId: string, name: string, except?: string) {
-    const bare = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    const bare = bareName;
     const levels = await prisma.classLevel.findMany({ where: { schoolId, ...(except ? { id: { not: except } } : {}) }, select: { name: true } });
     return levels.find((level) => bare(level.name) === bare(name)) ?? null;
   }
@@ -392,13 +395,15 @@ export class ClassStructureService {
 
     const stage = stageSections[parsed.stage];
     const siblingCount = await prisma.classLevel.count({ where: { schoolId } });
+    // "A, a" is one arm named twice, so the first spelling wins.
     const armNames = Array.from(
-      new Set(
+      new Map(
         (parsed.arms ?? "")
           .split(",")
           .map((item) => item.trim())
           .filter(Boolean)
-      )
+          .map((item) => [bareName(item), item] as const)
+      ).values()
     );
     const capacity = parsed.capacity ?? (stage.category === SchoolCategory.SECONDARY ? 40 : 35);
 
@@ -501,9 +506,8 @@ export class ClassStructureService {
     const parsed = addArmSchema.parse(body);
     const level = await prisma.classLevel.findFirst({ where: { id: parsed.levelId, schoolId: session.schoolId } });
     if (!level) throw new NotFoundException("That class does not exist.");
-    const existing = await prisma.classRoom.findFirst({
-      where: { schoolId: session.schoolId, classLevelId: level.id, arm: { equals: parsed.arm, mode: "insensitive" }, deletedAt: null }
-    });
+    const existing = (await prisma.classRoom.findMany({ where: { schoolId: session.schoolId, classLevelId: level.id, deletedAt: null }, select: { arm: true } }))
+      .find((room) => bareName(room.arm) === bareName(parsed.arm));
     if (existing) throw new BadRequestException(`${level.name} already has an arm called ${existing.arm}.`);
     if (parsed.formMasterId) await this.assertTeacher(session.schoolId, parsed.formMasterId);
     const created = await prisma.classRoom.create({
@@ -543,16 +547,9 @@ export class ClassStructureService {
     });
     if (!arm) throw new NotFoundException("Arm not found.");
     if (parsed.formMasterId && parsed.formMasterId !== arm.classTeacherId) await this.assertTeacher(session.schoolId, parsed.formMasterId);
-    if (parsed.arm && parsed.arm.toLowerCase() !== arm.arm.toLowerCase()) {
-      const clash = await prisma.classRoom.findFirst({
-        where: {
-          schoolId: session.schoolId,
-          classLevelId: arm.classLevelId,
-          arm: { equals: parsed.arm, mode: "insensitive" },
-          deletedAt: null,
-          id: { not: armId }
-        }
-      });
+    if (parsed.arm && bareName(parsed.arm) !== bareName(arm.arm)) {
+      const clash = (await prisma.classRoom.findMany({ where: { schoolId: session.schoolId, classLevelId: arm.classLevelId, deletedAt: null, id: { not: armId } }, select: { arm: true } }))
+        .find((room) => bareName(room.arm) === bareName(parsed.arm ?? ""));
       if (clash) throw new BadRequestException(`${arm.classLevel.name} already has an arm called ${clash.arm}.`);
     }
     await prisma.classRoom.update({

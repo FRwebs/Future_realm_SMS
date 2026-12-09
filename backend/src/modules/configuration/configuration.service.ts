@@ -93,6 +93,7 @@ const sessionSchema = z.object({
   isCurrent: flag().default(false),
   breakStart: z.string().optional().or(z.literal("")),
   breakEnd: z.string().optional().or(z.literal("")),
+  allowOffDay: z.union([z.boolean(), z.string()]).optional(),
   // The form says "Mon"; the column holds "MON". Either is accepted.
   schoolDays: z
     .array(z.string().transform((value) => value.trim().toUpperCase().slice(0, 3)).pipe(z.enum(WEEKDAYS)))
@@ -129,6 +130,24 @@ function dayText(date: Date) {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
+const DAY_CODES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const DAY_WORDS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** A term that opens or closes on a day the school does not sit is usually a typo, so it needs the person to say it is meant. */
+function assertTermOnSchoolDays(term: string, startDate: Date | null, endDate: Date | null, schoolDays: string[], allow: unknown) {
+  if (allow === true || allow === "true") return;
+  const sitting = schoolDays.length ? schoolDays : ["MON", "TUE", "WED", "THU", "FRI"];
+  for (const [verb, date] of [["opens", startDate], ["closes", endDate]] as const) {
+    if (!date) continue;
+    const day = date.getUTCDay();
+    if (!sitting.includes(DAY_CODES[day])) {
+      throw new BadRequestException(
+        `${term} ${verb} on a ${DAY_WORDS[day]}, which is not one of its school days. If that is meant, turn on “Open or close on a day with no school” and save again.`
+      );
+    }
+  }
+}
+
 /**
  * A day belongs to one term. The term must sit inside its session and may not share a day with another term of that session,
  * and the message names the term it clashes with so the form can say what to change.
@@ -154,7 +173,7 @@ async function assertTermClear(academicSessionId: string, startDate: Date, endDa
 const stringList = z.array(z.string().trim().min(1)).optional();
 
 const schoolSchema = z.object({
-  name: z.string().trim().min(2).optional(),
+  name: z.string().trim().min(2).max(120, "A school name can be at most 120 characters.").optional(),
   schoolType: z.string().trim().max(60).optional().or(z.literal("")),
   composition: z.string().trim().max(40).optional().or(z.literal("")),
   attendancePattern: stringList,
@@ -818,6 +837,7 @@ export class ConfigurationService {
     const breakStart = optionalDate(parsed.breakStart) ?? null;
     const breakEnd = optionalDate(parsed.breakEnd) ?? null;
     assertTermDates(startDate, endDate, breakStart, breakEnd);
+    assertTermOnSchoolDays(parsed.name, startDate, endDate, parsed.schoolDays ?? [], parsed.allowOffDay);
     await assertTermClear(parsed.academicSessionId, startDate, endDate);
     const siblings = await prisma.term.findMany({ where: { academicSessionId: parsed.academicSessionId }, select: { order: true } });
     const order = siblings.some((item) => item.order === parsed.order)
@@ -856,6 +876,8 @@ export class ConfigurationService {
       const breakStart = parsed.breakStart === undefined ? term.breakStart : optionalDate(parsed.breakStart) ?? null;
       const breakEnd = parsed.breakEnd === undefined ? term.breakEnd : optionalDate(parsed.breakEnd) ?? null;
       assertTermDates(startDate, endDate, breakStart, breakEnd);
+      if (parsed.startDate || parsed.endDate || parsed.schoolDays) // Only a date that is being changed is asked about: a rename must not trip over a day chosen long ago.
+        assertTermOnSchoolDays(parsed.name ?? term.name, startDate.getTime() === term.startDate.getTime() && !parsed.schoolDays ? null : startDate, endDate.getTime() === term.endDate.getTime() && !parsed.schoolDays ? null : endDate, parsed.schoolDays ?? term.schoolDays, parsed.allowOffDay);
       if (parsed.startDate || parsed.endDate) await assertTermClear(term.academicSessionId, startDate, endDate, term.id);
       if (makeCurrent) await prisma.term.updateMany({ where: { schoolId: session.schoolId }, data: { isCurrent: false } });
       const updated = await prisma.term.update({

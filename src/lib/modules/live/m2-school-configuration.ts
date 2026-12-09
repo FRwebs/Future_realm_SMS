@@ -1094,6 +1094,14 @@ function termFields(
       span: 2,
       hint: "Used to count school days and attendance denominators",
     },
+    {
+      label: "Day check",
+      kind: "toggle",
+      on: false,
+      onLabel: "Open or close on a day with no school",
+      offLabel: "Stop me if it falls on a day the school does not sit",
+      span: 2,
+    },
     ...(term
       ? []
       : ([
@@ -1115,6 +1123,7 @@ const TERM_MAP = {
   "Mid-term break starts": "breakStart",
   "Mid-term break ends": "breakEnd",
   "School days": "schoolDays",
+  "Day check": "allowOffDay",
 };
 
 function addTermDrawer(sessions: SessionRecord[], termCount: number): DrawerSpec {

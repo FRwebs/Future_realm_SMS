@@ -347,7 +347,9 @@ export class RecordService {
     /* records */
     // A family's upload that nobody has accepted yet is not "on file": it waits for the registrar, who accepts it or declines it with a reason.
     const stateOfDoc = (document: (typeof student.documents)[number]) => (document.verifiedAt ? "Verified" : document.declinedAt ? "Declined" : document.source === "Uploaded by the family" ? "With the school" : "Recorded");
-    const have = new Set(student.documents.filter((document) => document.declinedAt === null).map((document) => document.label));
+    // A family may call a document what its own list calls it; the checklist counts it under the school's name for the same thing.
+    const SAME_DOCUMENT: Record<string, string> = { "immunisation card": "Immunisation record", "passport photograph": "Photograph", passport: "Photograph", "passport photo": "Photograph" };
+    const have = new Set(student.documents.filter((document) => document.declinedAt === null).map((document) => SAME_DOCUMENT[document.label.trim().toLowerCase()] ?? document.label));
     if (student.photoUrl) have.add("Photograph");
     const documents = [
       ...student.documents.map((document) => ({ id: document.id, label: document.label, source: document.source ?? "School upload", on: isoDate(document.createdAt), state: stateOfDoc(document), reason: document.declinedReason ?? null, file: document.fileName, hasFile: document.fileUrl.startsWith("data:") })),

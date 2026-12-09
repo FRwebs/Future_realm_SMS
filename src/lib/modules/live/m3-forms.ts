@@ -219,6 +219,7 @@ export function classDrawer(level: ClassRow): DrawerSpec {
       remove: {
         endpoint: `${API}/classes/${level.id}`,
         noun: "class",
+      leaveTo: "/class-timetable/classes",
         warn: hasStudents
           ? `“${level.name}” has ${level.arms} arm${level.arms === 1 ? "" : "s"} and ${level.roll} students in them. A class with students in it cannot be deleted — move them first.`
           : `“${level.name}” and its ${level.arms} empty arm${level.arms === 1 ? "" : "s"} will be removed. A class that other records refer to is closed instead, and the answer says so.`,
@@ -254,6 +255,7 @@ export function armEditDrawer(arm: ArmDetail, teachers: TeacherLoad[]): DrawerSp
     remove: {
       endpoint: `${API}/arms/${arm.id}`,
       noun: "arm",
+      leaveTo: "/class-timetable/classes",
       warn:
         arm.roll > 0
           ? `${arm.name} has ${arm.roll} student${arm.roll === 1 ? "" : "s"} on its roll. An arm with students in it cannot be deleted — move them first.`

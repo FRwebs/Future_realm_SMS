@@ -514,6 +514,7 @@ export class StaffAccessService {
     const supervisor = input.reportsTo ? await prisma.user.findFirst({ where: { id: input.reportsTo, schoolId, deletedAt: null } }) : null;
     const start = new Date(input.startDate);
     if (Number.isNaN(start.getTime())) throw new BadRequestException("The start date is not a date.");
+    if (start.getTime() > Date.now() + 366 * 86_400_000) throw new BadRequestException("The start date is more than a year away. Give the day they actually begin.");
     // What they will teach is checked before the account exists: each subject goes to the chosen classes it is for, and one that is for
     // none of them stops here.
     const teaches: Array<{ subjectId: string; arms: string[] }> = [];

@@ -496,4 +496,58 @@ describe("service flows", () => {
       }),
     ).rejects.toThrow("A decision needs somebody to decide it");
   });
+  it("treats arm and class names that differ only by case or spacing as the same name", async () => {
+    const { ClassStructureService } = await import("../../backend/src/modules/class-structure/class-structure.service");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const service = new ClassStructureService();
+    const session = sessionFor(fx.principal, fx.schoolId, "PRINCIPAL");
+    const made = await service.createClass(session, { name: "ZZ Probe 1", stage: "Junior Secondary", arms: "A, a, B", capacity: 30 });
+    try {
+      expect(made.arms).toBe(2);
+      await expect(service.createArm(session, { levelId: made.id, arm: " b ", capacity: 30 })).rejects.toThrow("already has an arm");
+      await expect(service.createClass(session, { name: "zzprobe1", stage: "Junior Secondary" })).rejects.toThrow("There is already a class called");
+    } finally {
+      await prisma.classRoom.deleteMany({ where: { classLevelId: made.id } });
+      await prisma.classLevel.delete({ where: { id: made.id } });
+    }
+  });
+  it("asks before a term opens or closes on a day the school does not sit", async () => {
+    const { ConfigurationService } = await import("../../backend/src/modules/configuration/configuration.service");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const service = Object.assign(new ConfigurationService({} as never, {} as never), { assertPermission: async () => undefined });
+    const session = sessionFor(fx.principal, fx.schoolId, "PRINCIPAL");
+    const academic = await prisma.academicSession.findFirstOrThrow({ where: { schoolId: fx.schoolId } });
+    const saturday = new Date(Date.UTC(2031, 0, 4)).toISOString().slice(0, 10);
+    const monday = new Date(Date.UTC(2031, 0, 6)).toISOString().slice(0, 10);
+    const term = { recordType: "term", name: "ZZ Probe Term", academicSessionId: academic.id, startDate: saturday, endDate: monday, order: 9 };
+    await expect(service.createResource(session, "sessions-terms", term)).rejects.toThrow("Saturday, which is not one of its school days");
+    // Said to be meant, the day check steps aside (the session-range check that follows is a different answer).
+    await expect(service.createResource(session, "sessions-terms", { ...term, allowOffDay: true })).rejects.not.toThrow("school days");
+  });
+
+  it("tells a school its message credit is low once, and again only after a top-up", async () => {
+    const { BillingExtrasService } = await import("../../backend/src/modules/billing-extras/billing-extras.service");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const service = new BillingExtrasService();
+    const before = await prisma.notificationWallet.findUnique({ where: { schoolId: fx.schoolId } });
+    const alertsFor = () => prisma.auditLog.count({ where: { schoolId: fx.schoolId, entityType: "WalletLowAlert" } });
+    const startAlerts = await alertsFor();
+    try {
+      await prisma.notificationWallet.upsert({ where: { schoolId: fx.schoolId }, create: { schoolId: fx.schoolId, smsBalance: 5, whatsappBalance: 5000 }, update: { smsBalance: 5, whatsappBalance: 5000 } });
+      await service.scanWallets();
+      await service.scanWallets();
+      await prisma.notificationWallet.update({ where: { schoolId: fx.schoolId }, data: { smsBalance: 4 } });
+      await service.scanWallets();
+      const afterDrops = await alertsFor();
+      expect(afterDrops - startAlerts).toBeLessThanOrEqual(1);
+      await prisma.creditLedger.create({ data: { schoolId: fx.schoolId, channel: "SMS", kind: "TOPUP", credits: 100, note: "zz-probe" } });
+      await service.scanWallets();
+      expect(await alertsFor()).toBe(afterDrops + 1);
+    } finally {
+      await prisma.creditLedger.deleteMany({ where: { schoolId: fx.schoolId, note: "zz-probe" } });
+      if (before) await prisma.notificationWallet.update({ where: { schoolId: fx.schoolId }, data: { smsBalance: before.smsBalance, whatsappBalance: before.whatsappBalance } });
+      else await prisma.notificationWallet.delete({ where: { schoolId: fx.schoolId } });
+    }
+  });
+
 });

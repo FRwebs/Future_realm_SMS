@@ -21,7 +21,8 @@ type Profile = { school: { name: string; short: string; place: string; curriculu
 const SHIELD = "M12 3.2 19 6v6c0 4-3 7.4-7 8.3-4-.9-7-4.3-7-8.3V6zM9.3 12l2 2 3.4-3.7";
 const TABS = ["Details", "Health", "Collection", "Family", "Documents"];
 const CHANGES = ["Name", "Date of birth", "Gender", "Home address", "Health information", "Class or house", "Something else"];
-const DOCUMENTS = ["Birth certificate", "Passport", "Immunisation card", "Medical letter", "Previous school report", "Other"];
+// The same names the school's checklist uses, so an upload fills the line the school is waiting on.
+const DOCUMENTS = ["Birth certificate", "Photograph", "Immunisation record", "Previous school report", "Transfer certificate", "Medical letter", "Other"];
 const RELATIONS = ["Mother", "Father", "Grandparent", "Aunt or uncle", "Sibling (adult)", "Family friend", "Driver", "Other"];
 const none = (value: string | null | undefined, word = "None recorded") => (value?.trim() ? value.trim() : word);
 const initialsOf = (value: string) => value.split(/\s+/).map((part) => part[0] ?? "").join("").slice(0, 2).toUpperCase();

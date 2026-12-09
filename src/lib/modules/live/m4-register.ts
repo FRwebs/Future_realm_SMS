@@ -129,7 +129,7 @@ export function registerTab(o: Overview, options: Options): TabContent {
   }));
 
   const rows: PanelRow[] = [];
-  if (o.closed) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: `School closed — ${o.closed}`, body: "No register is due today and none counts as missing." }] });
+  if (o.closed) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: `School closed — ${o.closed}`, body: `No register is due ${o.today ? "today" : "on this day"} and none counts as missing.` }] });
   if (o.note) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: "Showing an earlier day", body: o.note }] });
   if (o.unassigned.length) {
     rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(o.unassigned.length, "arm")} ${o.unassigned.length === 1 ? "has" : "have"} no form master`, body: `${o.unassigned.slice(0, 6).join(", ")}${o.unassigned.length > 6 ? "…" : ""}. Nobody owns these registers, so nobody is held to account for them.`, acts: [{ label: "Name a form master", drawer: reassignDrawer(options, options.arms.filter((arm) => o.unassigned.includes(arm.name))) }] }] });
@@ -259,6 +259,10 @@ export function dayPage(d: Day, options: Options, correction: CorrectionOptions)
   rows.push(dayStrip(d.days.map((entry) => entry.date), d.date, (iso) => dayHref(d.arm.id, iso), "Pick another day", Object.fromEntries(d.days.map((entry) => [entry.date, entry.state === "MISSING" ? "No register" : entry.state === "DRAFT" ? "Draft" : "Marked"]))));
   if (!d.taken && d.closed) {
     rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: `School closed — ${d.closed}`, body: `No register was due for ${d.arm.name}, and this day is not counted for or against anybody.` }] });
+  } else if (!d.taken && d.date > new Date().toISOString().slice(0, 10)) {
+    rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: "This day has not come yet", body: `A register for ${d.arm.name} can be taken on the day itself, not before.` }] });
+  } else if (!d.taken && !d.isSchoolDay) {
+    rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: `${d.label} is not a school day`, body: `No register was due for ${d.arm.name}, and this day is not counted for or against anybody.` }] });
   } else if (!d.taken) {
     rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: `No register was taken for ${d.arm.name} on this day`, body: "That day is unknown, not present. Nothing below is a mark anyone gave.", acts: [{ label: "Mark it now", href: markHref(d.arm.id, d.date) }] }] });
   } else if (c.unexplained) {

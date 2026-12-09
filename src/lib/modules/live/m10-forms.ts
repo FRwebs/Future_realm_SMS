@@ -293,12 +293,12 @@ export function createStructureDrawer(data: Structures, terms: string[], current
         hint: "Edit any line, remove one, or add your own. Nothing here is capped at the items we imagined. Fill in every amount.",
       } as FormField,
       select("Applies from", terms.length ? terms : ["The current term"], { required: true, span: 2, ...(current && terms.includes(current) ? { value: current } : {}) }),
-      toggle("Create it as a draft", true, "Draft · nothing is billed", "Publish immediately", { span: 2 }),
+      toggle("When it goes live", true, "Draft — nothing is billed until you publish it", "Publishes now — invoices go to every family on a mapped class", { span: 2 }),
     ],
     submit: {
       endpoint: `${FEES}/structures`,
       method: "POST",
-      map: { "Structure name": "name", Reference: "ref", Kind: "kind", "Classes mapped to it": "classes", "Fee items": "items", "Applies from": "from", "Create it as a draft": "draft" },
+      map: { "Structure name": "name", Reference: "ref", Kind: "kind", "Classes mapped to it": "classes", "Fee items": "items", "Applies from": "from", "When it goes live": "draft" },
     },
   };
 }
@@ -319,12 +319,12 @@ export function duplicateDrawer(data: Structures, terms: string[], from?: Pick<S
       select("For", terms.length ? terms : ["The current term"], { required: true }),
       text("Raise every amount by", { value: "0", unit: "%", hint: "Leave at 0 to copy the amounts exactly." }),
       checks("Copy across", ["Fee items", "Optional items"], ["Fee items"], { span: 2 }),
-      toggle("Create as a draft", true, "Draft · nothing is billed", "Publish immediately", { span: 2 }),
+      toggle("When it goes live", true, "Draft — nothing is billed until you publish it", "Publishes now — invoices go to every family on a mapped class", { span: 2 }),
     ],
     submit: {
       endpoint: `${FEES}/structures/duplicate`,
       method: "POST",
-      map: { "Structure to copy": "from", "New name": "name", For: "forTerm", "Raise every amount by": "raise", "Copy across": "copy", "Create as a draft": "draft" },
+      map: { "Structure to copy": "from", "New name": "name", For: "forTerm", "Raise every amount by": "raise", "Copy across": "copy", "When it goes live": "draft" },
       encode: { "Structure to copy": Object.fromEntries(data.structures.map((row) => [`${row.name} · ${row.ref}`, row.id])) },
     },
   };
