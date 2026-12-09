@@ -159,7 +159,10 @@ describe("M07 Leave", () => {
     expect(titles(leavePolicyPage(data))).toContain("Leave types");
     expect(titles(leavePolicyPage(data))).toContain("How a request is approved");
     expect(titles(leaveBalancesPage(data))).toEqual(["Balances"]);
-    expect(leaveTab(data).launchers?.map((act) => act.label)).toEqual(["Define a leave type", "Add an approval step", "Record leave taken off-system", "Export the register"]);
+    expect(leaveTab(data).launchers?.map((act) => act.label)).toEqual(["Define a leave type"]);
+    // What the head no longer carries is on the register it acts on.
+    const register = leaveTab(data).rows.flatMap((item) => item.panels).find((panel) => panel.type === "table" && panel.title === "Leave requests");
+    expect(register && register.type === "table" ? register.acts?.map((act) => act.label) : []).toEqual(["Export the register", "Record leave taken"]);
   });
 
   it("states a leave type's whole policy in eight columns, who may take it and cover included", () => {
@@ -214,7 +217,9 @@ describe("M07 Appraisal", () => {
       rows.flatMap((row) => row.panels).map((panel) => ("title" in panel ? panel.title : undefined));
     expect(titles(appraisalTab(data, moderation).rows)).toEqual([undefined, "How a rating is arrived at", "KPI sets, by role", "Where each person is", "How this cycle runs"]);
     expect(titles(appraisalSetsPage(data).rows)).toEqual(["How a rating is arrived at", "KPI sets, by role", "How this cycle runs"]);
-    expect(appraisalTab(data, moderation).launchers?.map((act) => act.label)).toContain("Define a KPI");
+    expect(appraisalTab(data, moderation).launchers?.map((act) => act.label)).toEqual(["Appraisal history"]);
+    const sets = appraisalTab(data, moderation).rows.flatMap((item) => item.panels).find((panel) => panel.type === "table" && panel.title === "KPI sets, by role");
+    expect(sets && sets.type === "table" ? sets.acts?.map((act) => act.label) : []).toContain("Define a KPI");
     expect(markup(appraisalSetsPage(data))).toContain("KPI sets, by role");
   });
 

@@ -32,7 +32,7 @@ export function ModuleTabs({
       hideOnTeacherPhone={hideOnPhone}
       items={visibleTabSlugs
         .map((slug) => bySlug.get(slug))
-        .filter((tab): tab is NonNullable<typeof tab> => Boolean(tab))
+        .filter((tab): tab is NonNullable<typeof tab> => Boolean(tab) && !tab?.hidden)
         .map((tab) => ({ href: `/${module.slug}/${tab.slug}`, label: labels?.[tab.slug] ?? tab.label }))}
     />
   );

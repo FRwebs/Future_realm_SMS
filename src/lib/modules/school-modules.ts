@@ -29,6 +29,8 @@ export type SchoolModuleSection =
 export type SchoolModuleTab = {
   slug: string;
   label: string;
+  /** Still a page, still reachable by its link, but not one of the tabs along the top — the mockup does not show it. */
+  hidden?: boolean;
 };
 
 export type SchoolModule = {
@@ -174,7 +176,7 @@ export const schoolModules: SchoolModule[] = [
       { slug: "payroll", label: "Payroll" },
       { slug: "leave", label: "Leave" },
       { slug: "appraisal", label: "Appraisal" },
-      { slug: "learning", label: "Learning" },
+      { slug: "learning", label: "Learning", hidden: true },
     ],
   },
   {

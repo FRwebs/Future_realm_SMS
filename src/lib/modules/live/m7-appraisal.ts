@@ -104,16 +104,9 @@ export function appraisalTab(data: AppraisalOverview, moderation: Moderation, hi
     ...(first ? { primary: { label: `Review the ${mine.length} that ${mine.length === 1 ? "has" : "have"} come back`, icon: "M5 12h13M13 6.5l5.5 5.5L13 17.5", href: reviewHref(first.appraisalId as string) } } : {}),
     // The head holds the review queue's own decision. Defining what is measured, publishing it
     // and changing the sequence are the cycle's setup, and live on the page that holds them.
-    launchers: [
-      { label: "Appraisal history", href: historyHref() },
-      { label: "Define a KPI", drawer: defineKpiDrawer() },
-      { label: "Publish the cycle to staff", drawer: publish },
-      { label: "Change how the cycle runs", drawer: flowStageDrawer("appraisal", data.flow, 0) },
-      { label: "Moderate the ratings", drawer: moderationDrawer(moderation) },
-      { label: "Export the cycle", href: REGISTER, download: true },
-    ],
+    launchers: [{ label: "Appraisal history", href: historyHref() }],
     rows: [
-      { cols: "1fr", panels: [{ type: "kpi", per: 6, cards }] },
+      { cols: "1fr", panels: [{ type: "kpi", per: 6, flat: true, cards }] },
       // How a rating is arrived at, then what each role is measured on, then where each person is, then how the cycle runs.
       { cols: "1fr", panels: [setup.ratingFacts] },
       { cols: "1fr", panels: [setup.setsTable] },
@@ -135,7 +128,12 @@ export function appraisalTab(data: AppraisalOverview, moderation: Moderation, hi
               { label: "KPI set", value: "All", options: ["All", "Teaching", "Leadership", "Support"], match: Object.fromEntries(["Teaching", "Leadership", "Support"].map((name) => [name, token("set", name)])) },
               { label: "Rating", value: "All", options: ["All", "4 and above", "3 to 4", "Below 3", "Not rated"], match: Object.fromEntries(["4 and above", "3 to 4", "Below 3", "Not rated"].map((name) => [name, token("rating", name)])) },
             ],
-            acts: [{ label: "Send a reminder", primary: true, drawer: remindDrawer() }],
+            acts: [
+              { label: "Send a reminder", drawer: remindDrawer() },
+              { label: "Export the cycle", href: REGISTER, download: true },
+              { label: "Moderate the ratings", drawer: moderationDrawer(moderation) },
+              ...(first ? [{ label: "Review the next one", primary: true, href: reviewHref(first.appraisalId as string) }] : []),
+            ],
             selectable: true,
             bulkActs: [
               { label: "Send a reminder", drawer: remindDrawer(), selection: { key: "people", noun: "person" } },
@@ -204,6 +202,10 @@ function setupPanels(data: AppraisalOverview): { ratingFacts: Panel; setsTable: 
             noun: "role",
             nounPlural: "roles",
             search: "Find a role",
+            acts: [
+              { label: "Define a KPI", drawer: defineKpiDrawer() },
+              { label: "Publish the cycle", primary: true, drawer: publishCycleDrawer(data) },
+            ],
             filters: [
               { label: "Set", value: "All", options: ["All", "Teaching", "Leadership", "Support"], match: Object.fromEntries(["Teaching", "Leadership", "Support"].map((name) => [name, token("set", name)])) },
               { label: "Published", value: "All", options: ["All", "Publishable", "Weights off", "Not in use"], match: Object.fromEntries(["Publishable", "Weights off", "Not in use"].map((name) => [name, token("pub", name)])) },

@@ -100,7 +100,7 @@ export function PhoneStats({ panel, openDrawer }: { panel: Extract<Panel, { type
     <section className="min-w-0">
       <div className="grid grid-cols-2 gap-[10px]">
         {cards.map((card: KpiCard, index) => {
-          const dark = index === 0 && cards.length > 1;
+          const dark = index === 0 && cards.length > 1 && !panel.flat;
           const swatch = card.tone && card.tone !== "neutral" ? toneOf(card.tone) : null;
           const [outline] = iconPaths(glyphs[index] ?? "bars");
           const span = cards.length % 2 === 1 && index === cards.length - 1;

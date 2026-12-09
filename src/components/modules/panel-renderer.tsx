@@ -495,7 +495,8 @@ function PhoneRows({
         const lead = row.cells.find((cell): cell is Extract<TableCellKind, { kind: "name" }> => cell.kind === "name") ?? null;
         const leadAt = lead ? row.cells.indexOf(lead) : -1;
         // Every action the row offers: a row that asks "give or decline" must offer both on a phone too. The first is what tapping the row does.
-        const actions = row.cells.filter((cell): cell is Extract<TableCellKind, { kind: "action" }> => cell.kind === "action" && Boolean(cell.href || cell.drawer));
+        // A plain list of people opens the person from the row itself, so a "Review" button beside it would only say what the chevron says.
+        const actions = row.cells.filter((cell): cell is Extract<TableCellKind, { kind: "action" }> => cell.kind === "action" && Boolean(cell.href || cell.drawer) && !(row.phone && cell.label === "Review"));
         const action = actions[0] ?? null;
         // Everything else becomes a labelled pair under the title.
         const facts = row.cells
@@ -503,7 +504,8 @@ function PhoneRows({
           .filter(({ cell, at }) => at !== leadAt && cell.kind !== "action")
           .filter(({ cell }) => !(cell.kind === "text" && !cell.text.trim()));
         const title = lead ? lead.name : facts[0] && facts[0].cell.kind === "text" ? facts[0].cell.text : (head[0] ?? "");
-        const rest = lead ? facts : facts.slice(1);
+        // A plain list of people says the person, one line about them, and the one thing to look at — the rest is the desktop's grid.
+        const rest = row.phone ? [] : lead ? facts : facts.slice(1);
         const initials = lead?.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
         const opens = Boolean(row.href || row.drawer || action);
 
@@ -548,7 +550,13 @@ function PhoneRows({
               ) : null}
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] font-bold leading-[1.3]" style={{ color: INK }}>{title}</span>
-                {lead?.sub ? <span className="mt-[2px] block text-[12.5px] leading-[1.45]" style={{ color: "#5C6B62" }}>{lead.sub}</span> : null}
+                {row.phone || lead?.sub ? <span className="mt-[2px] block text-[12.5px] leading-[1.45]" style={{ color: "#5C6B62" }}>{row.phone?.sub ?? lead?.sub}</span> : null}
+                {row.phone?.note ? (
+                  <span className="mt-[5px] flex items-center gap-[6px] text-[11.5px] font-semibold" style={{ color: toneOf(row.phone.note.tone).fg }}>
+                    <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full" style={{ background: toneOf(row.phone.note.tone).dot }} />
+                    {row.phone.note.label}
+                  </span>
+                ) : null}
                 {rest.length ? (
                   <span className="mt-[7px] flex flex-wrap items-center gap-x-[14px] gap-y-[5px]">
                     {rest.map(({ cell, at }) => (
@@ -566,6 +574,8 @@ function PhoneRows({
                 <span className="flex flex-none flex-col items-end gap-[6px]">
                   {actions.map((entry, at) => <Cell key={at} cell={entry} openDrawer={openDrawer} />)}
                 </span>
+              ) : row.phone && opens ? (
+                <ChevronRight size={16} aria-hidden="true" className="mt-[14px] flex-none" style={{ color: "#8C9A92" }} />
               ) : null}
             </div>
           </li>
@@ -580,10 +590,13 @@ function Cell({
   cell,
   openDrawer,
   dense,
+  plain,
 }: {
   cell: TableCellKind;
   openDrawer: OpenDrawer;
   dense?: boolean;
+  /** The mockup's People list: the sizes of a dense table, but the person keeps their initials. */
+  plain?: boolean;
 }) {
   if (cell.kind === "node") return <>{cell.node}</>;
 
@@ -603,8 +616,8 @@ function Cell({
     const swatch = toneOf(cell.avatarTone);
 
     return (
-      <div className={cn("flex min-w-0 items-center gap-[9px]", dense && "max-w-[190px]")}>
-        {cell.avatar === false || dense ? null : (
+      <div className={cn("flex min-w-0 items-center gap-[9px]", dense && !plain && "max-w-[190px]")}>
+        {cell.avatar === false || (dense && !plain) ? null : (
           <span
             aria-hidden="true"
             className="flex h-[24px] w-[24px] flex-none items-center justify-center rounded-full border text-[9.5px] font-bold"
@@ -649,6 +662,23 @@ function Cell({
         {cell.label}
       </>
     );
+    if (cell.plain) {
+      const swatch = toneOf(cell.tone ?? "neutral");
+      const quiet = cell.tone === "positive" || cell.tone === "neutral" || !cell.tone;
+      const bare = (
+        <span className="inline-flex items-center gap-[7px] whitespace-nowrap text-[11.5px] font-medium" style={{ color: quiet ? "#0D2315" : swatch.fg }}>
+          <span className="h-[6px] w-[6px] flex-none rounded-full" style={{ background: swatch.dot }} />
+          {cell.label}
+        </span>
+      );
+      return cell.href || cell.drawer ? (
+        <TriggerControl trigger={cell} label={cell.label} openDrawer={openDrawer} className="cursor-pointer hover:opacity-80">
+          {bare}
+        </TriggerControl>
+      ) : (
+        bare
+      );
+    }
     const base = cn("inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[3px] text-[10.5px] font-semibold", dense ? "gap-[4px] px-[7px] text-[10px]" : "px-[10px] py-[3.5px] text-[11px]");
     // A pill that is also the control — the payment status you click to change.
     if (cell.href || cell.drawer) {
@@ -877,6 +907,8 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
   const hasControls = Boolean(panel.search || panel.filters?.length);
   // The filters, opened as a screen of their own on a phone.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // A plain list of people shows no tick boxes on a phone until "Select" is pressed, as the mobile mockup has it.
+  const [selecting, setSelecting] = useState(false);
   /** How many filters are actually narrowing the list, so the phone's button can say so. */
   const narrowed = (panel.filters ?? []).filter((filter) => (filterValues[filter.label] ?? filter.value) !== filter.value).length;
 
@@ -976,17 +1008,35 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
       aria-busy={navigating}
       style={{ borderColor: CARD_BORDER }}
     >
-      <PanelHeader
-        title={panel.title}
-        sub={panel.sub}
-        meta={metaLine}
-        tag={panel.tag}
-        tagTone={panel.tagTone}
-        acts={panel.acts}
-        openDrawer={openDrawer}
-        onExport={() => exportRows(false)}
-        joined
-      />
+      {panel.plain ? (
+        // The page head's shortcuts, repeated for a phone, which has no head card: they sit above the list as the mobile mockup has them.
+        panel.acts?.some((act) => act.phoneOnly) ? (
+          <div className="mx-[-18px] flex flex-wrap gap-[8px] border-b px-[18px] py-[12px] md:hidden" style={{ borderColor: "#EDF3EF" }}>
+            {panel.acts.filter((act) => act.phoneOnly).map((act) => (
+              <TriggerControl
+                key={act.label}
+                trigger={act}
+                label={act.label}
+                openDrawer={openDrawer}
+                className="inline-flex items-center rounded-full border bg-white px-[14px] py-[7px] text-[12.5px] font-semibold"
+                style={{ color: INK, borderColor: "#DEE8E2" }}
+              />
+            ))}
+          </div>
+        ) : null
+      ) : (
+        <PanelHeader
+          title={panel.title}
+          sub={panel.sub}
+          meta={metaLine}
+          tag={panel.tag}
+          tagTone={panel.tagTone}
+          acts={panel.acts}
+          openDrawer={openDrawer}
+          onExport={() => exportRows(false)}
+          joined
+        />
+      )}
 
       {hasControls ? (
         <div
@@ -1046,6 +1096,17 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
               {narrowed ? (
                 <span className="flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-[6px] text-[11px] font-black" style={{ background: "#0D2315", color: "#fff" }}>{narrowed}</span>
               ) : null}
+            </button>
+          ) : null}
+          {panel.plain && panel.selectable ? (
+            <button
+              type="button"
+              aria-pressed={selecting}
+              onClick={() => setSelecting((on) => !on)}
+              className="flex min-h-[38px] items-center rounded-[9px] border px-[14px] text-[12.5px] font-semibold md:hidden"
+              style={selecting ? { background: "#0D2315", borderColor: "#0D2315", color: "#fff" } : { background: "#fff", borderColor: "#DEE8E2", color: INK }}
+            >
+              {selecting ? ui("Done") : ui("Select")}
             </button>
           ) : null}
 
@@ -1262,7 +1323,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
           head={panel.head}
           noun={noun}
           openDrawer={openDrawer}
-          select={panel.selectable ? { isSelected, toggleRow } : undefined}
+          select={panel.selectable && (!panel.plain || selecting) ? { isSelected, toggleRow } : undefined}
           onOpen={(row) => {
             const own = row.cells.find((cell): cell is Extract<TableCellKind, { kind: "action" }> => cell.kind === "action" && Boolean(cell.href || cell.drawer));
             const href = row.href ?? (row.drawer ? undefined : own?.href);
@@ -1290,7 +1351,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
               {widths.map((width, index) => <col key={index} style={{ width }} />)}
             </colgroup>
             <thead>
-              <tr style={{ background: INK }}>
+              <tr style={panel.plain ? { background: "#F7FAF8", borderBottom: "1px solid #E6EEE9" } : { background: INK }}>
                 {panel.selectable ? (
                   <th
                     scope="col"
@@ -1310,8 +1371,8 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
                     key={`${heading}-${index}`}
                     scope="col"
                     className={cn(
-                      "align-middle font-semibold leading-[1.3] text-white",
-                      dense ? "py-[11px] text-[10.5px]" : "py-[14px] text-[12px]",
+                      "align-middle font-semibold leading-[1.3]",
+                      panel.plain ? "py-[10px] text-[10px] uppercase tracking-[0.08em] text-[#67766D]" : cn("text-white", dense ? "py-[11px] text-[10.5px]" : "py-[14px] text-[12px]"),
                       aligns[index] === "right" ? "text-right" : aligns[index] === "center" ? "text-center" : "text-left",
                       edge(index),
                     )}
@@ -1367,7 +1428,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
                       <td
                         key={cellIndex}
                         className={cn(
-                          dense ? "py-[10px] align-middle" : "py-[16px] align-middle",
+                          dense || panel.plain ? "py-[10px] align-middle" : "py-[16px] align-middle",
                           edge(cellIndex),
                           aligns[cellIndex] === "right" && "text-right",
                           aligns[cellIndex] === "center" && "text-center",
@@ -1382,14 +1443,14 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
                           */}
                         {cellIndex === 0 && rowHref ? (
                           <Link href={rowHref as Route} className="block w-full min-w-0 overflow-hidden text-inherit no-underline" tabIndex={0}>
-                            <Cell cell={cell} openDrawer={openDrawer} dense={dense} />
+                            <Cell cell={cell} openDrawer={openDrawer} dense={dense || panel.plain} plain={panel.plain} />
                           </Link>
                         ) : cellIndex === 0 && rowDrawer ? (
                           <button type="button" onClick={() => openDrawer(rowDrawer)} className="block w-full min-w-0 overflow-hidden text-left text-inherit">
-                            <Cell cell={cell} openDrawer={openDrawer} dense={dense} />
+                            <Cell cell={cell} openDrawer={openDrawer} dense={dense || panel.plain} plain={panel.plain} />
                           </button>
                         ) : (
-                          <Cell cell={cell} openDrawer={openDrawer} dense={dense} />
+                          <Cell cell={cell} openDrawer={openDrawer} dense={dense || panel.plain} plain={panel.plain} />
                         )}
                       </td>
                     ))}

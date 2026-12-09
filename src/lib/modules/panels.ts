@@ -319,7 +319,7 @@ export type TableCellKind =
       avatar?: false;
       avatarTone?: PanelTone;
     }
-  | ({ kind: "pill"; label: string; tone?: PanelTone } & Trigger)
+  | ({ kind: "pill"; label: string; tone?: PanelTone; /** A dot and the words, with no bubble round them — the People list's status. */ plain?: boolean } & Trigger)
   /** How full something is: a bar with the figure beside it, e.g. "34 / 32". */
   | { kind: "bar"; pct: number; label: string; tone?: PanelTone }
   /** A capability a tier either has or does not: a tick, or a muted dash. */
@@ -339,6 +339,11 @@ export type TableRow = {
   keywords?: string;
   /** When this row happened (an ISO time), for a filter that narrows by how recent it is. */
   at?: string;
+  /**
+   * What the row says on a phone when the table is a plain list of people: one line under the name, and the one thing about them that
+   * needs a look. The other columns are the desktop's; a phone reads a person, not a grid.
+   */
+  phone?: { sub: string; note?: { label: string; tone: PanelTone } };
 };
 
 /**
@@ -1032,6 +1037,8 @@ export type Panel =
        * bordered tile — a panel around them would be a second border.
        */
       bare?: boolean;
+      /** On a phone, every card the same: the School Admin mockup does not lead its figures with a dark one. */
+      flat?: boolean;
       cards: KpiCard[];
     }
   | {
@@ -1100,6 +1107,11 @@ export type Panel =
       nounPlural?: string;
       /** A wide table that fits its panel instead of sliding: tighter cells and headings that wrap, for tables of many small figures. */
       dense?: boolean;
+      /**
+       * The mockup's People list: no heading row above the search, and a pale column heading in small capitals instead of the dark band.
+       * `title` is still what an export is named.
+       */
+      plain?: boolean;
     }
   | {
       type: "list";
@@ -1381,8 +1393,8 @@ export function name(
   return { kind: "name", name: value, sub, ...options };
 }
 
-export function pill(label: string, tone: PanelTone = "neutral"): TableCellKind {
-  return { kind: "pill", label, tone };
+export function pill(label: string, tone: PanelTone = "neutral", plain = false): TableCellKind {
+  return plain ? { kind: "pill", label, tone, plain } : { kind: "pill", label, tone };
 }
 
 export function bar(pct: number, label: string, tone: PanelTone = "positive"): TableCellKind {

@@ -1,11 +1,9 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import {
-  addExistingAccountDrawer,
   addStaffDrawer,
   API,
   applyTemplateDrawer,
-  delegationDrawer,
   inviteDrawer,
   suspendManyDrawer,
   type Option,
@@ -15,6 +13,7 @@ import { learningTab } from "@/lib/modules/live/m7-learning";
 import { gapsPanel, type Gaps } from "@/lib/modules/live/t18-employment";
 import { leaveTab, loadLeave } from "@/lib/modules/live/m7-leave";
 import { loadPayroll, payrollTab } from "@/lib/modules/live/m7-payroll";
+import { loadTemplate, personPanel } from "@/lib/modules/live/m7-pages";
 import { rolesTab } from "@/lib/modules/live/m7-permissions";
 import type {
   AccessOverview,
@@ -152,6 +151,7 @@ export const STATUS_FILTERS = ["Active", "Needs attention", "Invite pending", "D
  */
 export function peopleTab(directory: Directory, overview: AccessOverview | null, chosen?: string): TabContent {
   const status = STATUS_FILTERS.find((option) => option === chosen);
+  const keepFilter = status ? `&status=${encodeURIComponent(status)}` : "";
   const showing = (value: (typeof STATUS_FILTERS)[number]) => `/staff-access/directory?status=${encodeURIComponent(value)}`;
   const { counts, rows } = directory;
   const extraBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.above]));
@@ -161,10 +161,9 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
   const unchecked = rows.filter((row) => row.safeguardingMissing);
   // Things to look at, not people: one person waiting on an invitation with no check on file is two.
   const needs = rows.filter((row) => attention.get(row.userId)).length + unchecked.length;
-  const teaching = rows.filter((row) => row.periods > 0).length;
 
   const cards: KpiCard[] = [
-    { label: `Staff · ${teaching} teaching`, value: String(counts.total) },
+    { label: "Staff", value: String(counts.total) },
     { label: "Active", value: String(counts.active), unit: `of ${counts.total}`, tone: counts.active ? "positive" : "neutral" },
     {
       label: "Invites pending",
@@ -186,7 +185,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
   const matchFor = (kind: string, values: readonly string[]) => Object.fromEntries(values.map((value) => [value, token(kind, value)]));
 
   const tableRows: TableRow[] = rows.map((row) => {
-    const href = `/staff-access/directory/${row.id}`;
+    const href = `/staff-access/directory?person=${row.id}${keepFilter}`;
     const note = attention.get(row.userId);
     const status = statusOf(row);
     const extra = extraBy.get(row.userId) ?? 0;
@@ -203,7 +202,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
           sub: scheduledBy.get(row.userId) ? `→ ${scheduledBy.get(row.userId)!.to} ${dayLabel(scheduledBy.get(row.userId)!.due)}` : addedBy.get(row.userId)?.length ? `+ ${addedBy.get(row.userId)!.join(", ")}` : extra > 0 ? `+ ${plural(extra, "extra action")}` : undefined,
           avatar: false,
         },
-        row.account === "Never activated" ? { kind: "pill", label: status.label, tone: status.tone, drawer: inviteDrawer([row]) } : pill(status.label, status.tone),
+        row.account === "Never activated" ? { kind: "pill", label: status.label, tone: status.tone, plain: true, drawer: inviteDrawer([row]) } : pill(status.label, status.tone, true),
         ...(unchecked.length ? [row.safeguardingMissing ? pill("Check missing", "negative") : text("")] : []),
         text(lastSeen(row), { tone: row.account === "Dormant" || row.account === "Never activated" ? "attention" : undefined }),
         note
@@ -213,38 +212,33 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
           : text(""),
       ],
       href,
+      phone: { sub: `${row.role} · ${row.department}`, ...(note ? { note: { label: note.label, tone: note.tone } } : row.safeguardingMissing ? { note: { label: "Safeguarding check missing", tone: "negative" as PanelTone } } : {}) },
       keywords: `${token("role", row.role)}${token("dept", row.department)}${stat}${row.email} ${row.staffNo ?? ""} ${row.userCode ?? ""}`,
     };
   });
 
   return {
     title: "People",
-    desc: "",
+    desc: "Your people, their roles and what each can open.",
     primary: { label: "Add staff", href: "/staff-access/directory/new" },
-    launchers: [
-      { label: "Offboard someone", href: "/staff-access/directory/offboard" },
-      { label: "Import from a file", href: "/staff-access/directory/import" },
-      { label: "Add an existing account", drawer: addExistingAccountDrawer() },
-      { label: "Record a delegation", drawer: delegationDrawer({ people: rows.map((row) => ({ userId: row.userId, name: row.name })) }) },
-    ],
+    launchers: [{ label: "Offboard someone", href: "/staff-access/directory/offboard" }],
     rows: [
-      { cols: "1fr", panels: [{ type: "kpi", per: 4, cards }] },
+      { cols: "1fr", panels: [{ type: "kpi", per: 4, flat: true, cards }] },
       {
         cols: "1fr",
         panels: [
           {
             type: "table",
             title: "Staff",
-            meta: `${plural(rows.length, "person", "people")}`,
+            plain: true,
             noun: "person",
             nounPlural: "people",
-            search: "Find by name, staff ID, role or department",
+            search: "Search name, role or staff ID",
             filters: [
-              { label: "Role", value: "All roles", options: ["All roles", ...roleNames], match: matchFor("role", roleNames) },
-              { label: "Department", value: "All departments", options: ["All departments", ...departments], match: matchFor("dept", departments) },
-              { label: "Status", value: status ?? "All statuses", options: ["All statuses", ...STATUS_FILTERS], match: matchFor("stat", STATUS_FILTERS) },
+              { label: "Role", value: "All", options: ["All", ...roleNames], match: matchFor("role", roleNames) },
+              { label: "Department", value: "All", options: ["All", ...departments], match: matchFor("dept", departments) },
+              { label: "Status", value: status ?? "All", options: ["All", ...STATUS_FILTERS], match: matchFor("stat", STATUS_FILTERS) },
             ],
-            acts: [{ label: "Export directory", export: true }],
             selectable: true,
             bulkActs: [
               {
@@ -252,14 +246,14 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
                 ...(overview ? { drawer: applyTemplateDrawer(overview, { names: "the people you ticked" }) } : {}),
                 selection: { key: "userIds", noun: "person" },
               },
-              { label: "Resend invite", drawer: inviteDrawer([], { selection: true }), selection: { key: "userIds", noun: "person" } },
+              { label: "Resend invites", drawer: inviteDrawer([], { selection: true }), selection: { key: "userIds", noun: "person" } },
               { label: "Reactivate", drawer: suspendManyDrawer({ lift: true }), selection: { key: "userIds", noun: "person" } },
               { label: "Suspend", drawer: suspendManyDrawer({}), selection: { key: "userIds", noun: "person" } },
               { label: "Export", primary: true, export: true },
             ],
-            head: ["Name", "Role", "Status", ...(unchecked.length ? ["Safeguarding"] : []), "Last sign-in", ""],
+            head: ["Person", "Role", "Status", ...(unchecked.length ? ["Safeguarding"] : []), "Last active", ""],
             rows: tableRows,
-            per: 12,
+            per: 25,
             empty: "No one matches.",
           },
         ],
@@ -368,10 +362,18 @@ export function activityTab(activity: Activity): TabContent {
 export async function staffAccessLiveTab(tabSlug: string, query?: Record<string, string | undefined>): Promise<TabContent | undefined> {
   if (tabSlug === "directory") {
     const [directory, overview] = await Promise.all([loadDirectory(), loadOverview().catch(() => null)]);
-    return peopleTab(directory, overview, query?.status);
+    const tab = peopleTab(directory, overview, query?.status);
+    // A person opens beside the list rather than in place of it: the address names them, so the list is where it was.
+    const panel = query?.person ? await personPanel(query.person) : null;
+    if (!panel) return tab;
+    return { ...tab, rows: [...tab.rows, { cols: "1fr", panels: [{ type: "embed", component: "person-panel", props: { panel, closeHref: query?.status ? `/staff-access/directory?status=${encodeURIComponent(query.status)}` : "/staff-access/directory" } }] }] };
   }
   if (tabSlug === "permissions") {
-    return rolesTab(await loadOverview());
+    const overview = await loadOverview();
+    // The role on the right: the one asked for, else the first the school has.
+    const wanted = query?.role && overview.templates.some((template) => template.name === query.role) ? query.role : overview.templates[0]?.name;
+    const grid = wanted ? await loadTemplate(wanted).catch(() => null) : null;
+    return rolesTab(overview, grid, Boolean(query?.role));
   }
   if (tabSlug === "activity") {
     return activityTab(await loadActivity());

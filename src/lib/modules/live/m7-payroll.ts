@@ -29,6 +29,7 @@ import {
   type DrawerSpec,
   type GridCell,
   type KpiCard,
+  type Panel,
   type PanelFact,
   type PanelTone,
   type TabContent,
@@ -139,14 +140,9 @@ export function payrollTab(data: PayrollOverview): TabContent {
     primary: { label: `Open the ${month.monthName} run`, icon: "M5 12h13M13 6.5l5.5 5.5L13 17.5", href: "/staff-access/payroll/run" },
     // The structure is reference — set once, read when somebody is mapped. It is a page of its
     // own, so the run and the people on it open first.
-    launchers: [
-      { label: "Pay bands", href: BANDS_HREF },
-      { label: "Map staff to a band", drawer: map },
-      { label: "Record an off-cycle payment", drawer: offCycle },
-      { label: "Export the payroll register", href: REGISTER_HREF, download: true },
-    ],
+    launchers: [{ label: "Create a band", drawer: bandDrawer() }, { label: "Map staff to a band", drawer: map }],
     rows: [
-      { cols: "1fr", panels: [{ type: "kpi", title: "This month’s payroll", sub: hidden ? "Amounts are held to the people the payroll setup names" : "Computed from bands and steps — never typed", per: 5, cards }] },
+      { cols: "1fr", panels: [{ type: "kpi", flat: true, title: "This month’s payroll", sub: hidden ? "Amounts are held to the people the payroll setup names" : "Computed from bands and steps — never typed", per: 5, cards }] },
       ...(unmapped.length
         ? [
             {
@@ -166,6 +162,7 @@ export function payrollTab(data: PayrollOverview): TabContent {
             },
           ]
         : []),
+      { cols: "1fr", panels: [bandsPanel(data)] },
       {
         cols: "1fr",
         panels: [
@@ -186,7 +183,12 @@ export function payrollTab(data: PayrollOverview): TabContent {
             ],
             // The head and the sequence below already offer the run, and the register is on the
             // strip the head spills onto — this panel repeats neither.
-            acts: [],
+            acts: [
+              { label: "Map staff to a band", drawer: map },
+              { label: "Record an off-cycle payment", drawer: offCycle },
+              { label: "Export the register", href: REGISTER_HREF, download: true },
+              { label: `Open the ${month.monthName} run`, primary: true, href: "/staff-access/payroll/run" },
+            ],
             selectable: true,
             bulkActs: [
               { label: "Mark these paid", drawer: bulkStatusDrawer("Paid", "Mark these paid"), selection: { key: "staff", noun: "payment" } },
@@ -690,8 +692,9 @@ export function paymentsSection(person: PayPerson, record: StaffRecord, head: Om
  * second long table between the month and the people being paid in it.
  */
 
-export function bandsPage(data: PayrollOverview): TabContent {
-  const { bands, rows, setup } = data;
+/** The bands table — a panel on Payroll and the whole of the Pay bands page. */
+function bandsPanel(data: PayrollOverview): Extract<Panel, { type: "table" }> {
+  const { bands, setup } = data;
   const groups = Array.from(new Set(bands.map((band) => band.coversGroup)));
   const bandRows: TableRow[] = bands.map((band) => ({
     id: band.id,
@@ -710,32 +713,33 @@ export function bandsPage(data: PayrollOverview): TabContent {
   }));
 
   return {
+    type: "table",
+    title: "Bands",
+    tag: plural(bands.length, "band"),
+    sub: "Open a band to set its steps, its allowances and who sits on each.",
+    meta: `Currency and statutory rules follow the payroll setup · ${setup.currency}`,
+    noun: "band",
+    nounPlural: "bands",
+    search: "Find a band",
+    acts: [{ label: "Create a band", primary: true, drawer: bandDrawer() }],
+    filters: [{ label: "Covers", value: "All", options: ["All", ...groups], match: Object.fromEntries(groups.map((group) => [group, `group:${group}|`])) }],
+    head: ["Band", "Who it covers", "Steps", "Monthly range", "Staff", "Allowances", "Next review", ""],
+    rows: bandRows,
+    emptyTitle: "No pay band exists yet",
+    emptyBody: "Create the first band: who it covers, what each rung pays and what it adds. Nobody can be paid until they are on one.",
+    empty: "No band matches.",
+  };
+}
+
+export function bandsPage(data: PayrollOverview): TabContent {
+  const { bands, rows } = data;
+  return {
     title: "Pay bands",
     desc: "What the school pays, rung by rung, and who sits on each.",
     primary: { label: "Create a band", drawer: bandDrawer() },
     launchers: [{ label: "Map staff to a band", drawer: mapStaffDrawer(rows, bands) }],
     rows: [
-      {
-        cols: "1fr",
-        panels: [
-          {
-            type: "table",
-            title: "Bands",
-            tag: plural(bands.length, "band"),
-            sub: "Open a band to set its steps, its allowances and who sits on each.",
-            meta: `Currency and statutory rules follow the payroll setup · ${setup.currency}`,
-            noun: "band",
-            nounPlural: "bands",
-            search: "Find a band",
-            filters: [{ label: "Covers", value: "All", options: ["All", ...groups], match: Object.fromEntries(groups.map((group) => [group, `group:${group}|`])) }],
-            head: ["Band", "Who it covers", "Steps", "Monthly range", "Staff", "Allowances", "Next review", ""],
-            rows: bandRows,
-            emptyTitle: "No pay band exists yet",
-            emptyBody: "Create the first band: who it covers, what each rung pays and what it adds. Nobody can be paid until they are on one.",
-            empty: "No band matches.",
-          },
-        ],
-      },
+      { cols: "1fr", panels: [bandsPanel(data)] },
     ],
   };
 }

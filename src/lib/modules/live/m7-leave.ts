@@ -182,14 +182,9 @@ export function leaveTab(data: LeaveOverview): TabContent {
     ...(mine.length && decideFirst ? { primary: { label: `Decide the ${mine.length} waiting on you`, icon: "m4.5 12.5 4.5 4.5 9-10M4.5 19.5h15", drawer: decideFirst } } : {}),
     // The head holds the queue's own two decisions. The rest reach the policy and the balances
     // by name, and land on the register's own strip when the head is full.
-    launchers: [
-      { label: "Define a leave type", drawer: leaveTypeDrawer() },
-      { label: "Add an approval step", drawer: flowStageDrawer("leave", data.stages, null) },
-      { label: "Record leave taken off-system", drawer: record },
-      { label: "Export the register", href: REGISTER, download: true },
-    ],
+    launchers: [{ label: "Define a leave type", drawer: leaveTypeDrawer() }],
     rows: [
-      { cols: "1fr", panels: [{ type: "kpi", per: 5, cards }] },
+      { cols: "1fr", panels: [{ type: "kpi", per: 5, flat: true, cards }] },
       ...(noCover.length
         ? [
             {
@@ -228,7 +223,10 @@ export function leaveTab(data: LeaveOverview): TabContent {
               { label: "Stage", value: "All", options: ["All", ...stageOptions], match: Object.fromEntries(stageOptions.map((name) => [name, tokens("stage", name)])) },
               { label: "Cover", value: "All", options: ["All", "Arranged", "Not arranged", "No cover needed"], match: Object.fromEntries(["Arranged", "Not arranged", "No cover needed"].map((name) => [name, tokens("cover", name)])) },
             ],
-            acts: [{ label: "Record leave taken", primary: true, drawer: record }],
+            acts: [
+              { label: "Export the register", href: REGISTER, download: true },
+              { label: "Record leave taken", primary: true, drawer: record },
+            ],
             selectable: true,
             bulkActs: [
               { label: "Approve these", drawer: approveManyDrawer(), selection: { key: "ids", noun: "request" } },

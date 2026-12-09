@@ -36,6 +36,8 @@ const registry: Record<string, React.ComponentType<never>> = {
   "phone-hero": dynamic(() => import("@/components/portals/teacher/phone-hero").then((loaded) => loaded.PhoneHero as React.ComponentType<never>)) as React.ComponentType<never>,
   "phone-today": dynamic(() => import("@/components/portals/teacher/phone-today").then((loaded) => loaded.PhoneToday as React.ComponentType<never>)) as React.ComponentType<never>,
   "parent-inbox": dynamic(() => import("@/components/portals/parent/parent-inbox").then((loaded) => loaded.ParentInbox as React.ComponentType<never>)) as React.ComponentType<never>,
+  "person-panel": dynamic(() => import("@/components/modules/person-panel").then((loaded) => loaded.PersonPanel as React.ComponentType<never>)) as React.ComponentType<never>,
+  "roles-workspace": dynamic(() => import("@/components/modules/roles-workspace").then((loaded) => loaded.RolesWorkspace as React.ComponentType<never>)) as React.ComponentType<never>,
   "message-composer": dynamic(() => import("@/components/modules/message-composer").then((loaded) => loaded.MessageComposer as React.ComponentType<never>)) as React.ComponentType<never>,
 };
 

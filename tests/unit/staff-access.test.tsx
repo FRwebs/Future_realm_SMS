@@ -108,7 +108,7 @@ describe("M07 People", () => {
     const tab = peopleTab(directory([row()]), null);
     const table = tab.rows.flatMap((item) => item.panels).find((panel) => panel.type === "table");
     const status = table && table.type === "table" ? table.filters?.find((filter) => filter.label === "Status") : null;
-    expect(status?.options).toEqual(["All statuses", "Active", "Needs attention", "Invite pending", "Dormant", "Suspended"]);
+    expect(status?.options).toEqual(["All", "Active", "Needs attention", "Invite pending", "Dormant", "Suspended"]);
   });
 
   it("opens the wizard as a page of its own, and offboarding as a way out", () => {
@@ -134,7 +134,7 @@ describe("M07 People", () => {
     const tab = peopleTab(directory([row()]), overview([person()]));
     const table = tab.rows.flatMap((item) => item.panels).find((panel) => panel.type === "table" && panel.title === "Staff");
     const acts = table && table.type === "table" ? table.bulkActs ?? [] : [];
-    expect(acts.map((act) => act.label)).toEqual(["Change role", "Resend invite", "Reactivate", "Suspend", "Export"]);
+    expect(acts.map((act) => act.label)).toEqual(["Change role", "Resend invites", "Reactivate", "Suspend", "Export"]);
     for (const act of acts.filter((item) => !item.export)) expect(act.selection).toEqual({ key: "userIds", noun: "person" });
     expect(inviteDrawer([], { selection: true }).submit?.body).toBeUndefined();
   });
@@ -199,19 +199,41 @@ function overview(people: Person[]): AccessOverview {
 }
 
 describe("M07 Roles", () => {
-  it("lists every role with its people, the areas it opens and what it approves, sorted into the school's own families", () => {
+  /** What the Roles workspace is handed: the tab embeds one surface rather than drawing a table. */
+  const workspace = (tab: ReturnType<typeof rolesTab>) => {
+    const panel = tab.rows.flatMap((item) => item.panels).find((item) => item.type === "embed");
+    return (panel && panel.type === "embed" ? panel.props : {}) as {
+      groups: Array<{ name: string; roles: Array<{ name: string; people: number }> }>;
+      detail: null | { summary: string; areaCount: number; areas: Array<{ name: string; on: boolean }> };
+      recertify: { submit?: { endpoint?: string } };
+    };
+  };
+
+  it("lists every role with its people, sorted into the school's own families, with the first role open beside it", () => {
     const tab = rolesTab(overview([person()]));
-    const html = markup(tab);
+    const props = workspace(tab);
     expect(tab.title).toBe("Roles");
-    expect(html).toContain("Subject Teacher");
-    expect(html).toContain("Teaching");
-    expect(html).toContain("Finance &amp; office");
-    expect(html).toContain("Fee adjustments only");
+    expect(props.groups.map((group) => group.name)).toEqual(["Teaching", "Finance & office"]);
+    expect(props.groups[0]?.roles).toEqual([{ name: "Subject Teacher", people: 1, href: "/staff-access/permissions?role=Subject%20Teacher" }]);
+    expect(props.groups[1]?.roles[0]?.name).toBe("Bursar");
   });
 
   it("counts areas against the modules the school actually has, not a fixed sixteen", () => {
-    const withModules = { ...overview([person()]), modules: Array.from({ length: 17 }, (_, i) => ({ code: `m${i}`, slug: `s${i}`, name: `M${i}`, tabs: [] })) };
-    expect(markup(rolesTab(withModules))).toContain("6 of 17");
+    const grid = {
+      name: "Subject Teacher",
+      custom: false,
+      id: null,
+      purpose: null,
+      scope: "Only their own subject-arms",
+      approve: "Nothing",
+      fees: null,
+      people: [{ userId: "u-1", name: "Boma Hart", department: "Sciences", above: 0, below: 0 }],
+      modules: Array.from({ length: 17 }, (_, i) => module(`s${i}`, `M${i}`, i < 6 ? {} : { level: 0 })),
+    };
+    const detail = workspace(rolesTab(overview([person()]), grid as never, true)).detail;
+    expect(detail?.areaCount).toBe(17);
+    expect(detail?.summary).toBe("1 person · opens 6 of 17 areas");
+    expect(detail?.areas.filter((area) => area.on)).toHaveLength(6);
   });
 
   it("puts a custom role in its own family", () => {
@@ -231,9 +253,9 @@ describe("M07 Roles", () => {
     expect(againstTemplate({ above: 0, below: 0 })).toBe("At template");
   });
 
-  it("keeps the termly recertification one step away, as a launcher", () => {
+  it("keeps the termly recertification one step away, under the protected records", () => {
     const tab = rolesTab(overview([person()]));
-    expect(tab.launchers?.[0]?.drawer?.submit?.endpoint).toBe("/api/v1/staff-access/access/recertify");
+    expect(workspace(tab).recertify.submit?.endpoint).toBe("/api/v1/staff-access/access/recertify");
     expect(recertifyDrawer(overview([person()])).mode).toBe("decide");
   });
 });

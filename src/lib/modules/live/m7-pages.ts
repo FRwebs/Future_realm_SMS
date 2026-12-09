@@ -68,7 +68,7 @@ export type PageContent = TabContent & { crumb?: { label: string; href: string }
 
 const loadRecord = (id: string) => apiGet(`${API}/staff/${id}`, observe<StaffRecord>(localContracts["src/lib/modules/live/m7-pages.ts#8b6a5a75"]));
 const loadPerson = (userId: string) => apiGet(`${API}/access/people/${userId}`, observe<PersonAccess>(localContracts["src/lib/modules/live/m7-pages.ts#023d12f1"]));
-const loadTemplate = (name: string) => apiGet(`${API}/access/templates/${encodeURIComponent(name)}`, observe<TemplateGrid>(localContracts["src/lib/modules/live/m7-pages.ts#00d9538d"]));
+export const loadTemplate = (name: string) => apiGet(`${API}/access/templates/${encodeURIComponent(name)}`, observe<TemplateGrid>(localContracts["src/lib/modules/live/m7-pages.ts#00d9538d"]));
 
 /* ───────────────────────── marks and plain words ───────────────────────── */
 
@@ -219,6 +219,107 @@ export function overviewRows(
   if (record.periods) term.push(["Teaching", `${plural(record.periods, "period")} a week`]);
   if (term.length) rows.push({ cols: "1fr", panels: [{ type: "facts", title: "This term", per: 1, facts: term }] });
   return rows;
+}
+
+/* ───────────────────────── the People list's side panel ───────────────────────── */
+
+export type PersonPanelProps = {
+  staffId: string;
+  name: string;
+  sub: string;
+  status: { label: string; tone: PanelTone; since: string };
+  note: { tone: PanelTone; title: string; body: string; acts: Array<{ label: string; drawer: DrawerSpec; primary?: boolean }> } | null;
+  role: { name: string; summary: string; change: DrawerSpec | null; added: Array<{ name: string; sub: string; remove: DrawerSpec | null }>; scheduled: string | null };
+  details: Array<{ label: string; value: string; act?: { label: string; drawer: DrawerSpec } }>;
+  access: { rows: Array<[string, string]>; opens: number; of: number; areas: Array<{ name: string; tabs: string; href: string }>; hidden: number; fineTune: string | null };
+  protectedHeld: string[];
+  term: Array<{ label: string; value: string; tone?: PanelTone }>;
+  footer: { record: string; suspend: DrawerSpec | null; suspendLabel: string; offboard: string };
+};
+
+/**
+ * One person as the People list's side panel draws it: what needs deciding about them, their role and what it opens, the details a
+ * head would want at a glance, and what they have done this term. Read from the places the record's own tabs read.
+ */
+export async function personPanel(staffId: string): Promise<PersonPanelProps | null> {
+  const record = await loadRecord(staffId).catch(() => null);
+  if (!record) return null;
+  const [directory, person, overview, activity] = await Promise.all([
+    loadDirectory(),
+    loadPerson(record.userId).catch(() => null),
+    loadOverview().catch(() => null),
+    loadActivity().then((all) => all.rows.find((item) => item.userId === record.userId) ?? null).catch(() => null),
+  ]);
+  const isYou = directory.rows.some((row) => row.userId === record.userId && row.isYou);
+  const first = record.name.split(" ")[0];
+  const suspended = record.account === "Suspended";
+  const invite = inviteDrawer([{ userId: record.userId, name: record.name, role: record.role, accountDays: record.accountDays, phone: record.phone, email: record.email }]);
+
+  let note: PersonPanelProps["note"] = null;
+  if (record.account === "Never activated") {
+    note = { tone: "negative", title: "Invitation not accepted", body: `Sent ${plural(record.accountDays, "day")} ago. ${first} has not signed in yet, so anything routed to their role waits unread.`, acts: [{ label: "Resend the invite", drawer: invite, primary: true }] };
+  } else if (record.account === "Dormant") {
+    note = { tone: "attention", title: `No sign-in for ${plural(record.accountDays, "day")}`, body: `${first} has not opened the product in that time. Anything routed to them waits.`, acts: [{ label: "Resend the link", drawer: invite, primary: true }] };
+  } else if (person && person.above > 0 && overview) {
+    note = {
+      tone: "attention",
+      title: "Extra access with no end date",
+      body: `${first} holds ${plural(person.above, "action")} beyond the ${person.role} role.`,
+      acts: [
+        { label: "Keep for this term", primary: true, drawer: recertifyDrawer(overview, { userIds: [person.userId], title: `Keep ${person.name}’s access for this term` }) },
+        { label: "Remove it", drawer: applyTemplateDrawer(overview, { userIds: [person.userId], names: person.name, role: person.role }) },
+      ],
+    };
+  }
+
+  const open = person?.modules.filter((module) => module.level > 0) ?? [];
+  const areas = person?.modules.length ?? 0;
+  const scheduled = overview?.people.find((item) => item.userId === record.userId)?.scheduled ?? null;
+
+  const term: PersonPanelProps["term"] = [];
+  if (activity?.registers) term.push({ label: "Registers", value: `${activity.registers.marked} of ${activity.registers.of} marked`, tone: activity.registers.marked < activity.registers.of ? "attention" : undefined });
+  if (activity?.sheets) term.push({ label: "Score sheets", value: `${activity.sheets.submitted} in${activity.sheets.returned ? ` · ${activity.sheets.returned} returned` : ""}`, tone: activity.sheets.returned ? "attention" : undefined });
+  if (activity?.remarks) term.push({ label: "Remarks", value: `${activity.remarks.written} of ${activity.remarks.of}`, tone: activity.remarks.written < activity.remarks.of ? "attention" : undefined });
+  if (activity?.approvals) term.push({ label: "Approvals", value: `${activity.approvals.decided} decided · ${activity.approvals.open} open` });
+  if (record.periods) term.push({ label: "Teaching", value: `${plural(record.periods, "period")} a week` });
+
+  return {
+    staffId: record.id,
+    name: record.name,
+    sub: `${record.department} · ${record.userCode ?? record.staffNo}`,
+    status: { label: record.account === "Never activated" ? "Invite not accepted" : record.account, tone: ACCOUNT_TONE[record.account] ?? "neutral", since: record.account === "Never activated" ? `${plural(record.accountDays, "day")}` : lastSeen({ account: record.account, accountDays: record.accountDays, lastLoginAt: record.lastLoginAt }) },
+    note,
+    role: {
+      name: record.role,
+      summary: person ? `${open.length} of ${areas} areas · approves ${person.approve.toLowerCase()}` : record.designation,
+      change: person && overview && !isYou ? changeRoleDrawer(person, overview) : null,
+      added: (person?.addedRoles ?? []).map((role) => ({ name: role.name, sub: `Added ${dayLong(role.since)}${role.by ? ` by ${role.by}` : ""} · ${plural(role.beyond, "action")} beyond their role`, remove: !isYou && person?.canEdit ? removeAddedRoleDrawer(person, role) : null })),
+      scheduled: scheduled ? `Becomes ${scheduled.to} on ${dayLong(scheduled.due)}` : null,
+    },
+    details: [
+      { label: "Staff ID", value: record.userCode ?? record.staffNo },
+      { label: "Email", value: record.email },
+      { label: "Phone", value: record.phone ?? "Not recorded" },
+      { label: "Employment", value: `${record.employment} · since ${dayLong(record.since)}` },
+      { label: "Sign-in", value: record.mfa ? "Password and phone code" : "Password", ...(record.account === "Never activated" || record.account === "Dormant" ? { act: { label: "Reset", drawer: invite } } : {}) },
+    ],
+    access: {
+      rows: person ? [["Sees", scopeShown(person.scope)], ["Fees", person.fees], ["Approves", person.approve]] : [["Sees", record.access.scope], ["Fees", record.access.fees], ["Approves", record.access.approve]],
+      opens: open.length,
+      of: areas,
+      areas: open.map((module) => ({ name: module.name, tabs: `${module.tabs.filter((tab) => tab.a.View).length} of ${module.tabs.length} tabs`, href: `${personHref(person!.userId)}/${module.slug}` })),
+      hidden: areas - open.length,
+      fineTune: person ? personHref(person.userId) : null,
+    },
+    protectedHeld: person?.sensitive ?? record.sensitiveHeld,
+    term,
+    footer: {
+      record: `/staff-access/directory/${record.id}`,
+      suspend: suspendDrawer({ staffId: record.id, name: record.name, suspended }, directory.rows.filter((row) => row.userId !== record.userId).map((row) => ({ id: row.userId, label: `${row.name} · ${row.role}` }))),
+      suspendLabel: suspended ? "Restore" : "Suspend",
+      offboard: `/staff-access/directory/${record.id}/offboarding`,
+    },
+  };
 }
 
 export async function staffRecordPage(id: string, section: RecordSection): Promise<StaffRecordPage | null> {
