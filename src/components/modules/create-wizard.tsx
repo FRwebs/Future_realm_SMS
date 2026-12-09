@@ -171,7 +171,7 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
     return (
       <section className={`${CARD} mx-auto w-full max-w-[840px] p-[20px]`} style={BORDER}>
         <div className="grid gap-[14px]">
-          <CommitDone spec={spec} result={done} doneTitle={spec.commitDone ?? "Done"} doneBody={spec.commitDoneBody} doneLines={readBack(allFields).filter(([, value]) => value !== "—").slice(0, 4)} />
+          <CommitDone spec={spec} result={done} doneTitle={done?.done?.title ?? spec.commitDone ?? "Done"} doneBody={done?.done?.body ?? spec.commitDoneBody} doneLines={readBack(allFields).filter(([, value]) => value !== "—").slice(0, 4)} />
           <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"

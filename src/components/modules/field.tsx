@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 import { AddableChecks, LinesField, MatrixField, PickerField } from "@/components/modules/field-extras";
+import { smsPriceLine } from "@/lib/messaging/merge";
 import type { FormField } from "@/lib/modules/panels";
 import { CARD_BORDER, MUTED } from "@/lib/modules/tones";
 import { usePhoneKind } from "@/components/layout/phone-shell";
@@ -209,7 +210,7 @@ export function Field({
       <div className={wrap}>
         {label}
         <p className="text-pretty pt-[2px] text-[11.5px] font-semibold leading-normal text-[#0D2315]">
-          {product ?? picked?.value ?? field.value}
+          {product ?? (picked?.perPart ? smsPriceLine(String(values?.[picked.perPart.field] ?? ""), picked.perPart) : picked?.value) ?? field.value}
         </p>
         {/* A value that changes with another field carries its own note; the field's general
             guidance is already on the label as a tooltip. */}

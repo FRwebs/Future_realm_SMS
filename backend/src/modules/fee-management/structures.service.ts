@@ -1,3 +1,4 @@
+import { lineAmountProblem, typedAmount } from "../../../../src/lib/domain/typed-amount";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, FeeComponentType, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -24,7 +25,14 @@ const lineSchema = z.object({
   name: z.string().trim().min(1, "Every fee item needs a name."),
   type: z.string().default("Mandatory"),
   freq: z.string().default("Termly"),
-  amt: z.preprocess((value) => (typeof value === "string" ? value.replace(/[^0-9.]/g, "") : value), z.coerce.number().min(0, "An amount cannot be negative."))
+  amt: z.union([z.string(), z.number()]).optional()
+}).transform((line, context) => {
+  const problem = lineAmountProblem(line.name, line.amt);
+  if (problem) {
+    context.addIssue({ code: "custom", path: ["amt"], message: problem });
+    return z.NEVER;
+  }
+  return { ...line, amt: typedAmount(line.amt)! };
 });
 
 const createSchema = z.object({

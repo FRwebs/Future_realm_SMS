@@ -41,7 +41,7 @@ export function dayStrip(days: string[], current: string, href: (iso: string) =>
     cols: "1fr",
     panels: [
       {
-        type: "days", title, sub: `${ordered.length} school days on record — walk back through the term without leaving the page.`,
+        type: "days", title, sub: `${ordered.length} school days so far — walk back to the first day of term without leaving the page.`,
         days: ordered.map((iso) => {
           const state = states?.[iso];
           return { label: LONG_DATE(iso), sub: iso === current ? "Showing" : state, href: href(iso), state: iso === current ? ("now" as const) : state === "No register" ? ("missing" as const) : state === "Marked" ? ("done" as const) : ("plain" as const) };

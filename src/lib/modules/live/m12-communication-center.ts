@@ -332,11 +332,12 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
                   and: "Only families who consented to notifications",
                   cases: {
                     "In-app · free": { value: "Free — nothing is charged" },
-                    "SMS · ₦3.80 each": { value: `${chosen.credits} SMS credit${chosen.credits === 1 ? "" : "s"} · ${naira(chosen.naira)}`, hint: `For the ${chosen.reach} who have agreed to notifications.` },
+                    "SMS · ₦3.80 each": { value: `${chosen.credits} SMS credit${chosen.credits === 1 ? "" : "s"} · ${naira(chosen.naira)}`, hint: `For the ${chosen.reach} who have agreed to notifications.`, perPart: { field: "Message", credits: chosen.credits, naira: chosen.naira } },
                     // With the consent rule switched off (an emergency) the families who have not agreed are reached too, so the cost is theirs added.
                     "SMS · ₦3.80 each|off": {
                       value: `About ${everyoneCredits} SMS credits · ${naira(everyoneNaira)}`,
                       hint: `For all ${everyone} families. The check before it goes gives the exact figure.`,
+                      perPart: { field: "Message", credits: everyoneCredits, naira: everyoneNaira, about: true },
                     },
                     Email: { value: "No SMS credits used", hint: "Only families with an email on file are reached." },
                     "Rich messaging": { value: "No SMS credits used", hint: "The exact cost is shown in the check before it goes." },
@@ -413,7 +414,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
               { label: "Email · free on Elite", sub: "Full formatting, for families with an email on file", icon: ICON.mail },
               {
                 label: "SMS · ₦3.80 each",
-                sub: "160 characters · the only channel that always arrives",
+                sub: "Per 160 characters · the only channel that always arrives",
                 icon: ICON.sms,
                 tone: "attention",
               },

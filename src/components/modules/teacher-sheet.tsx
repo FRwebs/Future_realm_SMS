@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PanelView } from "@/components/modules/panel-renderer";
 import { isNamesake, namesakesOf } from "@/lib/domain/namesakes";
 import { absenceWords, hasTooManyDecimals, scoreTotal, type AbsenceRule, type ScoreCell } from "@/lib/domain/score-total";
+import { isErasure, typedMark } from "@/lib/domain/score-typing";
 import type { DrawerSpec, KpiCard, PanelAction, PanelTone, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { sendJson } from "@/lib/modules/submit";
 import { readDevicePreferences } from "@/lib/preferences";
@@ -49,12 +50,6 @@ export type TeacherSheetProps = {
   openDrawer?: (spec: DrawerSpec) => void;
 };
 
-const clean = (raw: string): string => {
-  const upper = raw.toUpperCase();
-  if (upper.includes("A")) return "ABS";
-  // A minus sign stays in the box and is marked wrong: dropped, "-3" would be saved as a mark of 3.
-  return upper.replace(/[^0-9.-]/g, "").slice(0, 6);
-};
 const gradeOf = (bands: Array<{ label: string; min: number }>, total: number) => bands.find((band) => total >= band.min)?.label ?? bands[bands.length - 1]?.label ?? "—";
 const gradeTone = (grade: string | null): PanelTone => (!grade ? "neutral" : /^[AB]/.test(grade) ? "positive" : /^C/.test(grade) ? "submitted" : /^D/.test(grade) ? "attention" : "negative");
 const initial = (rows: Row[], columns: Column[]): Cells => Object.fromEntries(rows.map((row) => [row.id, Object.fromEntries(columns.map((column) => [column.key, row.cells[column.key] === null || row.cells[column.key] === undefined ? "" : String(row.cells[column.key])]))]));
@@ -139,7 +134,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
 
   async function save(quiet = false): Promise<boolean> {
     if (stats.bad) {
-      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark needs" : "marks need"} correcting: below 0, above the column maximum, or more than two decimal places.` });
+      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark needs" : "marks need"} correcting: not a number, below 0, above the column maximum, or more than two decimal places.` });
       return false;
     }
     const pending = changes();
@@ -185,9 +180,9 @@ export function TeacherSheet(props: TeacherSheetProps) {
     return () => document.removeEventListener("click", onClick, true);
   }, [dirty, locked, props.previewHref]);
 
-  function type(studentId: string, key: string, raw: string) {
+  function type(studentId: string, key: string, raw: string, deleting: boolean) {
     setNote(null);
-    setCells((existing) => ({ ...existing, [studentId]: { ...existing[studentId], [key]: clean(raw) } }));
+    setCells((existing) => ({ ...existing, [studentId]: { ...existing[studentId], [key]: typedMark(raw, existing[studentId]?.[key] ?? "", deleting) } }));
   }
 
   const k = (label: string, value: string, sub: string, tone?: PanelTone, unit?: string): KpiCard => ({ label, value, unit, tone });
@@ -197,7 +192,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
     k("Class average", stats.avg === null ? "—" : String(stats.avg), "Recomputes as you type", undefined, stats.ranked ? `/ ${maxTotal}` : undefined),
     k("Blank rows", String(stats.blankRows), "Blank is not zero", stats.blankRows ? "attention" : "neutral"),
     k("Absent", String(stats.abs), absenceWords(props.absence), stats.abs ? "withheld" : "neutral", stats.abs === 1 ? "mark" : "marks"),
-    k("Out of range", String(stats.bad), stats.bad ? "Below 0, over the maximum, or more than two decimals" : "Every mark is within its maximum", stats.bad ? "negative" : "positive"),
+    k("Out of range", String(stats.bad), stats.bad ? "Not a number, below 0, over the maximum, or more than two decimals" : "Every mark is within its maximum", stats.bad ? "negative" : "positive"),
   ];
 
   const tableRows: TableRow[] = read.map((entry) => {
@@ -216,7 +211,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
             inputMode="decimal"
             placeholder="–"
             aria-label={`${column.name} out of ${column.max} — ${row.name}`}
-            onChange={(event) => type(row.id, column.key, event.target.value)}
+            onChange={(event) => type(row.id, column.key, event.target.value, isErasure(event))}
             className="w-[56px] rounded-[8px] border px-[6px] py-[6px] text-center text-[11.5px] font-semibold tabular-nums outline-hidden focus:border-[#12796A] disabled:bg-[#F4F6F5]"
             style={absent ? { background: "#F5F0FA", borderColor: "#E7DDF2", color: "#6B4E9E", fontSize: 10, letterSpacing: "0.04em" } : bad ? { background: "#FDF3F3", borderColor: "#E8B4B4", color: "#B23B3B" } : { borderColor: "#DEE8E2", color: "#0D2315" }}
           />
@@ -310,7 +305,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
                           inputMode="decimal"
                           placeholder="–"
                           aria-label={`${column.name} out of ${column.max} — ${row.name}`}
-                          onChange={(event) => type(row.id, column.key, event.target.value)}
+                          onChange={(event) => type(row.id, column.key, event.target.value, isErasure(event))}
                           className="h-[50px] w-full min-w-0 rounded-[14px] border-0 text-center text-[18px] font-extrabold tabular-nums outline-hidden focus:ring-2 focus:ring-[#12796A] disabled:opacity-60"
                           style={absent ? { background: "#F1EEFA", color: "#6B4E9E", fontSize: 14 } : bad ? { background: "#FDF3F3", color: "#B23B3B" } : { background: "#F1F5F3", color: "#0D2315" }}
                         />

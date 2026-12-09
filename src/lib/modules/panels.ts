@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { birthDateProblem } from "@/lib/domain/birth-date";
 import { emailProblem, phoneProblem } from "@/lib/domain/contact";
+import { lineAmountProblem } from "@/lib/domain/typed-amount";
 
 /**
  * The panel vocabulary the School Admin mockup builds every tab from.
@@ -516,6 +517,9 @@ export type MatrixRow = {
   /** The module this row belongs to; hidden unless `groupFrom` ticks it. */
   group?: string;
 };
+/** An SMS price that grows with the message: what one part to everybody costs, and the field the message is typed in. */
+export type SmsPrice = { field: string; credits: number; naira: number; about?: boolean };
+
 export type LineColumn = {
   key: string;
   label: string;
@@ -524,6 +528,8 @@ export type LineColumn = {
   num?: boolean;
   w?: string;
   placeholder?: string;
+  /** Every row needs a sum of money here, 0 or more; the row is named by its first column when it is not. */
+  money?: boolean;
 };
 
 /**
@@ -537,7 +543,14 @@ const PHONE_LABEL = /^(mobile( number)?|phone( number)?|(second contact|next of 
 const EMAIL_LABEL = /^(work |personal |guardian )?email( address)?$/i;
 
 /** Why an amount typed into a field is not acceptable, in words — or null when it is, or when the field has no limits. */
-export function amountProblem(field: { kind: string; label?: string; amount?: { min?: number; max?: number; over?: string; under?: string }; age?: { min: number; max: number }; notAfter?: { day: string; says: string }; notBefore?: { day: string; says: string } }, value: unknown): string | null {
+export function amountProblem(field: { kind: string; label?: string; amount?: { min?: number; max?: number; over?: string; under?: string }; age?: { min: number; max: number }; notAfter?: { day: string; says: string }; notBefore?: { day: string; says: string }; cols?: unknown }, value: unknown): string | null {
+  if (field.kind === "lines") {
+    const cols = (field.cols ?? []) as LineColumn[];
+    const money = cols.find((col) => col.money);
+    if (!money) return null;
+    const rows = (value as Array<Record<string, string>> | undefined) ?? [];
+    return rows.map((row, index) => lineAmountProblem(row[cols[0]!.key] || `Line ${index + 1}`, row[money.key])).find(Boolean) ?? null;
+  }
   if (field.kind === "text" && field.age) return birthDateProblem(String(value ?? ""), field.age);
   if (field.kind === "text" && field.notAfter && String(value ?? "") > field.notAfter.day) return field.notAfter.says;
   if (field.kind === "text" && field.notBefore && String(value ?? "") && String(value) < field.notBefore.day) return field.notBefore.says;
@@ -606,7 +619,7 @@ export type FormField = {
       /** What it says depends on another field: the case for that field's current value, else `value`. */
       by?: {
         field: string;
-        cases: Record<string, { value: string; hint?: string }>;
+        cases: Record<string, { value: string; hint?: string; perPart?: SmsPrice }>;
         /** A second field the answer also depends on (a switch reads "on" or "off"): its case is looked up first as "<first>|<second>". */
         and?: string;
       };

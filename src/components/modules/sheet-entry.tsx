@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { isNamesake, namesakesOf } from "@/lib/domain/namesakes";
 import { absenceWords, hasTooManyDecimals, scoreTotal, type ScoreCell } from "@/lib/domain/score-total";
+import { isErasure, typedMark } from "@/lib/domain/score-typing";
 import type { DrawerSpec, SheetEntryPanel } from "@/lib/modules/panels";
 import { sendJson } from "@/lib/modules/submit";
 import { INK, MUTED, toneOf } from "@/lib/modules/tones";
@@ -25,14 +26,6 @@ const PER = 1000;
 const SHELL = "min-w-0 overflow-hidden rounded-[14px] border bg-(--color-bg-surface) px-[18px] pb-[12px]";
 
 type Cells = Record<string, Record<string, string>>;
-
-const clean = (raw: string): string => {
-  const upper = raw.toUpperCase();
-  if (upper.includes("A")) return "ABS";
-  // A minus sign stays in the box and is marked wrong: dropped, "-3" would be saved as a mark of 3.
-  const digits = upper.replace(/[^0-9.-]/g, "");
-  return digits.slice(0, 6);
-};
 
 const initial = (panel: SheetEntryPanel): Cells =>
   Object.fromEntries(panel.rows.map((row) => [row.id, Object.fromEntries(panel.columns.map((column) => [column.key, row.cells[column.key] === null || row.cells[column.key] === undefined ? "" : String(row.cells[column.key])]))]));
@@ -117,7 +110,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
 
   async function save(quiet = false): Promise<boolean> {
     if (stats.bad) {
-      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark needs" : "marks need"} correcting: below 0, above the column maximum, or more than two decimal places.` });
+      setNote({ tone: "error", text: `${stats.bad} ${stats.bad === 1 ? "mark needs" : "marks need"} correcting: not a number, below 0, above the column maximum, or more than two decimal places.` });
       return false;
     }
     const rows = changes();
@@ -144,9 +137,9 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
     if (await save(true)) router.push(panel.previewHref as Route);
   }
 
-  function type(studentId: string, key: string, raw: string) {
+  function type(studentId: string, key: string, raw: string, deleting: boolean) {
     setNote(null);
-    setCells((existing) => ({ ...existing, [studentId]: { ...existing[studentId], [key]: clean(raw) } }));
+    setCells((existing) => ({ ...existing, [studentId]: { ...existing[studentId], [key]: typedMark(raw, existing[studentId]?.[key] ?? "", deleting) } }));
   }
 
   const kpi = (label: string, value: string, sub: string, tone?: "positive" | "attention" | "negative" | "withheld" | "neutral") => (
@@ -164,7 +157,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
         {kpi("Class average", stats.average === null ? "—" : String(stats.average), "Recomputes as you type")}
         {kpi("Blank", String(stats.blankRows), "Blank is not zero", stats.blankRows ? "attention" : "neutral")}
         {kpi("Absent", String(stats.absent), absenceWords(panel.absence), "withheld")}
-        {kpi("Out of range", String(stats.bad), stats.bad ? "Below 0, over the maximum, or more than two decimals" : "Every entry is within its maximum", stats.bad ? "negative" : "positive")}
+        {kpi("Out of range", String(stats.bad), stats.bad ? "Not a number, below 0, over the maximum, or more than two decimals" : "Every entry is within its maximum", stats.bad ? "negative" : "positive")}
       </div>
 
       {panel.whyNot ? (
@@ -238,7 +231,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
                             inputMode="decimal"
                             placeholder="–"
                             aria-label={`${column.name} out of ${column.max} — ${entry.row.name}`}
-                            onChange={(event) => type(entry.row.id, column.key, event.target.value)}
+                            onChange={(event) => type(entry.row.id, column.key, event.target.value, isErasure(event))}
                             className="w-[60px] rounded-[8px] border px-[6px] py-[6px] text-center text-[11.5px] font-semibold tabular-nums disabled:bg-[#F4F6F5]"
                             style={absent ? { background: "#F5F0FA", borderColor: "#E7DDF2", color: "#6B4E9E", fontSize: 10, letterSpacing: "0.04em" } : bad ? { background: "#FDF3F3", borderColor: "#E8B4B4", color: "#B23B3B" } : { borderColor: "#DEE8E2", color: INK }}
                           />

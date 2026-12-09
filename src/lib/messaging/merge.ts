@@ -49,6 +49,18 @@ export function smsSegments(text: string): number {
   return length <= 160 ? 1 : Math.ceil(length / 153);
 }
 
+/**
+ * The price line under a message being written. `credits` and `naira` are for one part to everybody; a longer message is more parts and
+ * costs that many times as much. A merge field is filled in differently for each family, so the figure is then "about".
+ */
+export function smsPriceLine(message: string, price: { credits: number; naira: number; about?: boolean }): string {
+  const parts = Math.max(1, smsSegments(message));
+  const credits = price.credits * parts;
+  const about = price.about || message.includes("{{") ? "About " : "";
+  const naira = (Math.round(price.naira * parts * 100) / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 });
+  return `${about}${credits} SMS credit${credits === 1 ? "" : "s"} · ₦${naira}${parts > 1 ? ` · ${parts} parts each` : ""}`;
+}
+
 export type Channel = "IN_APP" | "SMS" | "EMAIL" | "WHATSAPP";
 export type Contact = { phone: string | null; email: string | null; canSms: boolean; canEmail: boolean; /** The family chose to be written to on WhatsApp. It is opt-in: never assumed. */ canWhatsApp?: boolean };
 

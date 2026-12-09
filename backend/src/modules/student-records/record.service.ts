@@ -1,3 +1,4 @@
+import { guardianOnPhone } from "../../common/guardian-phone";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { assertStudentArmReadable, teachingScope } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
@@ -634,14 +635,18 @@ export class RecordService {
     } else {
       if (!input.name?.trim()) throw new BadRequestException("Give the guardian's full name.");
       if (!input.phone?.trim()) throw new BadRequestException("A guardian needs a mobile number — it is their login.");
-      const [first, ...rest] = input.name.trim().split(/\s+/);
-      const created = await prisma.guardian.create({ data: { schoolId, firstName: first, lastName: rest.join(" ") || "Guardian", phone: input.phone.trim(), email: input.email?.trim() || null, relationship: input.relation, occupation: input.occupation || null, address: input.address || null, language: input.language || "English" } });
+      guardianId = (await guardianOnPhone(schoolId, input.phone, input.name, "If this is the same person, choose them under the existing guardians. If not, give their own number."))?.id;
+    }
+    const added = !guardianId;
+    if (!guardianId) {
+      const [first, ...rest] = input.name!.trim().split(/\s+/);
+      const created = await prisma.guardian.create({ data: { schoolId, firstName: first, lastName: rest.join(" ") || "Guardian", phone: input.phone!.trim(), email: input.email?.trim() || null, relationship: input.relation, occupation: input.occupation || null, address: input.address || null, language: input.language || "English" } });
       guardianId = created.id;
     }
     if (await prisma.studentGuardian.findUnique({ where: { studentId_guardianId: { studentId: id, guardianId: guardianId as string } } })) throw new BadRequestException("That guardian is already on this child's record.");
     if (primary) await prisma.studentGuardian.updateMany({ where: { studentId: id }, data: { isPrimary: false } });
     await prisma.studentGuardian.create({ data: { studentId: id, guardianId: guardianId as string, isPrimary: primary, relation: input.relation, visibility: input.see, canCollect: input.collect } });
-    if (input.invite && !existing) await prisma.guardianContact.create({ data: { schoolId, guardianId: guardianId as string, kind: "INVITE", channel: "SMS and email", summary: "Portal invitation sent", createdById: session.userId } });
+    if (input.invite && added) await prisma.guardianContact.create({ data: { schoolId, guardianId: guardianId as string, kind: "INVITE", channel: "SMS and email", summary: "Portal invitation sent", createdById: session.userId } });
     await this.audit(session, AuditAction.UPDATE, "Student", id, { summary: `Guardian mapped · ${student.firstName}` });
     return { guardianId };
   }

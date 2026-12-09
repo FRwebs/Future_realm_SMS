@@ -129,6 +129,13 @@ export function schoolDaysBetween(term: TermLike, from: Date, to: Date): Date[] 
   return days;
 }
 
+/**
+ * The days a register can be opened for, newest first: every school day since the term began, whether or not one was ever taken. What
+ * the school is held to account for is `termCalendar`, which starts at its first register.
+ */
+export const daysToOpen = (term: TermLike, now: Date): Date[] =>
+  schoolDaysBetween(term, dayOf(term.startDate), now < dayOf(term.endDate) ? now : dayOf(term.endDate)).reverse();
+
 /** Monday of the week a date falls in. */
 export function weekStart(day: Date): Date {
   const back = (day.getUTCDay() + 6) % 7;

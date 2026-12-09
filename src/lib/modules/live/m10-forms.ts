@@ -246,7 +246,7 @@ const ITEM_COLUMNS = [
   { key: "name", label: "Fee item", w: "1.7fr", placeholder: "Science laboratory" },
   { key: "type", label: "Type", kind: "select" as const, w: "1fr", options: ["Mandatory", "Optional", "Concession"] },
   { key: "freq", label: "Frequency", kind: "select" as const, w: "1fr", options: ["Termly", "Sessional", "Once"] },
-  { key: "amt", label: "Amount ₦", w: "0.9fr", num: true, placeholder: "0" },
+  { key: "amt", label: "Amount ₦", w: "0.9fr", num: true, money: true, placeholder: "0" },
 ];
 
 const USUAL = [

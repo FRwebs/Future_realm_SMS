@@ -159,12 +159,22 @@ describe("service flows", () => {
     );
     expect(cleared.status).toBe("FINANCIALLY_CLEARED");
 
-    const registered = await admissions.enrollApplicant(
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const guardiansBefore = await prisma.guardian.count({ where: { schoolId: fx.schoolId } });
+    const enrol = () => admissions.enrollApplicant(
       fx.schoolId,
       fx.principal.userId,
       cleared.id,
       { className: approved.desiredClass, guardianRelationship: "Parent" },
     );
+
+    // The number on the application belongs to Chinelo Obi, so another name against it is refused (SA-198) …
+    await expect(enrol()).rejects.toThrow(/already on record for Chinelo Obi/);
+
+    // … and with the name as it is on record, the child joins that account instead of making a second one.
+    await prisma.admissionApplication.update({ where: { id: cleared.id }, data: { guardianName: "Chinelo Obi" } });
+    const registered = await enrol();
+    expect(await prisma.guardian.count({ where: { schoolId: fx.schoolId } })).toBe(guardiansBefore);
 
     expect(registered.fullName).toBe(approved.studentName);
     expect((await students.listStudents(fx.schoolId)).length).toBe(studentsBefore + 1);

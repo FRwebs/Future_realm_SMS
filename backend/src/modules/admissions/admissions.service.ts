@@ -1,3 +1,4 @@
+import { guardianOnPhone } from "../../common/guardian-phone";
 import { nextAdmissionNumber } from "../student-records/records.shared";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { ApplicationStatus, Prisma } from "@prisma/client";
@@ -1048,8 +1049,10 @@ export class AdmissionsService {
       prisma.academicSession.findFirst({ where: { schoolId, isCurrent: true } })
     ]);
     const guardianName = splitFullName(dbApplication.guardianName);
+    // A brother or sister already here: the family keeps the one account its number belongs to.
+    const held = await guardianOnPhone(schoolId, dbApplication.guardianPhone, dbApplication.guardianName, "If this is the same person, press “Edit the contact” on the application and write their name as it is on record. If not, give their own number there.");
     const student = await prisma.$transaction(async (tx) => {
-      const guardian = await tx.guardian.create({
+      const guardian = held ?? await tx.guardian.create({
         data: {
           schoolId,
           firstName: guardianName.firstName,

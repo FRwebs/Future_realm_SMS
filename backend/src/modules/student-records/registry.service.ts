@@ -1,3 +1,4 @@
+import { guardianOnPhone } from "../../common/guardian-phone";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { refuseTeaching } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
@@ -249,12 +250,16 @@ export class RegistryService {
     const admission = input.adm?.trim() || (await nextAdmissionNumber(schoolId));
     if (await prisma.student.findFirst({ where: { schoolId, admissionNumber: admission } })) throw new BadRequestException(`${admission} is already taken by another child.`);
 
-    const existingGuardianId = Array.isArray(input.guardianId) ? input.guardianId[0] : input.guardianId;
-    const linking = input.guardianMode.startsWith("Link") && existingGuardianId;
+    let existingGuardianId = Array.isArray(input.guardianId) ? input.guardianId[0] : input.guardianId;
+    let linking = Boolean(input.guardianMode.startsWith("Link") && existingGuardianId);
     if (input.guardianMode.startsWith("Link") && !existingGuardianId) throw new BadRequestException("Guardian: choose the guardian to link, or switch to adding a new one.");
+    // Typed as new, but the number is somebody the school already has: the child goes on their account.
+    let found: { id: string; name: string } | null = null;
     if (!linking) {
       if (!input.guardianName?.trim()) throw new BadRequestException("Give the guardian's name, or link one who is already in the school.");
       if (!input.phone?.trim()) throw new BadRequestException("A guardian needs a phone number — it becomes their login.");
+      found = await guardianOnPhone(schoolId, input.phone, input.guardianName, "If this is the same person, go back and choose “Link an existing guardian”. If not, give their own number.");
+      if (found) { existingGuardianId = found.id; linking = true; }
     }
     const session0 = await prisma.academicSession.findFirst({ where: { schoolId, isCurrent: true } });
 
@@ -308,7 +313,7 @@ export class RegistryService {
     await this.audit(session, AuditAction.CREATE, "Student", created.id, { summary: `Student enrolled · ${admission} · ${armName(picked)}`, boarding: input.boarding });
     // A class whose fee structure is already published bills the new child now, not at the next publication.
     await billNewArrivals(session, [created.id]);
-    return { id: created.id, adm: admission, arm: armName(picked), name: fullName(created), boardingNote: input.boarding === "Boarding" ? "Boarding is allocated in the hostel once a room is chosen — the child is enrolled as a day student until then." : null };
+    return { id: created.id, adm: admission, arm: armName(picked), name: fullName(created), boardingNote: input.boarding === "Boarding" ? "Boarding is allocated in the hostel once a room is chosen — the child is enrolled as a day student until then." : null, ...(found ? { done: { title: "Child enrolled", body: `The number is ${found.name}’s, who was already on record: the child is on their account and no second one was made.` } } : {}) };
   }
 
   /** The classes a bulk move may target. */

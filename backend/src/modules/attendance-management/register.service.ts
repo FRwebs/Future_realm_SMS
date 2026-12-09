@@ -11,7 +11,7 @@ import { NOTICE_CODE } from "../../../../src/lib/domain/attendance-reason";
 import { CARRIERS } from "../notification-delivery/providers";
 import { enoughDays,
   Access, type ArmRow, type Mark, MARK_LABEL, REASONS, type Tally, add, addDays, armName, currentTerm, dayOf, emptyTally, focusDay, fullName,
-  closureOn, isSchoolDay, iso, lagosClock, loadArms, loadPolicy, longDay, rate, schoolDaysBetween, shortDay, termCalendar, today, weekStart, round1
+  closureOn, isSchoolDay, iso, lagosClock, loadArms, loadPolicy, longDay, rate, daysToOpen, shortDay, termCalendar, today, weekStart, round1
 } from "./attendance.shared";
 import { buildLedger, entryFor, isBreach, namesOf, teacherRecord } from "./ledger";
 import { CasesService } from "./cases.service";
@@ -218,7 +218,7 @@ export class RegisterService {
       policy, day, arms: rows, teachers,
       unassigned: arms.filter((arm) => !arm.masterId).map((arm) => arm.name),
       explanations, chronic: chronic.open,
-      days: calendar.days.map((entry) => iso(entry)).reverse()
+      days: daysToOpen(term, now).map((entry) => iso(entry))
     };
   }
 
@@ -293,7 +293,7 @@ export class RegisterService {
       rate: taken ? rate({ present: count("PRESENT"), late: count("LATE"), absent: count("ABSENT"), excused: count("EXCUSED") }, policy.lateCounts) : null,
       recent, termRate: rate(termTally, policy.lateCounts),
       record: { registers: `${registersTaken} of ${calendar.days.length}`, punctuality: armRecord.punctuality, corrections },
-      days: calendar.days.map((entryDay) => ({ date: iso(entryDay), label: longDay(entryDay), state: entryFor(ledger, classId, entryDay).state })).reverse(),
+      days: daysToOpen(term, now).map((entryDay) => ({ date: iso(entryDay), label: longDay(entryDay), state: entryFor(ledger, classId, entryDay).state })),
       policy, term: { id: term.id, name: term.name }
     };
   }
@@ -482,7 +482,7 @@ export class RegisterService {
         };
       }),
       reasons: REASONS, policy, since: calendar.since ? iso(calendar.since) : null,
-      days: schoolDaysBetween(term, dayOf(term.startDate), now < dayOf(term.endDate) ? now : dayOf(term.endDate)).map((entry) => iso(entry)).reverse().slice(0, 40)
+      days: daysToOpen(term, now).map((entry) => iso(entry))
     };
   }
 

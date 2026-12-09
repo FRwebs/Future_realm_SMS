@@ -1,3 +1,4 @@
+import { guardianOnPhone } from "../../common/guardian-phone";
 import { nextAdmissionNumber } from "../student-records/records.shared";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
@@ -374,7 +375,8 @@ export class StudentsService {
       })
     ]);
 
-    const guardian = await prisma.guardian.create({
+    const held = await guardianOnPhone(schoolId, parsed.guardianPhone, parsed.guardianName, "If this is the same person, write their name as it is on record. If not, give their own number.");
+    const guardian = held ?? await prisma.guardian.create({
       data: {
         schoolId,
         firstName: parsed.guardianName.split(" ")[0] ?? parsed.guardianName,
