@@ -206,6 +206,27 @@ export function Field({
           return field.times.money ? `₦${Math.round(total).toLocaleString("en-NG")}` : String(total);
         })()
       : undefined;
+    if (field.echo) {
+      const sentences = field.echo.map((line) => {
+        const raw = values?.[line.field];
+        const said = line.as === "switch"
+          ? (raw === true ? line.yes : line.no) ?? ""
+          : Array.isArray(raw)
+            ? raw.length ? raw.join(", ") : line.empty ?? "nothing chosen"
+            : String(raw ?? "").trim() || (line.empty ?? "not chosen");
+        return `${line.lead} ${said}${line.suffix ?? ""}`.trim();
+      });
+      return (
+        <div className={wrap}>
+          {label}
+          <ul className="grid gap-[5px] pt-[3px]">
+            {sentences.map((sentence) => (
+              <li key={sentence} className="text-pretty text-[11.5px] leading-normal text-[#0D2315]">{sentence}</li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
     return (
       <div className={wrap}>
         {label}

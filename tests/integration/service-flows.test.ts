@@ -550,4 +550,158 @@ describe("service flows", () => {
     }
   });
 
+  it("issues the next User ID inside a school from its own initials", async () => {
+    const { issueSchoolUserCode } = await import("../../src/lib/auth/user-code");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const first = await issueSchoolUserCode(fx.schoolId);
+    expect(first).toMatch(/^[A-Z]{2,6}-\d{4}$/);
+    expect(await prisma.user.findUnique({ where: { userCode: first } })).toBeNull();
+    const probe = await prisma.user.create({ data: { schoolId: fx.schoolId, firstName: "Zz", lastName: "Probe", email: "zz.probe.userid@example.test", passwordHash: "x", role: "TEACHER", userCode: first } });
+    try {
+      const second = await issueSchoolUserCode(fx.schoolId);
+      expect(second.split("-")[0]).toBe(first.split("-")[0]);
+      expect(Number(second.split("-")[1])).toBe(Number(first.split("-")[1]) + 1);
+    } finally {
+      await prisma.user.delete({ where: { id: probe.id } });
+    }
+  });
+
+  it("keeps a message as a draft, reopens it, and lets it go when it is deleted", async () => {
+    const { CommunicationCenterService } = await import("../../backend/src/modules/communications/communication-center.service");
+    const service = new CommunicationCenterService({} as never);
+    const session = sessionFor(fx.principal, fx.schoolId, "PRINCIPAL");
+    const saved = await service.compose(session, { draft: true, name: "ZZ probe draft", channel: "EMAIL", body: "Half of a message", requireConsent: "true" }, "Guardians");
+    expect(saved).toMatchObject({ status: "DRAFT", draft: true });
+    try {
+      const again = await service.compose(session, { draft: true, draftId: (saved as { id: string }).id, name: "ZZ probe draft", channel: "EMAIL", body: "The rest of it" }, "Guardians");
+      expect((again as { id: string }).id).toBe((saved as { id: string }).id);
+      const listed = await service.campaigns(session);
+      expect(listed.drafts.map((row) => row.name)).toContain("ZZ probe draft");
+      expect(listed.campaigns.map((row) => row.name)).not.toContain("ZZ probe draft");
+      expect(await service.draft(session, (saved as { id: string }).id)).toMatchObject({ body: "The rest of it", channel: "EMAIL", to: "Guardians" });
+    } finally {
+      await service.deleteDraft(session, (saved as { id: string }).id);
+    }
+    await expect(service.draft(session, (saved as { id: string }).id)).rejects.toThrow("That draft is gone");
+  });
+
+  it("counts a form's answers child by child, and reads an older family answer as every child's", async () => {
+    const { FormsService } = await import("../../backend/src/modules/guardian-management/forms.service");
+    const { ANSWERS, answerCode } = await import("../../backend/src/modules/guardian-management/forms.shared");
+    const { ConfigStore } = await import("../../backend/src/modules/staff-access/staff-access.shared");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const links = await prisma.studentGuardian.findMany({
+      where: { student: { schoolId: fx.schoolId, status: "ACTIVE" }, guardian: { mergedIntoId: null, safeguardingRestrictedAt: null } },
+      select: { guardianId: true, studentId: true },
+    });
+    const byGuardian = new Map<string, string[]>();
+    for (const link of links) byGuardian.set(link.guardianId, [...(byGuardian.get(link.guardianId) ?? []), link.studentId]);
+    const [guardianId, childIds] = [...byGuardian.entries()].sort((a, b) => b[1].length - a[1].length)[0]!;
+    const link = { guardianId };
+    const kids = childIds.map((studentId) => ({ studentId }));
+    const service = new FormsService();
+    const session = sessionFor(fx.principal, fx.schoolId, "PRINCIPAL");
+    const made = await service.create(session, { title: "ZZ probe trip form", kind: "Trip", details: "Where: Zuma Rock" });
+    const store = new ConfigStore(fx.schoolId, ANSWERS);
+    const filed = (childId: string | undefined, decision: "YES" | "NO") =>
+      store.put(answerCode(made.id, link.guardianId, childId), `probe ${childId ?? "family"}`, { decision, text: "", at: new Date().toISOString(), by: "probe", formId: made.id, guardianId: link.guardianId, ...(childId ? { childId } : {}) });
+    const count = async () => {
+      const form = (await service.overview(session)).forms.find((entry) => entry.id === made.id)!;
+      return { yes: form.yesCount, no: form.noCount, children: form.children };
+    };
+    try {
+      await filed(undefined, "YES");
+      const whole = await count();
+      expect(whole.yes).toBe(kids.length);
+      if (kids.length > 1) {
+        await filed(kids[0]!.studentId, "NO");
+        const split = await count();
+        expect(split.no).toBe(1);
+        expect(split.yes).toBe(kids.length - 1);
+      }
+    } finally {
+      await prisma.configurationItem.deleteMany({ where: { schoolId: fx.schoolId, resource: { in: ["family-forms", "family-form-answers"] }, OR: [{ code: { startsWith: made.id } }, { name: { startsWith: "probe " } }, { name: "ZZ probe trip form" }] } });
+    }
+  });
+
+  it("puts a payroll run sent for approval in the Approvals queue, and takes it out when it is sent back", async () => {
+    const { PayrollService } = await import("../../backend/src/modules/staff-access/payroll.service");
+    const { ClassStructureService } = await import("../../backend/src/modules/class-structure/class-structure.service");
+    const { FlowsService } = await import("../../backend/src/modules/staff-access/flows.service");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const payroll = new PayrollService(new ClassStructureService(), new FlowsService());
+    const preparer = sessionFor(fx.principal, fx.schoolId, "SCHOOL_OWNER");
+    const approver = sessionFor({ userId: fx.teacher.userId, email: fx.teacher.email }, fx.schoolId, "PRINCIPAL");
+    const run = await payroll.openRun(preparer).then(async () => (await prisma.payrollRun.findFirstOrThrow({ where: { schoolId: fx.schoolId }, orderBy: { createdAt: "desc" } })));
+    await payroll.sendForApproval(preparer);
+    const waiting = await prisma.approvalRequest.findMany({ where: { schoolId: fx.schoolId, subjectType: "PayrollRun", subjectId: run.id, status: "PENDING" } });
+    expect(waiting).toHaveLength(1);
+    await payroll.sendForApproval(preparer).catch(() => undefined);
+    expect(await prisma.approvalRequest.count({ where: { schoolId: fx.schoolId, subjectType: "PayrollRun", subjectId: run.id, status: "PENDING" } })).toBe(1);
+    await payroll.returnRun(approver, "Check the December allowances");
+    expect(await prisma.approvalRequest.count({ where: { schoolId: fx.schoolId, subjectType: "PayrollRun", subjectId: run.id, status: "PENDING" } })).toBe(0);
+    const closed = await prisma.approvalRequest.findFirstOrThrow({ where: { subjectType: "PayrollRun", subjectId: run.id } });
+    expect(closed.status).toBe("RETURNED");
+    expect(closed.decisionNote).toContain("December");
+  });
+
+  it("works a child's attendance the same way on the older summary and the class report: an excused day is left out", async () => {
+    const { AttendanceService } = await import("../../backend/src/modules/attendance/attendance.service");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const term = await prisma.term.findFirstOrThrow({ where: { schoolId: fx.schoolId, isCurrent: true } });
+    const student = await prisma.student.findFirstOrThrow({ where: { schoolId: fx.schoolId, status: "ACTIVE", currentClassId: { not: null }, attendance: { none: {} } } });
+    const classId = student.currentClassId!;
+    const days = [
+      ["2031-03-03", "EXCUSED"], ["2031-03-04", "EXCUSED"], ["2031-03-05", "ABSENT"], ["2031-03-06", "LATE"],
+    ] as const;
+    const made = await prisma.$transaction(days.map(([day, status]) => prisma.studentAttendance.create({
+      data: { schoolId: fx.schoolId, studentId: student.id, classId, termId: term.id, markedById: fx.principal.userId, date: new Date(`${day}T00:00:00Z`), status },
+    })));
+    try {
+      const rows = await new AttendanceService().summarizeAttendance(fx.schoolId, { classId, termId: term.id });
+      const mine = rows.find((row) => row.studentId === student.id)!;
+      expect(mine.excused).toBe(2);
+      expect(mine.totalDays).toBe(2);
+      expect(mine.percentage).toBe(50);
+    } finally {
+      await prisma.studentAttendance.deleteMany({ where: { id: { in: made.map((row) => row.id) } } });
+    }
+  });
+
+  it("asks for a method and evidence to clear a risk flag, and a reason to export a school's records", async () => {
+    const { SuperAdminService } = await import("../../backend/src/modules/super-admin/super-admin.service");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const owner = await prisma.user.findFirstOrThrow({ where: { role: "SUPER_ADMIN", deletedAt: null } });
+    const session = sessionFor({ userId: owner.id, email: owner.email }, fx.schoolId, "SUPER_ADMIN");
+    const service = new SuperAdminService({} as never);
+    await expect(service.verifySchool(session, fx.schoolId, {})).rejects.toThrow();
+    await expect(service.verifySchool(session, fx.schoolId, { method: "CALLED_OWNER", evidence: "ok" })).rejects.toThrow();
+    await expect(service.exportSchoolData(session, fx.schoolId, {})).rejects.toThrow();
+    await expect(service.exportSchoolData(session, fx.schoolId, { basis: "CLOSURE", reason: "short" })).rejects.toThrow();
+  });
+
+  it("bills a school its enrolled children times its rate, and refuses a draft invoice with nothing to bill", async () => {
+    const { SuperAdminService } = await import("../../backend/src/modules/super-admin/super-admin.service");
+    const { rateOf } = await import("../../backend/src/modules/subscription-billing/billing.shared");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const owner = await prisma.user.findFirstOrThrow({ where: { role: "SUPER_ADMIN", deletedAt: null } });
+    const session = sessionFor({ userId: owner.id, email: owner.email }, fx.schoolId, "SUPER_ADMIN");
+    const service = new SuperAdminService({} as never);
+    await expect(service.createInvoice(session, { schoolId: fx.schoolId, amount: 0 })).rejects.toThrow();
+    const school = await prisma.school.findUniqueOrThrow({ where: { id: fx.schoolId }, include: { schoolSubscription: true } });
+    const before = await prisma.platformInvoice.count({ where: { schoolId: fx.schoolId } });
+    await service.createInvoiceRun(session, { schoolIds: JSON.stringify([fx.schoolId]) });
+    const made = await prisma.platformInvoice.findFirstOrThrow({ where: { schoolId: fx.schoolId }, orderBy: { issuedAt: "desc" } });
+    try {
+      expect(await prisma.platformInvoice.count({ where: { schoolId: fx.schoolId } })).toBe(before + 1);
+      const meta = made.metadata as { units: number; rate: number; kind: string };
+      expect(meta.kind).toBe("TERMLY");
+      expect(meta.rate).toBe(rateOf(school));
+      expect(Number(made.amount)).toBeCloseTo(meta.units * meta.rate, 2);
+      expect(made.invoiceNo).toMatch(/^FR-INV-/);
+    } finally {
+      await prisma.platformInvoice.delete({ where: { id: made.id } });
+    }
+  });
+
 });

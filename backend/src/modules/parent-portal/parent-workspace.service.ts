@@ -10,7 +10,7 @@ import { checkContacts, emailText, phoneText } from "../../common/contact-check"
 
 import { categoryOfMessage } from "../../../../src/lib/messaging/family-choices";
 import { QUIET_HOURS, preferencesSchema, type Preferences } from "../../../../src/lib/preferences";
-import { ANSWERS, FORMS, answerCode, reaches, type Answer, type FormData } from "../guardian-management/forms.shared";
+import { ANSWERS, FORMS, answerCode, answerForChild, reaches, type Answer, type FormData } from "../guardian-management/forms.shared";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { collectorsFor } from "../../common/collectors";
 import { safeguardingHolders } from "../../common/safeguarding-leads";
@@ -28,6 +28,7 @@ import { linkSchool, schoolOffers } from "./school-links";
 import { clockIn, todayIn } from "./school-time";
 import { componentsOfSection } from "../score-results/scores.shared";
 import { flag } from "../../../../src/lib/domain/flag";
+import { env } from "../../../../src/lib/utils/env";
 import { closedDays } from "../../common/school-calendar";
 import { STATUTORY_DAYS } from "../guardian-management/submission-intake";
 
@@ -52,6 +53,9 @@ const current = <T extends { status: string }>(students: T[]): T[] => {
   const here = students.filter(enrolled);
   return here.length ? here : students;
 };
+
+/** A card or bank page that cannot complete is worse than none: the Pay button shows only when a payment provider is connected (or the demo gateway is on). */
+const ONLINE_PAYMENT_AVAILABLE = () => Boolean(env.PAYSTACK_SECRET_KEY || env.FLUTTERWAVE_SECRET_KEY || env.DEMO_MODE);
 
 @Injectable()
 export class ParentWorkspaceService {
@@ -471,7 +475,8 @@ export class ParentWorkspaceService {
         invoiceNo: thisTerm[0]?.invoiceNumber ?? "",
         invoiceId: thisTerm[0]?.id ?? null,
         // The bill a payment goes against: the oldest one still unpaid, which is the one the school will want cleared first.
-        payInvoiceId: [...unpaid].sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime())[0]?.id ?? null,
+        // Online payment is offered only where a provider is connected; otherwise the family is shown how to pay the school directly.
+        payInvoiceId: ONLINE_PAYMENT_AVAILABLE() ? ([...unpaid].sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime())[0]?.id ?? null) : null,
         payAmount: Number([...unpaid].sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime())[0]?.balance ?? 0),
         term: thisTerm[0]?.term ? `${thisTerm[0]!.term!.name} ${thisTerm[0]!.term!.academicSession.name}` : thisTerm[0] ? `Issued ${longDate(isoDay(thisTerm[0].issuedOn))}` : at(student.id).term ? `${at(student.id).term!.name} ${at(student.id).term!.academicSession.name}` : "",
         /** Which school billed this child, and in what money — never summed across schools. */
@@ -1016,13 +1021,18 @@ export class ParentWorkspaceService {
           new ConfigStore(row.schoolId, FORMS).list<FormData>(),
           new ConfigStore(row.schoolId, ANSWERS).list<Answer & { formId: string; guardianId: string }>(),
         ]);
-        const mine = new Map(answers.filter((answer) => answer.data.guardianId === row.id).map((answer) => [answer.data.formId, answer.data]));
+        const mine = answers.filter((answer) => answer.data.guardianId === row.id).map((answer) => answer.data);
         return forms
           .filter((form) => reaches(form.data, theirs.map((child) => child.currentClassId)))
           .map((form) => {
             const id = form.code ?? form.id;
             const concerned = theirs.filter((child) => form.data.classIds.length === 0 || (child.currentClassId && form.data.classIds.includes(child.currentClassId)));
-            return { id, schoolId: row.schoolId, guardianId: row.id, data: form.data, answer: mine.get(id) ?? null, children: concerned.map((child) => ({ id: child.id, first: child.firstName })) };
+            // Each child has an answer of their own; one given before that was kept per child stands for every child it concerned.
+            const filed = mine.filter((answer) => answer.formId === id);
+            const answers = concerned.map((child) => ({ childId: child.id, first: child.firstName, answer: answerForChild(filed, child.id) }));
+            // `answer` is the family's answer once every child has one (the first child's, where they differ); until then the form is still waiting.
+            const answer = answers.length && answers.every((entry) => entry.answer) ? answers[0]!.answer : null;
+            return { id, schoolId: row.schoolId, guardianId: row.id, data: form.data, answer, answers, children: concerned.map((child) => ({ id: child.id, first: child.firstName })) };
           });
       }),
     );
@@ -1040,24 +1050,32 @@ export class ParentWorkspaceService {
       forms: forms.map((form) => ({
         id: form.id, title: form.data.title, kind: form.data.kind, audience: form.data.audience, due: form.data.due, open: form.data.status === "OPEN",
         facts: form.data.facts, ask: form.data.ask, yes: form.data.yes, no: form.data.no, sentOn: form.data.createdAt.slice(0, 10), by: form.data.createdBy,
-        children: form.children, answer: form.answer,
+        children: form.children, answer: form.answer, answers: form.answers,
         school: many ? siteAt(form.schoolId)?.shortName?.trim() || siteAt(form.schoolId)?.name || "" : "",
       })),
     };
   }
 
-  /** The family answers a form. They can change their answer until the school closes it. */
+  /**
+   * The family answers a form for the children it concerns: all of them, or the ones named in `childIds`, so one child can be agreed
+   * for and another declined with a second answer. They can change an answer until the school closes the form.
+   */
   async answerForm(session: SessionPayload, id: string, body: unknown) {
-    const input = z.object({ decision: z.enum(["YES", "NO"]), text: z.string().trim().max(400).optional() }).parse(body);
+    const input = z.object({ decision: z.enum(["YES", "NO"]), text: z.string().trim().max(400).optional(), childIds: z.preprocess((value) => (value === undefined || value === "" ? undefined : Array.isArray(value) ? value : [value]), z.array(z.string()).optional()) }).parse(body);
     const { guardian, rows, children } = await this.context(session);
     const form = (await this.formsFor(rows, current(children))).find((item) => item.id === id);
     if (!form) throw new NotFoundException("That form is not one that was sent to you.");
     if (form.data.status !== "OPEN") throw new BadRequestException("The school has closed that form.");
     if (form.data.ask && input.decision === "YES" && (input.text ?? "").length < 2) throw new BadRequestException(`${form.data.ask} — please answer it.`);
-    // The answer is written back to the school that asked, under its own guardian record.
-    const answer = { decision: input.decision, text: input.text ?? "", at: new Date().toISOString(), by: `${guardian.firstName} ${guardian.lastName}`, formId: id, guardianId: form.guardianId };
-    await new ConfigStore(form.schoolId, ANSWERS).put(answerCode(id, form.guardianId), `${form.data.title} · ${guardian.firstName} ${guardian.lastName}`, answer);
-    return { id, decision: input.decision };
+    const targets = input.childIds?.length ? form.children.filter((child) => input.childIds!.includes(child.id)) : form.children;
+    if (!targets.length) throw new BadRequestException("Choose at least one of your children this answer is for.");
+    // The answer is written back to the school that asked, under its own guardian record, one for each child it covers.
+    const at = new Date().toISOString();
+    for (const child of targets) {
+      const answer = { decision: input.decision, text: input.text ?? "", at, by: `${guardian.firstName} ${guardian.lastName}`, formId: id, guardianId: form.guardianId, childId: child.id };
+      await new ConfigStore(form.schoolId, ANSWERS).put(answerCode(id, form.guardianId, child.id), `${form.data.title} · ${guardian.firstName} ${guardian.lastName} · ${child.first}`, answer);
+    }
+    return { id, decision: input.decision, children: targets.length };
   }
 
   /* ───────────────────────── what this family has agreed to ───────────────────────── */

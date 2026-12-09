@@ -155,7 +155,7 @@ async function PeopleTab({ params }: { params: Record<string, string | undefined
         <StatCard label="Hold Super Admin" value={superAdminCount} detail="Kept deliberately small" icon={Crown} tone="info" />
         <StatCard label="External accounts" value={headlines.external} detail="Contractors and partner staff — marked on a person's profile" icon={Timer} tone={headlines.external ? "warning" : "neutral"} />
         <StatCard label="Privilege changes (90 days)" value={headlines.privilegeChanges90d} detail="Access-grid, grant, template and profile changes — each one is in the audit log" icon={AlertTriangle} tone="neutral" />
-        <StatCard label="Nobody can read a child's record" value={0} detail="No Super Admin endpoint returns individual student data — the only route in is impersonating a school user (see Users → Support Access)" icon={ShieldCheck} tone="success" />
+        <StatCard label="Where a child's name can reach this console" value={3} detail="The Users registry (name, email, last sign-in), an audited school export (reason recorded, school told), and signed-in support access. No screen browses a child's marks, health or family record." icon={ShieldCheck} tone="warning" />
       </section>
 
       <PeopleTable
@@ -166,7 +166,7 @@ async function PeopleTab({ params }: { params: Record<string, string | undefined
         memberOptions={all.filter((m) => m.status === "ACTIVE").map((m) => ({ label: m.name, value: m.id }))}
         moduleOptions={moduleOptions}
         title="Internal accounts"
-        description={`Open Manage on anyone to see their full record, every module they hold access to, and to act on their account. ${activeCount} active · ${revokedCount} revoked · ${suspendedCount} suspended. Only Super Admin can create an account; offboarding marks access and sessions revoked in the database immediately, though an already-issued session token can remain valid until it expires.`}
+        description={`Open Manage on anyone to see their full record, every module they hold access to, and to act on their account. ${activeCount} active · ${revokedCount} revoked · ${suspendedCount} suspended. Only Super Admin can create an account; offboarding switches the account off and ends every session it has open — each device's next request is refused.`}
         filterBar={
           <FilterToolbar
             action="/super-admin/internal-team"
@@ -307,7 +307,7 @@ async function RolesTab() {
         title="Three rules that sit above every cell above"
         description="These are properties of what was built, verified against the real code — not settings that could be toggled off."
         items={[
-          { rule: "Nobody can read a child's record", detail: "Not Super Admin, not anyone. No Super Admin endpoint returns individual student data — the function does not exist, so it cannot be granted or escalated to." },
+          { rule: "A child's record is not browsable here", detail: "No screen opens a child's marks, health or family record. A child's name can still reach this console in three audited ways: the Users registry lists accounts by name and email, a school export carries student names (it needs a recorded reason and the school is told), and support access signs in as a school user." },
           { rule: "Every change here is logged with a diff", detail: "Permission-grid and access-grant changes are written to the immutable audit log — who changed what, when." },
           { rule: "Both the role and the module grid are checked on every request", detail: "The role on the session decides which endpoints exist for a person; the per-module grid and live time-bound grants then decide what they may do in each module. A grid edit, a revoke, a suspension or an offboard takes effect within seconds, on the person's next request — not at their next sign-in." }
         ]}
@@ -590,7 +590,7 @@ async function SecurityTab() {
                   variant="menuDanger"
                   submitLabel="Revoke session"
                   confirmLabel="Confirm revoke"
-                  confirmMessage="This marks the session revoked immediately in the database, though the device's token can remain valid until it expires."
+                  confirmMessage="This signs that device out: its next request is refused."
                   fields={[]}
                 />
               </ActionMenu>

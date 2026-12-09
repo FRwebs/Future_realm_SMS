@@ -630,6 +630,11 @@ export type FormField = {
        * multiplication, or save and go and look. `money` writes the answer in naira.
        */
       times?: { fields: [string, string]; money?: boolean; empty?: string };
+      /**
+       * A plain-English summary of other fields as they stand: one sentence for each, in order. A list reads as its items, a switch as
+       * `yes` or `no`, anything else as what is in it. It is how a review says what the answers above add up to.
+       */
+      echo?: Array<{ lead: string; field: string; as?: "list" | "switch"; yes?: string; no?: string; empty?: string; suffix?: string }>;
     }
   /** Many people (or things) picked from a searchable list, with the chosen ones shown beside it. */
   | { kind: "picker"; options: PickerOption[]; checked?: string[]; placeholder?: string; noun?: string; nounPlural?: string; groupAll?: string }

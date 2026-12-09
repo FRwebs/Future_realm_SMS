@@ -70,7 +70,13 @@ type Failure = {
   at: string;
 };
 
+type SavedDraft = { id: string; name: string; channel: string; body: string; to: string; requireConsent: boolean; people: string[]; staffIds: string[] };
+type DraftRow = { id: string; name: string; channel: string; to: string; savedAt: string; mine: boolean };
+
+const CHANNEL_WORDS: Record<string, string> = { IN_APP: "In-app · free", SMS: "SMS · ₦3.80 each", EMAIL: "Email", WHATSAPP: "Rich messaging" };
+
 type CampaignsPayload = {
+  drafts?: DraftRow[];
   threshold: number | null;
   wallet: { sms: number; low: boolean } | null;
   stats: {
@@ -178,7 +184,7 @@ type DirectTo = { staffIds: string[]; who: string };
 
 type Named = { options: PickerOption[]; picked: string[] };
 
-function composeTab(audiences: Audience[], to: string, direct: DirectTo | null = null, named: Named = { options: [], picked: [] }): TabContent {
+function composeTab(audiences: Audience[], to: string, direct: DirectTo | null = null, named: Named = { options: [], picked: [] }, draft: SavedDraft | null = null): TabContent {
   const base = audiences.find((item) => item.key === to) ?? audiences[2] ?? audiences[0];
   // "Message them": the audience is that one person, not the staff list they belong to.
   const chosen: Audience = direct && base.key === "Staff"
@@ -314,12 +320,12 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
               ...(oneTo
                 ? [{ label: "Who it goes to", kind: "picker" as const, required: true, options: named.options, checked: named.picked, placeholder: "Search guardians and staff by name", noun: "person", nounPlural: "people", groupAll: "Everyone" }]
                 : []),
-              { label: "Name this send", kind: "text", value: "", placeholder: "Fee reminder · second", required: true, hint: "What it is called in Sent, so it can be found again" },
+              { label: "Name this send", kind: "text", value: draft?.name ?? "", placeholder: "Fee reminder · second", required: true, hint: "What it is called in Sent, so it can be found again" },
               {
                 label: "Channel",
                 kind: "choice",
                 // Staff are written to in-app first; the cost line is for the paid channels.
-                value: staffTo ? "In-app · free" : "SMS · ₦3.80 each",
+                value: draft ? (CHANNEL_WORDS[draft.channel] ?? "SMS · ₦3.80 each") : staffTo ? "In-app · free" : "SMS · ₦3.80 each",
                 options: ["In-app · free", "SMS · ₦3.80 each", "Email", "Rich messaging"],
               },
               // What the channel costs, worked out for the channel chosen above: nothing for in-app, the SMS price for SMS.
@@ -363,7 +369,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
               {
                 label: "Message",
                 kind: "area",
-                value: "",
+                value: draft?.body ?? "",
                 placeholder:
                   "Dear {{guardian_title}} {{guardian_surname}}, {{student_first_name}}'s balance is now overdue. Kindly settle at the bursary.",
               },
@@ -386,7 +392,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
               endpoint: `${BASE}/campaigns?to=${encodeURIComponent(chosen.key)}`,
               method: "POST",
               // The channel the person picked is the channel that is used — it travels with the send, never assumed to be SMS.
-              ...(alone ? { body: { staffIds: direct!.staffIds } } : {}),
+              ...(alone || draft ? { body: { ...(alone ? { staffIds: direct!.staffIds } : {}), ...(draft ? { draftId: draft.id } : {}) } } : {}),
               map: { ...(oneTo ? { "Who it goes to": "people" } : {}), "Name this send": "name", Channel: "channel", Message: "body", "Only families who consented to notifications": "requireConsent" },
               encode: { Channel: { "In-app · free": "IN_APP", "SMS · ₦3.80 each": "SMS", Email: "EMAIL", "Rich messaging": "WHATSAPP" } },
               // The first press asks what it would reach and cost; only the second sends.
@@ -397,6 +403,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
             formNote: "The cost is shown and approved before anything sends — without exception.",
             actions: [
               { label: "Preview on a phone" },
+              { label: draft ? "Save the draft again" : "Save as a draft", submitBody: { draft: true, ...(draft ? { draftId: draft.id } : {}) }, submitDone: "Saved as a draft. Find it in Sent, under Drafts, to finish or hand over." },
               { label: "See the cost and send", primary: true },
             ],
           },
@@ -477,6 +484,20 @@ function campaignDrawer(campaign: Campaign, threshold: number | null): DrawerSpe
   };
 }
 
+function deleteDraftDrawer(draft: DraftRow): DrawerSpec {
+  return {
+    mode: "commit",
+    kicker: "Drafts",
+    title: `Delete the draft “${draft.name}”`,
+    sub: "Only the draft goes. Nothing was ever sent from it.",
+    facts: [["Draft", draft.name, channelLabel(draft.channel)], ["Reversible", "No", "Write it again from Compose"]],
+    commitLabel: "Delete the draft",
+    commitDone: "Draft deleted",
+    commitDoneBody: "It is gone from Sent.",
+    submit: { endpoint: `${BASE}/campaigns/${draft.id}/draft`, method: "DELETE" },
+  };
+}
+
 function sentTab(payload: CampaignsPayload): TabContent {
   const { stats, campaigns, failures, threshold, wallet } = payload;
   const awaiting = campaigns.filter((item) => item.status === "AWAITING_APPROVAL");
@@ -538,12 +559,34 @@ function sentTab(payload: CampaignsPayload): TabContent {
     keywords: failure.campaignName,
   }));
 
+  const draftRows: TableRow[] = (payload.drafts ?? []).map((draft) => ({
+    cells: [
+      nameCell(draft.name, `${channelLabel(draft.channel)} · to ${draft.to.toLowerCase()} · saved ${whenLabel(draft.savedAt)}${draft.mine ? "" : " by a colleague"}`),
+      { kind: "action" as const, label: "Open to finish", href: `/communication-center/compose?to=${encodeURIComponent(draft.to)}&draft=${draft.id}` },
+      { kind: "action" as const, label: "Delete", drawer: deleteDraftDrawer(draft) },
+    ],
+    keywords: `${draft.name} ${draft.to}`,
+  }));
+
   return {
     title: "Sent",
     desc: "Everything sent, scheduled and failed.",
     launchers: [{ label: "Compose", href: "/communication-center/compose" }],
     rows: [
       { cols: "1fr", panels: [{ type: "kpi", title: "What has gone out", per: 5, cards }] },
+      ...(draftRows.length
+        ? [{
+            cols: "1fr",
+            panels: [{
+              type: "table" as const,
+              title: "Drafts",
+              meta: `${draftRows.length} saved`,
+              sub: "Messages put aside to finish or hand to a colleague. Nothing in a draft has been counted, charged or sent.",
+              head: ["Draft", "", ""],
+              rows: draftRows,
+            }],
+          }]
+        : []),
       ...(awaiting.length
         ? [
             {
@@ -794,13 +837,16 @@ export async function communicationCenterLiveTab(
 ): Promise<TabContent | undefined> {
   if (tabSlug === "compose") {
     const audiences = await apiGet(`${BASE}/audience`, observe<Audience[]>(localContracts["src/lib/modules/live/m12-communication-center.ts#cba35da2"]));
+    // A draft opened from Sent: its words, channel and audience come back as they were left.
+    const draft = query?.draft ? await apiGet<SavedDraft>(`${BASE}/campaigns/${encodeURIComponent(query.draft)}/draft`).catch(() => null) : null;
     const who = query?.who?.trim();
     const direct = query?.to === "Staff" && query.staff ? { staffIds: query.staff.split(",").filter(Boolean).slice(0, 50), who: who || "That member of staff" } : null;
-    const to = query?.to ?? "Guardians";
+    const to = draft?.to ?? query?.to ?? "Guardians";
     const byName = to === "One person" || to === "Selected people";
     const people = byName ? await apiGet<{ people: PickerOption[] }>(`${BASE}/recipients`).catch(() => ({ people: [] })) : { people: [] };
-    const picked = (query?.guardians ?? "").split(",").filter(Boolean).map((id) => `g:${id}`);
-    return composeTab(audiences ?? [], to, direct, { options: people.people, picked: picked.filter((value) => people.people.some((entry) => entry.value === value)) });
+    const picked = draft?.people.length ? draft.people : (query?.guardians ?? "").split(",").filter(Boolean).map((id) => `g:${id}`);
+    const chosenDirect = direct ?? (draft?.to === "Staff" && draft.staffIds.length ? { staffIds: draft.staffIds, who: "The people this draft was written for" } : null);
+    return composeTab(audiences ?? [], to, chosenDirect, { options: people.people, picked: picked.filter((value) => people.people.some((entry) => entry.value === value)) }, draft);
   }
 
   if (tabSlug === "sent") {

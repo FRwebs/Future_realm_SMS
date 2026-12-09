@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { attendanceRate, countedDays, tallyMarks } from "../../../../src/lib/domain/attendance-rate";
+import { loadPolicy } from "../attendance-management/attendance.shared";
 import {
   formatNigeriaClassName,
   getNigeriaClassLookupNames,
@@ -543,8 +545,10 @@ export class ClassesService {
     const submitted = resultGroup
       .filter((item) => ["SUBMITTED", "UNDER_REVIEW", "APPROVED", "PUBLISHED"].includes(item.status))
       .reduce((sum, item) => sum + item._count._all, 0);
-    const attendancePercent = attendance.length
-      ? Math.round((attendance.filter((item) => item.status !== "ABSENT").length / attendance.length) * 100)
+    // The one attendance rule: an excused day is not counted.
+    const counted = attendance.filter((item) => item.status !== "EXCUSED");
+    const attendancePercent = counted.length
+      ? Math.round((counted.filter((item) => item.status !== "ABSENT").length / counted.length) * 100)
       : null;
 
     return {
@@ -774,6 +778,7 @@ export class ClassesService {
       include: { student: true },
       orderBy: [{ date: "asc" }, { student: { lastName: "asc" } }]
     });
+    const lateCounts = (await loadPolicy(session.schoolId)).lateCounts;
     const grouped = new Map<string, typeof records>();
     for (const record of records) grouped.set(record.studentId, [...(grouped.get(record.studentId) ?? []), record]);
     const summary = Array.from(grouped.values()).map((items, index) => {
@@ -782,7 +787,9 @@ export class ClassesService {
       const late = items.filter((item) => item.status === "LATE").length;
       const absent = items.filter((item) => item.status === "ABSENT").length;
       const excused = items.filter((item) => item.status === "EXCUSED").length;
-      const percentage = items.length ? Math.round(((present + late + excused) / items.length) * 1000) / 10 : 0;
+      // The one attendance rule: an excused day is not counted, a late day counts under the school's policy, nothing counted is no figure.
+      const tally = tallyMarks(items.map((item) => item.status));
+      const percentage = attendanceRate(tally, lateCounts) ?? 0;
       return {
         sn: index + 1,
         studentId: first.studentId,
@@ -791,8 +798,8 @@ export class ClassesService {
         student_name: `${first.student.lastName} ${first.student.firstName}`,
         admissionNumber: first.student.admissionNumber,
         admission_number: first.student.admissionNumber,
-        totalDays: items.length,
-        total_days: items.length,
+        totalDays: countedDays(tally),
+        total_days: countedDays(tally),
         present,
         late,
         absent,

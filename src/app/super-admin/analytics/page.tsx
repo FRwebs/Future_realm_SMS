@@ -459,15 +459,15 @@ async function RevenueTab() {
         />
         <StatCard
           label="Term-over-term renewal rate"
-          value={`${report.renewalRate}%`}
-          detail={`${report.renewedRecently} of ${report.activeSchoolCount} renewed in the last 90 days.`}
+          value={report.renewalRate === null ? "—" : `${report.renewalRate}%`}
+          detail={report.renewalRate === null ? "No school has paid yet, so there is nothing to renew." : `${report.renewedRecently} of ${report.activeSchoolCount} renewed in the last 90 days.`}
           icon={Repeat2}
           tone="success"
         />
         <StatCard
           label="ARPU trend"
           value={formatCompactCurrency(report.arpu)}
-          detail={`Per paying school, per semester. Full value: ${formatCurrency(report.arpu)}.`}
+          detail={`Per paying school, per month (a term’s fees spread over its months). Full value: ${formatCurrency(report.arpu)}.`}
           icon={UsersRound}
           tone="info"
         />

@@ -196,7 +196,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
     return {
       id: row.userId,
       cells: [
-        nameCell(row.isYou ? `${row.name} (you)` : row.name, `${row.department} · ${row.staffNo ?? "no staff ID"}`),
+        nameCell(row.isYou ? `${row.name} (you)` : row.name, `${row.department} · ${row.userCode ?? row.staffNo ?? "no staff ID"}`),
         {
           kind: "name",
           name: row.role,
@@ -213,7 +213,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
           : text(""),
       ],
       href,
-      keywords: `${token("role", row.role)}${token("dept", row.department)}${stat}${row.email} ${row.staffNo ?? ""}`,
+      keywords: `${token("role", row.role)}${token("dept", row.department)}${stat}${row.email} ${row.staffNo ?? ""} ${row.userCode ?? ""}`,
     };
   });
 

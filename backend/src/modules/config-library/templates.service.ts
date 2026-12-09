@@ -198,6 +198,9 @@ export class TemplatesService {
     const row = await prisma.gradingScaleTemplate.findUnique({ where: { id } });
     if (!row) throw new NotFoundException("Scale not found.");
     if (row.lifecycle !== "VALIDATED") throw new BadRequestException("Validate the scale before publishing it.");
+    // Checked again at the moment of going live, so a scale whose bands were changed after validating can never be published.
+    const problems = checkBands(z.array(bandSchema).parse(row.gradeBands), row.passMark);
+    if (problems.length) throw new BadRequestException(problems.join(" "));
     const before = await prisma.gradingScaleTemplate.findMany({ where: { name: row.name, lifecycle: "ACTIVE", id: { not: id } } });
     const wasDefault = before.some((scale) => scale.isDefault);
     await prisma.$transaction([

@@ -131,7 +131,20 @@ export class FrameworkChangesService implements OnModuleInit, OnModuleDestroy {
     const ids = [...new Set(rows.flatMap((row) => [row.data.requestedById, row.data.decidedById ?? ""]).filter(Boolean))];
     const people = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true } })).map((person) => [person.id, `${person.firstName} ${person.lastName}`]));
     const others = await prisma.user.count({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: [...APPROVERS] } } });
+    // The curriculum's own history: every change to a maximum, a weight or a band, oldest first so each is a numbered version.
+    const trail = await prisma.auditLog.findMany({
+      where: { schoolId: session.schoolId, entityType: { in: ["assessment-component", "assessment-component-set", "grade-band"] } },
+      orderBy: { createdAt: "asc" }, take: 500, select: { createdAt: true, actorId: true, metadata: true },
+    });
+    const actors = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(trail.map((entry) => entry.actorId).filter((id): id is string => Boolean(id)))] } }, select: { id: true, firstName: true, lastName: true } })).map((person) => [person.id, `${person.firstName} ${person.lastName}`]));
+    const approvals = new Map(rows.filter((row) => row.data.status === "APPLIED" && row.data.decidedById).map((row) => [row.data.summary, people.get(row.data.decidedById!) ?? ""]));
+    const history = trail.map((entry, index) => {
+      const meta = (entry.metadata ?? {}) as { summary?: string; reason?: string };
+      const summary = meta.summary ?? "Curriculum changed";
+      return { version: index + 1, at: entry.createdAt.toISOString(), by: entry.actorId ? actors.get(entry.actorId) ?? "—" : "—", summary, reason: meta.reason ?? "", approvedBy: approvals.get(summary) || null };
+    }).reverse();
     return {
+      history,
       locked: marks > 0 && term ? { marks, term: term.name } : null,
       items: rows
         .map((row) => ({

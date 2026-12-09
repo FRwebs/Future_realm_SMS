@@ -46,6 +46,7 @@ export const FEES = [
   "Can see amounts and record payments",
 ];
 import { APPROVES as APPROVE_CHOICES, KEEP as KEEP_CHOICE, SCOPES as SCOPE_CHOICES, TEACHING_TEMPLATES, asChoice } from "@/lib/domain/access-choices";
+import { DEPARTMENT_SCOPE } from "@/lib/domain/data-scope";
 import { FEE_CHOICE, TEMPLATE_FEES, feeSightOf } from "@/lib/domain/fee-sight";
 
 export const SCOPES: string[] = [...SCOPE_CHOICES];
@@ -1096,7 +1097,7 @@ export function addStaffDrawer(o: {
             ],
             hint: "Tick a module above and its tabs appear here, already set the way the role’s template sets them — then adjust any tick. A tab with no View tick is absent from that module for them.",
           } as FormField,
-          select("Data scope", SCOPES, { required: true, span: 2, hint: "Scope is the strongest control here. A teacher scoped to their own arms cannot be shown another arm’s results." }),
+          select("Data scope", [...SCOPES, DEPARTMENT_SCOPE], { required: true, span: 2, hint: "Scope is the strongest control here. A teacher scoped to their own arms cannot be shown another arm’s results. “Their whole department” needs a department chosen on the Role step." }),
           select("Fee amounts", [ROLE_FEES, ...FEES], { value: ROLE_FEES, required: true, hint: "The single most common mistake in a school system is showing a class teacher what a family owes." }),
           select("Can approve", APPROVES, { required: true, hint: "Nobody can approve their own submission, whatever is set here." }),
           o.groups.length
@@ -1112,6 +1113,22 @@ export function addStaffDrawer(o: {
         title: "Review",
         hint: "The person, the role, the assignment and the access — all of it, before the account exists.",
         fields: [
+          {
+            label: "What this person will see",
+            kind: "static",
+            value: "",
+            span: 2,
+            hint: "Written from the answers above as they stand. Go back to change any of them — this is exactly what the account will be set up with.",
+            echo: [
+              { lead: "They sign in as", field: "Role", suffix: "." },
+              { lead: "Their menu holds", field: modulesLabel, as: "list", empty: "nothing — go back and tick at least one module", suffix: "." },
+              { lead: "They can read records for", field: "Data scope", suffix: "." },
+              { lead: "Fee amounts:", field: "Fee amounts", suffix: "." },
+              { lead: "They can approve:", field: "Can approve", suffix: "." },
+              { lead: "Exports", field: "Can export data to Excel or PDF", as: "switch", yes: "are allowed, and every one is logged.", no: "are not allowed." },
+              { lead: "Sign-in needs", field: "Require two-step sign-in", as: "switch", yes: "a second step as well as the password.", no: "the password alone." },
+            ],
+          } as FormField,
           fixed("What happens when you create this", "The account exists, the access is live, and an activation link is issued", { span: 2, hint: "Until they use that link they cannot sign in, and anything routed to their role waits unread — which is why the link is resendable from their record." }),
           fixed("The link", "Emailed to them", { span: 2, hint: "It is shown to you only where email cannot reach them. That is written to the audit and the Proprietor is told." }),
           fixed("Link valid for", "72 hours · 24 for the Proprietor and Principal"),

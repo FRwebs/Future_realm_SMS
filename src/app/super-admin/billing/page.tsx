@@ -87,7 +87,7 @@ function planPriceLabel(plan: SuperAdminPlanRow) {
   const slug = plan.slug.toLowerCase();
   if (slug === "trial") return "Free";
   if (slug === "ngo-mission") return "90% off tier";
-  return `₦${plan.monthlyPrice.toLocaleString("en-US")}`;
+  return `₦${(plan.termRate ?? plan.monthlyPrice).toLocaleString("en-US")} per student`;
 }
 
 /** The dollar price at the term's fixed rate. Without a rate fixed for the term there is nothing honest to show. */
@@ -95,7 +95,7 @@ function planUsd(plan: SuperAdminPlanRow, naira: number) {
   const slug = plan.slug.toLowerCase();
   if (slug === "trial") return "Free";
   if (slug === "ngo-mission") return "90% off";
-  return naira > 0 ? `$${(plan.monthlyPrice / naira).toFixed(2)}` : "—";
+  return naira > 0 ? `$${((plan.termRate ?? plan.monthlyPrice) / naira).toFixed(2)} per student` : "—";
 }
 
 function planEntitlements(value: unknown) {
@@ -162,8 +162,8 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
   const activePlans = (plansEnvelope.data ?? []).filter((item) => item.isActive).sort((a, b) => planDisplayRank(a) - planDisplayRank(b) || a.monthlyPrice - b.monthlyPrice);
   const planByTier = new Map(activePlans.map((item) => [item.plan, item]));
   const schoolsWithRevenue = revenue.schoolsByPlan.filter((item) => item.count > 0);
-  const maxTierMrr = Math.max(...revenue.schoolsByPlan.map((row) => (planByTier.get(row.plan)?.monthlyPrice ?? 0) * row.count), 1);
-  const churnRatePct = Math.round((100 - report.renewalRate) * 10) / 10;
+  const maxTierMrr = Math.max(...revenue.schoolsByPlan.map((row) => planByTier.get(row.plan)?.termRevenue ?? 0), 1);
+  const churnRatePct = report.renewalRate === null ? null : Math.round((100 - report.renewalRate) * 10) / 10;
   const notRenewedCount = Math.max(0, report.activeSchoolCount - report.renewedRecently);
   const allInvoices = invoicesEnvelope.data ?? [];
   const outstandingInvoiceCount = allInvoices.filter((item) => item.status === "ISSUED" || item.status === "PARTIALLY_PAID" || item.status === "OVERDUE").length;
@@ -181,10 +181,8 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
       const fits = (plan: SuperAdminPlanRow) => plan.studentLimit === null || plan.studentLimit === undefined || plan.studentLimit >= school.totalStudents;
       const cheapestFit = activePlans.find(fits);
       if (!cheapestFit || cheapestFit.plan === currentPlan.plan) return null;
-      // monthlyPrice is a flat per-school, per-semester rate in this system's real revenue
-      // computation (see getPlanPriceMap / the mrr reduce in super-admin.service.ts) — never
-      // multiplied by student count — so the difference here is flat too, not per-student.
-      const termlyDifference = cheapestFit.monthlyPrice - currentPlan.monthlyPrice;
+      // One price model: per student, per term. The difference is the rate gap times the children the school has.
+      const termlyDifference = ((cheapestFit.termRate ?? cheapestFit.monthlyPrice) - (currentPlan.termRate ?? currentPlan.monthlyPrice)) * school.totalStudents;
       return { school, currentPlan, recommendedPlan: cheapestFit, termlyDifference };
     })
     .filter((row): row is { school: SuperAdminSchoolRow; currentPlan: SuperAdminPlanRow; recommendedPlan: SuperAdminPlanRow; termlyDifference: number } => row !== null)
@@ -257,7 +255,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
             <StatCard label="Reconciled (month)" value={formatCompactCurrency(reconciledMonth?.amount ?? 0)} detail={reconciledMonth ? `Payments recorded in ${reconciledMonth.month}` : "No payments recorded yet"} icon={Repeat2} tone="dark" />
             <StatCard label="Run rate" value={formatCompactCurrency(revenue.arr)} detail="Current-term billing across the year" icon={TrendingUp} tone="success" />
             <StatCard label="ARPU per school" value={formatCompactCurrency(arpu)} detail={`Across ${revenue.totalPaidSchools} paying school${revenue.totalPaidSchools === 1 ? "" : "s"}`} icon={DollarSign} tone="info" />
-            <StatCard label="Churn last term" value={`${churnRatePct}%`} detail={`${notRenewedCount} of ${report.activeSchoolCount} did not renew`} icon={AlertTriangle} tone="warning" />
+            <StatCard label="Churn last term" value={churnRatePct === null ? "—" : `${churnRatePct}%`} detail={churnRatePct === null ? "No school has paid yet, so none could fail to renew" : `${notRenewedCount} of ${report.activeSchoolCount} did not renew`} icon={AlertTriangle} tone="warning" />
             <StatCard label="Renewal pipeline" value={formatCompactCurrency(report.mrr)} detail={`Next term · ${report.activeSchoolCount} schools`} icon={Calendar} tone="success" />
             <StatCard label="Credit revenue" value={formatCompactCurrency(report.notificationCreditRevenue)} detail={`${report.creditRevenueSharePct}% of platform revenue`} icon={CreditCard} tone="accent" />
           </section>
@@ -266,7 +264,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
             <BarList
               title="Revenue split by tier"
               items={schoolsWithRevenue.map((item, index) => {
-                const tierMrr = (planByTier.get(item.plan)?.monthlyPrice ?? 0) * item.count;
+                const tierMrr = planByTier.get(item.plan)?.termRevenue ?? 0;
                 return { label: `${planLabel(item.plan)} · ${item.count} subscription${item.count === 1 ? "" : "s"}`, value: formatCompactCurrency(tierMrr), pct: (tierMrr / maxTierMrr) * 100, tone: (["ink", "teal", "mid", "soft"] as const)[Math.min(index, 3)] };
               })}
               empty="No active paid subscriptions yet."
@@ -478,6 +476,26 @@ async function InvoicesTab({
           header: "Actions",
           render: (item) => (
             <ActionMenu triggerLabel={`Invoice actions for ${item.invoiceNo}`}>
+              <ResourceActionDialog
+                triggerLabel="View invoice"
+                title={`Invoice ${item.invoiceNo}`}
+                description="How the amount was worked out: the children counted, the rate for the school's plan, the term and VAT."
+                endpoint={`/api/super-admin/billing/invoices/${item.id}/view`}
+                method="POST"
+                variant="menu"
+                submitLabel="Close"
+                fields={[
+                  { name: "school", label: "School", type: "static", placeholder: item.schoolName, section: "The invoice" },
+                  { name: "status", label: "Status", type: "static", placeholder: item.status === "DRAFT" ? "Draft — not yet sent to the school" : item.status, section: "The invoice" },
+                  { name: "what", label: "What it is for", type: "static", placeholder: item.description ?? "No description recorded", section: "How it is worked out" },
+                  ...(item.units !== undefined ? [{ name: "units", label: "Children billed", type: "static" as const, placeholder: `${item.units.toLocaleString()}${item.units === 0 ? " — no children, so it cannot be sent" : ""}`, section: "How it is worked out" }] : []),
+                  ...(item.rate !== undefined ? [{ name: "rate", label: `Rate per child${item.tier ? ` (${item.tier})` : ""}`, type: "static" as const, placeholder: formatCurrency(item.rate), section: "How it is worked out" }] : []),
+                  { name: "net", label: "Amount before VAT", type: "static", placeholder: formatCurrency(item.amount), section: "The total" },
+                  { name: "vat", label: "VAT", type: "static", placeholder: formatCurrency(item.taxAmount), section: "The total" },
+                  { name: "total", label: "Total", type: "static", placeholder: formatCurrency(item.totalAmount), section: "The total" },
+                  { name: "due", label: "Due", type: "static", placeholder: `${formatDate(item.dueAt)}${item.trialEndsAt ? ` · the school's free trial ends ${formatDate(item.trialEndsAt)}` : ""}`, section: "The total" }
+                ]}
+              />
               {item.status === "DRAFT" ? (
                 <ResourceActionDialog
                   triggerLabel="Send to school"
@@ -514,7 +532,7 @@ async function InvoicesTab({
                   ]}
                 />
               ) : null}
-              {item.status !== "VOID" && item.status !== "PAID" ? (
+              {item.status !== "VOID" && item.status !== "PAID" && item.status !== "DRAFT" ? (
                 <ResourceActionDialog
                   triggerLabel="Record payment"
                   title="Record a payment"

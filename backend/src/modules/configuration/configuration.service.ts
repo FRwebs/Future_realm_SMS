@@ -12,6 +12,7 @@ import { ModuleRef } from "@nestjs/core";
 import { FrameworkChangesService } from "../academics/framework-changes.service";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { sectionColumnKey } from "../score-results/scores.shared";
+import { countryFitProblem } from "../../../../src/lib/domain/country-regions";
 import { flag } from "../../../../src/lib/domain/flag";
 import { ATTENDANCE_MODE_CODE, modeOfValue, timetablePublished } from "../../common/attendance-mode";
 
@@ -982,6 +983,12 @@ export class ConfigurationService {
   private async updateSchool(session: SessionPayload, input: Record<string, unknown>) {
     const body = await this.keepWhatWasNotEdited(session.schoolId, input);
     const parsed = schoolSchema.parse(body);
+    if (parsed.country || parsed.state || parsed.regulatingAuthority) {
+      // What the country allows is checked against the whole picture when the country changes (the old state left alone is then a mismatch), and only against what was sent otherwise.
+      const now = await prisma.school.findUnique({ where: { id: session.schoolId }, select: { country: true, state: true, regulatingAuthority: true } });
+      const problem = countryFitProblem(parsed.country || now?.country || "Nigeria", parsed.state ?? (parsed.country ? now?.state : null), parsed.regulatingAuthority ?? (parsed.country ? now?.regulatingAuthority : null));
+      if (problem) throw new BadRequestException(problem);
+    }
     await checkContacts(session.schoolId, [{ field: "School phone", phone: parsed.mainPhone, kind: "line" }, { field: "Owner's mobile", phone: parsed.ownerPhone, email: parsed.ownerEmail }]);
 
     // A PATCH patches. Previously every optional field was written on every

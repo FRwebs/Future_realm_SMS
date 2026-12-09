@@ -46,6 +46,17 @@ const composeSchema = z.object({
   scheduledAt: z.string().datetime().optional(),
 });
 
+const draftSchema = z.object({
+  name: z.string().trim().min(1, "Give the draft a name so it can be found again.").max(120),
+  body: z.string().trim().max(4000).optional(),
+  channel: z.nativeEnum(NotificationChannel).default(NotificationChannel.SMS),
+  audience: z.enum(["One person", "Selected people", "Guardians", "Staff", "Everyone"]).optional(),
+  requireConsent: z.preprocess((value) => (typeof value === "string" ? !["false", "0", "off", "no", ""].includes(value.trim().toLowerCase()) : value), z.boolean()).default(true),
+  people: z.preprocess((value) => (value === undefined || value === "" ? undefined : Array.isArray(value) ? value : [value]), z.array(z.string().regex(/^[gs]:.+/)).max(200).optional()),
+  staffIds: z.array(z.string().min(1)).max(50).optional(),
+  draftId: z.string().optional(),
+}).passthrough();
+
 const decisionSchema = z.object({
   action: z.enum(["APPROVE", "RETURN", "CANCEL"]),
   note: z.string().trim().optional(),
@@ -315,7 +326,7 @@ export class CommunicationCenterService {
     const schoolId = session.schoolId;
     const [rows, threshold, wallet] = await Promise.all([
       prisma.messageCampaign.findMany({
-        where: { schoolId },
+        where: { schoolId, NOT: { audience: { path: ["savedDraft"], equals: true } } },
         orderBy: [{ createdAt: "desc" }],
         take: 60,
         include: {
@@ -335,8 +346,13 @@ export class CommunicationCenterService {
     });
 
     const creditsUsed = rows.reduce((sum, row) => sum + row.creditsUsed, 0);
+    const drafts = await prisma.messageCampaign.findMany({
+      where: { schoolId, status: MessageCampaignStatus.DRAFT, audience: { path: ["savedDraft"], equals: true } },
+      orderBy: { updatedAt: "desc" }, take: 40, select: { id: true, name: true, channel: true, audience: true, updatedAt: true, createdById: true }
+    });
 
     return {
+      drafts: drafts.map((row) => ({ id: row.id, name: row.name, channel: row.channel, to: String((row.audience as { key?: unknown } | null)?.key ?? "Guardians"), savedAt: row.updatedAt.toISOString(), mine: row.createdById === session.userId })),
       threshold: Number.isFinite(threshold) ? threshold : null,
       wallet: wallet ? { sms: wallet.smsBalance, low: wallet.smsBalance <= wallet.lowBalanceThreshold } : null,
       stats: {
@@ -469,7 +485,51 @@ export class CommunicationCenterService {
     return { facts, canSend: enough && plan.reach > 0, channel: parsed.channel, reach: plan.reach, credits: plan.credits, naira, balanceBefore: balance, balanceAfter: enough ? balance - plan.credits : balance, needsApproval: plan.reach > (await this.threshold(session.schoolId)), note: enough ? "Nothing has been sent or charged yet." : `This needs ${plan.credits} credits and the school has ${balance}.` };
   }
 
+  /**
+   * A message put aside to finish or hand over: its words, its channel and who it was meant for, kept as criteria. Nothing is counted,
+   * charged or sent, so it needs only a name. Saving again over the same draft replaces it.
+   */
+  private async saveDraft(session: SessionPayload, payload: unknown, to?: string) {
+    const input = draftSchema.parse(payload);
+    const audience = { key: input.audience ?? to ?? "Guardians", savedDraft: true, consent: input.requireConsent, people: input.people ?? [], staffIds: input.staffIds ?? [] } as Prisma.InputJsonObject;
+    const data = { name: input.name, channel: input.channel, body: input.body ?? "", audience, audienceLabel: String(audience.key) };
+    if (input.draftId) {
+      const row = await prisma.messageCampaign.findFirst({ where: { id: input.draftId, schoolId: session.schoolId, status: MessageCampaignStatus.DRAFT, audience: { path: ["savedDraft"], equals: true } }, select: { id: true } });
+      if (row) {
+        await prisma.messageCampaign.update({ where: { id: row.id }, data });
+        return { id: row.id, status: "DRAFT" as const, draft: true };
+      }
+    }
+    const made = await prisma.messageCampaign.create({ data: { ...data, schoolId: session.schoolId, status: MessageCampaignStatus.DRAFT, createdById: session.userId } });
+    return { id: made.id, status: "DRAFT" as const, draft: true };
+  }
+
+  /** A saved draft, for the Compose page to open on. */
+  async draft(session: SessionPayload, id: string) {
+    const row = await prisma.messageCampaign.findFirst({ where: { id, schoolId: session.schoolId, status: MessageCampaignStatus.DRAFT, audience: { path: ["savedDraft"], equals: true } } });
+    if (!row) throw new NotFoundException("That draft is gone. It was sent or deleted.");
+    const audience = (row.audience ?? {}) as { key?: string; consent?: boolean; people?: string[]; staffIds?: string[] };
+    return { id: row.id, name: row.name, channel: row.channel, body: row.body, to: audience.key ?? "Guardians", requireConsent: audience.consent !== false, people: audience.people ?? [], staffIds: audience.staffIds ?? [] };
+  }
+
+  async deleteDraft(session: SessionPayload, id: string) {
+    const row = await prisma.messageCampaign.findFirst({ where: { id, schoolId: session.schoolId, status: MessageCampaignStatus.DRAFT, audience: { path: ["savedDraft"], equals: true } }, select: { id: true } });
+    if (!row) throw new NotFoundException("That draft is already gone.");
+    await prisma.messageCampaign.delete({ where: { id: row.id } });
+    return { id: row.id };
+  }
+
   async compose(session: SessionPayload, payload: unknown, to?: string) {
+    const draftFlag = (payload as { draft?: unknown } | null)?.draft;
+    if (draftFlag === true || draftFlag === "true") return this.saveDraft(session, payload, to);
+    const result = await this.sendNow(session, payload, to);
+    // A draft that has now gone out is no longer a draft.
+    const drafted = (payload as { draftId?: unknown } | null)?.draftId;
+    if (typeof drafted === "string" && drafted) await prisma.messageCampaign.deleteMany({ where: { id: drafted, schoolId: session.schoolId, status: MessageCampaignStatus.DRAFT, audience: { path: ["savedDraft"], equals: true } } });
+    return result;
+  }
+
+  private async sendNow(session: SessionPayload, payload: unknown, to?: string) {
     const parsed = composeSchema.parse(payload);
     if (parsed.people?.length) return this.composeNamed(session, parsed);
     // The picker lives above the form and travels in the URL, so the audience

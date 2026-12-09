@@ -9,6 +9,7 @@ import { canAssignRole, getStaffTypeForRole, isOwnerRole, isPlatformRole } from 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { keepingClosedDays } from "../../../../src/lib/db/closure-filter";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { env } from "../../../../src/lib/utils/env";
 import { admissionPrefixFor, formatAdmission } from "../../../../src/lib/domain/admission-number";
 import { birthDateProblem } from "../../../../src/lib/domain/birth-date";
 import { emailProblem, phoneProblem } from "../../../../src/lib/domain/contact";
@@ -133,6 +134,11 @@ export class SchoolImportService {
     const input = z.object({ kind: z.string(), name: z.string().trim().min(1), file: z.string().min(10, "Choose a file.") }).parse(body);
     const kind = input.kind as Kind;
     if (!KINDS[area].includes(kind)) throw new BadRequestException("Choose what you are bringing in.");
+    // Children's records are not brought onto the platform for a school that has not accepted the data processing agreement. (Demo environments are exempt.)
+    if (!env.DEMO_MODE) {
+      const school = await prisma.school.findUnique({ where: { id: session.schoolId }, select: { dpaStatus: true } });
+      if (school?.dpaStatus !== "SIGNED") throw new BadRequestException("Accept the data processing agreement before bringing in records. The Proprietor accepts it from the school's Subscription & billing page.");
+    }
     const bytes = Buffer.from(input.file.replace(/^data:[^,]*,/, ""), "base64");
     if (!bytes.length) throw new BadRequestException("That file is empty.");
     if (bytes.length > MAX_BYTES) throw new BadRequestException("That file is larger than 1.5 MB. Split it into smaller files.");

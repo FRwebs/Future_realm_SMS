@@ -133,7 +133,7 @@ function MemberReview({ member, matrix, profile, departmentOptions, memberOption
                 variant="danger"
                 submitLabel="Offboard now"
                 confirmLabel="Confirm offboard"
-                confirmMessage="This marks all access revoked immediately in the database, though an existing session token can remain valid until it expires."
+                confirmMessage="This switches the account off and signs out every device it is signed in on: their next request is refused."
                 fields={[]}
               />
             ) : null}

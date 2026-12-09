@@ -9,6 +9,7 @@ import express, { Express } from "express";
 import { env } from "../../../src/lib/utils/env";
 import { AppModule } from "../app.module";
 import { ApiExceptionFilter } from "../common/api-exception.filter";
+import { apiUsageMiddleware } from "../common/api-usage.middleware";
 import { CtxStampInterceptor } from "../common/ctx-stamp.interceptor";
 import { dateFormatContext } from "../common/date-format";
 import { requestOrigin } from "../common/request-origin";
@@ -60,6 +61,7 @@ async function configureNestApp(app: INestApplication) {
     response.setHeader("X-Content-Type-Options", "nosniff");
     next();
   });
+  app.use("/api", apiUsageMiddleware);
   app.use(dateFormatContext);
   app.use(requestOrigin);
   app.setGlobalPrefix("api");

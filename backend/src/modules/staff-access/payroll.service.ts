@@ -477,6 +477,7 @@ export class PayrollService {
     await prisma.payrollRun.update({ where: { id: runId }, data: { metadata: { ...meta, stage: "building" } as unknown as Prisma.InputJsonValue } });
     await prisma.payrollItem.updateMany({ where: { payrollRunId: runId, status: "AWAITING_APPROVAL" }, data: { status: "DRAFT" } });
     await this.audit(session, AuditAction.UPDATE, "PayrollRun", runId, { summary, changes: moved.slice(0, 20) });
+    await this.closeApproval(session, runId, "RETURNED", summary);
   }
 
   /** What has moved since the run was sent: still waiting, or already sent back for it and not yet sent again. */
@@ -831,6 +832,51 @@ export class PayrollService {
     await prisma.payrollRun.update({ where: { id: run.id }, data: { metadata: { ...meta, stage: "approval", sentAt: new Date().toISOString(), sentById: session.userId, sent } as unknown as Prisma.InputJsonValue } });
     await prisma.payrollItem.updateMany({ where: { payrollRunId: run.id, status: "DRAFT" }, data: { status: "AWAITING_APPROVAL" } });
     await this.audit(session, AuditAction.UPDATE, "PayrollRun", run.id, { summary: "Payroll run sent for approval" });
+    await this.raiseApproval(session, run);
+    return { id: run.id };
+  }
+
+  /** A run waiting for approval is one of the school's decisions: it is in the Approvals queue and the people who approve are told. */
+  private async raiseApproval(session: SessionPayload, run: { id: string; month: number; year: number }) {
+    const open = await prisma.approvalRequest.findFirst({ where: { schoolId: session.schoolId, subjectType: "PayrollRun", subjectId: run.id, status: "PENDING" } });
+    if (open) return;
+    const month = new Date(Date.UTC(run.year, run.month - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+    await prisma.approvalRequest.create({
+      data: {
+        schoolId: session.schoolId, kind: "OTHER", subjectType: "PayrollRun", subjectId: run.id, requestedById: session.userId,
+        title: `Payroll run · ${month}`, summary: "A payroll run is waiting for approval. Approving it fixes the figures it was sent with.", blocking: "The month's pay",
+      },
+    });
+    const approvers = await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] } }, select: { id: true } });
+    if (approvers.length) {
+      await prisma.notificationLog.createMany({
+        data: approvers.map((person) => ({
+          schoolId: session.schoolId, userId: person.id, channel: "IN_APP" as const, status: "SENT" as const, sentAt: new Date(),
+          title: "A payroll run is waiting for approval", body: `The ${month} payroll run was sent for approval. Open Approvals to decide it.`, metadata: { link: "/approvals-workflow/queue" },
+        })),
+      });
+    }
+  }
+
+  /** Closes the queue entry a run has, whichever way it was decided — from the queue or from the run page. */
+  private async closeApproval(session: SessionPayload, runId: string, status: "APPROVED" | "RETURNED", note?: string) {
+    await prisma.approvalRequest.updateMany({
+      where: { schoolId: session.schoolId, subjectType: "PayrollRun", subjectId: runId, status: "PENDING" },
+      data: { status, decidedById: session.userId, decidedAt: new Date(), decisionNote: note ?? null },
+    });
+  }
+
+  /** The approver sends a run back to the preparer, with the reason. Nothing is paid; the run is built and sent again. */
+  async returnRun(session: SessionPayload, note: string) {
+    const run = await this.ensureRun(session);
+    const meta = (run.metadata ?? {}) as { preparedById?: string; stage?: string };
+    if (run.status !== "DRAFT" || meta.stage !== "approval") throw new BadRequestException("That run is not waiting for approval.");
+    await this.sendBack(session, run.id, { ...meta, sentBack: { what: note, by: await this.actorName(session), at: new Date().toISOString(), changes: [] } }, `Payroll run sent back: ${note}`, []);
+    await this.closeApproval(session, run.id, "RETURNED", note);
+    const preparer = meta.preparedById;
+    if (preparer && preparer !== session.userId) {
+      await prisma.notificationLog.create({ data: { schoolId: session.schoolId, userId: preparer, channel: "IN_APP", status: "SENT", sentAt: new Date(), title: "Your payroll run was sent back", body: note, metadata: { link: "/staff-access/payments" } } });
+    }
     return { id: run.id };
   }
 
@@ -854,6 +900,7 @@ export class PayrollService {
     });
     await prisma.payrollItem.updateMany({ where: { payrollRunId: run.id, status: "AWAITING_APPROVAL" }, data: { status: "APPROVED" } });
     await this.audit(session, AuditAction.APPROVE, "PayrollRun", run.id, { summary: "Payroll run approved" });
+    await this.closeApproval(session, run.id, "APPROVED");
     return { id: run.id };
   }
 

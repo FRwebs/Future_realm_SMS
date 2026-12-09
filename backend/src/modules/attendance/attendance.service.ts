@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { z } from "zod";
 
 import { prisma } from "../../../../src/lib/db/prisma";
+import { attendanceRate, countedDays, tallyMarks } from "../../../../src/lib/domain/attendance-rate";
+import { loadPolicy } from "../attendance-management/attendance.shared";
 import type { AttendanceRecordView } from "../../../../src/lib/domain/types";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { formatNigeriaClassName, normalizeNigeriaClassValue } from "../../../../src/lib/school-options";
@@ -138,6 +140,7 @@ export class AttendanceService {
       },
       include: { student: true, classRoom: true }
     });
+    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
     const grouped = new Map<string, typeof records>();
     for (const record of records) {
       grouped.set(record.studentId, [...(grouped.get(record.studentId) ?? []), record]);
@@ -150,15 +153,16 @@ export class AttendanceService {
         const late = items.filter((item) => item.status === "LATE").length;
         const absent = items.filter((item) => item.status === "ABSENT").length;
         const excused = items.filter((item) => item.status === "EXCUSED").length;
-        const attended = present + late + excused;
-        const percentage = items.length > 0 ? Math.round((attended / items.length) * 1000) / 10 : 0;
+        // The one attendance rule: an excused day is not counted, a late day counts under the school's policy, nothing counted is no figure.
+        const tally = tallyMarks(items.map((item) => item.status));
+        const percentage = attendanceRate(tally, lateCounts) ?? 0;
         return {
           studentId: first.studentId,
           studentName: `${first.student.firstName} ${first.student.lastName}`,
           admissionNumber: first.student.admissionNumber,
           classId: first.classId,
           className: formatClassName(first.classRoom),
-          totalDays: items.length,
+          totalDays: countedDays(tally),
           present,
           late,
           absent,

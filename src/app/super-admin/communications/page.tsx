@@ -606,7 +606,7 @@ async function DeliveryTab({ sent, focus, status }: { sent: SuperAdminCampaignRo
         <BarList
           title="Failure reasons"
           sub={`Invalid contact records can be fixed proactively — before a critical renewal or result period. ${failures.sent.toLocaleString()} delivered · ${failures.failed.toLocaleString()} failed · ${failures.held.toLocaleString()} held in the last 30 days.`}
-          empty="Nothing has failed in the last 30 days."
+          empty={failures.held > 0 ? `Nothing has failed, but ${failures.held.toLocaleString()} ${failures.held === 1 ? "message is" : "messages are"} waiting to be sent — nothing leaves until a delivery provider is connected. See Infrastructure › Delivery.` : "Nothing has failed in the last 30 days."}
           items={failures.reasons.map((row) => ({ label: `${row.reason} · ${row.channel}`, value: row.count.toLocaleString(), pct: (row.count / Math.max(1, ...failures.reasons.map((r) => r.count))) * 100, tone: "bad" as const }))}
         />
       </div>

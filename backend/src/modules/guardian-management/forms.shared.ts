@@ -28,10 +28,14 @@ export type FormData = {
   createdBy: string;
 };
 
-export type Answer = { decision: "YES" | "NO"; text: string; at: string; by: string };
+/** `childId` is the child an answer is for. An answer with none was given before answers were kept per child, and stands for every child the form concerns. */
+export type Answer = { decision: "YES" | "NO"; text: string; at: string; by: string; childId?: string };
 
-/** The code an answer is filed under: one per family per form. */
-export const answerCode = (formId: string, guardianId: string) => `${formId}:${guardianId}`;
+/** The code an answer is filed under: one per child per form (the code without a child is an older answer for the whole family). */
+export const answerCode = (formId: string, guardianId: string, childId?: string) => (childId ? `${formId}:${guardianId}:${childId}` : `${formId}:${guardianId}`);
+
+/** What a child's answer is, out of what one family has filed on a form: their own, else an older one given for the whole family. */
+export const answerForChild = <T extends { childId?: string }>(filed: T[], childId: string): T | null => filed.find((entry) => entry.childId === childId) ?? filed.find((entry) => !entry.childId) ?? null;
 
 /** Whether a form reaches a family: every family, or one with a child in a chosen class. */
 export const reaches = (form: Pick<FormData, "classIds">, childClassIds: Array<string | null>) =>

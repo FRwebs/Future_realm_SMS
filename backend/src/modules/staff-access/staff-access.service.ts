@@ -9,8 +9,8 @@ import { checkContacts, emailText, phoneRuleFor, phoneText } from "../../common/
 import { emailProblem, phoneProblem } from "../../../../src/lib/domain/contact";
 
 import { hashPassword } from "../../../../src/lib/auth/password";
-import { ENFORCED_SCOPES } from "../../../../src/lib/domain/data-scope";
-import { canAssignRole, canManageRole, getStaffTypeForRole, isPlatformRole, isSchoolStaffRole } from "../../../../src/lib/auth/role-architecture";
+import { DEPARTMENT_SCOPE, ENFORCED_SCOPES } from "../../../../src/lib/domain/data-scope";
+import { canAssignRole, canManageRole, getStaffTypeForRole, isOwnerRole, isPlatformRole, isSchoolStaffRole } from "../../../../src/lib/auth/role-architecture";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
@@ -21,6 +21,7 @@ import { RolesManagementService } from "../roles-management/roles-management.ser
 import { AccessService } from "./access.service";
 import { accountState, daysSince, fullName, monthYear, roleTitle, store, templateName, type AccountState } from "./staff-access.shared";
 import { flag } from "../../../../src/lib/domain/flag";
+import { ensureUserCode, issueSchoolUserCode } from "../../../../src/lib/auth/user-code";
 import { canHandOver, linkHours, mailAccessLink, maskedEmail } from "../../common/access-link";
 
 /**
@@ -189,6 +190,9 @@ export class StaffAccessService {
       prisma.auditLog.count({ where: { schoolId, entityType: "StaffOffboarding" } })
     ]);
 
+    // Everyone on the list has a User ID; people added before IDs were issued get theirs now, one after another so the count stays in order.
+    for (const user of users) if (!user.userCode && isSchoolStaffRole(user.role)) user.userCode = await ensureUserCode(user.id);
+
     const load = new Map(teaching.teachers.map((teacher) => [teacher.id, teacher]));
     const reviewing = new Map(appraisals.map((row) => [row.reviewerId, row._count._all]));
     const rows: Row[] = users
@@ -204,6 +208,7 @@ export class StaffAccessService {
           phone: user.phone,
           email: user.email,
           staffNo: profile.employeeNo,
+          userCode: user.userCode,
           role: templateName(user.role),
           roleCode: user.role,
           department: profile.department?.name ?? "No department",
@@ -302,6 +307,7 @@ export class StaffAccessService {
       phoneProblem: phoneProblem(user.phone, rule),
       emailProblem: emailProblem(user.email),
       staffNo: profile.employeeNo,
+      userCode: await ensureUserCode(user.id),
       designation: profile.designation,
       role: templateName(user.role),
       roleCode: user.role,
@@ -498,7 +504,13 @@ export class StaffAccessService {
     const role = ROLE_CHOICES[input.role];
     if (!role) throw new BadRequestException("That role is not offered.");
     // A department or a campus limits a person who is already on record; it is set from their access map once they are.
-    if (input.scope && ENFORCED_SCOPES[input.scope]) throw new BadRequestException("Add them first, then set a department or campus scope from their access map.");
+    if (input.scope === DEPARTMENT_SCOPE) {
+      // A department limits somebody only if there is one on their record, and never an owner.
+      if (!input.department?.trim() || /^no department$/i.test(input.department.trim())) throw new BadRequestException("“Their whole department” needs a department chosen for them on the Role step. Choose one, or pick another data scope.");
+      if (isOwnerRole(role)) throw new BadRequestException("A department scope cannot limit an owner. Choose another data scope.");
+    } else if (input.scope && ENFORCED_SCOPES[input.scope]) {
+      throw new BadRequestException("Add them first, then set a campus scope from their access map.");
+    }
     if (!isPlatformRole(session.role as never) && !canAssignRole(session.role as never, role as never)) {
       throw new ForbiddenException(`You cannot create a ${input.role}: it is equal to or above your own authority.`);
     }
@@ -512,6 +524,7 @@ export class StaffAccessService {
     const employeeNo = input.staffNo || (await this.nextEmployeeNo(schoolId));
     if (await prisma.staffProfile.findFirst({ where: { schoolId, employeeNo } })) throw new BadRequestException(`Staff number ${employeeNo} is already taken.`);
     const supervisor = input.reportsTo ? await prisma.user.findFirst({ where: { id: input.reportsTo, schoolId, deletedAt: null } }) : null;
+    const userCode = await issueSchoolUserCode(schoolId);
     const start = new Date(input.startDate);
     if (Number.isNaN(start.getTime())) throw new BadRequestException("The start date is not a date.");
     if (start.getTime() > Date.now() + 366 * 86_400_000) throw new BadRequestException("The start date is more than a year away. Give the day they actually begin.");
@@ -549,7 +562,8 @@ export class StaffAccessService {
           passwordResetRequired: true,
           isActive: true,
           accountStatus: "ACTIVE",
-          mfaEnabled: false
+          mfaEnabled: false,
+          userCode
         }
       });
       const staff = await tx.staffProfile.create({

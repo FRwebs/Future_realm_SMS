@@ -369,6 +369,8 @@ export interface SuperAdminSchoolRow {
   name: string;
   slug: string;
   plan: SubscriptionPlan;
+  /** The plan as the school bills on it (Standard, Premium or Elite) — the same name on every screen. */
+  tier?: string;
   status: TenantStatus;
   billingStatus: PlatformBillingStatus;
   category?: string;
@@ -506,6 +508,8 @@ export interface SuperAdminSetupProgress {
 }
 
 export interface SuperAdminSchoolDetail {
+  /** The plan as the school bills on it (Standard, Premium or Elite). */
+  tier?: string;
   credits?: { sms: number; whatsapp: number; low: boolean; lastToppedUpAt: string | null } | null;
   trialStartedAt?: string | null;
   id: string;
@@ -735,9 +739,11 @@ export interface SuperAdminAnalyticsOverview {
       totalActiveSchools: number;
       totalStudents: number;
       schoolsOnline: number;
-      uptime30Day: number;
+      uptime30Day: number | null;
       offlineSyncQueueSize: number;
       lastSuccessfulBackupAt?: string | null;
+      /** True when no good backup is under 26 hours old (or none has ever been taken). */
+      backupStale?: boolean;
     };
     revenueSnapshot: {
       currentMonthRevenue: number;
@@ -783,8 +789,8 @@ export interface SuperAdminAnalyticsOverview {
       averageResolutionHoursLastWeek: number;
     };
     systemHealth: {
-      apiUptime: number;
-      averageResponseMs: number;
+      apiUptime: number | null;
+      averageResponseMs: number | null;
       syncFailureRate24h: number;
       notificationDeliveryRate: number;
       activeInfrastructureAlerts: number;
@@ -850,6 +856,12 @@ export interface SuperAdminInvoiceRow {
   issuedAt: string;
   dueAt: string;
   paidAt?: string;
+  /** How the amount was worked out: what was billed, the children counted, the rate per child and the plan. */
+  description?: string;
+  units?: number;
+  rate?: number;
+  tier?: string;
+  trialEndsAt?: string;
 }
 
 export interface SuperAdminChurnRiskRow {
@@ -911,7 +923,7 @@ export interface SuperAdminRevenueReport {
   creditRevenueSharePct: number;
   outstandingReceivables: number;
   unpaidSchoolCount: number;
-  renewalRate: number;
+  renewalRate: number | null;
   renewedRecently: number;
   activeSchoolCount: number;
   ltvByTier: Array<{ plan: string; revenue: number; avgTenureMonths: number; termlyValue: number; ltv: number }>;
@@ -2604,6 +2616,11 @@ export interface SuperAdminPlanRow {
   plan: string;
   monthlyPrice: number;
   annualPrice: number;
+  /** What the plan costs per child for a term, from the one price list (its tier's rate). */
+  termRate?: number;
+  termTier?: string;
+  /** What the paying schools on this plan pay for a term, children × rate. */
+  termRevenue?: number;
   studentLimit?: number | null;
   staffLimit?: number | null;
   storageLimitGb?: number | null;
@@ -2756,7 +2773,7 @@ export interface SuperAdminCustomReportRow {
 }
 
 export interface SuperAdminInfraMonitoring {
-  uptime: { apiUptime: number; avgResponseMs: number; apiUptimeStatus: string; responseStatus: string; requestsLast24h: number };
+  uptime: { apiUptime: number | null; avgResponseMs: number | null; apiUptimeStatus: string; responseStatus: string; requestsLast24h: number };
   syncQueue: {
     pending: number;
     failedOver24h: number;

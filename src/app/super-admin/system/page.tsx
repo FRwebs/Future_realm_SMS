@@ -17,6 +17,7 @@ function statusTone(status: string): "success" | "warning" | "danger" | "neutral
   if (status === "HEALTHY") return "success";
   if (status === "WARNING" || status === "SLOW" || status === "INVESTIGATE" || status === "PARTIAL") return "warning";
   if (status === "CRITICAL") return "danger";
+  if (status === "NOT_MEASURED") return "warning";
   return "neutral";
 }
 
@@ -102,8 +103,8 @@ function UptimeTab({ data }: { data: SuperAdminInfraMonitoring }) {
   return (
     <div className="grid gap-[14px]">
       <section className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="API uptime (30d)" value={`${data.uptime.apiUptime}%`} detail={`${data.uptime.requestsLast24h.toLocaleString()} requests · target 99.5%`} tone="dark" icon={Server} />
-        <StatCard label="API response (avg)" value={`${data.uptime.avgResponseMs}ms`} detail="Warning above 1.5s" tone={statusTone(data.uptime.responseStatus)} icon={Timer} />
+        <StatCard label="API uptime (30d)" value={data.uptime.apiUptime === null ? "Not measured" : `${data.uptime.apiUptime}%`} detail={data.uptime.apiUptime === null ? "No requests recorded yet — fills in as the platform is used" : `${data.uptime.requestsLast24h.toLocaleString()} requests in 24 hours · target 99.5%`} tone="dark" icon={Server} />
+        <StatCard label="API response (avg)" value={data.uptime.avgResponseMs === null ? "Not measured" : `${data.uptime.avgResponseMs}ms`} detail={data.uptime.avgResponseMs === null ? "No requests recorded yet" : "Warning above 1.5s"} tone={statusTone(data.uptime.responseStatus)} icon={Timer} />
         <StatCard label="Server CPU" value={rt ? `${rt.cpuPercent}%` : "N/A"} detail={rt ? `Load ${rt.loadAverage} on ${rt.cpuCores} cores · API uses ${rt.memoryMb} MB · up ${formatUptime(rt.processUptimeMinutes)}` : "Runtime figures unavailable"} tone={rt && rt.cpuPercent > 85 ? "danger" : rt && rt.cpuPercent > 70 ? "warning" : "neutral"} icon={Cpu} />
         <StatCard label="DB query time" value={rt ? `${rt.dbPingMs}ms` : "N/A"} detail="A round-trip to the database, measured when this page loaded" tone={rt && rt.dbPingMs > 250 ? "warning" : "neutral"} icon={Database} />
         <StatCard label="Concurrent users" value={rt ? String(rt.concurrentUsers) : "N/A"} detail="Distinct people with a live sign-in active in the last 5 minutes" tone="neutral" icon={Users} />
@@ -126,8 +127,8 @@ function UptimeTab({ data }: { data: SuperAdminInfraMonitoring }) {
         title="Uptime and performance thresholds"
         description="Every metric this platform actually measures, with its real warning and critical levels — plus what genuinely happens on a breach, not what a mature system would do."
         items={[
-          { metric: "API uptime (30d)", current: `${data.uptime.apiUptime}%`, warning: "< 99.5%", critical: "< 99%", action: "None — the status badge on this page changes; nothing pages or emails anyone.", status: data.uptime.apiUptimeStatus },
-          { metric: "API response time (average)", current: `${data.uptime.avgResponseMs}ms`, warning: "> 1.5s", critical: "> 3s", action: "None — same as above, a badge change only.", status: data.uptime.responseStatus }
+          { metric: "API uptime (30d)", current: data.uptime.apiUptime === null ? "Not measured" : `${data.uptime.apiUptime}%`, warning: "< 99.5%", critical: "< 99%", action: "An alert appears on the Command Center and this page. It is not yet sent to anyone by email or pager.", status: data.uptime.apiUptimeStatus },
+          { metric: "API response time (average)", current: data.uptime.avgResponseMs === null ? "Not measured" : `${data.uptime.avgResponseMs}ms`, warning: "> 1.5s", critical: "> 3s", action: "Same as above: an alert on the Command Center, not yet an email or page.", status: data.uptime.responseStatus }
         ]}
         getRowKey={(row) => row.metric}
         columns={[

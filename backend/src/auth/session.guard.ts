@@ -43,6 +43,12 @@ const STATE_TTL_MS = 10_000;
 const IDLE_MINUTES = Number(process.env.PLATFORM_IDLE_MINUTES ?? 30);
 const state = new Map<string, { at: number; ok: boolean; reason: string | null }>();
 
+/** Forget what was remembered about a person's sessions, so a sign-out, suspension or offboarding takes hold on their very next request, not within the cache window. */
+export function forgetAccountState(userId: string) {
+  const prefix = `${userId}:`;
+  for (const key of state.keys()) if (key.startsWith(prefix)) state.delete(key);
+}
+
 /**
  * Whether a token was minted before the account's password was changed.
  *

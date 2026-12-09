@@ -28,6 +28,7 @@ import { hashPassword } from "../../../../src/lib/auth/password";
 import { createSessionToken, SessionPayload } from "../../../../src/lib/auth/session-core";
 import { platformIdentity } from "../../../../src/lib/platform-identity";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { forgetAccountState } from "../../auth/session.guard";
 import type { Role } from "../../../../src/lib/domain/types";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { partnerEngine } from "../partners/partner-engine.service";
@@ -35,6 +36,7 @@ import { BackupService } from "./backup.service";
 import { platformPolicy } from "../platform-policy/policy.service";
 import { roundAmount } from "../platform-policy/policy.shared";
 import { REAL_STUDENTS } from "./sample";
+import { PLAN_TO_TIER, TIERS, nextInvoiceNo, rateOf, taxRate, tierOf } from "../subscription-billing/billing.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
@@ -136,6 +138,17 @@ export function reactivationEnd(duration: string | undefined, until: string | un
 
 const accountManagerSchema = z.object({
   accountManagerEmail: z.string().trim().email()
+});
+
+const VERIFICATION_METHODS = ["CALLED_OWNER", "CHECKED_REGISTRATION", "VISITED_SCHOOL", "CHECKED_DOCUMENTS", "OTHER"] as const;
+const schoolExportSchema = z.object({
+  basis: z.enum(["CLOSURE", "SCHOOL_REQUEST"], { message: "Say why the data is leaving: the school is closing, or the school asked for it." }),
+  reason: z.string().trim().min(10, "Name who asked for it and where that instruction is written down.")
+});
+
+const verificationClearSchema = z.object({
+  method: z.enum(VERIFICATION_METHODS, { message: "Say how the school was checked." }),
+  evidence: z.string().trim().min(10, "Write what you checked and what you found — at least a sentence.")
 });
 
 const verificationRejectSchema = z.object({
@@ -670,14 +683,35 @@ function pagination(page: number, limit: number, total: number) {
 }
 
 /**
- * Live per-tier pricing from PlatformSubscriptionPlan (the single source of
- * truth an admin edits in Feature & Tier Config > Tier Plans). Tiers with no
- * active plan configured resolve to 0 rather than falling back to a stale
- * hardcoded figure.
+ * What each school pays Future Realm for a term: its enrolled children × its rate per child. One price model, read the same way by
+ * every screen — the school's own billing works it out the same way. A school that pays nothing (still on its trial, suspended,
+ * archived, or not paying) adds nothing to revenue.
  */
-async function getPlanPriceMap(): Promise<Map<SubscriptionPlan, number>> {
-  const activePlans = await prisma.platformSubscriptionPlan.findMany({ where: { isActive: true } });
-  return new Map(activePlans.map((plan) => [plan.plan, Number(plan.monthlyPrice)]));
+type ValueSchool = { id: string; plan: string; status: string; billingStatus?: string | null };
+const NON_PAYING = new Set(["TRIAL", "SUSPENDED", "ARCHIVED", "DEACTIVATED"]);
+/** The directory's Tier filter: Standard, Premium or Elite, matched on the tier a school bills on (its own record, else the plan it was sold). */
+function tierFilter(value: string): Prisma.SchoolWhereInput {
+  const key = value.toUpperCase();
+  if (key === "STANDARD" || key === "PREMIUM" || key === "ELITE") {
+    const plans = Object.entries(PLAN_TO_TIER).filter(([, tier]) => tier === key).map(([plan]) => plan as SubscriptionPlan);
+    return { OR: [{ schoolSubscription: { is: { tier: key } } }, { schoolSubscription: { is: null }, plan: { in: plans } }] };
+  }
+  return { plan: key as SubscriptionPlan };
+}
+async function getSchoolValues() {
+  const [counts, subs, schools] = await Promise.all([
+    prisma.student.groupBy({ by: ["schoolId"], where: { status: "ACTIVE", ...REAL_STUDENTS }, _count: { _all: true } }),
+    prisma.schoolSubscription.findMany(),
+    prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, plan: true } })
+  ]);
+  const studentsOf = new Map(counts.map((row) => [row.schoolId, row._count._all]));
+  const subOf = new Map(subs.map((row) => [row.schoolId, row]));
+  const planOf = new Map(schools.map((row) => [row.id, row.plan]));
+  const students = (school: ValueSchool) => studentsOf.get(school.id) ?? 0;
+  const rate = (school: ValueSchool) => rateOf({ plan: planOf.get(school.id) ?? school.plan, schoolSubscription: (subOf.get(school.id) ?? null) as never });
+  /** The termly value of a school that is paying. */
+  const of = (school: ValueSchool) => (NON_PAYING.has(school.status) || (school.billingStatus && school.billingStatus !== "ACTIVE") ? 0 : Math.round(students(school) * rate(school) * 100) / 100);
+  return { of, students, rate, tier: (school: ValueSchool) => TIERS[tierOf({ plan: planOf.get(school.id) ?? school.plan, schoolSubscription: (subOf.get(school.id) ?? null) as never })].name };
 }
 
 function featureDefaults() {
@@ -726,6 +760,12 @@ function unknownCampaignFields(body: string): string[] {
   const found = Array.from(body.matchAll(/{{\s*(\w+)\s*}}/g)).map((m) => m[1]);
   return Array.from(new Set(found.filter((key) => !(CAMPAIGN_FIELDS as readonly string[]).includes(key.toLowerCase()))));
 }
+
+/** An invoice that has been issued and not yet settled: what is owed. A draft has not been sent and is not owed; one that is paid or cancelled is not either. Every owed, overdue and receivable figure reads this one list. */
+const OWED = ["PENDING", "SENT", "OVERDUE", "PARTIALLY_PAID"] as const;
+
+/** A backup older than this (26 hours: a daily run and a little slack) counts as missed. */
+const BACKUP_STALE_MS = 26 * 60 * 60 * 1000;
 
 @Injectable()
 export class SuperAdminService {
@@ -819,7 +859,7 @@ export class SuperAdminService {
       ...(scope ? { OR: scope.map((state) => ({ state: { equals: state, mode: "insensitive" as const } })) } : {}),
       ...(parsed.search ? { name: { contains: parsed.search, mode: "insensitive" } } : {}),
       ...(parsed.status ? { status: parsed.status.toUpperCase() as TenantStatus } : {}),
-      ...(parsed.plan ? { plan: parsed.plan.toUpperCase() as SubscriptionPlan } : {}),
+      ...(parsed.plan ? tierFilter(parsed.plan) : {}),
       ...(parsed.state ? { state: { equals: parsed.state, mode: "insensitive" } } : {}),
       ...(parsed.category ? { category: parsed.category.toUpperCase() as SchoolCategory } : {}),
       ...(parsed.dateFrom || parsed.dateTo
@@ -835,7 +875,7 @@ export class SuperAdminService {
         take: parsed.limit
       }),
       prisma.school.count({ where }),
-      getPlanPriceMap()
+      getSchoolValues()
     ]);
     const lastLogins = await prisma.loginAttempt.groupBy({
       by: ["schoolId"],
@@ -867,7 +907,8 @@ export class SuperAdminService {
         verifiedAt: school.verifiedAt?.toISOString() ?? null,
         verificationRejectedAt: school.verificationRejectedAt?.toISOString() ?? null,
         verificationRejectionReason: school.verificationRejectionReason,
-        mrr: priceMap.get(school.plan) ?? 0,
+        mrr: priceMap.of(school),
+        tier: priceMap.tier(school),
         totalUsers: school._count.users,
         totalStudents: school._count.students,
         totalTeachers: school._count.staffProfiles,
@@ -933,7 +974,9 @@ export class SuperAdminService {
       prisma.notificationWallet.findUnique({ where: { schoolId } })
     ]);
 
+    const values = await getSchoolValues();
     return this.response({
+      tier: values.tier(school),
       credits: wallet ? { sms: wallet.smsBalance, whatsapp: wallet.whatsappBalance, low: wallet.smsBalance <= wallet.lowBalanceThreshold, lastToppedUpAt: wallet.lastToppedUpAt?.toISOString() ?? null } : null,
       trialStartedAt: school.trialStartedAt?.toISOString() ?? null,
       id: school.id,
@@ -1278,13 +1321,15 @@ export class SuperAdminService {
     );
   }
 
-  async verifySchool(session: SessionPayload, schoolId: string) {
+  async verifySchool(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
+    // Clearing a flag is a decision about a school's honesty: it needs the method used and what was found, under the reviewer's name.
+    const parsed = verificationClearSchema.parse(payload ?? {});
     const school = await prisma.school.update({
       where: { id: schoolId },
       data: { verifiedAt: new Date(), verificationRejectedAt: null, verificationRejectionReason: null }
     });
-    await this.audit(session, "UPDATE", "School", school.id, { action: "VERIFY", note: "Verified by Super Admin" }, school.id);
+    await this.audit(session, "UPDATE", "School", school.id, { action: "VERIFY", method: parsed.method, evidence: parsed.evidence, reviewedBy: session.userId }, school.id);
     return this.response({ id: school.id, verifiedAt: school.verifiedAt?.toISOString() }, "School verified");
   }
 
@@ -1483,8 +1528,10 @@ export class SuperAdminService {
     return this.response({ id: school.id }, "School removed from group");
   }
 
-  async exportSchoolData(session: SessionPayload, schoolId: string) {
+  async exportSchoolData(session: SessionPayload, schoolId: string, query: unknown) {
     assertSuperAdmin(session);
+    // A school's data leaves only for its closure or on its own documented instruction; the reason is kept and the school is told.
+    const why = schoolExportSchema.parse(query ?? {});
     const school = await prisma.school.findFirst({ where: { id: schoolId, deletedAt: null } });
     if (!school) throw new NotFoundException("School not found.");
 
@@ -1510,7 +1557,18 @@ export class SuperAdminService {
     ].join("\n\n");
 
     await prisma.school.update({ where: { id: schoolId }, data: { dataExportedAt: new Date() } });
-    await this.audit(session, "EXPORT", "School", schoolId, { studentCount: students.length, staffCount: staff.length, invoiceCount: invoices.length, paymentCount: payments.length }, schoolId);
+    await this.audit(session, "EXPORT", "School", schoolId, { basis: why.basis, reason: why.reason, studentCount: students.length, staffCount: staff.length, invoiceCount: invoices.length, paymentCount: payments.length }, schoolId);
+    const owners = await prisma.user.findMany({ where: { schoolId, isActive: true, deletedAt: null, role: { in: ["SCHOOL_OWNER", "PROPRIETOR"] } }, select: { id: true } });
+    if (owners.length) {
+      await prisma.notificationLog.createMany({
+        data: owners.map((owner) => ({
+          schoolId, userId: owner.id, channel: "IN_APP" as const, status: "SENT" as const, sentAt: new Date(),
+          title: "Future Realm exported your school's records",
+          body: `${why.basis === "CLOSURE" ? "For your school's closure" : "On your request"}: ${why.reason}. The file holds your students, staff, invoices and payments.`,
+          metadata: { link: "/settings" }
+        }))
+      });
+    }
     return csv;
   }
 
@@ -1950,7 +2008,7 @@ export class SuperAdminService {
     const [schools, total, priceMap] = await Promise.all([
       prisma.school.findMany({ where, orderBy: { createdAt: "desc" }, skip: (parsed.page - 1) * parsed.limit, take: parsed.limit }),
       prisma.school.count({ where }),
-      getPlanPriceMap()
+      getSchoolValues()
     ]);
     const studentTotals = new Map((await prisma.student.groupBy({ by: ["schoolId"], where: { schoolId: { in: schools.map((x) => x.id) }, ...REAL_STUDENTS }, _count: { _all: true } })).map((row) => [row.schoolId, row._count._all]));
     return this.response(
@@ -1964,7 +2022,8 @@ export class SuperAdminService {
         lastPaymentAt: school.lastPaymentAt?.toISOString(),
         nextDueAt: school.nextBillingAt?.toISOString(),
         trialEndsAt: school.trialEndsAt?.toISOString(),
-        monthlyAmount: priceMap.get(school.plan) ?? 0
+        monthlyAmount: priceMap.of(school),
+        tier: priceMap.tier(school)
       })),
       "Billing loaded",
       pagination(parsed.page, parsed.limit, total)
@@ -2039,7 +2098,11 @@ export class SuperAdminService {
         status: invoice.status,
         issuedAt: invoice.issuedAt.toISOString(),
         dueAt: invoice.dueAt.toISOString(),
-        paidAt: invoice.paidAt?.toISOString()
+        paidAt: invoice.paidAt?.toISOString(),
+        ...(() => {
+          const meta = (invoice.metadata ?? {}) as { description?: string; units?: number; rate?: number; tier?: string; trialEndsAt?: string };
+          return { description: meta.description, units: meta.units, rate: meta.rate, tier: meta.tier, trialEndsAt: meta.trialEndsAt };
+        })()
       })),
       "Invoices loaded",
       pagination(parsed.page, parsed.limit, total)
@@ -2051,7 +2114,8 @@ export class SuperAdminService {
     const parsed = createInvoiceSchema.parse(payload);
     const school = await prisma.school.findFirst({ where: { id: parsed.schoolId, deletedAt: null } });
     if (!school) throw new NotFoundException("School not found.");
-    const invoiceNo = `INV-${Date.now().toString(36).toUpperCase()}`;
+    if (!(parsed.amount > 0)) throw new BadRequestException("An invoice needs an amount above zero.");
+    const invoiceNo = await nextInvoiceNo();
     const terms = await platformPolicy.invoiceTerms(parsed.amount);
     const rounding = (await platformPolicy.get()).invoice.rounding;
     const invoice = await prisma.platformInvoice.create({
@@ -2062,7 +2126,7 @@ export class SuperAdminService {
         taxAmount: roundAmount(parsed.taxAmount ?? 0, rounding),
         status: "DRAFT",
         dueAt: parsed.dueAt ?? terms.dueAt,
-        metadata: parsed.note ? { note: parsed.note } : undefined
+        metadata: { kind: "ONE_OFF", description: parsed.note ? `One-off invoice — ${parsed.note}` : "One-off invoice entered by hand", ...(parsed.note ? { note: parsed.note } : {}) }
       }
     });
     await this.audit(session, "CREATE", "PlatformInvoice", invoice.id, { schoolId: parsed.schoolId, amount: parsed.amount }, parsed.schoolId);
@@ -2096,29 +2160,38 @@ export class SuperAdminService {
         ...(parsed.schoolIds.length ? { id: { in: parsed.schoolIds } } : {}),
         ...(excludeUnverified ? { verifiedAt: { not: null } } : {})
       },
-      select: { id: true, name: true, plan: true }
+      include: { schoolSubscription: true }
     });
     if (schools.length === 0) throw new BadRequestException("No schools matched this run's scope and exclusions.");
 
-    const priceMap = await getPlanPriceMap();
+    // One price model: enrolled children × the school's rate per child for a term, plus VAT — the same sum the school's own billing shows.
     const results: Array<{ schoolId: string; schoolName: string; invoiceNo?: string; skipped?: string }> = [];
+    const baseDue = parsed.dueAt ?? (await platformPolicy.invoiceTerms(0)).dueAt;
 
     for (const school of schools) {
-      const amount = priceMap.get(school.plan);
-      if (!amount) {
-        results.push({ schoolId: school.id, schoolName: school.name, skipped: `No active price configured for the ${school.plan} plan` });
+      const students = await prisma.student.count({ where: { schoolId: school.id, status: "ACTIVE", ...REAL_STUDENTS } });
+      if (!students) {
+        results.push({ schoolId: school.id, schoolName: school.name, skipped: "No enrolled children to bill for yet" });
         continue;
       }
-      const invoiceNo = `INV-${Date.now().toString(36).toUpperCase()}-${school.id.slice(-4).toUpperCase()}`;
+      const rate = rateOf(school as never);
+      const gross = Math.round(students * rate * 100) / 100;
+      const amount = (await platformPolicy.invoiceTerms(gross)).amount;
+      const tax = Math.round(amount * (await taxRate(school.country)) * 100) / 100;
+      const trialEnd = school.trialEndsAt && school.trialEndsAt.getTime() > Date.now() ? school.trialEndsAt : null;
+      // Nothing falls due before the free trial ends.
+      const dueAt = trialEnd && trialEnd > baseDue ? trialEnd : baseDue;
+      const tier = TIERS[tierOf(school as never)].name;
       const invoice = await prisma.platformInvoice.create({
         data: {
           schoolId: school.id,
-          invoiceNo,
-          amount: (await platformPolicy.invoiceTerms(Number(amount))).amount,
-          taxAmount: 0,
+          invoiceNo: await nextInvoiceNo(),
+          amount,
+          taxAmount: tax,
+          currency: school.currency,
           status: "DRAFT",
-          dueAt: parsed.dueAt ?? (await platformPolicy.invoiceTerms(0)).dueAt,
-          metadata: { batchRun: true, ...(parsed.note ? { note: parsed.note } : {}) }
+          dueAt,
+          metadata: { kind: "TERMLY", batchRun: true, units: students, rate, tier, description: `${tier} · ${students.toLocaleString("en-NG")} students × ₦${rate.toLocaleString("en-NG")} per student for the term`, ...(trialEnd ? { trialEndsAt: trialEnd.toISOString() } : {}), ...(parsed.note ? { note: parsed.note } : {}) } as Prisma.InputJsonValue
         }
       });
       results.push({ schoolId: school.id, schoolName: school.name, invoiceNo: invoice.invoiceNo });
@@ -2144,6 +2217,8 @@ export class SuperAdminService {
     const invoice = await prisma.platformInvoice.findUnique({ where: { id: invoiceId }, include: { school: true } });
     if (!invoice) throw new NotFoundException("Invoice not found.");
     if (invoice.status !== "DRAFT") throw new BadRequestException("Only draft invoices can be sent.");
+    const meta = (invoice.metadata ?? {}) as { kind?: string; units?: number };
+    if (Number(invoice.amount) <= 0 || (meta.kind === "TERMLY" && !meta.units)) throw new BadRequestException("This invoice has no children to bill for, so it cannot be sent. Cancel it and draft a new one once the school has enrolled children.");
     const updated = await prisma.platformInvoice.update({ where: { id: invoiceId }, data: { status: "SENT" } });
     await sendNotification({
       channel: "EMAIL",
@@ -2556,8 +2631,8 @@ export class SuperAdminService {
       prisma.backupRecord.findFirst({ where: { status: { in: ["SUCCESS", "COMPLETED", "COMPLETED_SUCCESSFULLY"] } }, orderBy: { endedAt: "desc" } }),
       prisma.platformBillingTransaction.aggregate({ where: { status: { in: ["SUCCESS", "PAID", "COMPLETED"] }, processedAt: { gte: monthStart } }, _sum: { amount: true } }),
       prisma.platformBillingTransaction.aggregate({ where: { status: { in: ["SUCCESS", "PAID", "COMPLETED"] }, processedAt: { gte: previousMonthStart, lte: previousMonthEnd } }, _sum: { amount: true } }),
-      prisma.platformInvoice.aggregate({ where: { issuedAt: { gte: monthStart } }, _sum: { amount: true } }),
-      prisma.platformInvoice.findMany({ where: { status: { in: ["PENDING", "OVERDUE"] }, dueAt: { lt: new Date() } }, select: { schoolId: true, amount: true, dueAt: true } }),
+      prisma.platformInvoice.aggregate({ where: { issuedAt: { gte: monthStart }, status: { not: "DRAFT" } }, _sum: { amount: true } }),
+      prisma.platformInvoice.findMany({ where: { status: { in: [...OWED] }, dueAt: { lt: new Date() } }, select: { schoolId: true, amount: true, dueAt: true } }),
       prisma.platformBillingTransaction.aggregate({ where: { status: "SUCCESS", metadata: { path: ["type"], equals: "notification_credit" }, processedAt: { gte: monthStart } }, _sum: { amount: true } }),
       prisma.platformBillingTransaction.aggregate({ where: { status: "SUCCESS", metadata: { path: ["type"], equals: "notification_credit" }, processedAt: { gte: previousMonthStart, lte: previousMonthEnd } }, _sum: { amount: true } }),
       prisma.platformBillingTransaction.findMany({ where: { status: "SUCCESS", metadata: { path: ["type"], equals: "notification_credit" }, processedAt: { gte: eightWeeksAgo } }, select: { amount: true, processedAt: true } }),
@@ -2565,9 +2640,9 @@ export class SuperAdminService {
       prisma.platformBillingTransaction.aggregate({ where: { reconciledAt: { gte: previousMonthStart, lte: previousMonthEnd } }, _sum: { amount: true } }),
       prisma.platformBillingTransaction.findMany({ where: { reconciledAt: { gte: eightWeeksAgo } }, select: { amount: true, reconciledAt: true } }),
       prisma.platformBillingTransaction.findMany({ where: { status: { in: ["SUCCESS", "PAID", "COMPLETED"] }, reconciledAt: null }, select: { amount: true, processedAt: true } }),
-      prisma.school.findMany({ where: { deletedAt: null, createdAt: { gte: monthStart } }, select: { plan: true } }),
-      prisma.school.findMany({ where: { deletedAt: null, createdAt: { gte: previousMonthStart, lte: previousMonthEnd } }, select: { plan: true } }),
-      prisma.school.findMany({ where: { deletedAt: null, createdAt: { gte: eightWeeksAgo } }, select: { plan: true, createdAt: true } }),
+      prisma.school.findMany({ where: { deletedAt: null, createdAt: { gte: monthStart } }, select: { id: true, plan: true, status: true, billingStatus: true } }),
+      prisma.school.findMany({ where: { deletedAt: null, createdAt: { gte: previousMonthStart, lte: previousMonthEnd } }, select: { id: true, plan: true, status: true, billingStatus: true } }),
+      prisma.school.findMany({ where: { deletedAt: null, createdAt: { gte: eightWeeksAgo } }, select: { id: true, plan: true, status: true, billingStatus: true, createdAt: true } }),
       prisma.school.count({ where: { deletedAt: null, status: "TRIAL", trialEndsAt: { gte: new Date(), lte: nextSevenDays } } }),
       prisma.school.count({ where: { deletedAt: null, healthScore: { lt: 50 } } }),
       prisma.school.count({ where: { deletedAt: null, billingStatus: { in: ["OVERDUE", "SUSPENDED"] } } }),
@@ -2592,7 +2667,7 @@ export class SuperAdminService {
       prisma.notificationLog.findMany({ where: { sentAt: { gte: thirtyDays } }, select: { status: true } }),
       prisma.school.findMany({ where: { deletedAt: null }, select: { state: true, plan: true, status: true } }),
       prisma.auditLog.findMany({ include: { actor: true, school: true }, orderBy: { createdAt: "desc" }, take: 10 }),
-      getPlanPriceMap(),
+      getSchoolValues(),
       // A live school nobody has signed in to for a fortnight. A school that has only just been
       // created has not had the chance yet, so it is not counted against itself.
       prisma.school.count({
@@ -2648,7 +2723,7 @@ export class SuperAdminService {
     const reconciledBars = weeklyBuckets(reconciledRecent.map((t) => ({ amount: Number(t.amount), date: t.reconciledAt as Date })));
     const unreconciledBars = weeklyBuckets(unreconciledAll.map((t) => ({ amount: Number(t.amount), date: t.processedAt })));
     const notificationCreditBars = weeklyBuckets(notificationCreditRecent.map((t) => ({ amount: Number(t.amount), date: t.processedAt })));
-    const newMrrBars = weeklyBuckets(newSchoolsRecent.map((s) => ({ amount: priceMap.get(s.plan) ?? 0, date: s.createdAt })));
+    const newMrrBars = weeklyBuckets(newSchoolsRecent.map((s) => ({ amount: priceMap.of(s), date: s.createdAt })));
 
     const reconciledThisMonthAmount = Number(reconciledThisMonth._sum.amount ?? 0);
     const reconciledLastMonthAmount = Number(reconciledLastMonth._sum.amount ?? 0);
@@ -2660,8 +2735,8 @@ export class SuperAdminService {
       ? Math.floor((Date.now() - Math.min(...unreconciledAll.map((t) => t.processedAt.getTime()))) / (24 * 60 * 60 * 1000))
       : null;
 
-    const newMrrThisMonthAmount = newSchoolsThisMonth.reduce((sum, s) => sum + (priceMap.get(s.plan) ?? 0), 0);
-    const newMrrLastMonthAmount = newSchoolsLastMonth.reduce((sum, s) => sum + (priceMap.get(s.plan) ?? 0), 0);
+    const newMrrThisMonthAmount = newSchoolsThisMonth.reduce((sum, s) => sum + priceMap.of(s), 0);
+    const newMrrLastMonthAmount = newSchoolsLastMonth.reduce((sum, s) => sum + priceMap.of(s), 0);
     const newMrrDeltaPct = newMrrLastMonthAmount > 0 ? Math.round(((newMrrThisMonthAmount - newMrrLastMonthAmount) / newMrrLastMonthAmount) * 1000) / 10 : null;
 
     const notificationCreditThisMonthAmount = Number(notificationCreditThisMonth._sum.amount ?? 0);
@@ -2683,9 +2758,9 @@ export class SuperAdminService {
       return Math.round((totalMs / tickets.length / (60 * 60 * 1000)) * 10) / 10;
     };
     const successfulApiRequests = apiUsage.filter((item) => item.status < 500).length;
-    const apiUptime = apiUsage.length ? Math.round((successfulApiRequests / apiUsage.length) * 1000) / 10 : 100;
+    const apiUptime = apiUsage.length ? Math.round((successfulApiRequests / apiUsage.length) * 1000) / 10 : null;
     const responseSamples = apiUsage.filter((item) => typeof item.durationMs === "number");
-    const averageResponseMs = responseSamples.length ? Math.round(responseSamples.reduce((sum, item) => sum + (item.durationMs ?? 0), 0) / responseSamples.length) : 0;
+    const averageResponseMs = responseSamples.length ? Math.round(responseSamples.reduce((sum, item) => sum + (item.durationMs ?? 0), 0) / responseSamples.length) : null;
     const deliveredNotifications = notificationLogs.filter((item) => ["SENT", "DELIVERED", "SUCCESS", "COMPLETED"].includes(item.status.toUpperCase())).length;
     const notificationDeliveryRate = notificationLogs.length ? Math.round((deliveredNotifications / notificationLogs.length) * 1000) / 10 : 100;
     const geography = Array.from(
@@ -2724,6 +2799,16 @@ export class SuperAdminService {
       blockedMigrations
         ? { id: "migration-blocked", severity: "danger", title: "Migration blocked", detail: `${blockedMigrations} migration job(s) have not moved in 48 hours.`, actionHref: "/super-admin/migration" }
         : null,
+      // A copy of every school's records that is missing or a day old is the platform's biggest single risk, so it is never quiet: it stays until a good backup completes.
+      !lastBackup || Date.now() - (lastBackup.endedAt ?? lastBackup.startedAt).getTime() > BACKUP_STALE_MS
+        ? { id: "backup-missing", severity: "danger", title: lastBackup ? "No recent backup" : "No backup has ever been taken", detail: lastBackup ? `The last good backup finished ${(lastBackup.endedAt ?? lastBackup.startedAt).toISOString().slice(0, 16).replace("T", " ")} UTC — over a day ago. This alert stays until a new one completes.` : "Nothing is held if the server or database is lost. This alert stays until a backup completes.", actionHref: "/super-admin/system" }
+        : null,
+      apiUptime !== null && apiUptime < 99.5
+        ? { id: "api-uptime", severity: apiUptime < 99 ? "danger" : "warning", title: apiUptime < 99 ? "API uptime is critical" : "API uptime is below target", detail: `${apiUptime}% of requests succeeded over the period measured (target 99.5%).`, actionHref: "/super-admin/system" }
+        : null,
+      averageResponseMs !== null && averageResponseMs > 1500
+        ? { id: "api-slow", severity: averageResponseMs > 3000 ? "danger" : "warning", title: "The API is slow", detail: `Requests are taking ${averageResponseMs}ms on average (warning above 1.5s).`, actionHref: "/super-admin/system" }
+        : null,
       failedBackups
         ? { id: "backup-failed", severity: "danger", title: "Backup failed", detail: `${failedBackups} backup run(s) failed in the last 7 days.`, actionHref: "/super-admin/system" }
         : null,
@@ -2756,7 +2841,8 @@ export class SuperAdminService {
           schoolsOnline: onlineSchoolSessions.length,
           uptime30Day: await this.uptime30d(),
           offlineSyncQueueSize: pendingSyncDrafts,
-          lastSuccessfulBackupAt: lastBackup?.endedAt?.toISOString() ?? lastBackup?.startedAt.toISOString() ?? null
+          lastSuccessfulBackupAt: lastBackup?.endedAt?.toISOString() ?? lastBackup?.startedAt.toISOString() ?? null,
+          backupStale: !lastBackup || Date.now() - (lastBackup.endedAt ?? lastBackup.startedAt).getTime() > BACKUP_STALE_MS
         },
         revenueSnapshot: {
           currentMonthRevenue,
@@ -2837,12 +2923,14 @@ export class SuperAdminService {
   }
 
   private async revenueSummary() {
-    const [paidSchools, priceMap] = await Promise.all([
-      prisma.school.findMany({ where: { deletedAt: null, billingStatus: "ACTIVE" }, select: { plan: true } }),
-      getPlanPriceMap()
+    const [paidSchools, values] = await Promise.all([
+      prisma.school.findMany({ where: { deletedAt: null, billingStatus: "ACTIVE", status: { notIn: ["TRIAL", "SUSPENDED", "ARCHIVED"] } }, select: { id: true, plan: true, status: true, billingStatus: true } }),
+      getSchoolValues()
     ]);
-    const mrr = paidSchools.reduce((sum, school) => sum + (priceMap.get(school.plan) ?? 0), 0);
-    return { mrr, arr: mrr * 12, totalPaidSchools: paidSchools.length };
+    // Recurring revenue from paying schools only: what they pay for a term, spread over the months of a year (three terms).
+    const perTerm = paidSchools.reduce((sum, school) => sum + values.of(school), 0);
+    const mrr = Math.round((perTerm * 3 / 12) * 100) / 100;
+    return { mrr, arr: Math.round(perTerm * 3 * 100) / 100, totalPaidSchools: paidSchools.length };
   }
 
   async revenue(session: SessionPayload) {
@@ -2886,13 +2974,14 @@ export class SuperAdminService {
     // written to PlatformInvoice.status — SENT/PARTIALLY_PAID are the only
     // "still owed" states.
     const [schools, unpaidInvoices, unpaidInvoiceSchools, notificationRevenue, renewedRecently, activeSchoolCount, priceMap] = await Promise.all([
-      prisma.school.findMany({ where: { deletedAt: null }, select: { plan: true, state: true, city: true, billingStatus: true, createdAt: true } }),
-      prisma.platformInvoice.aggregate({ where: { status: { in: ["SENT", "PARTIALLY_PAID"] } }, _sum: { amount: true, taxAmount: true } }),
-      prisma.platformInvoice.findMany({ where: { status: { in: ["SENT", "PARTIALLY_PAID"] } }, select: { schoolId: true }, distinct: ["schoolId"] }),
+      prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, plan: true, status: true, state: true, city: true, billingStatus: true, createdAt: true } }),
+      prisma.platformInvoice.aggregate({ where: { status: { in: [...OWED] } }, _sum: { amount: true, taxAmount: true } }),
+      prisma.platformInvoice.findMany({ where: { status: { in: [...OWED] } }, select: { schoolId: true }, distinct: ["schoolId"] }),
       prisma.platformBillingTransaction.aggregate({ where: { status: "SUCCESS", metadata: { path: ["type"], equals: "notification_credit" } }, _sum: { amount: true } }),
+      // Only a school that has paid before can fail to renew: one still on its free trial has nothing to renew yet.
       prisma.school.count({ where: { deletedAt: null, lastPaymentAt: { gte: ninetyDaysAgo } } }),
-      prisma.school.count({ where: { deletedAt: null, billingStatus: "ACTIVE" } }),
-      getPlanPriceMap()
+      prisma.school.count({ where: { deletedAt: null, billingStatus: "ACTIVE", lastPaymentAt: { not: null } } }),
+      getSchoolValues()
     ]);
 
     const now = Date.now();
@@ -2904,16 +2993,21 @@ export class SuperAdminService {
     >();
 
     let mrr = 0;
+    const valuesByTier = new Map<string, number[]>();
     for (const school of schools) {
-      const monthly = priceMap.get(school.plan) ?? 0;
-      revenueByTier.set(school.plan, (revenueByTier.get(school.plan) ?? 0) + monthly);
+      // What a paying school adds each month: a term's fee over the four months a term runs. A school on trial, suspended or closed adds nothing.
+      const perTerm = priceMap.of(school);
+      const monthly = Math.round((perTerm / 4) * 100) / 100;
+      const tierName = priceMap.tier(school);
+      revenueByTier.set(tierName, (revenueByTier.get(tierName) ?? 0) + monthly);
 
-      if (school.billingStatus === "ACTIVE") {
+      if (perTerm > 0) {
         mrr += monthly;
         const months = (now - school.createdAt.getTime()) / (1000 * 60 * 60 * 24 * 30);
-        const tenures = tenureMonthsByTier.get(school.plan) ?? [];
+        const tenures = tenureMonthsByTier.get(tierName) ?? [];
         tenures.push(months);
-        tenureMonthsByTier.set(school.plan, tenures);
+        tenureMonthsByTier.set(tierName, tenures);
+        valuesByTier.set(tierName, [...(valuesByTier.get(tierName) ?? []), perTerm]);
       }
 
       const state = school.state?.trim() || "Unspecified";
@@ -2929,7 +3023,8 @@ export class SuperAdminService {
     const ltvByTier = Array.from(revenueByTier.entries()).map(([plan, revenue]) => {
       const tenures = tenureMonthsByTier.get(plan) ?? [];
       const avgTenureMonths = tenures.length > 0 ? tenures.reduce((sum, months) => sum + months, 0) / tenures.length : 0;
-      const termlyValue = priceMap.get(plan as SubscriptionPlan) ?? 0;
+      const payers = valuesByTier.get(plan) ?? [];
+      const termlyValue = payers.length ? Math.round((payers.reduce((sum, value) => sum + value, 0) / payers.length) * 100) / 100 : 0;
       return {
         plan,
         revenue,
@@ -2942,7 +3037,7 @@ export class SuperAdminService {
     const outstandingReceivables = Number(unpaidInvoices._sum.amount ?? 0) + Number(unpaidInvoices._sum.taxAmount ?? 0);
     const unpaidSchoolCount = new Set(unpaidInvoiceSchools.map((invoice) => invoice.schoolId)).size;
     const notificationCreditRevenue = Number(notificationRevenue._sum.amount ?? 0);
-    const paidSchoolCount = schools.filter((school) => school.billingStatus === "ACTIVE").length;
+    const paidSchoolCount = schools.filter((school) => priceMap.of(school) > 0).length;
 
     return this.response({
       mrr,
@@ -2963,7 +3058,7 @@ export class SuperAdminService {
       creditRevenueSharePct: mrr + notificationCreditRevenue > 0 ? Math.round((notificationCreditRevenue / (mrr + notificationCreditRevenue)) * 1000) / 10 : 0,
       outstandingReceivables,
       unpaidSchoolCount,
-      renewalRate: activeSchoolCount > 0 ? Math.round((renewedRecently / activeSchoolCount) * 1000) / 10 : 0,
+      renewalRate: activeSchoolCount > 0 ? Math.round((renewedRecently / activeSchoolCount) * 1000) / 10 : null,
       renewedRecently,
       activeSchoolCount,
       ltvByTier
@@ -3534,13 +3629,13 @@ export class SuperAdminService {
   }
 
   /** Share of API requests over the last 30 days that did not fail on our side (status under 500). Counted, not sampled. */
-  private async uptime30d(): Promise<number> {
+  private async uptime30d(): Promise<number | null> {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const [total, failed] = await Promise.all([
       prisma.apiUsageLog.count({ where: { createdAt: { gte: since } } }),
       prisma.apiUsageLog.count({ where: { createdAt: { gte: since }, status: { gte: 500 } } })
     ]);
-    return total ? Math.round(((total - failed) / total) * 10000) / 100 : 100;
+    return total ? Math.round(((total - failed) / total) * 10000) / 100 : null;
   }
 
   async ticketAnalytics(session: SessionPayload) {
@@ -3900,6 +3995,7 @@ export class SuperAdminService {
     if (!target) throw new NotFoundException("Session not found.");
     if (target.revokedAt) throw new BadRequestException("This session has already been revoked.");
     await prisma.platformSession.update({ where: { id: sessionId }, data: { revokedAt: new Date() } });
+    forgetAccountState(target.userId);
     await this.audit(session, "UPDATE", "PlatformSession", sessionId, { forcedLogout: true }, target.schoolId ?? null);
     return this.response({ id: sessionId }, "Session revoked — the user has been logged out");
   }
@@ -4030,8 +4126,13 @@ export class SuperAdminService {
       prisma.school.groupBy({ by: ["plan"], where: { deletedAt: null }, _count: true })
     ]);
     const subscriberCounts = new Map(schoolsByPlan.map((row) => [row.plan, row._count]));
+    // One price model: a plan is sold per child per term, at its tier's rate; revenue is what the paying schools on it pay for a term.
+    const values = await getSchoolValues();
+    const onPlans = await prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, plan: true, status: true, billingStatus: true } });
+    const revenueOf = new Map<string, number>();
+    for (const school of onPlans) revenueOf.set(school.plan, (revenueOf.get(school.plan) ?? 0) + values.of(school));
     // Prices are money held as exact decimals, which travel as text; the page does sums with them, so they leave here as numbers.
-    return this.response(plans.map((plan) => ({ ...plan, monthlyPrice: Number(plan.monthlyPrice), annualPrice: Number(plan.annualPrice), subscriberCount: subscriberCounts.get(plan.plan) ?? 0 })));
+    return this.response(plans.map((plan) => ({ ...plan, monthlyPrice: Number(plan.monthlyPrice), annualPrice: Number(plan.annualPrice), subscriberCount: subscriberCounts.get(plan.plan) ?? 0, termRate: TIERS[PLAN_TO_TIER[plan.plan] ?? "STANDARD"].rate, termTier: TIERS[PLAN_TO_TIER[plan.plan] ?? "STANDARD"].name, termRevenue: Math.round((revenueOf.get(plan.plan) ?? 0) * 100) / 100 })));
   }
 
   async createPlan(session: SessionPayload, payload: unknown) {
@@ -4389,7 +4490,7 @@ export class SuperAdminService {
     const since = new Date(Date.now() - 30 * 86_400_000);
     const [failed, held, sent] = await Promise.all([
       prisma.notificationLog.findMany({ where: { status: "FAILED", sentAt: { gte: since }, channel: { in: ["SMS", "EMAIL"] } }, select: { channel: true, metadata: true }, take: 5000 }),
-      prisma.notificationLog.groupBy({ by: ["channel"], where: { status: "HELD", sentAt: { gte: since } }, _count: { _all: true } }),
+      prisma.notificationLog.groupBy({ by: ["channel"], where: { status: { in: ["HELD", "QUEUED"] }, channel: { in: ["SMS", "EMAIL", "WHATSAPP"] }, sentAt: { gte: since } }, _count: { _all: true } }),
       prisma.notificationLog.count({ where: { status: "SENT", sentAt: { gte: since } } })
     ]);
     const reasons = new Map<string, { channel: string; count: number }>();
@@ -4960,7 +5061,7 @@ export class SuperAdminService {
     // Uptime & performance.
     const apiUptime = await this.uptime30d();
     const durations = apiUsage.filter((a) => typeof a.durationMs === "number").map((a) => a.durationMs as number);
-    const avgResponseMs = durations.length ? Math.round(durations.reduce((s, d) => s + d, 0) / durations.length) : 0;
+    const avgResponseMs: number | null = durations.length ? Math.round(durations.reduce((s, d) => s + d, 0) / durations.length) : null;
 
     // Sync queue.
     const oldestSyncAgeHours = oldestSync ? Math.round(((now.getTime() - oldestSync.createdAt.getTime()) / (60 * 60 * 1000)) * 10) / 10 : 0;
@@ -5003,7 +5104,12 @@ export class SuperAdminService {
       const attempted = sent + failed;
       const failureRate = attempted ? Math.round((failed / attempted) * 1000) / 10 : 0;
       const threshold = ch === "WHATSAPP" ? 15 : 10;
-      return { channel: ch, total: logs.length, sent, failed, queued: count("QUEUED", "HELD", "SENDING"), simulated: count("MOCK_SENT"), failureRate, status: failureRate > threshold ? "CRITICAL" : failureRate > threshold / 2 ? "WARNING" : "HEALTHY" };
+      const queued = count("QUEUED", "HELD", "SENDING");
+      // A channel with no provider connected has not failed — nothing was ever tried — but it is not healthy either: while messages
+      // wait on it, it is Critical, and with nothing waiting it simply reads Not connected. Healthy is only ever said of a working channel.
+      const connected = ch === "EMAIL" ? Boolean(process.env.SMTP_HOST) : process.env.DELIVERY_ENABLED === "true" && CARRIERS[ch === "SMS" ? "SMS" : "WHATSAPP"].configured();
+      const status = !connected ? (queued ? "CRITICAL" : "NOT_CONNECTED") : failureRate > threshold ? "CRITICAL" : failureRate > threshold / 2 ? "WARNING" : "HEALTHY";
+      return { channel: ch, total: logs.length, sent, failed, queued, simulated: count("MOCK_SENT"), failureRate, status };
     });
 
     // Integration status: real for the two payment gateways (env-key gated) and
@@ -5019,7 +5125,7 @@ export class SuperAdminService {
       { name: "WhatsApp Business API", checkFrequency: "Every queued message", status: deliveryOn && CARRIERS.WHATSAPP.configured() ? deliveryHealth.find((d) => d.channel === "WHATSAPP")?.status ?? "HEALTHY" : "NOT_CONNECTED", onFailure: deliveryOn && CARRIERS.WHATSAPP.configured() ? "The row is marked failed with Meta's reason; retried up to the attempt limit, and a template Meta rejected is never sent" : "Messages stay queued — nothing is sent until DELIVERY_ENABLED is on and the WhatsApp Business keys are set" },
       { name: "Paystack", checkFrequency: "Every 5 minutes", status: process.env.PAYSTACK_SECRET_KEY ? "HEALTHY" : "NOT_CONNECTED", onFailure: "Alert Finance Lead + CTO" },
       { name: "Flutterwave", checkFrequency: "Every 5 minutes", status: process.env.FLUTTERWAVE_SECRET_KEY ? "HEALTHY" : "NOT_CONNECTED", onFailure: "Alert Finance Lead + CTO" },
-      { name: "Object storage (S3-compatible)", checkFrequency: "Not applicable", status: process.env.S3_BUCKET ? "PARTIAL" : "NOT_CONNECTED", onFailure: "Falls back to a local mock path — no upload actually occurs" }
+      { name: "Object storage (S3-compatible)", checkFrequency: "Not applicable", status: process.env.S3_BUCKET ? "PARTIAL" : "NOT_CONNECTED", onFailure: process.env.S3_BUCKET ? "Configured, but uploads are not yet sent to it; files are held in the database" : "Not needed yet: documents and photos (up to about 1.5 MB each) are kept in the platform database, which is backed up. Larger files would need this." }
     ];
     const ownerRows = await prisma.integrationOwner.findMany();
     const ownerPeople = await prisma.user.findMany({ where: { id: { in: ownerRows.map((row) => row.ownerId) } }, select: { id: true, firstName: true, lastName: true } });
@@ -5033,8 +5139,9 @@ export class SuperAdminService {
       uptime: {
         apiUptime,
         avgResponseMs,
-        apiUptimeStatus: apiUptime < 99 ? "CRITICAL" : apiUptime < 99.5 ? "WARNING" : "HEALTHY",
-        responseStatus: avgResponseMs > 3000 ? "CRITICAL" : avgResponseMs > 1500 ? "WARNING" : "HEALTHY",
+        // Nothing measured is "not measured", never "Healthy": a figure with no requests behind it says so.
+        apiUptimeStatus: apiUptime === null ? "NOT_MEASURED" : apiUptime < 99 ? "CRITICAL" : apiUptime < 99.5 ? "WARNING" : "HEALTHY",
+        responseStatus: avgResponseMs === null ? "NOT_MEASURED" : avgResponseMs > 3000 ? "CRITICAL" : avgResponseMs > 1500 ? "WARNING" : "HEALTHY",
         requestsLast24h: apiUsage.length
       },
       syncQueue: {
@@ -5193,6 +5300,8 @@ export class SuperAdminService {
       prisma.platformSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } }),
       prisma.internalAccessGrant.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } })
     ]);
+    // Every live sign-in of theirs ends on its next request: the guard reads the account and the session record on each one.
+    forgetAccountState(userId);
     await this.audit(session, "DELETE", "InternalUser", userId, { offboarded: true }, null);
     return this.response({ id: userId }, "Internal account offboarded — access revoked immediately");
   }

@@ -189,7 +189,7 @@ async function PlatformStatusTab() {
   return (
     <section className="grid gap-[14px]">
       <section className="grid gap-3 md:grid-cols-3 lg:grid-cols-5">
-        <StatCard label="Uptime, last 30 days" value={`${monitoring.uptime.apiUptime}%`} detail={`${monitoring.uptime.requestsLast24h.toLocaleString()} requests in the last 24 hours · target 99.5%`} tone="dark" icon={CheckCircle2} />
+        <StatCard label="Uptime, last 30 days" value={monitoring.uptime.apiUptime === null ? "Not measured" : `${monitoring.uptime.apiUptime}%`} detail={`${monitoring.uptime.requestsLast24h.toLocaleString()} requests in the last 24 hours · target 99.5%`} tone="dark" icon={CheckCircle2} />
         <StatCard label="Open incidents" value={open} detail={lastResolved ? `Last resolved ${new Date(lastResolved).toLocaleDateString()}` : "None resolved yet"} icon={ShieldAlert} tone={open ? "danger" : "success"} />
         <StatCard label="Sync queue" value={sync.pending.toLocaleString()} detail={sync.oldestSchool ? `Oldest ${sync.oldestAgeHours}h · ${sync.oldestSchool}` : "Nothing waiting"} icon={Database} tone={syncTone === "good" ? "success" : syncTone === "warn" ? "warning" : "danger"} />
         <StatCard label="Last verified backup" value={monitoring.backups.lastVerifiedAt ? new Date(monitoring.backups.lastVerifiedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "None"} detail={monitoring.backups.lastRestoreTestAt ? `Restore tested ${new Date(monitoring.backups.lastRestoreTestAt).toLocaleDateString()}` : "No restore test yet"} icon={HardDrive} />

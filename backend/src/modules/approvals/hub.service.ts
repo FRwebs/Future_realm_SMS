@@ -13,6 +13,7 @@ import { ReviewService as FeeReviewService } from "../fee-management/review.serv
 import { ScoreCorrectionsService } from "../score-results/corrections.service";
 import { ReviewService as SheetReviewService } from "../score-results/review.service";
 import { LeaveService } from "../staff-access/leave.service";
+import { PayrollService } from "../staff-access/payroll.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { ChangesService } from "../student-records/changes.service";
 import { ApprovalsService } from "./approvals.service";
@@ -63,6 +64,7 @@ export class HubService {
     private readonly onboarding: OnboardingService,
     private readonly messaging: CommunicationCenterService,
     private readonly reversals: ReversalService,
+    private readonly payroll: PayrollService,
   ) {}
 
   private async audit(session: SessionPayload, action: AuditAction, entityType: string, entityId: string, metadata: Record<string, unknown>) {
@@ -266,6 +268,14 @@ export class HubService {
       case "LEAVE":
         return out(await this.leave.decide(session, item.id, { decision, ...body }), decision === "approve" ? "Approved" : decision === "return" ? "Returned" : "Declined");
       default: {
+        // A payroll run is decided by the payroll service itself (it holds the run and its rules); that closes the queue entry too.
+        if (item.type === "PAYROLL_RUN") {
+          const row = await prisma.approvalRequest.findFirst({ where: { id: item.id, schoolId: session.schoolId }, select: { subjectId: true } });
+          if (!row) throw new NotFoundException("That payroll run is not waiting any more.");
+          if (decision === "approve") await this.payroll.approveRun(session);
+          else await this.payroll.returnRun(session, note ?? "Sent back");
+          return { state: decision === "approve" ? "Approved" : decision === "return" ? "Returned" : "Declined", fields: [] };
+        }
         const action = decision === "approve" ? "APPROVE" : decision === "return" ? "RETURN" : "REJECT";
         const row = await this.natives.decide(session, item.id, { action, note });
         if (notifyRequester && item.requester && item.requester.id !== session.userId) await notifyStaff(session.schoolId, session.userId, [item.requester.id], { title: `Approvals · ${row.status.toLowerCase()}`, body: `${item.title}${note ? ` — ${note}` : ""}`, channels: ["In-app inbox"] });

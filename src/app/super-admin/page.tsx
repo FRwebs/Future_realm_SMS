@@ -183,6 +183,7 @@ function StatusPill({ tone, label }: { tone: HealthTone; label: string }) {
 }
 
 function systemHealthTone(key: string, value: number): { tone: HealthTone; label: string } {
+  if (Number.isNaN(value)) return { tone: "warn", label: "Not measured" };
   const bands: Record<string, { good: number; warn: number; lowerIsBetter?: boolean }> = {
     apiUptime: { good: 99.5, warn: 98 },
     averageResponseMs: { good: 800, warn: 1500, lowerIsBetter: true },
@@ -246,7 +247,7 @@ export default async function SuperAdminDashboardPage() {
       totalActiveSchools: overview.schools.active,
       totalStudents: overview.users.students,
       schoolsOnline: 0,
-      uptime30Day: 100,
+      uptime30Day: null,
       offlineSyncQueueSize: 0,
       lastSuccessfulBackupAt: null
     },
@@ -294,8 +295,8 @@ export default async function SuperAdminDashboardPage() {
       averageResolutionHoursLastWeek: 0
     },
     systemHealth: {
-      apiUptime: 100,
-      averageResponseMs: 0,
+      apiUptime: null,
+      averageResponseMs: null,
       syncFailureRate24h: 0,
       notificationDeliveryRate: 100,
       activeInfrastructureAlerts: 0
@@ -308,9 +309,9 @@ export default async function SuperAdminDashboardPage() {
     { label: "Active schools", value: commandCenter.pulse.totalActiveSchools.toLocaleString(), tone: "good" },
     { label: "Total students", value: commandCenter.pulse.totalStudents.toLocaleString(), tone: "good" },
     { label: "Online now", value: commandCenter.pulse.schoolsOnline.toLocaleString(), tone: "good" },
-    { label: "Uptime (30d)", value: formatPercent(commandCenter.pulse.uptime30Day), tone: commandCenter.pulse.uptime30Day >= 99.5 ? "good" : "warn" },
+    { label: "Uptime (30d)", value: commandCenter.pulse.uptime30Day === null ? "Not measured" : formatPercent(commandCenter.pulse.uptime30Day), tone: commandCenter.pulse.uptime30Day !== null && commandCenter.pulse.uptime30Day >= 99.5 ? "good" : "warn" },
     { label: "Sync queue", value: commandCenter.pulse.offlineSyncQueueSize.toLocaleString(), tone: commandCenter.pulse.offlineSyncQueueSize > 0 ? "warn" : "good" },
-    { label: "Last backup", value: commandCenter.pulse.lastSuccessfulBackupAt ? formatDate(commandCenter.pulse.lastSuccessfulBackupAt) : "Not logged", tone: commandCenter.pulse.lastSuccessfulBackupAt ? "good" : "danger" }
+    { label: "Last backup", value: commandCenter.pulse.lastSuccessfulBackupAt ? formatDate(commandCenter.pulse.lastSuccessfulBackupAt) : "Not logged", tone: commandCenter.pulse.lastSuccessfulBackupAt && !commandCenter.pulse.backupStale ? "good" : "danger" }
   ];
 
   const revenueSparkline = (revenue?.monthlyRevenue ?? []).slice(-8).map((item) => item.amount);
@@ -447,8 +448,8 @@ export default async function SuperAdminDashboardPage() {
   const geographyMax = Math.max(...commandCenter.geography.map((item) => item.schoolCount), 1);
 
   const systemHealthRows = [
-    { key: "apiUptime", label: "API uptime", value: formatPercent(commandCenter.systemHealth.apiUptime) },
-    { key: "averageResponseMs", label: "Avg response time", value: `${commandCenter.systemHealth.averageResponseMs}ms` },
+    { key: "apiUptime", label: "API uptime", value: commandCenter.systemHealth.apiUptime === null ? "Not measured" : formatPercent(commandCenter.systemHealth.apiUptime) },
+    { key: "averageResponseMs", label: "Avg response time", value: commandCenter.systemHealth.averageResponseMs === null ? "Not measured" : `${commandCenter.systemHealth.averageResponseMs}ms` },
     { key: "syncFailureRate24h", label: "Sync failure rate (24h)", value: formatPercent(commandCenter.systemHealth.syncFailureRate24h) },
     { key: "notificationDeliveryRate", label: "Notification delivery", value: formatPercent(commandCenter.systemHealth.notificationDeliveryRate) },
     { key: "activeInfrastructureAlerts", label: "Infrastructure alerts", value: commandCenter.systemHealth.activeInfrastructureAlerts }

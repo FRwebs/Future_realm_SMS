@@ -809,6 +809,7 @@ export const API_ROUTES = [
   "POST /api/super-admin/billing/concessions",
   "POST /api/super-admin/billing/invoices",
   "POST /api/super-admin/billing/invoices/{invoiceId}/payments",
+  "POST /api/super-admin/billing/invoices/{invoiceId}/view",
   "POST /api/super-admin/billing/invoices/run",
   "POST /api/super-admin/billing/promo-codes",
   "POST /api/super-admin/billing/promo-codes/apply",

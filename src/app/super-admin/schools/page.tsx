@@ -128,12 +128,11 @@ const transferStatusTone: Record<string, { bg: string; fg: string; label: string
   FROZEN: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: "Frozen" }
 };
 
+// The three tiers a school can be on — the same names the school's own billing and every platform screen use.
 const planOptions = [
-  { label: "Starter", value: "BASIC" },
   { label: "Standard", value: "STANDARD" },
-  { label: "Trial", value: "PROFESSIONAL" },
-  { label: "Elite", value: "ENTERPRISE" },
-  { label: "NGO / Mission", value: "CUSTOM" }
+  { label: "Premium", value: "PREMIUM" },
+  { label: "Elite", value: "ELITE" }
 ];
 
 const schoolTypeOptions = [
@@ -335,15 +334,33 @@ function buildRiskCase(
     history: auditLogs.map((log) => ({ what: `${log.action} · ${log.target}`, when: timeAgo(log.timestamp) })),
     decisions: (
       <>
-        <DecisionBlock note="Removes this school from the review queue. This action does not record a reason — verification simply confirms a human has checked the flagged details.">
+        <DecisionBlock note="Removes this school from the review queue. Needs the method you used and what you found — both are written to the audit log under your name.">
           <ResourceActionDialog
             triggerLabel="Clear the flag"
             title={`Clear risk flag — ${school.name}`}
-            description="Marks this school as verified. It already has full trial access — this only records that the flagged details have been reviewed."
+            description="Marks this school as verified and records how it was checked. It already has full trial access — this records that the flagged details have been reviewed, by whom, and how."
             endpoint={`/api/super-admin/schools/${school.id}/verify`}
             variant="secondary"
             submitLabel="Clear flag & verify"
-            fields={[]}
+            fields={[
+              {
+                name: "method",
+                label: "How the school was checked",
+                type: "select",
+                required: true,
+                defaultValue: "",
+                options: [
+                  { label: "Choose a method", value: "" },
+                  { label: "Called the owner on a number from an independent source", value: "CALLED_OWNER" },
+                  { label: "Checked the CAC / Ministry registration", value: "CHECKED_REGISTRATION" },
+                  { label: "Visited the school", value: "VISITED_SCHOOL" },
+                  { label: "Checked the documents the school supplied", value: "CHECKED_DOCUMENTS" },
+                  { label: "Another way (say how below)", value: "OTHER" }
+                ],
+                section: "The check"
+              },
+              { name: "evidence", label: "What you checked and found", type: "textarea", required: true, note: "Kept with the decision, under your name", section: "The check" }
+            ]}
           />
         </DecisionBlock>
         <DecisionBlock note="Requires a reason — written to the audit log. Suspends the school and every staff login immediately.">
@@ -887,7 +904,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
             types={reviewCaseTypes}
             cases={reviewCases}
             emptyState="Queue is clear. Risk-flagged schools, open ownership transfers and open address disputes will appear here as one queue."
-            footerNote="One queue, one anatomy. Refer for suspension, raise objection, execute and decide each require a reason and are written to the audit log; clearing a risk flag does not record one."
+            footerNote="One queue, one anatomy. Refer for suspension, raise objection, execute and decide each require a reason and are written to the audit log; clearing a risk flag needs the method and evidence of how the school was checked."
             searchPlaceholder="Search a school, state or reviewer"
           />
         </section>

@@ -40,7 +40,7 @@ function PlanCard({ plan, others, rates }: { plan: SuperAdminPlanRow; others: Su
     (item): item is string => Boolean(item)
   );
   const shownBullets = bullets.length > 0 ? bullets : fallbackBullets.slice(0, 3);
-  const revenue = plan.monthlyPrice * plan.subscriberCount;
+  const revenue = plan.termRevenue ?? 0;
 
   return (
     <article className="flex min-w-0 flex-col rounded-[14px] border border-(--color-border-default) bg-white p-[18px]">
@@ -55,8 +55,8 @@ function PlanCard({ plan, others, rates }: { plan: SuperAdminPlanRow; others: Su
       </div>
 
       <div className="mt-4 flex items-baseline gap-1.5">
-        <span className="text-[20.5px] font-bold text-(--color-text-primary)">{formatCurrency(plan.monthlyPrice)}</span>
-        <span className="text-[10.5px] text-(--color-text-muted)">flat rate, per school, per semester</span>
+        <span className="text-[20.5px] font-bold text-(--color-text-primary)">{formatCurrency(plan.termRate ?? plan.monthlyPrice)}</span>
+        <span className="text-[10.5px] text-(--color-text-muted)">per student, per term{plan.termTier ? ` · ${plan.termTier} rate` : ""}</span>
       </div>
       <p className="mt-1 text-[10.5px] text-(--color-text-muted)">{planLimits(plan)}</p>
 
@@ -67,7 +67,7 @@ function PlanCard({ plan, others, rates }: { plan: SuperAdminPlanRow; others: Su
         </div>
         <div>
           <p className="truncate text-[12.5px] font-bold text-(--color-text-primary)">{formatCurrency(revenue)}</p>
-          <p className="text-[9.5px] text-(--color-text-muted)">Recorded revenue</p>
+          <p className="text-[9.5px] text-(--color-text-muted)">Per term, paying</p>
         </div>
         <div>
           <p className="truncate text-[12.5px] font-bold text-(--color-text-primary)">{plan.supportTier}</p>
@@ -119,23 +119,9 @@ function PlanCard({ plan, others, rates }: { plan: SuperAdminPlanRow; others: Su
             <Link href={"/super-admin/feature-flags?tab=matrix" as Route} className="rounded-[8px] border border-(--color-border-default) bg-transparent px-[11px] py-[6px] text-[11.5px] font-semibold text-[#435048] hover:border-(--color-border-strong)">
               Manage features
             </Link>
-            <ResourceActionDialog
-              triggerLabel="Price"
-              title={`Schedule a price change · ${plan.name}`}
-              description={plan.subscriberCount > 0 ? `${plan.subscriberCount} school${plan.subscriberCount === 1 ? " is" : "s are"} on this plan. Each is told in the app now, the price waits out 30 days’ notice, and it is applied automatically on the date you choose.` : "No school is on this plan, so the price can change at once — pick today’s date."}
-              endpoint={`/api/super-admin/plans-features/plans/${plan.id}/price`}
-              method="POST"
-              variant="cardCompact"
-              submitLabel="Schedule change"
-              note="A price a school agreed to is honoured until it has been told, and a change needs 30 days’ notice."
-              impact={{ label: "On scheduling", rows: [["Schools are told now", `${plan.subscriberCount} school${plan.subscriberCount === 1 ? "" : "s"} on the plan, in the app, with your reason`], ["Nothing changes until the date", "The price they pay today is untouched"], ["Applied automatically", "On the date you choose, and recorded as a new version"]] }}
-              fields={[
-                { name: "newMonthly", label: "New price per semester (₦)", type: "number", required: true, defaultValue: plan.monthlyPrice, min: 0, section: "The new price" },
-                { name: "newAnnual", label: "New annual price (₦)", type: "number", required: true, defaultValue: plan.annualPrice, min: 0, section: "The new price" },
-                { name: "effectiveAt", label: "Takes effect on", type: "date", required: true, section: "When" },
-                { name: "reason", label: "Why the price is changing", type: "textarea", required: true, note: "Schools read this in the notice", section: "Why" }
-              ]}
-            />
+            <Link href={"/super-admin/feature-flags?tab=plans#term-prices" as Route} className="rounded-[8px] border border-(--color-border-default) bg-transparent px-[11px] py-[6px] text-[11.5px] font-semibold text-[#435048] hover:border-(--color-border-strong)">
+              Prices
+            </Link>
             <ResourceActionDialog
               triggerLabel={lifecycle === "LEGACY" ? "Close plan" : "Archive"}
               title={lifecycle === "LEGACY" ? `Close ${plan.name}` : `Archive ${plan.name}`}
@@ -180,7 +166,7 @@ export function PlanCardGrid({ plans, actions, rates }: { plans: SuperAdminPlanR
         <div>
           <p className="text-[12.5px] font-bold text-(--color-text-primary)">Subscription plans</p>
           <p className="mt-1 max-w-2xl text-[11px] text-(--color-text-muted)">
-            Priced and invoiced in Naira, flat rate per school per semester — not per student, not per currency. New subscriptions and upgrades use these terms.
+            Priced per student, per term, in Naira — a school pays its enrolled children × the rate for its tier, and every invoice, revenue figure and plan card is worked out that way. The rates are set under “One price, five currencies” below.
           </p>
         </div>
         {actions}

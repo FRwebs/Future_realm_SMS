@@ -214,6 +214,7 @@ async function PlansTab() {
         </section>
       ) : null}
 
+      <div id="term-prices" />
       <TableCard
         title="One price, five currencies"
         description={`${currencies.anchor === "USD" ? "Each tier is authored once in US dollars; its naira price follows at the rate fixed for the term." : "Each tier is priced in naira per student per term; the other currencies are what that comes to at the rates fixed for the term."}${currencies.ratesFor ? ` Rates fixed for ${currencies.ratesFor}${currencies.source ? ` · ${currencies.source}` : ""}.` : ""} A school is always invoiced in its own currency.`}

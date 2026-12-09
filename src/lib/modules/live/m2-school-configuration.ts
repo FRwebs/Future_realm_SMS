@@ -26,6 +26,7 @@ import {
 } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
 import { bandSpan } from "@/lib/domain/band-span";
+import { AUTHORITIES, COUNTRIES as COUNTRY_LIST, REGIONS } from "@/lib/domain/country-regions";
 
 /**
  * M02 School Configuration, read from `GET /v1/configuration/:resource`.
@@ -254,18 +255,6 @@ const SCHOOL_TYPES = ["Private", "Public / government", "Mission", "Community"];
 const COMPOSITIONS = ["Co-educational", "Boys only", "Girls only"];
 const ATTENDANCE_PATTERNS = ["Day", "Boarding"];
 const STAGES = ["Early Years", "Nursery", "Primary", "Junior Secondary", "Senior Secondary"];
-const COUNTRIES = ["Nigeria", "Ghana", "Kenya", "South Africa", "Rwanda", "United Kingdom"];
-const AUTHORITIES = [
-  "FCT Secondary Education Board",
-  "State Ministry of Education",
-  "Federal Ministry of Education",
-];
-const NIGERIAN_STATES = [
-  "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River",
-  "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "Federal Capital Territory", "Gombe", "Imo", "Jigawa",
-  "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo",
-  "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara",
-];
 const BRANDED_DOCUMENTS = ["Report cards", "Transcripts", "Receipts", "The guardian portal", "Outgoing email"];
 
 /** A select must hold the value it already has, even when the list has never heard of it. */
@@ -452,8 +441,7 @@ function identityDrawer(school: SchoolRecord) {
 
 function addressDrawer(school: SchoolRecord) {
   const country = school.country ?? "Nigeria";
-  const inNigeria = country === "Nigeria";
-  return {
+    return {
     mode: "form" as const,
     kicker: "School profile",
     title: "Edit address & authority",
@@ -467,19 +455,18 @@ function addressDrawer(school: SchoolRecord) {
         label: "Country",
         kind: "select" as const,
         value: country,
-        options: withCurrent(COUNTRIES, country),
+        options: withCurrent([...COUNTRY_LIST], country),
         required: true,
-        hint: "Sets the registration-number pattern and the phone format",
+        hint: "Sets the regions, the regulating bodies and the phone format",
       },
-      inNigeria
-        ? {
-            label: "State / region",
-            kind: "select" as const,
-            value: school.state ?? "Federal Capital Territory",
-            options: withCurrent(NIGERIAN_STATES, school.state),
-            required: true,
-          }
-        : { label: "State / region", kind: "text" as const, value: school.state ?? "", required: true },
+      {
+        label: "State / region",
+        kind: "select" as const,
+        value: school.state && (REGIONS[country] ?? []).includes(school.state) ? school.state : (REGIONS[country] ?? [])[0] ?? "",
+        options: withCurrent(REGIONS[country] ?? [], school.state),
+        optionsBy: { field: "Country", options: Object.fromEntries(COUNTRY_LIST.map((name) => [name, REGIONS[name] ?? []])) },
+        required: true,
+      },
       {
         label: "Street address",
         kind: "text" as const,
@@ -513,8 +500,9 @@ function addressDrawer(school: SchoolRecord) {
       {
         label: "Regulating authority",
         kind: "select" as const,
-        value: school.regulatingAuthority ?? AUTHORITIES[0],
-        options: withCurrent(AUTHORITIES, school.regulatingAuthority),
+        value: school.regulatingAuthority ?? (AUTHORITIES[country] ?? [])[0] ?? "",
+        options: withCurrent(AUTHORITIES[country] ?? [], school.regulatingAuthority),
+        optionsBy: { field: "Country", options: Object.fromEntries(COUNTRY_LIST.map((name) => [name, AUTHORITIES[name] ?? []])) },
         required: true,
         span: 2 as const,
       },
@@ -2111,6 +2099,8 @@ function bandDrawer(scheme: GradingScheme | undefined, band: GradingBand | null,
 
 /** Whether this term's scoring rules are locked, and what has been asked for from next term. */
 type Framework = {
+  /** Every change to a maximum, a weight or a band, newest first, numbered as the curriculum's versions. */
+  history: Array<{ version: number; at: string; by: string; summary: string; reason: string; approvedBy: string | null }>;
   locked: { marks: number; term: string } | null;
   items: Array<{ id: string; summary: string; reason: string; status: "PENDING" | "APPROVED" | "DECLINED" | "APPLIED" | "FAILED"; term: string; requestedBy: string; requestedAt: string; decidedBy: string | null; note: string | null; failure: string | null; canDecide: boolean; yours?: boolean }>;
 };
@@ -2182,6 +2172,27 @@ function nextTermRows(framework: Framework | null): PanelRow[] {
         item.canDecide ? { kind: "action", label: "Decide", drawer: decide(item) } : item.yours ? { kind: "action", label: "Withdraw", drawer: withdraw(item) } : { kind: "text", text: item.decidedBy ?? "" },
       ],
     })),
+  }] }];
+}
+
+/** The curriculum's versions: each change to a maximum, a weight or a band is a numbered version, with who made it, when, why and who approved it. */
+function versionRows(framework: Framework | null): PanelRow[] {
+  const history = framework?.history ?? [];
+  const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return [{ cols: "1fr", panels: [{
+    type: "table", title: "Curriculum versions", tag: history.length ? `Version ${history[0]!.version} in force` : "No change yet",
+    sub: "Every change to a maximum, a weight or a grade band is kept as the next version. Results already issued keep the figures they were issued under.",
+    nounPlural: "versions", head: ["Version", "What changed", "Who", "When", "Approved by"], noRowOpen: true,
+    rows: history.slice(0, 50).map((item): TableRow => ({
+      keywords: `${item.version} ${item.summary} ${item.by}`,
+      cells: [
+        { kind: "text", text: `v${item.version}`, mono: true, strong: true },
+        { kind: "text", text: item.reason ? `${item.summary} — ${item.reason}` : item.summary },
+        { kind: "text", text: item.by }, { kind: "text", text: when(item.at) },
+        { kind: "text", text: item.approvedBy ?? "Made directly" },
+      ],
+    })),
+    empty: "No change has been made since this curriculum was set up. The first one becomes version 1.",
   }] }];
 }
 
@@ -2261,6 +2272,7 @@ function curriculumLayers(
   levels: ClassLevelRecord[],
   scheme: GradingScheme | undefined,
   componentsBySection: Map<string, SectionComponent[]>,
+  versions = 0,
 ) {
   const sections = Array.from(componentsBySection.keys());
   const offTotal = sections.filter((section) => {
@@ -2319,9 +2331,9 @@ function curriculumLayers(
     {
       key: "versions" as const,
       label: "Versions",
-      set: false,
-      sub: "No curriculum version history is kept yet — a change replaces the last",
-      href: undefined,
+      set: versions > 0,
+      sub: versions > 0 ? `${versions} ${versions === 1 ? "change" : "changes"} kept · who, when, why and who approved` : "No change made yet — the first one becomes version 1",
+      href: "/school-configuration/curriculum/in-force",
     },
   ];
 }
@@ -2421,6 +2433,7 @@ function curriculumTab(
   built: CurriculumRecord[],
   library: LibraryView | null,
   absence: AbsenceView | null = null,
+  versions = 0,
 ): TabContent {
   const scheme = schemes.find((item) => item.isActive) ?? schemes[0];
   const bands = (scheme?.bands ?? []).slice().sort((a, b) => a.order - b.order);
@@ -2437,7 +2450,7 @@ function curriculumTab(
   const sharedTotal = shared.reduce((sum, item) => sum + item.weight, 0);
   /** Every section carries the same component set, so one table describes all of them. */
 
-  const layers = curriculumLayers(subjects, levels, scheme, componentsBySection);
+  const layers = curriculumLayers(subjects, levels, scheme, componentsBySection, versions);
   const layersSet = layers.filter((layer) => layer.set).length;
   const layersShort = layers.filter((layer) => !layer.set);
   /** Library curricula this school has not taken yet — or has taken an older version of. */
@@ -2820,7 +2833,7 @@ export function curriculumDetailContent(
       ) !== 100,
   );
 
-  const layers = curriculumLayers(subjects, levels, scheme, componentsBySection);
+  const layers = curriculumLayers(subjects, levels, scheme, componentsBySection, framework?.history.length ?? 0);
   const layersSet = layers.filter((layer) => layer.set).length;
   const layersShort = layers.filter((layer) => !layer.set);
 
@@ -3160,7 +3173,7 @@ export async function curriculumDetail(id: string): Promise<TabContent | null> {
   );
 
   // What has been asked for from next term sits above the rules it would change.
-  if (id === "in-force") return { ...content, rows: [...nextTermRows(framework), ...content.rows] };
+  if (id === "in-force") return { ...content, rows: [...nextTermRows(framework), ...content.rows, ...versionRows(framework)] };
 
   // A built curriculum is a record of its own; its name and state replace the
   // live heading, while the layers below still describe what is in force.
@@ -4228,8 +4241,9 @@ export async function schoolConfigurationLiveTab(
       built?.records ?? [],
       library ?? null,
       absence,
+      framework?.history.length ?? 0,
     );
-    return { ...content, rows: [...nextTermRows(framework), ...content.rows] };
+    return { ...content, rows: [...nextTermRows(framework), ...content.rows, ...versionRows(framework)] };
   }
 
   if (tabSlug === "policies") {

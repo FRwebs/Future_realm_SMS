@@ -6,15 +6,15 @@ import { area, checks, choice, select, text } from "@/lib/modules/live/m7-forms"
 import { name as nameCell, pill, type DrawerSpec, type FormField, type KpiCard, type PanelFact, type TabContent, type TableRow } from "@/lib/modules/panels";
 
 /**
- * Forms the school sends its families to answer — a trip, a leave, an agreement — and who has answered each. A family answers once for all
- * its children; the answer is theirs to change until the school closes the form.
+ * Forms the school sends its families to answer — a trip, a leave, an agreement — and who has answered each. A family answers for each
+ * child the form concerns (the same for all of them, or differently); the answer is theirs to change until the school closes the form.
  */
 
 type FormRow = {
   id: string; title: string; kind: string; audience: string; due: string | null; status: "OPEN" | "CLOSED";
   facts: Array<[string, string, string?]>; ask: string | null; yes: string; no: string; createdAt: string; createdBy: string;
-  families: number; yesCount: number; noCount: number;
-  answers: Array<{ family: string; children: string[]; decision: "YES" | "NO" | null; text: string; at: string | null }>;
+  families: number; children: number; yesCount: number; noCount: number;
+  answers: Array<{ family: string; children: string[]; decision: "YES" | "NO" | null; text: string; at: string | null; perChild: Array<{ child: string; decision: "YES" | "NO" | null; text: string; at: string | null }> }>;
 };
 type FormsOverview = { forms: FormRow[]; classes: Array<{ id: string; name: string }>; kinds: string[] };
 
@@ -25,7 +25,7 @@ const day = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleD
 function sendDrawer(data: FormsOverview): DrawerSpec {
   return {
     mode: "form", kicker: "Parents & Guardians · forms", title: "Send a form to families",
-    sub: "Each family answers once for all its children, and is told in the portal the moment you send it.",
+    sub: "Each family answers for each of its children, and is told in the portal the moment you send it.",
     fields: [
       text("Title", { span: 2, required: true, placeholder: "For example: Primary 4 excursion to Zuma Rock" }),
       select("Kind", data.kinds, { value: data.kinds[0] }),
@@ -46,20 +46,24 @@ function sendDrawer(data: FormsOverview): DrawerSpec {
 }
 
 function detail(form: FormRow): DrawerSpec {
-  const answered = form.answers.filter((answer) => answer.decision);
-  const waiting = form.families - answered.length;
+  const answered = form.yesCount + form.noCount;
+  const waiting = form.children - answered;
   const facts: PanelFact[] = [
-    ["Goes to", form.audience, `${form.families} ${form.families === 1 ? "family" : "families"}`],
+    ["Goes to", form.audience, `${form.families} ${form.families === 1 ? "family" : "families"} · ${form.children} ${form.children === 1 ? "child" : "children"}`],
     ["Reply by", form.due ? day(form.due) : "No date", `Sent ${day(form.createdAt)} by ${form.createdBy}`],
-    ["Answers", `${form.yesCount} “${form.yes}” · ${form.noCount} “${form.no}” · ${Math.max(0, waiting)} waiting`, form.status === "CLOSED" ? "Closed — no more answers are taken" : "Open"],
+    ["Answers", `${form.yesCount} “${form.yes}” · ${form.noCount} “${form.no}” · ${Math.max(0, waiting)} waiting`, form.status === "CLOSED" ? "Closed — no more answers are taken. Counted by child." : "Open. Counted by child."],
     ...form.facts.map(([label, value, hint]): PanelFact => [label, value, hint ?? ""]),
     ...(form.ask ? [["Question asked", form.ask] as PanelFact] : []),
-    ...form.answers.slice(0, 60).map((answer): PanelFact => [
-      answer.family,
-      answer.decision === "YES" ? form.yes : answer.decision === "NO" ? form.no : "Not answered",
-      [answer.children.join(" and "), answer.text, answer.at ? day(answer.at) : ""].filter(Boolean).join(" · "),
-      answer.decision === "YES" ? "positive" : answer.decision === "NO" ? "attention" : "",
-    ]),
+    ...form.answers.slice(0, 60).map((answer): PanelFact => {
+      const words = (decision: "YES" | "NO" | null) => (decision === "YES" ? form.yes : decision === "NO" ? form.no : "Not answered");
+      const same = answer.perChild.every((entry) => entry.decision === answer.perChild[0]?.decision);
+      return [
+        answer.family,
+        same ? words(answer.perChild[0]?.decision ?? null) : answer.perChild.map((entry) => `${entry.child}: ${words(entry.decision)}`).join(" · "),
+        [same ? answer.children.join(" and ") : "", answer.text, answer.at ? day(answer.at) : ""].filter(Boolean).join(" · "),
+        answer.perChild.some((entry) => entry.decision === "NO") ? "attention" : answer.perChild.every((entry) => entry.decision === "YES") ? "positive" : "",
+      ];
+    }),
   ];
   return { kicker: `${form.kind} form`, title: form.title, mode: "view", readOnly: true, sub: `${form.audience} · ${form.status === "OPEN" ? "open" : "closed"}`, facts };
 }
@@ -73,7 +77,7 @@ const closeDrawer = (form: FormRow): DrawerSpec => ({
 
 export function familyFormsTab(data: FormsOverview): TabContent {
   const open = data.forms.filter((form) => form.status === "OPEN");
-  const waiting = open.reduce((sum, form) => sum + Math.max(0, form.families - form.yesCount - form.noCount), 0);
+  const waiting = open.reduce((sum, form) => sum + Math.max(0, form.children - form.yesCount - form.noCount), 0);
   const cards: KpiCard[] = [
     { label: "Open forms", value: String(open.length), tone: open.length ? "progress" : "neutral" },
     { label: "Answers waiting", value: String(waiting), tone: waiting ? "attention" : "positive" },
@@ -89,7 +93,7 @@ export function familyFormsTab(data: FormsOverview): TabContent {
         nameCell(form.title, `${form.kind} · sent ${day(form.createdAt)}`, { avatar: false }),
         { kind: "text", text: form.audience },
         { kind: "text", text: form.due ? day(form.due) : "—" },
-        { kind: "text", text: `${answered} of ${form.families}`, mono: true },
+        { kind: "text", text: `${answered} of ${form.children}`, mono: true },
         { kind: "text", text: `${form.yesCount} · ${form.noCount}`, mono: true },
         pill(late ? "Past its date" : form.status === "OPEN" ? "Open" : "Closed", late ? "attention" : form.status === "OPEN" ? "progress" : "neutral"),
         form.status === "OPEN" ? { kind: "action", label: "Close", drawer: closeDrawer(form) } : { kind: "text", text: "" },

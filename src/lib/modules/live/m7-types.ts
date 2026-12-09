@@ -11,6 +11,8 @@ export type DirectoryRow = {
   phone: string | null;
   email: string;
   staffNo: string | null;
+  /** The permanent sign-in ID inside this school, such as LA-0001. */
+  userCode?: string | null;
   role: string;
   roleCode: string;
   department: string;
@@ -192,6 +194,7 @@ export type StaffRecord = {
   phoneProblem?: string | null;
   emailProblem?: string | null;
   staffNo: string;
+  userCode?: string | null;
   designation: string;
   role: string;
   roleCode: string;

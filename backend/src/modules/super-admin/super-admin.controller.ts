@@ -57,8 +57,8 @@ export class SuperAdminController {
   }
 
   @Post("schools/:schoolId/verify")
-  verifySchool(@CurrentSession() session: SessionPayload, @Param("schoolId") schoolId: string) {
-    return this.superAdminService.verifySchool(session, schoolId);
+  verifySchool(@CurrentSession() session: SessionPayload, @Param("schoolId") schoolId: string, @Body() body: unknown) {
+    return this.superAdminService.verifySchool(session, schoolId, body);
   }
 
   @Post("schools/:schoolId/reject-verification")
@@ -132,8 +132,8 @@ export class SuperAdminController {
   }
 
   @Get("schools/:schoolId/export")
-  async exportSchoolData(@CurrentSession() session: SessionPayload, @Param("schoolId") schoolId: string, @Res() response: Response) {
-    const csv = await this.superAdminService.exportSchoolData(session, schoolId);
+  async exportSchoolData(@CurrentSession() session: SessionPayload, @Param("schoolId") schoolId: string, @Query() query: Record<string, unknown>, @Res() response: Response) {
+    const csv = await this.superAdminService.exportSchoolData(session, schoolId, query);
     response.setHeader("Content-Type", "text/csv; charset=utf-8");
     response.setHeader("Content-Disposition", `attachment; filename="school-${schoolId}-export.csv"`);
     response.send(csv);
@@ -270,6 +270,12 @@ export class SuperAdminController {
   @Post("billing/invoices/run")
   createInvoiceRun(@CurrentSession() session: SessionPayload, @Body() body: unknown) {
     return this.superAdminService.createInvoiceRun(session, body);
+  }
+
+  /** Looking at an invoice changes nothing; the detail dialog's Close lands here so it has somewhere to go. */
+  @Post("billing/invoices/:invoiceId/view")
+  viewInvoice() {
+    return { ok: true, message: "Closed" };
   }
 
   @Patch("billing/invoices/:invoiceId/send")

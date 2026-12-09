@@ -107,6 +107,7 @@ export class RegistryService {
 
     const marked = new Map<string, { total: number; here: number }>();
     for (const row of attendance) {
+      if (row.status === "EXCUSED") continue; // the one attendance rule: an excused day is not counted
       const entry = marked.get(row.studentId) ?? { total: 0, here: 0 };
       entry.total += row._count._all;
       if (row.status !== "ABSENT") entry.here += row._count._all;

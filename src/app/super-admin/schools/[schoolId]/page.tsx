@@ -33,7 +33,7 @@ const statusOptions = [
   { label: "Deleted", value: "DELETED" }
 ];
 
-const planTierOptions = ["BASIC", "STANDARD", "PROFESSIONAL", "ENTERPRISE", "CUSTOM"].map((value) => ({ label: value, value }));
+const planTierOptions = [{ label: "Standard", value: "STANDARD" }, { label: "Premium", value: "PROFESSIONAL" }, { label: "Elite", value: "ENTERPRISE" }];
 
 const actionLabels: Record<string, string> = {
   CREATE: "Created",
@@ -207,7 +207,7 @@ export default async function SuperAdminSchoolDetailPage({
                 <h1 className="truncate font-(--font-heading) text-[17px] font-bold text-[#0D2315]">{school.name}</h1>
                 <StatusBadge status={school.status} />
                 <span className="inline-flex rounded-full bg-[#0D2315] px-[8px] py-[2.5px] text-[10px] font-bold text-white">
-                  {school.plan} tier
+                  {school.tier ?? school.plan} tier
                 </span>
                 <StatusBadge status={verification.label} tone={verification.tone} />
               </div>
@@ -291,7 +291,7 @@ export default async function SuperAdminSchoolDetailPage({
             <DetailSection
               title="Commercial"
               fields={[
-                { label: "Tier", value: `${school.plan} tier` },
+                { label: "Tier", value: `${school.tier ?? school.plan} tier` },
                 { label: "Status", value: school.status.replaceAll("_", " ") },
                 { label: "Renewal", value: renewalText(school) },
                 { label: "Notification credits", value: school.credits ? `${school.credits.sms.toLocaleString()} SMS · ${school.credits.whatsapp.toLocaleString()} WhatsApp${school.credits.low ? " · low" : ""}` : "No wallet yet" },
@@ -554,7 +554,7 @@ export default async function SuperAdminSchoolDetailPage({
                   submitLabel="Change plan"
                   confirmLabel="Confirm migration"
                   confirmMessage={`This changes ${school.name}'s billing tier immediately.`}
-                  fields={[{ name: "plan", label: "New tier", type: "select", defaultValue: school.plan, options: planTierOptions }]}
+                  fields={[{ name: "plan", label: "New tier", type: "select", defaultValue: school.plan === "BASIC" ? "STANDARD" : school.plan === "CUSTOM" ? "ENTERPRISE" : school.plan, options: planTierOptions }]}
                 />
                 <ResourceActionDialog
                   triggerLabel="Update features"
@@ -574,7 +574,7 @@ export default async function SuperAdminSchoolDetailPage({
             <div className="mt-5">
               <FieldList
                 fields={[
-                  { label: "Plan", value: school.plan },
+                  { label: "Plan", value: school.tier ?? school.plan },
                   { label: "Billing status", value: school.billingStatus },
                   { label: "Trial ends", value: school.trialEndsAt ? formatDate(school.trialEndsAt) : "Not on trial" },
                   { label: "Last payment", value: school.lastPaymentAt ? formatDate(school.lastPaymentAt) : "None recorded" },
@@ -592,7 +592,21 @@ export default async function SuperAdminSchoolDetailPage({
                 : "A full export of students, staff, and finance records is required before this school can be deactivated or closed."}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <a href={`/api/super-admin/schools/${school.id}/export`} className="btn-secondary px-5">Download full data export</a>
+              <ResourceActionDialog
+                triggerLabel="Download full data export"
+                title={`Export ${school.name}'s records`}
+                description="A school's records leave the platform only when the school is closing or has asked for them in writing. This is recorded, and the school's owners are told."
+                endpoint={`/api/super-admin/schools/${school.id}/export`}
+                downloadHref={`/api/super-admin/schools/${school.id}/export`}
+                variant="secondary"
+                submitLabel="Export"
+                note="The export is written to the audit log with your reason, and the school's owners see a notice that it happened."
+                fields={[
+                  { name: "what", label: "What leaves", type: "static", placeholder: "Students (names, admission numbers, status), staff, invoices and payments — as one CSV", section: "What leaves", full: true },
+                  { name: "basis", label: "Why the data is leaving", type: "select", required: true, defaultValue: "", options: [{ label: "Choose one", value: "" }, { label: "The school is closing", value: "CLOSURE" }, { label: "The school asked for its data, in writing", value: "SCHOOL_REQUEST" }], section: "Reason (required)" },
+                  { name: "reason", label: "Who asked, and where it is written down", type: "textarea", required: true, placeholder: "e.g. Proprietor's email of 3 December, ticket FR-2231", section: "Reason (required)" }
+                ]}
+              />
             </div>
           </section>
         </>

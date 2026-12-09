@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { looksLikeUserCode, schoolInitials } from "@/lib/auth/user-code";
+import { countryFitProblem } from "@/lib/domain/country-regions";
 import { termWeeks, weekOn } from "@/lib/domain/term-weeks";
 import { ageFitProblem } from "@/lib/domain/usual-age";
 import { smsPriceLine } from "@/lib/messaging/merge";
@@ -105,5 +107,21 @@ describe("a term's weeks", () => {
     const weeks = termWeeks(start, end, new Date("2026-02-16T00:00:00Z"), new Date("2026-02-20T00:00:00Z"));
     expect(weekOn(weeks, new Date("2026-01-10T00:00:00Z"))).toBe(1);
     expect(weekOn(weeks, new Date("2026-02-18T00:00:00Z"))).toBe(weekOn(weeks, new Date("2026-02-13T00:00:00Z")));
+  });
+
+  it("builds a school's User ID prefix from its initials, and signs in with it", () => {
+    expect(schoolInitials("Living Academy")).toBe("LA");
+    expect(schoolInitials("Greenfield College B")).toBe("GCB");
+    expect(schoolInitials("The Royal School of Lagos")).toBe("RSL");
+    for (const id of ["LA-0001", "gcb-0012", "TC-4821", "525309"]) expect(looksLikeUserCode(id)).toBe(true);
+    for (const id of ["GFC/26/0001", "08031234567", "a@b.com", "EMP-1"]) expect(looksLikeUserCode(id)).toBe(false);
+  });
+
+  it("refuses a region or regulator that belongs to another country", () => {
+    expect(countryFitProblem("Ghana", "Greater Accra", "Ghana Education Service")).toBeNull();
+    expect(countryFitProblem("Ghana", "Lagos", null)).toContain("not a state or region of Ghana");
+    expect(countryFitProblem("Kenya", null, "FCT Secondary Education Board")).toContain("does not regulate schools in Kenya");
+    expect(countryFitProblem("Chad", "Anywhere", "Anyone")).toBeNull();
+    expect(countryFitProblem("Nigeria", "Lagos", "State Ministry of Education")).toBeNull();
   });
 });

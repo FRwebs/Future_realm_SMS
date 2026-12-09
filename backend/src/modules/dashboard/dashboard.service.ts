@@ -603,7 +603,7 @@ export class DashboardService {
     for (const record of records) {
       const key = format(record.date, "EEE");
       const entry = trend.get(key);
-      if (!entry) continue;
+      if (!entry || record.status === "EXCUSED") continue; // the one attendance rule: an excused day is not counted
       entry.total += 1;
       if (record.status !== "ABSENT") entry.present += 1;
     }

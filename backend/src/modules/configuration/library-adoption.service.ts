@@ -52,7 +52,7 @@ export class LibraryAdoptionService {
     await this.configuration.assertPermission(session, "curricula", "view");
     const school = await this.school(session.schoolId);
     const tier = await this.tierOf(school.id);
-    const [profile, curricula, scales, frameworks, layouts, adoptions, inForce, scored, records] = await Promise.all([
+    const [profile, curricula, libraryScales, frameworks, layouts, adoptions, inForce, scored, records] = await Promise.all([
       prisma.countryProfile.findUnique({ where: { country: school.country } }),
       prisma.curriculumTemplate.findMany({ where: { country: { equals: school.country, mode: "insensitive" }, lifecycle: "ACTIVE" }, orderBy: { createdAt: "asc" } }),
       prisma.gradingScaleTemplate.findMany({ where: { lifecycle: "ACTIVE" }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] }),
@@ -63,6 +63,8 @@ export class LibraryAdoptionService {
       prisma.scoreEntry.count({ where: { schoolId: school.id, isDraft: false } }),
       prisma.configurationItem.findMany({ where: { schoolId: school.id, resource: "curricula", deletedAt: null }, select: { id: true, name: true, status: true, data: true } })
     ]);
+    // A scale that leaves a score with no grade is never offered to a school, whatever state it was left in.
+    const scales = libraryScales.filter((scale) => checkBands(scale.gradeBands as unknown as Band[], scale.passMark).length === 0);
 
     const adoptedLayout = await new ConfigStore(school.id, REPORT_LAYOUT.resource).get<AdoptedLayout>(REPORT_LAYOUT.code);
     const mine = new Map(records.map((record) => [record.id, record]));

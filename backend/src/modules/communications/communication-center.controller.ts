@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -83,6 +83,19 @@ export class CommunicationCenterController {
     @Query("to") to?: string,
   ) {
     return this.service.ok(this.service.compose(session, body, to), "Send created.");
+  }
+
+  @Get("campaigns/:id/draft")
+  @Roles(...readRoles)
+  draft(@CurrentSession() session: SessionPayload, @Param("id") id: string) {
+    return this.service.ok(this.service.draft(session, id));
+  }
+
+  @Delete("campaigns/:id/draft")
+  @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
+  @Roles(...readRoles)
+  deleteDraft(@CurrentSession() session: SessionPayload, @Param("id") id: string) {
+    return this.service.ok(this.service.deleteDraft(session, id), "Draft deleted.");
   }
 
   @Patch("campaigns/:id/decision")

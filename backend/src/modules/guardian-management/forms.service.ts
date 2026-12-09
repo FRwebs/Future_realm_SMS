@@ -8,7 +8,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { armName } from "../fee-management/fees.shared";
 import { ConfigStore } from "../staff-access/staff-access.shared";
-import { ANSWERS, FORMS, FORM_KINDS, factsFrom, reaches, type Answer, type FormData } from "./forms.shared";
+import { ANSWERS, FORMS, FORM_KINDS, answerForChild, factsFrom, reaches, type Answer, type FormData } from "./forms.shared";
 
 const createSchema = z.object({
   title: z.string().trim().min(4, "Give the form a title families will recognise."),
@@ -33,12 +33,12 @@ export class FormsService {
   private async audience(schoolId: string, form: FormData) {
     const links = await prisma.studentGuardian.findMany({
       where: { student: { schoolId, status: "ACTIVE", ...(form.classIds.length ? { currentClassId: { in: form.classIds } } : {}) }, guardian: { mergedIntoId: null, safeguardingRestrictedAt: null } },
-      select: { guardianId: true, guardian: { select: { id: true, firstName: true, lastName: true, userId: true } }, student: { select: { firstName: true } } },
+      select: { guardianId: true, guardian: { select: { id: true, firstName: true, lastName: true, userId: true } }, student: { select: { id: true, firstName: true } } },
     });
-    const families = new Map<string, { id: string; name: string; userId: string | null; children: string[] }>();
+    const families = new Map<string, { id: string; name: string; userId: string | null; children: Array<{ id: string; first: string }> }>();
     for (const link of links) {
       const family = families.get(link.guardianId) ?? { id: link.guardian.id, name: `${link.guardian.firstName} ${link.guardian.lastName}`, userId: link.guardian.userId, children: [] };
-      family.children.push(link.student.firstName);
+      family.children.push({ id: link.student.id, first: link.student.firstName });
       families.set(link.guardianId, family);
     }
     return [...families.values()];
@@ -54,13 +54,25 @@ export class FormsService {
     const rows = await Promise.all(forms.map(async (form) => {
       const audience = await this.audience(session.schoolId, form.data);
       const own = answers.filter((answer) => answer.data.formId === form.code);
-      const byGuardian = new Map(own.map((answer) => [answer.data.guardianId, answer.data]));
+      const filedBy = (guardianId: string) => own.filter((answer) => answer.data.guardianId === guardianId).map((answer) => answer.data);
+      // Each child has an answer of their own; one given before that was kept per child stands for every child of that family.
+      const perFamily = audience.map((family) => {
+        const filed = filedBy(family.id);
+        return { family, kids: family.children.map((kid) => ({ kid, answer: answerForChild(filed, kid.id) })) };
+      });
+      const everyChild = perFamily.flatMap((entry) => entry.kids);
       return {
         id: form.code ?? form.id, title: form.data.title, kind: form.data.kind, audience: form.data.audience, due: form.data.due, status: form.data.status,
         facts: form.data.facts, ask: form.data.ask, yes: form.data.yes, no: form.data.no, createdAt: form.data.createdAt, createdBy: form.data.createdBy,
-        families: audience.length,
-        yesCount: own.filter((answer) => answer.data.decision === "YES").length, noCount: own.filter((answer) => answer.data.decision === "NO").length,
-        answers: audience.slice(0, 400).map((family) => { const a = byGuardian.get(family.id); return { family: family.name, children: family.children, decision: a?.decision ?? null, text: a?.text ?? "", at: a?.at ?? null }; }),
+        families: audience.length, children: everyChild.length,
+        yesCount: everyChild.filter((entry) => entry.answer?.decision === "YES").length, noCount: everyChild.filter((entry) => entry.answer?.decision === "NO").length,
+        answers: perFamily.slice(0, 400).map(({ family, kids }) => {
+          const first = kids.find((entry) => entry.answer)?.answer ?? null;
+          return {
+            family: family.name, children: family.children.map((kid) => kid.first), decision: first?.decision ?? null, text: first?.text ?? "", at: first?.at ?? null,
+            perChild: kids.map((entry) => ({ child: entry.kid.first, decision: entry.answer?.decision ?? null, text: entry.answer?.text ?? "", at: entry.answer?.at ?? null })),
+          };
+        }),
       };
     }));
     return { forms: rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)), classes: classes.map((room) => ({ id: room.id, name: armName(room) })), kinds: [...FORM_KINDS] };

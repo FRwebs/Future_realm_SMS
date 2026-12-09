@@ -5,6 +5,8 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { attendanceRate, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
+import { loadPolicy } from "../attendance-management/attendance.shared";
 import { armDisplayName, ClassStructureService } from "./class-structure.service";
 import { flag } from "../../../../src/lib/domain/flag";
 
@@ -432,7 +434,8 @@ export class ClassStructureExtrasService {
         absent: count("ABSENT"),
         late: count("LATE"),
         excused: count("EXCUSED"),
-        rate: marked ? Math.round(((marked - count("ABSENT")) / marked) * 1000) / 10 : null
+        // The one attendance rule: an excused day is not counted, a late day counts under the school's policy.
+        rate: attendanceRate(tallyCounts(attendance.map((row) => ({ status: row.status, count: row._count._all }))), (await loadPolicy(schoolId)).lateCounts)
       },
       result: sheet
         ? {

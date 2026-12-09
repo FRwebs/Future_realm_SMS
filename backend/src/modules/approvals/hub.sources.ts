@@ -111,7 +111,7 @@ export async function loadPending(schoolId: string): Promise<Item[]> {
   }
   for (const row of native) {
     // Support access to the school's accounts is the Proprietor's to give, not "anything else" with a Principal beside it.
-    const type = (row.subjectType === "SupportAccess" ? "STAFF_ACCESS" : ["SCORE_CORRECTION", "RESULTS_PUBLICATION", "FEE_WAIVER", "RECORD_CHANGE", "LEAVE", "STAFF_ACCESS", "MASS_COMMUNICATION", "TIMETABLE_CHANGE"].includes(row.kind) ? row.kind : "OTHER") as RouteType;
+    const type = (row.subjectType === "SupportAccess" ? "STAFF_ACCESS" : row.subjectType === "PayrollRun" ? "PAYROLL_RUN" : ["SCORE_CORRECTION", "RESULTS_PUBLICATION", "FEE_WAIVER", "RECORD_CHANGE", "LEAVE", "STAFF_ACCESS", "MASS_COMMUNICATION", "TIMETABLE_CHANGE"].includes(row.kind) ? row.kind : "OTHER") as RouteType;
     add("NATIVE", row.id, { type, title: row.title, summary: row.summary, requester: person(row.requestedById), raisedAt: row.createdAt, state: "Awaiting", step: 1, blocking: row.blocking, evidence: null, href: "/approvals-workflow/queue", nativeAssigneeId: row.assigneeId, nativeAssigneeRole: row.assigneeRole, ref: {} });
   }
   return out;

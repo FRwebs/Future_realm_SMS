@@ -1188,6 +1188,7 @@ export class ClassStructureService {
     const averageOf = new Map(siblingSheets.map((row) => [row.classId, row._avg.averageScore === null ? null : Math.round(Number(row._avg.averageScore) * 10) / 10]));
     const marked = new Map<string, { present: number; total: number }>();
     for (const row of attendance) {
+      if (row.status === "EXCUSED") continue; // the one attendance rule: an excused day is not counted
       const entry = marked.get(row.studentId) ?? { present: 0, total: 0 };
       entry.total += row._count._all;
       if (row.status !== "ABSENT") entry.present += row._count._all;

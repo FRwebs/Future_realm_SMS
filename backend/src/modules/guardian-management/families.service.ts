@@ -252,6 +252,7 @@ export class FamiliesService {
     const row = rows.find((entry) => entry.id === id);
     const marked = new Map<string, { total: number; here: number }>();
     for (const entry of attendance) {
+      if (entry.status === "EXCUSED") continue; // the one attendance rule: an excused day is not counted
       const value = marked.get(entry.studentId) ?? { total: 0, here: 0 };
       value.total += entry._count._all;
       if (entry.status !== "ABSENT") value.here += entry._count._all;

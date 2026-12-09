@@ -255,7 +255,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
 
   const head = {
     title: record.name,
-    desc: `${record.role} · ${record.department} · ${record.staffNo}`,
+    desc: `${record.role} · ${record.department} · ${record.userCode ?? record.staffNo}`,
     primary: { label: "Edit this record", drawer: edit },
     launchers,
   };
@@ -264,7 +264,8 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
     const personal = record.personal;
     const dob = personal.dateOfBirth ? dayLong(personal.dateOfBirth) : "Not recorded";
     const employment: PanelFact[] = [
-      ["Staff number", record.staffNo],
+      ["User ID", record.userCode ?? "Issued when they first sign in", "Their permanent sign-in ID inside this school"],
+      ["Staff number", record.staffNo, "The school's own number for them"],
       ["Designation", record.designation],
       ["Role template", record.role, "Decides what they can open"],
       ["Department", record.department],

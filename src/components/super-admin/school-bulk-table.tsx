@@ -102,7 +102,8 @@ function renewalText(school: SuperAdminSchoolRow) {
   return school.nextBillingAt ? formatDate(school.nextBillingAt) : "—";
 }
 
-function planLabel(plan: string) {
+function planLabel(plan: string, tier?: string) {
+  if (tier) return tier;
   return plan.charAt(0) + plan.slice(1).toLowerCase();
 }
 
@@ -134,7 +135,7 @@ function downloadCsv(schools: SuperAdminSchoolRow[]) {
   const rows = schools.map((school) => [
     school.name,
     school.slug,
-    school.plan,
+    school.tier ?? school.plan,
     school.status,
     String(school.totalStudents),
     school.state ?? "",
@@ -404,7 +405,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                     <dl className="mt-3 grid grid-cols-2 gap-3">
                       <div className="rounded-[9px] bg-[#F7FAF8] px-3 py-2">
                         <dt className="text-[9px] font-semibold uppercase tracking-wider text-[#5f6e65]">Tier</dt>
-                        <dd className="mt-1 text-[11.5px] text-[#435048]">{planLabel(school.plan)}</dd>
+                        <dd className="mt-1 text-[11.5px] text-[#435048]">{planLabel(school.plan, school.tier)}</dd>
                       </div>
                       <div className="rounded-[9px] bg-[#F7FAF8] px-3 py-2">
                         <dt className="text-[9px] font-semibold uppercase tracking-wider text-[#5f6e65]">Students</dt>
@@ -514,7 +515,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                                 </span>
                               </Link>
                             </td>
-                            <td className={`border-b border-[#F2F7F4] px-[16px] py-3 align-top ${hide("tier")}`}>{planLabel(school.plan)}</td>
+                            <td className={`border-b border-[#F2F7F4] px-[16px] py-3 align-top ${hide("tier")}`}>{planLabel(school.plan, school.tier)}</td>
                             <td className={`border-b border-[#F2F7F4] px-[16px] py-3 align-top ${hide("status")}`}>
                               <span className="inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: tone.bg, color: tone.fg }}>
                                 {tone.label}
