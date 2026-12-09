@@ -20,6 +20,10 @@ export const policySchema = z.object({
     dormantDays: z.number().int().min(14).max(1080),
     /** After the owner is told, the web address is released this many days later if nobody has signed in. */
     noticeDays: z.number().int().min(7).max(365),
+    /** A school still on its trial is chased sooner: it has not yet decided to stay. */
+    trialWatchDays: z.number().int().min(3).max(720),
+    trialDormantDays: z.number().int().min(7).max(1080),
+    trialNoticeDays: z.number().int().min(3).max(365),
   }),
   /** Every platform invoice. */
   invoice: z.object({
@@ -74,7 +78,7 @@ export type Policy = z.infer<typeof policySchema>;
 
 export const DEFAULT_POLICY: Policy = {
   trial: { days: 30, readOnlyDays: 7, lockReminderDays: 3 },
-  dormancy: { watchDays: 60, dormantDays: 120, noticeDays: 30 },
+  dormancy: { watchDays: 60, dormantDays: 120, noticeDays: 30, trialWatchDays: 10, trialDormantDays: 21, trialNoticeDays: 7 },
   invoice: { netDays: 14, rounding: "NONE" },
   messaging: { quietFrom: "21:00", quietTo: "06:00", quietHoursOn: false, dailyCapPerRecipient: 0, maxAttempts: 3, providerCostSms: 0, providerCostSmsInternational: 0, providerCostWhatsapp: 0, providerCostEmail: 0, disabledTriggers: [] },
   identity: { platformName: "FutureRealm SMS", supportEmail: "", supportPhone: "", timeZone: "Africa/Lagos" },
@@ -102,6 +106,7 @@ export function mergePolicy(stored: unknown, patch: z.infer<typeof policyPatchSc
   };
   const parsed = policySchema.parse(merged);
   if (parsed.dormancy.dormantDays <= parsed.dormancy.watchDays) throw new Error("A school is dormant later than it is put on watch: raise the dormant days above the watch days.");
+  if (parsed.dormancy.trialDormantDays <= parsed.dormancy.trialWatchDays) throw new Error("A trial school is dormant later than it is put on watch: raise the trial dormant days above the trial watch days.");
   return parsed;
 }
 

@@ -46,7 +46,10 @@
       "unreachableTitle": "A kò lè dé ọ̀dọ̀ olupin",
       "unreachableHelp": "Ṣàyẹ̀wò ìsopọ̀ rẹ kí o tún gbìyànjú. Tí ó bá ń ṣẹlẹ̀ síbẹ̀, dúró díẹ̀ — olupin lè ṣì ń jí.",
       "signedInTitle": "O ti wọlé",
-      "signedInHelp": "A ń ṣí ibi iṣẹ́ rẹ báyìí."
+      "signedInHelp": "A ń ṣí ibi iṣẹ́ rẹ báyìí.",
+      "notYou": "Not you?",
+      "signedOutNotice": "You’re signed out. Anything unsent is still saved here.",
+      "offlineNotice": "You’re offline. Signing in needs a connection — what you saved on this phone is still here."
     },
     "code": {
       "emailLabel": "Kóòdù láti ímeèlì rẹ",

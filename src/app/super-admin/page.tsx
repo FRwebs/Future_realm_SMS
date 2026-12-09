@@ -438,7 +438,7 @@ export default async function SuperAdminDashboardPage() {
   ];
 
   const pipelineStages = [
-    { label: "Pending verification", value: commandCenter.onboardingPipeline.pendingVerification },
+    { label: "Risk reviews open", value: commandCenter.onboardingPipeline.pendingVerification },
     { label: "In trial", value: commandCenter.onboardingPipeline.schoolsInTrial },
     { label: "Stuck mid-onboarding", value: commandCenter.onboardingPipeline.stuckMidOnboarding },
     { label: "Converted this week", value: commandCenter.onboardingPipeline.convertedThisWeek }

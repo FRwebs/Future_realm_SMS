@@ -372,7 +372,7 @@ function BackupsTab({ data }: { data: SuperAdminInfraMonitoring }) {
         title="Backup and disaster recovery schedule"
         description="How backups are made, where they go, and how they are proven."
         items={[
-          { type: "Full database (pg_dump)", frequency: backups.scheduled ? "Daily, automatic (if the last good one is over 23 hours old)" : "Manual only — set BACKUP_SCHEDULER=on for a daily run", retention: `${backups.retentionDays ?? 14} days of archives kept, then deleted`, verification: "Read back with pg_restore --list and SHA-256 fingerprinted; a restore into a scratch database on request", last: lastOk ? formatDate(lastOk.startedAt) : "-" }
+          { type: "Full database (pg_dump)", frequency: backups.scheduled ? "Daily, automatic (if the last good one is over 23 hours old)" : "Manual only — no daily backup is scheduled yet", retention: `${backups.retentionDays ?? 14} days of archives kept, then deleted`, verification: "Read back with pg_restore --list and SHA-256 fingerprinted; a restore into a scratch database on request", last: lastOk ? formatDate(lastOk.startedAt) : "-" }
         ]}
         getRowKey={(row) => row.type}
         columns={[

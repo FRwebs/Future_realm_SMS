@@ -1,3 +1,4 @@
+import { markSetupStepsFromRealData } from "../../common/setup-steps";
 import { BadRequestException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -178,6 +179,7 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
   /* ───────────────────────── the trial communication schedule ───────────────────────── */
 
   private async context(school: { id: string; name: string; trialEndsAt: Date | null }, trialDays: number): Promise<Ctx> {
+    await markSetupStepsFromRealData([school.id]);
     const [students, teachers, cards, checklist] = await Promise.all([
       prisma.student.count({ where: { schoolId: school.id, NOT: { admissionNumber: { startsWith: "SMP-" } } } }),
       prisma.user.count({ where: { schoolId: school.id, isActive: true, deletedAt: null, role: { in: ["SUBJECT_TEACHER", "CLASS_TEACHER", "HEAD_OF_DEPARTMENT"] } } }),
@@ -240,7 +242,9 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
       const floor = sub?.warnAt ?? 2000;
       const auto = (sub?.autoTopup ?? null) as { on?: boolean; channel?: string; quantity?: number } | null;
       const channels = [["SMS", wallet.smsBalance], ["WHATSAPP", wallet.whatsappBalance]] as const;
-      const below = channels.filter(([, balance]) => balance < floor);
+      // A channel the school has never held credit on is not one it can run low on; an empty WhatsApp wallet is not an alert for a school that only uses SMS.
+      const held = new Set((await prisma.creditLedger.findMany({ where: { schoolId: wallet.schoolId }, distinct: ["channel"], select: { channel: true } })).map((row) => String(row.channel)));
+      const below = channels.filter(([channel, balance]) => balance < floor && (balance > 0 || held.has(channel)));
       if (!below.length) continue;
       // Told once per drop: not again until credit has been added since the last notice, however many days pass or sends are made.
       const lastTold = await prisma.auditLog.findFirst({ where: { schoolId: wallet.schoolId, entityType: "WalletLowAlert" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
@@ -479,12 +483,13 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
       if (stopped) stoppedNow.add(school.id);
       const sms = wallet?.smsBalance ?? 0;
       const wa = wallet?.whatsappBalance ?? 0;
-      const lowest = Math.min(sms, wa);
+      const usedChannels = new Set(ledger.filter((row) => row.schoolId === school.id).map((row) => String(row.channel)));
+      const lowestInUse = Math.min(...([["SMS", sms], ["WHATSAPP", wa]] as const).filter(([channel, balance]) => balance > 0 || usedChannels.has(channel)).map(([, balance]) => balance), Number.POSITIVE_INFINITY);
       const burn30 = ledger.filter((row) => row.schoolId === school.id && row.kind === "USED" && row.createdAt >= new Date(Date.now() - 30 * DAY)).reduce((sum, row) => sum + Math.abs(row.credits), 0);
       const lastAuto = lastCredit?.invoiceId ? attempts.find((a) => a.invoiceId === lastCredit.invoiceId) : null;
       return {
         schoolId: school.id, school: school.name, tier: TIERS[tierOf(school)].name, sms, whatsapp: wa, floor,
-        smsTone: sms < floor / 2 ? "bad" : sms < floor ? "warn" : "good", below: lowest < floor && Boolean(wallet),
+        smsTone: sms < floor / 2 ? "bad" : sms < floor ? "warn" : "good", below: lowestInUse < floor && Boolean(wallet),
         auto: stopped ? `Failed · ${stopped.attempt} unpaid` : auto?.on ? `On · ${(auto.quantity ?? 10_000).toLocaleString("en-NG")} ${label(auto.channel ?? "SMS")}` : "Off",
         autoTone: stopped ? "bad" : auto?.on ? "good" : "warn",
         lastTopUp: lastCredit?.createdAt.toISOString() ?? wallet?.lastToppedUpAt?.toISOString() ?? null,
@@ -543,6 +548,7 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
     ]);
     const logs = await prisma.notificationLog.findMany({ where: { metadata: { path: ["kind"], equals: "TRIAL_JOURNEY" }, channel: "EMAIL" }, select: { schoolId: true, status: true, metadata: true } });
     const lifecycleCount = (kind: string) => lifecycle.filter((row) => ((row.metadata ?? {}) as { kind?: string }).kind === kind).length;
+    await markSetupStepsFromRealData(schools.map((s) => s.id));
     const checklist = await prisma.onboardingChecklistItem.findMany({ where: { schoolId: { in: schools.map((s) => s.id) } }, select: { schoolId: true, completedAt: true } });
     const schedule = TRIAL_STEPS.map((step) => ({
       key: step.key, day: step.day(policy.trial.days, policy.trial.readOnlyDays), message: step.message, channel: step.channel, source: step.source,

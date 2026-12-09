@@ -229,6 +229,7 @@ export class PlansFeaturesService implements OnModuleInit, OnModuleDestroy {
         }
       }
       if (to !== "PILOT" && !(input.note && input.note.length >= 5)) throw new BadRequestException("Say which exit criterion was met before moving this flag up.");
+      if (!flag.ownerId && from === "OFF") throw new BadRequestException("Name an owner for the flag first (Edit flag) — someone has to be accountable for deciding when each stage is done.");
       if (!flag.exitCriteria && from === "OFF") throw new BadRequestException("Write the flag's exit criteria first (Edit flag) — a stage needs something to be measured against.");
     }
     const percent = to === "FULL" ? 100 : to === "OFF" ? 0 : to === "PARTIAL" ? (input.rolloutPercent ?? flag.rolloutPercent) : flag.rolloutPercent;
@@ -265,7 +266,7 @@ export class PlansFeaturesService implements OnModuleInit, OnModuleDestroy {
     return flags.map((flag) => {
       const daysIn = Math.max(0, Math.floor((Date.now() - flag.stageStartedAt.getTime()) / DAY));
       return {
-        id: flag.id, key: flag.key, name: flag.name, description: flag.description, enabledGlobally: flag.enabledGlobally, rolloutStatus: flag.rolloutStatus, rolloutPercent: flag.rolloutPercent,
+        id: flag.id, key: flag.key, name: flag.name, description: flag.description, enabledGlobally: flag.enabledGlobally, rolloutStatus: flag.rolloutStatus, rolloutPercent: flag.rolloutStatus === "OFF" ? 0 : flag.rolloutPercent,
         pilotSchoolCount: flag.pilotSchoolIds.length, pilotSchoolIds: flag.pilotSchoolIds, overrides: flag._count.overrides, createdAt: flag.createdAt.toISOString(), stageEnteredAt: flag.stageStartedAt.toISOString(),
         area: flag.area, owner: flag.ownerId ? (owners.get(flag.ownerId) ?? "Former team member") : null, ownerId: flag.ownerId, exitCriteria: flag.exitCriteria, observationDays: flag.observationDays,
         daysInStage: daysIn, windowOpensIn: Math.max(0, Math.ceil(flag.observationDays - (Date.now() - flag.stageStartedAt.getTime()) / DAY)),

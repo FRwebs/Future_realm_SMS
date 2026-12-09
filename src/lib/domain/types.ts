@@ -2607,6 +2607,9 @@ export interface SuperAdminBrandingAssetRow {
   appliedAt?: string;
   approvedBy?: string | null;
   createdAt: string;
+  /** Whether the school's plan, trial or an approved exception still includes custom branding. */
+  entitled?: boolean;
+  entitledWhy?: string;
 }
 
 export interface SuperAdminPlanRow {

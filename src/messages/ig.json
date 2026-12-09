@@ -46,7 +46,10 @@
       "unreachableTitle": "Enweghị ike ịrụtụ aka na sava",
       "unreachableHelp": "Lelee njikọ gị ma nwaa ọzọ. Ọ bụrụ na ọ nọgidere, chere obere oge — sava nwere ike ịnọ na-eteta.",
       "signedInTitle": "Ebanyela",
-      "signedInHelp": "Na-emepe ebe ọrụ gị ugbu a."
+      "signedInHelp": "Na-emepe ebe ọrụ gị ugbu a.",
+      "notYou": "Not you?",
+      "signedOutNotice": "You’re signed out. Anything unsent is still saved here.",
+      "offlineNotice": "You’re offline. Signing in needs a connection — what you saved on this phone is still here."
     },
     "code": {
       "emailLabel": "Koodu sitere na ímèlì gị",

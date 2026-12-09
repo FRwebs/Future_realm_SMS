@@ -296,7 +296,7 @@ export default async function SuperAdminSchoolDetailPage({
                 { label: "Renewal", value: renewalText(school) },
                 { label: "Notification credits", value: school.credits ? `${school.credits.sms.toLocaleString()} SMS · ${school.credits.whatsapp.toLocaleString()} WhatsApp${school.credits.low ? " · low" : ""}` : "No wallet yet" },
                 { label: "Trial", value: school.billingStatus === "TRIAL" ? (school.trialStartedAt ? `Started ${formatDate(school.trialStartedAt)}` : "Not started — begins when the school starts it") : "Not on a trial" },
-                { label: "Churn risk", value: school.riskScore === null || school.riskScore === undefined ? "Not scored" : `${school.riskScore}%` }
+                { label: "Churn risk", value: school.healthScore === null || school.healthScore === undefined ? "Not scored" : `${100 - school.healthScore}%` }
               ]}
             />
             <DetailSection

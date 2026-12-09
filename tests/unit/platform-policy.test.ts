@@ -43,9 +43,16 @@ describe("a school nobody signs in to", () => {
     expect(decide(school({ ...dormant, addressReleaseDueAt: new Date(now.getTime() + 5 * day), billingStatus: "TRIAL" }), ago(160), DEFAULT_POLICY, now)).toEqual([]);
   });
 
-  it("never releases the address of a school that pays", () => {
+  it("releases the address of a paying school too once the date passes — the engine itself holds it while real children are on the roll", () => {
     const dormant = { dormantAt: ago(31), dormancyNoticeAt: ago(31), addressReleaseDueAt: ago(1) };
-    expect(decide(school(dormant), ago(160), DEFAULT_POLICY, now)).toEqual([]);
+    expect(decide(school(dormant), ago(160), DEFAULT_POLICY, now)).toEqual(["ADDRESS_RELEASE"]);
+  });
+
+  it("chases a school still on its trial sooner: watch at 10 days, dormant at 21", () => {
+    const trial = { billingStatus: "TRIAL", status: "TRIAL" };
+    expect(decide(school(trial), ago(5), DEFAULT_POLICY, now)).toEqual([]);
+    expect(decide(school(trial), ago(12), DEFAULT_POLICY, now)).toEqual(["DORMANT_WATCH"]);
+    expect(decide(school(trial), ago(25), DEFAULT_POLICY, now)).toEqual(["DORMANT"]);
   });
 
   it("recovers the moment somebody signs in", () => {

@@ -704,4 +704,34 @@ describe("service flows", () => {
     }
   });
 
+  it("keeps every growth funnel stage within the one before it, and counts a school's last sign-in even when others never signed in", async () => {
+    const { SuperAdminService } = await import("../../backend/src/modules/super-admin/super-admin.service");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const owner = await prisma.user.findFirstOrThrow({ where: { role: "SUPER_ADMIN", deletedAt: null } });
+    const session = sessionFor({ userId: owner.id, email: owner.email }, fx.schoolId, "SUPER_ADMIN");
+    const service = new SuperAdminService({} as never);
+    const bi = await service.biOverview(session);
+    const counts = bi.data.funnel.map((stage: { count: number }) => stage.count);
+    for (let i = 1; i < counts.length; i += 1) expect(counts[i]).toBeLessThanOrEqual(counts[i - 1]);
+    const detail = await service.getSchool(session, fx.schoolId);
+    const signedIn = await prisma.user.findFirst({ where: { schoolId: fx.schoolId, lastLoginAt: { not: null } }, orderBy: { lastLoginAt: "desc" }, select: { lastLoginAt: true } });
+    expect(detail.data.usage.lastActivityAt ?? null).toBe(signedIn?.lastLoginAt?.toISOString() ?? null);
+  });
+
+  it("logs a data request that arrives directly, tells the school, and leaves an unknown school for a person to route", async () => {
+    const { RequestIntakeService } = await import("../../backend/src/modules/security-compliance/request-intake.service");
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const school = await prisma.school.findUniqueOrThrow({ where: { id: fx.schoolId }, select: { name: true } });
+    const intake = new RequestIntakeService();
+    const routed = await intake.receive({ requesterName: "Ada Parent", requesterEmail: "ada.parent@example.test", type: "ACCESS", schoolName: school.name, details: "Please tell me what you hold about my child." }, "203.0.113.7");
+    expect(routed.routed).toBe(true);
+    const row = await prisma.dataPrivacyRequest.findFirstOrThrow({ where: { subject: { startsWith: "Ada Parent" } }, orderBy: { createdAt: "desc" } });
+    expect(row.schoolId).toBe(fx.schoolId);
+    const loose = await intake.receive({ requesterName: "Bola Parent", requesterEmail: "bola.parent@example.test", type: "ERASURE", schoolName: "No Such School", details: "Please delete everything you hold." }, "203.0.113.8");
+    expect(loose.routed).toBe(false);
+    const open = await prisma.dataPrivacyRequest.findFirstOrThrow({ where: { subject: { startsWith: "Bola Parent" } } });
+    expect(open.schoolId).toBeNull();
+    await prisma.dataPrivacyRequest.deleteMany({ where: { id: { in: [row.id, open.id] } } });
+  });
+
 });

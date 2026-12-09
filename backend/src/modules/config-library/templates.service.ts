@@ -73,6 +73,9 @@ export function checkBands(bands: Band[], passMark: number): string[] {
   return problems;
 }
 
+/** A curriculum a school can adopt covers a real year's timetable: a two-subject test template is never one. */
+export const MIN_TEMPLATE_SUBJECTS = 6;
+
 const platformSubjectKey = (value: string) => value.trim().toLowerCase();
 
 const assignSchema = z.object({
@@ -127,7 +130,7 @@ export class TemplatesService {
     if (!row) throw new NotFoundException("Template not found.");
     if (row.lifecycle !== "DRAFT") throw new BadRequestException("Only a draft can be validated.");
     const problems: string[] = [];
-    if (row.subjects.length < 1) problems.push("The template has no subjects.");
+    if (row.subjects.length < MIN_TEMPLATE_SUBJECTS) problems.push(`The template has ${row.subjects.length} subject${row.subjects.length === 1 ? "" : "s"}; a curriculum a school adopts needs at least ${MIN_TEMPLATE_SUBJECTS}.`);
     if (row.subjects.some((s) => s.length < 2)) problems.push("A subject name is too short to be real.");
     const profile = await prisma.countryProfile.findUnique({ where: { country: row.country } });
     if (!profile) problems.push(`${row.country} has no country profile — add one under Country Settings first.`);
@@ -145,6 +148,7 @@ export class TemplatesService {
     const row = await prisma.curriculumTemplate.findUnique({ where: { id } });
     if (!row) throw new NotFoundException("Template not found.");
     if (row.lifecycle !== "VALIDATED") throw new BadRequestException("Validate the template before publishing it.");
+    if (row.subjects.length < MIN_TEMPLATE_SUBJECTS) throw new BadRequestException(`It has only ${row.subjects.length} subjects, so it cannot be published. A curriculum needs at least ${MIN_TEMPLATE_SUBJECTS}.`);
     const when = row.effectiveFrom && row.effectiveFrom > new Date() ? row.effectiveFrom : new Date();
     await prisma.$transaction([
       prisma.curriculumTemplate.updateMany({ where: { name: row.name, country: row.country, lifecycle: "ACTIVE", id: { not: id } }, data: { lifecycle: "SUPERSEDED", isActive: false, supersededAt: new Date(), effectiveTo: when } }),

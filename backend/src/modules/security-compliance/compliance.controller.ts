@@ -10,6 +10,7 @@ import { RolesGuard } from "../../auth/roles.guard";
 import { SessionGuard } from "../../auth/session.guard";
 import { ok } from "../student-records/records.shared";
 import { ComplianceService } from "./compliance.service";
+import { RequestIntakeService } from "./request-intake.service";
 
 const readRoles = ["PLATFORM_OWNER", "PLATFORM_ADMIN", "DEVELOPER", "SUPER_ADMIN"] as const;
 const writeRoles = ["PLATFORM_OWNER", "PLATFORM_ADMIN", "SUPER_ADMIN"] as const;
@@ -20,7 +21,7 @@ const incidentRoles = ["PLATFORM_OWNER", "DEVELOPER", "SUPER_ADMIN"] as const;
 @UseGuards(SessionGuard, RolesGuard)
 @Roles(...readRoles)
 export class ComplianceController {
-  constructor(private readonly compliance: ComplianceService) {}
+  constructor(private readonly compliance: ComplianceService, private readonly intake: RequestIntakeService) {}
 
   @Get()
   overview() {
@@ -32,6 +33,13 @@ export class ComplianceController {
   @Roles(...writeRoles)
   updateObligation(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: unknown) {
     return ok(this.compliance.updateObligation(session, id, body), "Obligation updated");
+  }
+
+  @Patch("requests/:id/route")
+  @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
+  @Roles(...writeRoles)
+  routeRequest(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: unknown) {
+    return ok(this.intake.route(session, id, body), "Request passed to the school");
   }
 
   @Post("dpa-versions")

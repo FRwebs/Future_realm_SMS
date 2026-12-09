@@ -372,7 +372,8 @@ export function CaseReviewBoard({
 
 function LeanDetailPanel({ selected }: { selected: CaseRecord }) {
   const strip = selected.facts.slice(0, 4);
-  const confirmedCount = selected.checks.filter((check) => check.done).length;
+  // A box is a person's word: only an item someone has put their name to counts as confirmed. A detail that is merely on file does not.
+  const confirmedCount = selected.checks.filter((check) => check.done && check.who).length;
 
   return (
     <div className="overflow-hidden rounded-[16px] border border-(--color-border-default) bg-(--color-bg-surface)">
@@ -457,7 +458,7 @@ function LeanDetailPanel({ selected }: { selected: CaseRecord }) {
                   </span>
                   <span className="min-w-0">
                     <span className={cn("block text-[12.5px] font-medium", check.done ? "text-[#0D2315]" : "text-(--color-text-secondary)")}>{check.label}</span>
-                    <span className="block text-[11px] text-[#5E6D64]">{check.who ? `Verified by ${check.who}` : "Not yet verified"}</span>
+                    <span className="block text-[11px] text-[#5E6D64]">{check.who ? `Verified by ${check.who}` : check.done ? "On file — not yet confirmed by a person" : "Not on file"}</span>
                   </span>
                 </div>
               ))

@@ -171,7 +171,7 @@ const lifecycleFlow = [
   { label: "Verified", trigger: "Reviewed in Reviews & Cases · does not block access" },
   { label: "Active", trigger: "Payment confirmed", emphasize: true },
   { label: "Grace Period", trigger: "Payment overdue" },
-  { label: "Suspended", trigger: "Verification rejected / grace period expired / policy violation" },
+  { label: "Suspended", trigger: "Grace period expired / policy violation — set by a person under Change status" },
   { label: "Deactivated", trigger: "Data export completed · closure confirmed" }
 ];
 
@@ -309,7 +309,7 @@ function buildRiskCase(
     initials: initials(school.name),
     assignee: "Unassigned",
     age: timeAgo(school.createdAt),
-    sla: school.slaDaysRemaining === null || school.slaDaysRemaining === undefined ? "—" : `${school.slaDaysRemaining}d to trial end`,
+    sla: school.slaDaysRemaining === null || school.slaDaysRemaining === undefined ? "—" : school.slaDaysRemaining < 0 ? `Overdue — trial ended ${Math.abs(school.slaDaysRemaining)}d ago` : `${school.slaDaysRemaining}d to trial end`,
     slaTone: school.slaDaysRemaining === null || school.slaDaysRemaining === undefined ? "neutral" : school.slaEscalated ? "bad" : school.slaDaysRemaining <= 7 ? "warn" : "good",
     facts: [
       { label: "School", value: `${school.name} (${school.slug})` },
@@ -361,19 +361,6 @@ function buildRiskCase(
               },
               { name: "evidence", label: "What you checked and found", type: "textarea", required: true, note: "Kept with the decision, under your name", section: "The check" }
             ]}
-          />
-        </DecisionBlock>
-        <DecisionBlock note="Requires a reason — written to the audit log. Suspends the school and every staff login immediately.">
-          <ResourceActionDialog
-            triggerLabel="Refer for suspension"
-            title={`Refer for suspension — ${school.name}`}
-            description="This suspends the school immediately and logs the reason. The tenant can be reactivated later from Lifecycle & Status if the issue is resolved."
-            endpoint={`/api/super-admin/schools/${school.id}/reject-verification`}
-            variant="danger"
-            submitLabel="Suspend school"
-            confirmLabel="Confirm"
-            confirmMessage="This suspends the school and all its staff logins immediately."
-            fields={[{ name: "reason", label: "Reason", type: "textarea", required: true }]}
           />
         </DecisionBlock>
         <DecisionBlock note="Super Admin only, for accounts confirmed not to be a genuine school. Requires evidence — schedules immediate deletion with no standard retention clock.">
@@ -760,6 +747,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
   const median = timed.length ? timed[Math.floor(timed.length / 2)] : null;
   const todayRuns = provisioningRuns.filter((run) => run.elapsedMs !== null && new Date(run.createdAt).toDateString() === new Date().toDateString());
   const slowestToday = todayRuns.length ? Math.max(...todayRuns.map((run) => run.elapsedMs as number)) : null;
+  const overTarget = provisioningRuns.filter((run) => run.elapsedMs !== null && run.elapsedMs > 60_000).length;
   const seconds = (ms: number | null) => (ms === null ? "N/A" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
   const sampleLabel = (run: ProvisioningRun) => (run.sample === "LOADED" ? `Loaded · ${run.sampleStudents} students, ${run.sampleDays} days` : run.sample === "REMOVED" ? "Removed by the school" : "Never loaded");
 
@@ -782,7 +770,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
   } catch {
     dormancySchools = [];
   }
-  let dormancyPolicy = { watchDays: 60, dormantDays: 120, noticeDays: 30 };
+  let dormancyPolicy = { watchDays: 60, dormantDays: 120, noticeDays: 30, trialWatchDays: 10, trialDormantDays: 21, trialNoticeDays: 7 };
   try {
     const policyEnvelope = await apiGetEnvelope<{ dormancy: typeof dormancyPolicy }>("/api/super-admin/platform-policy");
     dormancyPolicy = policyEnvelope.data?.dormancy ?? dormancyPolicy;
@@ -904,7 +892,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
             types={reviewCaseTypes}
             cases={reviewCases}
             emptyState="Queue is clear. Risk-flagged schools, open ownership transfers and open address disputes will appear here as one queue."
-            footerNote="One queue, one anatomy. Refer for suspension, raise objection, execute and decide each require a reason and are written to the audit log; clearing a risk flag needs the method and evidence of how the school was checked."
+            footerNote="One queue, one anatomy. A risk review ends in one of three ways: clear the flag (the method and evidence of how the school was checked are required), correct the school's details, or close the account (Super Admin only, with evidence). Suspending a school is a separate step under Change status."
             searchPlaceholder="Search a school, state or reviewer"
           />
         </section>
@@ -919,7 +907,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
               tone="dark"
             />
             <StatCard label="Median provisioning time" value={seconds(median)} detail={timed.length ? `Across the last ${timed.length} timed runs.` : "No timed run yet."} icon={Clock3} />
-            <StatCard label="Slowest run today" value={seconds(slowestToday)} detail={todayRuns.length ? `${todayRuns.length} run${todayRuns.length === 1 ? "" : "s"} today.` : "No run today."} icon={Clock3} />
+            <StatCard label="Slowest run today" value={seconds(slowestToday)} detail={`${todayRuns.length ? `${todayRuns.length} run${todayRuns.length === 1 ? "" : "s"} today.` : "No run today."}${overTarget ? ` ${overTarget} over the 60 s target.` : ""}`} icon={Clock3} tone={overTarget ? "warning" : undefined} />
             <StatCard label="Hard failures (7d)" value="0" detail="A hard failure rejects the signup, so no half-built school is left behind." tone="warning" icon={FileWarning} />
             <StatCard label="Soft failures (7d)" value={String(Math.max(0, provisioningLast7.signups - provisioningLast7.clean))} detail="A step that did not finish while the school was still created." icon={FileWarning} />
           </section>
@@ -964,7 +952,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
             columns={[
               { key: "school", header: "School", render: (school) => <Link href={`/super-admin/schools/${school.id}`} className="font-bold text-(--color-text-primary) hover:text-(--color-text-accent)">{school.name}</Link> },
               { key: "signedUp", header: "Completed", render: (school) => timeAgo(school.createdAt) },
-              { key: "elapsed", header: "Elapsed", render: (school) => <span className="font-(--font-mono)">{seconds(school.elapsedMs)}</span> },
+              { key: "elapsed", header: "Elapsed", render: (school) => (<div><span className="font-(--font-mono)">{seconds(school.elapsedMs)}</span>{school.elapsedMs !== null && school.elapsedMs > 60_000 ? <p className="mt-0.5 text-[10.5px] font-semibold text-(--color-danger)">Over the 60 s target</p> : null}</div>) },
               { key: "outcomes", header: "Step outcomes", render: (school) => <span className="font-(--font-mono)">{school.steps.length ? `${school.steps.filter((step) => !/could not/i.test(step.label)).length} of ${school.steps.length} clean` : "Before the log existed"}</span> },
               {
                 key: "status",
@@ -1165,9 +1153,9 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
             title="Dormancy stages — what's actually automated"
             description="Run by the lifecycle engine every 30 minutes, on the day counts in Settings → Platform. Each step is written to the audit log and tells the people it affects."
             items={[
-              { stage: "Inactivity watch", trigger: `${dormancyPolicy.watchDays} days without a successful sign-in`, effect: "The account manager is told, once, and the school is marked as on watch." },
-              { stage: "Dormant", trigger: `${dormancyPolicy.dormantDays} days without a sign-in`, effect: `The school is marked dormant, its owner is emailed and told the date its web address will be released (${dormancyPolicy.noticeDays} days on).` },
-              { stage: "Address released", trigger: `${dormancyPolicy.noticeDays} days after the notice, if nobody has signed in`, effect: "The address returns to the pool and the school is archived. A school that pays is never released automatically — it stays flagged for a person to decide." },
+              { stage: "Inactivity watch", trigger: `${dormancyPolicy.watchDays} days without a successful sign-in (${dormancyPolicy.trialWatchDays} while on trial)`, effect: "The account manager is told, once, and the school is marked as on watch." },
+              { stage: "Dormant", trigger: `${dormancyPolicy.dormantDays} days without a sign-in (${dormancyPolicy.trialDormantDays} while on trial)`, effect: `The school is marked dormant, its owner is emailed and told the date its web address will be released (${dormancyPolicy.noticeDays} days on).` },
+              { stage: "Address released", trigger: `${dormancyPolicy.noticeDays} days after the notice, if nobody has signed in`, effect: "The address returns to the pool and the school is archived — but only when the school has no real student records. While any are on the roll the address is held and a person is told." },
               { stage: "Restored", trigger: "Any successful sign-in", effect: "Dormancy is cleared at the next lifecycle run and the school comes off the register." }
             ]}
             pageSize={false}

@@ -348,7 +348,8 @@ export class PartnerEngineService {
       const recentRegistrations = registered.filter((deal) => deal.registeredAt >= since).length;
       const minPerTerm = partner.minRegistrationsPerTerm ?? 0;
       const retentionBreached = partner.minRetentionPercent !== null && stats.retention !== null && stats.retention < partner.minRetentionPercent;
-      const registrationBreached = minPerTerm > 0 && recentRegistrations < minPerTerm * 2;
+      // Judged only once the partner has had the whole two terms to register schools; a partner signed up last month is not under-performing.
+      const registrationBreached = minPerTerm > 0 && partner.createdAt <= since && recentRegistrations < minPerTerm * 2;
       rows.push({ id: partner.id, name: partner.name, code: partner.code, registered: registered.length, converted: converted.length, conversion: registered.length ? Math.round((converted.length / registered.length) * 100) : null, retention: stats.retention, ticketsPer100: stats.ticketsPer100, schools: stats.schools, recentRegistrations, condition: minPerTerm || partner.minRetentionPercent !== null ? (registrationBreached || retentionBreached ? "BREACHED" : "MET") : "NONE", conditionNote: registrationBreached ? `Fewer than ${minPerTerm * 2} registrations across the last two terms` : retentionBreached ? `Retention ${stats.retention}% is below the ${partner.minRetentionPercent}% the agreement asks for` : null });
     }
     const direct = await schoolStats([], true);

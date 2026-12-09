@@ -48,6 +48,7 @@ type PrivacyRequest = {
   confirmationHash?: string | null;
   completedAt?: string;
   school?: { name: string } | null;
+  direct?: boolean;
   createdAt: string;
 };
 
@@ -848,7 +849,7 @@ function RequestsTab({ privacy, schools }: { privacy: PrivacyRequest[]; schools:
           { type: "Erasure", route: "Through the school", role: "Assessed case by case; never executed by us without the controller's instruction." },
           { type: "Objection / withdrawal of consent", route: "Through the school for school data; directly to us for our own marketing", role: "Real for our own marketing consent; assisted for school data — there is no separate withdrawal flow for a school's own guardians." },
           { type: "Grievance", route: "Directly to us", role: "A complaint about how Future Realm or a school handled someone's data. Log it here with the type “Grievance” — it gets the same 30-day clock and shows in the compliance counts." },
-          { type: "Portability", route: "Through the school", role: "Would be satisfied by the school's own full export — a Super Admin-only export exists (Security & Compliance); a school cannot self-serve one." }
+          { type: "Portability", route: "Through the school", role: "Would be satisfied by the school's own full export — the school can download its own export from its Subscription & billing page, and a Super Admin export (with a recorded reason, shown to the school) also exists." }
         ]}
         getRowKey={(row) => row.type}
         columns={[
@@ -881,7 +882,7 @@ function RequestsTab({ privacy, schools }: { privacy: PrivacyRequest[]; schools:
         columns={[
           { key: "subject", header: "Subject", render: (item) => <span className="font-semibold text-(--color-text-primary)">{item.subject}</span> },
           { key: "type", header: "Type", render: (item) => item.type },
-          { key: "school", header: "School", render: (item) => item.school?.name ?? "Platform" },
+          { key: "school", header: "School", render: (item) => item.school?.name ?? (item.direct ? <span className="font-semibold text-(--color-warning)">Needs routing — school not identified</span> : "Platform") },
           {
             key: "daysLeft",
             header: "Days left",
@@ -905,6 +906,18 @@ function RequestsTab({ privacy, schools }: { privacy: PrivacyRequest[]; schools:
               }
               return (
                 <div className="flex flex-wrap items-center gap-2">
+                  {item.direct && !item.school ? (
+                    <ResourceActionDialog
+                      triggerLabel="Route to school"
+                      title={`Route — ${item.subject}`}
+                      description="Attaches this request to the school that holds the person's data and tells the school's leadership today. The 30 days count from when it arrived."
+                      endpoint={`/api/super-admin/compliance/requests/${item.id}/route`}
+                      method="PATCH"
+                      variant="primary"
+                      submitLabel="Route to school"
+                      fields={[{ name: "schoolId", label: "School", type: "select", defaultValue: "", options: [{ label: "Choose a school", value: "" }, ...schools.map((school) => ({ label: school.name, value: school.id }))] }]}
+                    />
+                  ) : null}
                   <ResourceActionDialog
                     triggerLabel="Update status"
                     title={`Update request — ${item.subject}`}
@@ -943,7 +956,7 @@ function RequestsTab({ privacy, schools }: { privacy: PrivacyRequest[]; schools:
           }
         ]}
         emptyState="No data privacy requests recorded."
-        footnote="A request created here is tracked to completion with a real day-count — but nothing automatically acknowledges or routes a request that arrives directly at FutureRealm; a Super Admin has to create the record by hand."
+        footnote="A request created here, or sent through the public form at /data-request, is tracked with a real day-count. The public form logs it, emails the person an acknowledgement and tells the school's leadership the same day; one that names no school we know shows here as 'Needs routing' for a Super Admin to place."
       />
     </div>
   );

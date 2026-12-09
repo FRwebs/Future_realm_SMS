@@ -42,6 +42,7 @@ const PLAN_LABEL: Record<string, string> = { BASIC: "Starter", STANDARD: "Standa
 const STATUS_TONE: Record<string, { bg: string; fg: string }> = {
   ACTIVE: { bg: "var(--color-success-dim)", fg: "var(--color-success)" },
   DORMANT: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)" },
+  PENDING: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)" },
   SUSPENDED: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)" },
   ISSUED: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)" },
   SETTLED: { bg: "var(--color-success-dim)", fg: "var(--color-success)" },

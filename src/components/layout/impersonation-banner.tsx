@@ -28,11 +28,13 @@ export function ImpersonationBanner({ session }: { session: SessionUser }) {
   async function endImpersonation() {
     setEnding(true);
     try {
-      await fetch("/api/v1/auth/logout", {
+      // Back to the Back Office the agent came from; the server signs them in again there, and only signs out if it cannot.
+      const response = await fetch("/api/v1/auth/end-support-session", {
         method: "POST",
         credentials: "include"
       });
-      router.replace("/login");
+      const body = (await response.json().catch(() => null)) as { data?: { returnTo?: string } } | null;
+      router.replace((body?.data?.returnTo ?? "/login") as never);
       router.refresh();
     } finally {
       setEnding(false);

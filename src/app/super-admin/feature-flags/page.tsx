@@ -890,7 +890,7 @@ async function ExceptionsCaseBoard() {
           { key: "logo", header: "Logo", render: (row) => (row.logoUrl ? <a href={row.logoUrl} target="_blank" rel="noreferrer" className="font-semibold text-(--color-text-accent) hover:underline">View logo</a> : <span className="text-(--color-text-muted)">None supplied</span>) },
           { key: "colours", header: "Brand colours", render: (row) => <span className="inline-flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-[4px] border border-[#DEE8E2]" style={{ background: row.primaryColour }} />{row.primaryColour}<span className="h-3.5 w-3.5 rounded-[4px] border border-[#DEE8E2]" style={{ background: row.secondaryColour }} />{row.secondaryColour}</span> },
           { key: "applied", header: "Applied to", render: (row) => row.appliedTo },
-          { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+          { key: "status", header: "Status", render: (row) => (<div><StatusBadge status={row.status} />{row.status === "APPLIED" && row.entitled === false ? <p className="mt-1 max-w-[220px] text-[10.5px] text-(--color-danger)">Not allowed now — {row.entitledWhy} Record an exception or withdraw it.</p> : null}</div>) },
           { key: "preview", header: "", sortable: false, render: (row) => <BrandingPreview branding={{ schoolName: row.schoolName, logoUrl: row.logoUrl, primaryColour: row.primaryColour, secondaryColour: row.secondaryColour, status: row.status }} /> },
           { key: "decision", header: "", sortable: false, render: (row) => (row.status === "PENDING" || row.status === "APPROVED" ? brandingDecisions(row) : null) }
         ]}
@@ -940,7 +940,7 @@ async function FlagsSection() {
           { key: "name", header: "Flag", render: (item) => <div><p className="font-semibold text-(--color-text-primary)">{item.name}</p><p className="text-xs text-(--color-text-muted)">{item.key}{item.area ? ` · ${item.area}` : ""}</p></div> },
           { key: "owner", header: "Owner", render: (item) => item.owner ?? <span className="text-(--color-text-muted)">Nobody yet</span> },
           { key: "rollout", header: "Rollout", render: (item) => <StatusBadge status={item.rolloutStatus} tone={item.rolloutStatus === "FULL" ? "success" : item.rolloutStatus === "OFF" ? "neutral" : "warning"} /> },
-          { key: "pct", header: "Percent", render: (item) => `${item.rolloutPercent}%` },
+          { key: "pct", header: "Percent", render: (item) => `${item.rolloutStatus === "OFF" ? 0 : item.rolloutPercent}%` },
           { key: "pilot", header: "Pilot schools", render: (item) => item.pilotSchoolCount },
           {
             key: "inStage",
@@ -949,7 +949,7 @@ async function FlagsSection() {
               <div>
                 <p>{item.daysInStage ?? 0}d of {item.observationDays ?? 7}d window</p>
                 <p className={(item.windowOpensIn ?? 0) > 0 || item.rolloutStatus === "FULL" ? "text-[10px] text-(--color-text-muted)" : "text-[10px] font-semibold text-(--color-success)"}>
-                  {item.rolloutStatus === "FULL" ? "At the last stage" : (item.windowOpensIn ?? 0) > 0 ? `Can move up in ${item.windowOpensIn}d` : "Ready to move up"}
+                  {item.rolloutStatus === "FULL" ? "At the last stage" : !item.owner || !item.exitCriteria ? `Needs ${!item.owner && !item.exitCriteria ? "an owner and exit criteria" : !item.owner ? "an owner" : "exit criteria"} first` : (item.windowOpensIn ?? 0) > 0 ? `Can move up in ${item.windowOpensIn}d` : "Ready to move up"}
                 </p>
               </div>
             )

@@ -42,7 +42,10 @@
       "unreachableTitle": "The server could not be reached",
       "unreachableHelp": "Check your connection and try again. If it keeps happening, wait a moment — the server may still be starting.",
       "signedInTitle": "Signed in",
-      "signedInHelp": "Opening your workspace now."
+      "signedInHelp": "Opening your workspace now.",
+      "notYou": "Not you?",
+      "signedOutNotice": "You’re signed out. Anything unsent is still saved here.",
+      "offlineNotice": "You’re offline. Signing in needs a connection — what you saved on this phone is still here."
     },
     "code": {
       "emailLabel": "Code from your email",

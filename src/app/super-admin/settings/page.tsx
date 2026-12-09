@@ -12,7 +12,7 @@ import { formatDay } from "@/lib/date-format";
 
 type Policy = {
   trial: { days: number; readOnlyDays: number; lockReminderDays: number };
-  dormancy: { watchDays: number; dormantDays: number; noticeDays: number };
+  dormancy: { watchDays: number; dormantDays: number; noticeDays: number; trialWatchDays: number; trialDormantDays: number; trialNoticeDays: number };
   invoice: { netDays: number; rounding: "NONE" | "NEAREST_NAIRA" | "NEAREST_FIVE" | "NEAREST_TEN" };
   identity: { platformName: string; supportEmail: string; supportPhone: string; timeZone: string };
   messaging: { quietFrom: string; quietTo: string; quietHoursOn: boolean; dailyCapPerRecipient: number; maxAttempts: number; providerCostSms: number; providerCostSmsInternational: number; providerCostWhatsapp: number; providerCostEmail: number };
@@ -166,7 +166,7 @@ async function PlatformTab() {
           description={fx?.anchor === "USD" ? "Plans are priced in US dollars; every naira figure is derived from the rate fixed for the term. Manage it on Plans & Features → Plans." : "Plans are priced in naira. Author them in US dollars on Plans & Features → Plans to have every local figure follow one rate."}
           items={[
             { setting: "Pricing currency", value: fx?.anchor === "USD" ? "USD — authored once per plan" : "NGN — authored directly in naira", state: "Set by Super Admin" },
-            { setting: "Rate source", value: fx?.source ? fx.source : fx?.refreshConfigured ? "A rate provider is set up; fetched at term start" : "Entered by hand — set FX_RATES_URL to fetch automatically", state: fx?.refreshConfigured ? "Automatic" : "Manual" },
+            { setting: "Rate source", value: fx?.source ? fx.source : fx?.refreshConfigured ? "A rate provider is set up; fetched at term start" : "Entered by hand — no rate provider is connected yet", state: fx?.refreshConfigured ? "Automatic" : "Manual" },
             { setting: "Rate refresh", value: fx?.ratesFor ? `Fixed for ${fx.ratesFor}; refreshed at term rollover only, never mid-term` : "No rates fixed yet", state: "Enforced" },
             { setting: "Rounding", value: "Naira prices from dollars are rounded to the nearest 50 kobo; invoices round as set below", state: "Enforced" },
             { setting: "Currency shock guard", value: `A move above ${fx?.shockPercent ?? 15}% on any currency is held for Finance to decide${fx?.pending ? ` — ${fx.pending.moved} waiting now` : ""}`, state: "Enforced" },
@@ -188,10 +188,11 @@ async function PlatformTab() {
             { setting: "Read-only window after a trial", value: `${policy.trial.readOnlyDays} days — the school can read and export but not change anything; paying switches editing back on` },
             { setting: "Trial lock", value: `Day ${policy.trial.readOnlyDays} after the trial ends — the school is locked and only support can reopen it. The owner is reminded ${policy.trial.lockReminderDays} days before.` },
             { setting: "Invoice payment terms", value: `Net ${policy.invoice.netDays} — every platform invoice falls due ${policy.invoice.netDays} days after it is raised` },
-            { setting: "Grace period after due", value: "Set by a Super Admin per school" },
+            { setting: "Grace period after due", value: "Set by a Super Admin per school. An overdue school stays Active until a person moves it to Grace Period." },
             { setting: "Dormancy stage 1 — watch", value: `${policy.dormancy.watchDays} days without a sign-in: the account manager is told` },
             { setting: "Dormancy stage 2 — dormant", value: `${policy.dormancy.dormantDays} days without a sign-in: the school is marked dormant and its owner is told when the address will be released` },
-            { setting: "Web address release", value: `${policy.dormancy.noticeDays} days after the owner is told, unless somebody signs in. A school that pays is never released automatically.` }
+            { setting: "Web address release", value: `${policy.dormancy.noticeDays} days after the owner is told, unless somebody signs in. An address is only released when the school has no real student records; while any are on the roll it is held, and a person is told.` },
+            { setting: "Dormancy while on trial", value: `Watch at ${policy.dormancy.trialWatchDays} days, dormant at ${policy.dormancy.trialDormantDays} days, address released ${policy.dormancy.trialNoticeDays} days after the notice — a school still on its trial is chased sooner.` }
           ]}
           actions={
             <ResourceActionDialog
@@ -209,6 +210,9 @@ async function PlatformTab() {
                 { name: "dormancy_watchDays", label: "Inactivity watch after (days)", type: "number", defaultValue: policy.dormancy.watchDays, min: 7, max: 720, section: "Dormancy" },
                 { name: "dormancy_dormantDays", label: "Dormant after (days)", type: "number", defaultValue: policy.dormancy.dormantDays, min: 14, max: 1080, section: "Dormancy" },
                 { name: "dormancy_noticeDays", label: "Release the address after the notice (days)", type: "number", defaultValue: policy.dormancy.noticeDays, min: 7, max: 365, section: "Dormancy" },
+                { name: "dormancy_trialWatchDays", label: "Trial: inactivity watch after (days)", type: "number", defaultValue: policy.dormancy.trialWatchDays, min: 3, max: 720, section: "Dormancy" },
+                { name: "dormancy_trialDormantDays", label: "Trial: dormant after (days)", type: "number", defaultValue: policy.dormancy.trialDormantDays, min: 7, max: 1080, section: "Dormancy" },
+                { name: "dormancy_trialNoticeDays", label: "Trial: release the address after the notice (days)", type: "number", defaultValue: policy.dormancy.trialNoticeDays, min: 3, max: 365, section: "Dormancy" },
                 { name: "invoice_netDays", label: "Invoice terms — Net (days)", type: "number", defaultValue: policy.invoice.netDays, min: 0, max: 90, section: "Invoices" },
                 { name: "invoice_rounding", label: "Rounding", type: "select", defaultValue: policy.invoice.rounding, options: (Object.keys(ROUNDING_LABEL) as Array<Policy["invoice"]["rounding"]>).map((value) => ({ label: ROUNDING_LABEL[value], value })), section: "Invoices" }
               ]}

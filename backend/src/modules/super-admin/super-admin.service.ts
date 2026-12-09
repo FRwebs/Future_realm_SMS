@@ -25,6 +25,7 @@ import { AuditAction, Prisma, SchoolCategory, SubscriptionPlan, TenantStatus, Us
 import { z } from "zod";
 
 import { hashPassword } from "../../../../src/lib/auth/password";
+import { phoneProblem } from "../../../../src/lib/domain/contact";
 import { createSessionToken, SessionPayload } from "../../../../src/lib/auth/session-core";
 import { platformIdentity } from "../../../../src/lib/platform-identity";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -966,7 +967,8 @@ export class SuperAdminService {
       prisma.classLevel.count({ where: { schoolId } }),
       prisma.classRoom.count({ where: { schoolId } }),
       prisma.subject.count({ where: { schoolId } }),
-      prisma.user.findFirst({ where: { schoolId }, orderBy: { lastLoginAt: "desc" }, select: { lastLoginAt: true } }),
+      // Nulls sort first when descending, so people who never signed in are left out or the newest sign-in is never found.
+      prisma.user.findFirst({ where: { schoolId, lastLoginAt: { not: null } }, orderBy: { lastLoginAt: "desc" }, select: { lastLoginAt: true } }),
       prisma.notificationLog.count({ where: { schoolId, sentAt: { gte: thirtyDaysAgo } } }),
       prisma.supportTicket.count({ where: { schoolId } }),
       prisma.auditLog.count({ where: { schoolId, action: "LOGIN", createdAt: { gte: thirtyDaysAgo } } }),
@@ -1289,8 +1291,15 @@ export class SuperAdminService {
       include: { _count: { select: { students: { where: REAL_STUDENTS } } } }
     });
     const now = Date.now();
+    const profiles = await prisma.countryProfile.findMany({ select: { country: true, phonePattern: true } });
+    const patternOf = new Map(profiles.map((profile) => [profile.country.toLowerCase(), profile.phonePattern]));
     return this.response(
       schools.map((school) => {
+        // The phone signal is read against the number as it stands now and the country's own format, so a valid number is never reported as wrong.
+        const phoneOk = school.ownerPhone ? phoneProblem(school.ownerPhone, { country: school.country ?? "Nigeria", pattern: patternOf.get((school.country ?? "Nigeria").toLowerCase()) ?? null }) === null : false;
+        const signals = Array.isArray(school.riskSignals)
+          ? (school.riskSignals as Array<{ label: string; weight: number; triggered: boolean }>).map((signal) => (/^Phone number missing/.test(signal.label) ? { ...signal, triggered: !phoneOk } : signal))
+          : school.riskSignals;
         // M2.9.4 — the internal SLA is "cleared before trial end", surfaced at 7 days
         // remaining and auto-escalated to the Onboarding Lead and Super Admin at 3 days.
         const daysRemaining = school.trialEndsAt ? Math.ceil((school.trialEndsAt.getTime() - now) / (24 * 60 * 60 * 1000)) : null;
@@ -1310,7 +1319,7 @@ export class SuperAdminService {
           ministryApprovalNumber: school.ministryApprovalNumber,
           flaggedForReviewReason: school.flaggedForReviewReason,
           riskScore: school.riskScore,
-          riskSignals: school.riskSignals,
+          riskSignals: signals,
           studentCount: school._count.students,
           slaDaysRemaining: daysRemaining,
           slaEscalated: daysRemaining !== null && daysRemaining <= 3,
@@ -1675,13 +1684,13 @@ export class SuperAdminService {
 
     const [roleGroups, suspendedCount, activeSchoolCount, teacherTotal, teacherLoggedInWeek, parentStudentTotal, parentStudentActivated] =
       await Promise.all([
-        prisma.user.groupBy({ by: ["role"], where: { deletedAt: null }, _count: true }),
-        prisma.user.count({ where: { deletedAt: null, isActive: false } }),
+        prisma.user.groupBy({ by: ["role"], where: { deletedAt: null, school: { deletedAt: null } }, _count: true }),
+        prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, isActive: false } }),
         prisma.school.count({ where: { deletedAt: null, status: "ACTIVE" } }),
-        prisma.user.count({ where: { deletedAt: null, role: { in: teacherRoles } } }),
-        prisma.user.count({ where: { deletedAt: null, role: { in: teacherRoles }, lastLoginAt: { gte: sevenDaysAgo } } }),
-        prisma.user.count({ where: { deletedAt: null, role: { in: parentStudentRoles } } }),
-        prisma.user.count({ where: { deletedAt: null, role: { in: parentStudentRoles }, lastLoginAt: { not: null } } })
+        prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: teacherRoles } } }),
+        prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: teacherRoles }, lastLoginAt: { gte: sevenDaysAgo } } }),
+        prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: parentStudentRoles } } }),
+        prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: parentStudentRoles }, lastLoginAt: { not: null } } })
       ]);
 
     const roleCounts = Object.fromEntries(roleGroups.map((group) => [group.role, group._count as number]));
@@ -1743,7 +1752,8 @@ export class SuperAdminService {
         lastActivityAt: s.lastActivityAt.toISOString(),
         device: s.device,
         ipAddress: s.ipAddress,
-        active: !s.revokedAt && s.expiresAt > new Date()
+        // "Live" means in use now: not signed out, not expired, and active in the last 30 minutes — a sign-in left behind days ago is not live.
+        active: !s.revokedAt && s.expiresAt > new Date() && Date.now() - s.lastActivityAt.getTime() < 30 * 60 * 1000
       })),
       activitySummary: user.staffProfile
         ? { type: "STAFF", scoreEntriesSubmitted: scoreEntryCount, attendanceMarked: attendanceMarkedCount }
@@ -2350,7 +2360,7 @@ export class SuperAdminService {
 
     for (const school of schools) {
       const [lastLogin, lastScoreEntry, lastPayment, openCriticalTicket, parentNotificationCount] = await Promise.all([
-        prisma.user.findFirst({ where: { schoolId: school.id, deletedAt: null }, orderBy: { lastLoginAt: "desc" }, select: { lastLoginAt: true } }),
+        prisma.user.findFirst({ where: { schoolId: school.id, deletedAt: null, lastLoginAt: { not: null } }, orderBy: { lastLoginAt: "desc" }, select: { lastLoginAt: true } }),
         prisma.scoreEntry.findFirst({ where: { schoolId: school.id }, orderBy: { recordedAt: "desc" }, select: { recordedAt: true } }),
         prisma.payment.findFirst({ where: { schoolId: school.id }, orderBy: { paidAt: "desc" }, select: { paidAt: true } }),
         prisma.supportTicket.findFirst({ where: { schoolId: school.id, status: { in: ["OPEN", "IN_PROGRESS"] }, priority: "CRITICAL", createdAt: { lte: fiveDaysAgo } } }),
@@ -2788,7 +2798,7 @@ export class SuperAdminService {
             severity: riskFlaggedEscalated ? "danger" : "warning",
             title: riskFlaggedEscalated ? "Risk review escalated" : "Risk-flagged accounts awaiting review",
             detail: riskFlaggedEscalated
-              ? `${riskFlaggedEscalated} of ${riskFlaggedPending} flagged school(s) are within 3 days of trial end — escalated to the Onboarding Lead and Super Admin.`
+              ? `${riskFlaggedEscalated} of ${riskFlaggedPending} flagged school(s) are within 3 days of trial end, or past it — escalated to the Onboarding Lead and Super Admin.`
               : `${riskFlaggedPending} flagged school(s) must clear review within 7 days, before trial end.`,
             actionHref: "/super-admin/schools?tab=approval-queue"
           }
@@ -2817,6 +2827,8 @@ export class SuperAdminService {
         : null
     ].filter(Boolean);
 
+    // Every flagged school still awaiting a decision: the very list Reviews & Cases shows, so the header and the tab can never disagree.
+    const openRiskReviews = await prisma.school.count({ where: { deletedAt: null, verifiedAt: null, verificationRejectedAt: null, flaggedForReviewReason: { not: null } } });
     return this.response({
       schools: {
         total: Object.values(statusCounts).reduce((sum, count) => sum + count, 0),
@@ -2875,7 +2887,7 @@ export class SuperAdminService {
           gracePeriodSchools
         },
         onboardingPipeline: {
-          pendingVerification: statusCounts.TRIAL ?? 0,
+          pendingVerification: openRiskReviews,
           schoolsInTrial: statusCounts.TRIAL ?? 0,
           stuckMidOnboarding: stuckTrialSchools,
           convertedThisWeek
@@ -3783,10 +3795,15 @@ export class SuperAdminService {
   async listBrandingAssets(session: SessionPayload) {
     assertSuperAdmin(session);
     const assets = await prisma.brandingAsset.findMany({ include: { school: { select: { name: true } }, approvedBy: true }, orderBy: { createdAt: "desc" } });
+    // Applied branding is only right while the school's plan (or an approved exception, or its free trial) still includes it; the queue says when it no longer does.
+    const rights = new Map<string, { allowed: boolean; why: string }>();
+    for (const schoolId of new Set(assets.map((a) => a.schoolId))) rights.set(schoolId, await plansFeatures.entitled(schoolId, "branding.custom"));
     return this.response(assets.map((a) => ({
       id: a.id,
       schoolId: a.schoolId,
       schoolName: a.school.name,
+      entitled: rights.get(a.schoolId)?.allowed ?? false,
+      entitledWhy: rights.get(a.schoolId)?.why ?? "",
       logoUrl: a.logoUrl,
       primaryColour: a.primaryColour,
       secondaryColour: a.secondaryColour,
@@ -3962,6 +3979,7 @@ export class SuperAdminService {
         confirmationHash: p.confirmationHash,
         completedAt: p.completedAt?.toISOString(),
         school: p.school ? { name: p.school.name } : null,
+        direct: Boolean(p.details?.startsWith("Direct request.")),
         createdAt: p.createdAt.toISOString()
       })),
       backups,
@@ -4639,45 +4657,22 @@ export class SuperAdminService {
     const now = new Date();
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-    const nextSevenDays = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     const [
       schools,
       totalSchools,
-      verified,
-      trialActiveWithLogin,
-      approachingTrialEnd,
-      activeSchools,
-      secondTerm,
       featureRequests,
       weeklyLogins,
       signedUpThisWeek,
-      signedUpLastWeek,
-      verifiedThisWeek,
-      verifiedLastWeek,
-      trialActiveThisWeek,
-      trialActiveLastWeek,
-      convertedThisWeek,
-      convertedLastWeek
+      signedUpLastWeek
     ] = await Promise.all([
-      prisma.school.findMany({ where: { deletedAt: null }, select: { createdAt: true, status: true, featureFlags: true } }),
+      prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, createdAt: true, status: true, featureFlags: true } }),
       prisma.school.count({ where: { deletedAt: null } }),
-      prisma.school.count({ where: { deletedAt: null, verifiedAt: { not: null } } }),
-      prisma.school.count({ where: { deletedAt: null, status: "TRIAL", users: { some: { lastLoginAt: { not: null } } } } }),
-      prisma.school.count({ where: { deletedAt: null, status: "TRIAL", trialEndsAt: { gte: now, lte: nextSevenDays } } }),
-      prisma.school.count({ where: { deletedAt: null, status: "ACTIVE" } }),
-      prisma.school.count({ where: { deletedAt: null, status: "ACTIVE", createdAt: { lt: new Date(now.getFullYear(), now.getMonth() - 4, 1) } } }),
       prisma.supportTicket.findMany({ where: { category: "FEATURE_REQUEST" }, include: { school: { select: { plan: true } } } }),
       prisma.auditLog.groupBy({ by: ["schoolId"], where: { action: "LOGIN", createdAt: { gte: sevenDaysAgo } }, _count: true }),
       // Week-over-week funnel movement — inflow into each stage during the current vs
       // previous 7-day window, not the cumulative stage total above.
       prisma.school.count({ where: { deletedAt: null, createdAt: { gte: sevenDaysAgo } } }),
-      prisma.school.count({ where: { deletedAt: null, createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
-      prisma.school.count({ where: { deletedAt: null, verifiedAt: { gte: sevenDaysAgo } } }),
-      prisma.school.count({ where: { deletedAt: null, verifiedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
-      prisma.school.count({ where: { deletedAt: null, status: "TRIAL", users: { some: { lastLoginAt: { gte: sevenDaysAgo } } } } }),
-      prisma.school.count({ where: { deletedAt: null, status: "TRIAL", users: { some: { lastLoginAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } } } }),
-      prisma.school.count({ where: { deletedAt: null, status: "ACTIVE", statusChangedAt: { gte: sevenDaysAgo } } }),
-      prisma.school.count({ where: { deletedAt: null, status: "ACTIVE", statusChangedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } })
+      prisma.school.count({ where: { deletedAt: null, createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } })
     ]);
 
     // Product adoption heatmap: average enabled-module adoption across schools per module.
@@ -4693,24 +4688,26 @@ export class SuperAdminService {
       return { module, schoolsUsing: count, adoptionPct: Math.round(pct * 1000) / 10, level: pct >= 0.66 ? "HIGH" : pct >= 0.33 ? "MEDIUM" : "LOW" };
     }).sort((a, b) => b.adoptionPct - a.adoptionPct);
 
-    // Conversion funnel. "Trial started" and "Signed up" are the same count on this
-    // platform — trial access is granted automatically at signup (P1, offline-first /
-    // instant-provisioning), so there is no separate trial-activation step to measure.
+    // Conversion funnel, each stage a subset of the one before it. Trial starts at signup (nothing to approve), so "Signed up" is also
+    // "Trial started"; "paid" means a payment that has been reconciled against the bank statement, not a status someone set.
+    const loginRows = await prisma.school.findMany({ where: { deletedAt: null, users: { some: { lastLoginAt: { not: null }, role: { notIn: Array.from(platformRoles) } } } }, select: { id: true } });
+    const loggedIn = new Set(loginRows.map((row) => row.id));
+    const firstPayments = await prisma.platformBillingTransaction.groupBy({ by: ["schoolId"], where: { reconciledAt: { not: null }, status: { in: ["SUCCESS", "PAID", "COMPLETED"] } }, _min: { reconciledAt: true } });
+    const paidSchools = firstPayments.filter((row) => row.schoolId && loggedIn.has(row.schoolId));
+    const paidIds = new Set(paidSchools.map((row) => row.schoolId as string));
+    const secondTermCutoff = new Date(now.getFullYear(), now.getMonth() - 4, 1);
+    const secondTermPaid = schools.filter((school) => school.status === "ACTIVE" && school.createdAt < secondTermCutoff && school.id && paidIds.has(school.id)).length;
     const funnel = [
-      { stage: "Signed up", count: totalSchools },
-      { stage: "Verified", count: verified },
-      { stage: "Trial started", count: totalSchools },
-      { stage: "Trial active (recorded a login)", count: trialActiveWithLogin },
-      { stage: "Approaching trial end", count: approachingTrialEnd },
-      { stage: "Converted to paid", count: activeSchools },
-      { stage: "Active 2nd term", count: secondTerm }
+      { stage: "Signed up (trial starts)", count: totalSchools },
+      { stage: "Recorded a login", count: loggedIn.size },
+      { stage: "Paid (reconciled payment)", count: paidIds.size },
+      { stage: "Still paying in a second term", count: secondTermPaid }
     ];
+    const firstPaidIn = (from: Date, to: Date) => paidSchools.filter((row) => row._min?.reconciledAt && row._min.reconciledAt >= from && row._min.reconciledAt < to).length;
 
     const weekOverWeek = [
-      { stage: "Signed up", thisWeek: signedUpThisWeek, lastWeek: signedUpLastWeek },
-      { stage: "Verified", thisWeek: verifiedThisWeek, lastWeek: verifiedLastWeek },
-      { stage: "Trial active (recorded a login)", thisWeek: trialActiveThisWeek, lastWeek: trialActiveLastWeek },
-      { stage: "Converted to paid", thisWeek: convertedThisWeek, lastWeek: convertedLastWeek }
+      { stage: "Signed up (trial starts)", thisWeek: signedUpThisWeek, lastWeek: signedUpLastWeek },
+      { stage: "Paid (reconciled payment)", thisWeek: firstPaidIn(sevenDaysAgo, new Date(now.getTime() + 1)), lastWeek: firstPaidIn(fourteenDaysAgo, sevenDaysAgo) }
     ].map((row) => ({
       ...row,
       changePct: row.lastWeek > 0 ? Math.round(((row.thisWeek - row.lastWeek) / row.lastWeek) * 1000) / 10 : row.thisWeek > 0 ? 100 : 0

@@ -30,6 +30,7 @@ import { SessionGuard } from "../../auth/session.guard";
 import { AuthService, MfaRequiredError } from "./auth.service";
 import { rememberDevicePreferences, rememberLocale, toLocale } from "../../common/locale";
 import { canAccessPath } from "../../../../src/lib/auth/roles";
+import { isPlatformRole } from "../../../../src/lib/auth/role-architecture";
 import type { Role } from "../../../../src/lib/domain/types";
 import { landingPathFor, type Preferences } from "../../../../src/lib/preferences";
 
@@ -188,6 +189,33 @@ export class AuthController {
     response.clearCookie(SESSION_COOKIE_NAME, { path: "/" });
     response.clearCookie(CSRF_COOKIE_NAME, { path: "/" });
     return { ok: true };
+  }
+
+  /**
+   * Ends a support session and puts the agent back in the Back Office they started from, rather than signing them out of everything.
+   * The support session is a token the agent holds in place of their own, so the way back is a fresh sign-in for the same person,
+   * granted only if that person is still an active back-office account.
+   */
+  @Post("end-support-session")
+  async endSupportSession(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    const token = request.cookies?.[SESSION_COOKIE_NAME];
+    const ending = token ? await verifySessionToken(token).catch(() => null) : null;
+    if (!token || !ending?.impersonation) throw new UnauthorizedException("There is no support session to end.");
+    await supportAccess.endSession(ending.impersonation, ending.userId).catch(() => undefined);
+    await prisma.platformSession.updateMany({ where: { tokenHash: createHash("sha256").update(token).digest("hex"), revokedAt: null }, data: { revokedAt: new Date() } });
+    const agent = await prisma.user.findFirst({ where: { id: ending.impersonation.impersonatorUserId, isActive: true, deletedAt: null } });
+    response.clearCookie(SESSION_COOKIE_NAME, { path: "/" });
+    response.clearCookie(CSRF_COOKIE_NAME, { path: "/" });
+    if (!agent || !isPlatformRole(agent.role)) return { ok: true, data: { returnTo: "/login" } };
+    const next = await createSessionToken({ userId: agent.id, schoolId: agent.schoolId, role: agent.role as never, email: agent.email, name: `${agent.firstName} ${agent.lastName}` }, { maxAgeSeconds: SESSION_MAX_AGE });
+    const fresh = await verifySessionToken(next);
+    if (!fresh) return { ok: true, data: { returnTo: "/login" } };
+    await prisma.platformSession.create({
+      data: { userId: agent.id, schoolId: agent.schoolId, tokenHash: createHash("sha256").update(next).digest("hex"), ipAddress: clientIp(request), device: request.headers["user-agent"], expiresAt: new Date(Date.now() + SESSION_MAX_AGE * 1000) }
+    });
+    response.cookie(SESSION_COOKIE_NAME, next, getCookieOptions(true, SESSION_MAX_AGE));
+    response.cookie(CSRF_COOKIE_NAME, fresh.csrfToken, getCookieOptions(false, SESSION_MAX_AGE));
+    return { ok: true, data: { returnTo: "/super-admin/users?tab=support" } };
   }
 
   @Get("session")

@@ -46,7 +46,10 @@
       "unreachableTitle": "Ba a iya isa ga sabar ba",
       "unreachableHelp": "Duba haɗinka ka sake gwadawa. Idan ya ci gaba, jira ɗan lokaci — sabar na iya kasancewa tana farkawa.",
       "signedInTitle": "An shiga",
-      "signedInHelp": "Ana buɗe wurin aikinka yanzu."
+      "signedInHelp": "Ana buɗe wurin aikinka yanzu.",
+      "notYou": "Not you?",
+      "signedOutNotice": "You’re signed out. Anything unsent is still saved here.",
+      "offlineNotice": "You’re offline. Signing in needs a connection — what you saved on this phone is still here."
     },
     "code": {
       "emailLabel": "Lamba daga imel ɗinka",

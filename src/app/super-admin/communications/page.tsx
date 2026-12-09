@@ -584,7 +584,7 @@ async function DeliveryTab({ sent, focus, status }: { sent: SuperAdminCampaignRo
         <StatCard label="Delivered" value={totalDelivered.toLocaleString()} detail={deliveryRate === null ? "Nothing has been settled yet" : `${deliveryRate}% of the messages that have settled`} icon={BadgeCheck} tone="success" />
         <StatCard label="Failed" value={totalFailed.toLocaleString()} detail="Counted from the messages themselves, with the reason on each" icon={FileWarning} tone={totalFailed ? "danger" : "neutral"} />
         <StatCard label="Waiting" value={totalWaiting.toLocaleString()} detail="Queued or held — quiet hours, a daily cap, or delivery switched off" icon={Clock3} tone="info" />
-        <StatCard label="Opened (email)" value={emailsSent > 0 && opensTracked ? `${openedTotal.toLocaleString()} of ${emailsSent.toLocaleString()}` : "Not measured"} detail={opensTracked ? "Emails whose one-pixel image was fetched — approximate, since some mail apps load images for the reader. SMS has no open." : "Set PUBLIC_API_URL so each email carries the one-pixel image that records an open. SMS has no open."} icon={ShieldOff} tone={opensTracked ? "info" : "neutral"} />
+        <StatCard label="Opened (email)" value={emailsSent > 0 && opensTracked ? `${openedTotal.toLocaleString()} of ${emailsSent.toLocaleString()}` : "Not measured"} detail={opensTracked ? "Emails whose one-pixel image was fetched — approximate, since some mail apps load images for the reader. SMS has no open." : "Opens are not being measured yet. SMS has no open."} icon={ShieldOff} tone={opensTracked ? "info" : "neutral"} />
       </section>
 
       <div className="grid gap-3.5 xl:grid-cols-[1.3fr_1fr]">

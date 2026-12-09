@@ -546,7 +546,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                             </td>
                             <td className="border-b border-[#F2F7F4] px-[16px] py-3 align-top">
                               <ActionMenu compact triggerLabel={`Actions for ${school.name}`}>
-                                <ActionMenuLink href="/super-admin/schools?tab=approval-queue">Review verification</ActionMenuLink>
+                                <ActionMenuLink href="/super-admin/schools?tab=approval-queue">Open risk review</ActionMenuLink>
                                 <ActionMenuLink href={`/super-admin/schools/${school.id}`}>Open school profile</ActionMenuLink>
                                 <ActionMenuButton onClick={() => { selectOnly(school.id);                                     setNotifyDialogOpen(true); }}>Send notification</ActionMenuButton>
                                 <ActionMenuButton onClick={() => { selectOnly(school.id);                                     setManagerDialogOpen(true); }}>Assign account manager</ActionMenuButton>

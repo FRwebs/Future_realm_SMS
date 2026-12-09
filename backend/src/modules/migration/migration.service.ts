@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { markSetupStepsFromRealData } from "../../common/setup-steps";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 
 const platformRoles = new Set<UserRole>([
@@ -484,6 +485,7 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
   // school that has one. This is the platform-wide "where do schools stall" view.
   async setupProgress(session: SessionPayload) {
     assertPlatformRole(session);
+    await markSetupStepsFromRealData();
     const items = await prisma.onboardingChecklistItem.findMany({
       select: { key: true, label: true, completedAt: true, schoolId: true, school: { select: { name: true, createdAt: true } } }
     });

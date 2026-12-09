@@ -219,8 +219,15 @@ export class WebAddressRegistryService {
     });
   }
 
+  /** Every address a school has been issued is in the registry as Live, however the school came to exist. */
+  private async backfillRegistry() {
+    const missing = await prisma.school.findMany({ where: { deletedAt: null, webAddressRecords: { none: { state: { in: ["LIVE", "HELD"] } } } }, select: { id: true } });
+    for (const school of missing) await this.ensureRecordForSchool(school.id).catch(() => undefined);
+  }
+
   async listRegistry(session: SessionPayload) {
     assertPlatformRole(session);
+    await this.backfillRegistry();
     const records = await prisma.webAddressRecord.findMany({
       include: { school: { select: { id: true, name: true } } },
       orderBy: { updatedAt: "desc" }

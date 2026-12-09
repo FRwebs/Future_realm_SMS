@@ -125,7 +125,7 @@ export class PartnersService implements OnApplicationBootstrap, OnModuleDestroy 
       id: partner.id, name: partner.name, email: partner.email, territory: partner.territory, agreementReference: partner.agreementReference,
       agreementValidTo: partner.agreementValidTo ? partner.agreementValidTo.toISOString() : null, commissionRatePercent: toNumber(partner.commissionRatePercent),
       isActive: partner.isActive, createdAt: partner.createdAt.toISOString(), dealCount: partner._count?.deals ?? 0,
-      code: partner.code, type: partner.type, tier: partner.tier, status: partner.status, suspendedReason: partner.suspendedReason, registrationNumber: partner.registrationNumber,
+      code: partner.code, type: partner.type, tier: partner.tier, status: partner.status === "ACTIVE" && !partner.countersignedAt ? "PENDING" : partner.status, suspendedReason: partner.suspendedReason, registrationNumber: partner.registrationNumber,
       primaryContactName: partner.primaryContactName, primaryContactPhone: partner.primaryContactPhone, opsContactName: partner.opsContactName, opsContactPhone: partner.opsContactPhone,
       partnerManagerId: partner.partnerManagerId, minRegistrationsPerTerm: partner.minRegistrationsPerTerm, minRetentionPercent: partner.minRetentionPercent,
       bank: partner.bankName ? `${partner.bankName} · ${partner.bankAccountNumber ? `****${partner.bankAccountNumber.slice(-4)}` : "no number"} · ${partner.bankAccountName ?? "no account name"}` : null,
@@ -154,7 +154,7 @@ export class PartnersService implements OnApplicationBootstrap, OnModuleDestroy 
     const attributedTotal = attributed.reduce((sum, row) => sum + row._count._all, 0);
     return {
       kpis: {
-        partners: partners.length, active: partners.filter((partner) => partner.status === "ACTIVE").length, dormant: partners.filter((partner) => partner.status === "DORMANT").length, suspended: partners.filter((partner) => partner.status === "SUSPENDED").length,
+        partners: partners.length, active: partners.filter((partner) => partner.status === "ACTIVE" && partner.countersignedAt).length, dormant: partners.filter((partner) => partner.status === "DORMANT").length, suspended: partners.filter((partner) => partner.status === "SUSPENDED").length,
         attributedSchools: attributedTotal, attributedShare: schools ? Math.round((attributedTotal / schools) * 100) : null,
         liability: Math.round(Array.from(owed.values()).reduce((sum, value) => sum + value, 0) * 100) / 100,
         settled: toNumber(settled._sum.net), settledStatements: settled._count, clawbacks: toNumber(clawbacks._sum.commission), clawbackCount: clawbacks._count
@@ -168,6 +168,8 @@ export class PartnersService implements OnApplicationBootstrap, OnModuleDestroy 
     const yearRates = parseYearRates(parsed.yearRates);
     const partner = await prisma.partner.create({
       data: {
+        // Not active until the agreement is countersigned: a partner with no signed agreement cannot register deals, so it is not listed as working.
+        status: "PENDING", isActive: false,
         name: parsed.name, code: await issueCode(parsed.name),
         email: emptyToUndefined(parsed.email) ?? null, territory: emptyToUndefined(parsed.territory) ?? null,
         type: parsed.type ?? null, tier: parsed.tier ?? null, registrationNumber: emptyToUndefined(parsed.registrationNumber) ?? null,
@@ -209,8 +211,9 @@ export class PartnersService implements OnApplicationBootstrap, OnModuleDestroy 
   /** A deal is only registered for a partner whose signed agreement we hold, so countersigning is its own recorded act. */
   async countersign(id: string, body: unknown) {
     const parsed = countersignSchema.parse(body);
-    if (!(await prisma.partner.findUnique({ where: { id } }))) throw new NotFoundException("Partner not found.");
-    await prisma.partner.update({ where: { id }, data: { countersignedAt: parsed.signedOn ? new Date(parsed.signedOn) : new Date(), countersignedRef: parsed.reference } });
+    const before = await prisma.partner.findUnique({ where: { id }, select: { status: true } });
+    if (!before) throw new NotFoundException("Partner not found.");
+    await prisma.partner.update({ where: { id }, data: { countersignedAt: parsed.signedOn ? new Date(parsed.signedOn) : new Date(), countersignedRef: parsed.reference, ...(before.status === "PENDING" ? { status: "ACTIVE", isActive: true } : {}) } });
     return { ok: true };
   }
 
@@ -222,7 +225,9 @@ export class PartnersService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   async reactivate(id: string) {
-    if (!(await prisma.partner.findUnique({ where: { id } }))) throw new NotFoundException("Partner not found.");
+    const partner = await prisma.partner.findUnique({ where: { id }, select: { countersignedAt: true } });
+    if (!partner) throw new NotFoundException("Partner not found.");
+    if (!partner.countersignedAt) throw new BadRequestException("The agreement has not been countersigned, so this partner cannot be made active.");
     await prisma.partner.update({ where: { id }, data: { status: "ACTIVE", isActive: true, suspendedReason: null } });
     return { ok: true };
   }

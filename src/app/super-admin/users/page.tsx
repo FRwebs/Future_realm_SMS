@@ -168,9 +168,10 @@ export default async function SuperAdminUsersPage({ searchParams }: { searchPara
 function loginAgo(value?: string): string {
   if (!value) return "Never";
   const at = new Date(value);
+  // Read in the platform's own time zone, as the header says, not the server's.
+  const day = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
   const days = Math.floor((Date.now() - at.getTime()) / 86_400_000);
-  const sameDay = at.toDateString() === new Date().toDateString();
-  if (sameDay) return `Today, ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  if (day(at) === day(new Date())) return `Today, ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" })}`;
   if (days <= 1) return "Yesterday";
   return `${days} days ago`;
 }

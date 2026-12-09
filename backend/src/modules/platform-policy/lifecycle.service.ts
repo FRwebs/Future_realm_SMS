@@ -1,3 +1,4 @@
+import { ensureTriggerTemplates } from "./trigger-defaults";
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { AuditAction, type Prisma } from "@prisma/client";
 
@@ -52,13 +53,16 @@ export function decide(school: SchoolFacts, lastLoginAt: Date | null, policy: Po
   /* silence */
   const reference = lastLoginAt ?? school.createdAt;
   const inactiveDays = (now.getTime() - reference.getTime()) / DAY;
+  const onTrial = school.billingStatus === "TRIAL";
+  const watchAfter = onTrial ? policy.dormancy.trialWatchDays : policy.dormancy.watchDays;
+  const dormantAfter = onTrial ? policy.dormancy.trialDormantDays : policy.dormancy.dormantDays;
   if (school.dormantAt && lastLoginAt && lastLoginAt > school.dormantAt) {
     out.push("RECOVERED");
-  } else if (!school.dormantAt && inactiveDays >= policy.dormancy.dormantDays) {
+  } else if (!school.dormantAt && inactiveDays >= dormantAfter) {
     out.push("DORMANT");
-  } else if (school.dormantAt && school.addressReleaseDueAt && now >= school.addressReleaseDueAt && school.billingStatus !== "ACTIVE") {
+  } else if (school.dormantAt && school.addressReleaseDueAt && now >= school.addressReleaseDueAt) {
     out.push("ADDRESS_RELEASE");
-  } else if (!school.dormantAt && inactiveDays >= policy.dormancy.watchDays && !sent("DORMANT_WATCH", reference)) {
+  } else if (!school.dormantAt && inactiveDays >= watchAfter && !sent("DORMANT_WATCH", reference)) {
     out.push("DORMANT_WATCH");
   }
   return out;
@@ -73,6 +77,7 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly policy: PolicyService) {}
 
   onModuleInit() {
+    void ensureTriggerTemplates().catch((error) => this.log.error(error));
     if (process.env.LIFECYCLE_SCHEDULER === "off") return;
     this.timer = setInterval(() => void this.run().catch((error) => this.log.error(error)), 30 * 60_000);
     this.timer.unref();
@@ -167,14 +172,14 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
         try {
           const school = { id: row.school.id, ownerEmail: row.school.ownerEmail };
           if (kind === "CONCESSION_DUE") {
-            await this.tell(school, "Your discount needs verifying again", `${row.school.name}'s ${row.kind === "NGO" ? "NGO" : "mission"} discount ends on ${(row.expiresAt as Date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Send your current registration evidence to your account manager before then, or the school moves to the Standard plan.`, { key: "discount.reverify", vars: { school: row.school.name, kind: row.kind === "NGO" ? "NGO" : "mission", endDate: (row.expiresAt as Date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) } });
+            await this.tell(school, "Your discount needs verifying again", `${row.school.name}'s ${row.kind === "NGO" ? "NGO" : "mission"} discount ends on ${(row.expiresAt as Date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Send your current registration evidence to your account manager before then, or the school returns to the plan it was on before the discount.`, { key: "discount.reverify", vars: { school: row.school.name, kind: row.kind === "NGO" ? "NGO" : "mission", endDate: (row.expiresAt as Date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) } });
             await this.note(row.school.id, kind, "Concession ending — owner told", { concessionId: row.id });
           } else {
             await prisma.$transaction([
               prisma.schoolConcession.update({ where: { id: row.id }, data: { status: "EXPIRED" } }),
               prisma.school.update({ where: { id: row.school.id }, data: { plan: row.priorPlan && row.priorPlan !== "CUSTOM" ? (row.priorPlan as never) : "STANDARD", lifecycleNote: "Concession expired", lifecycleAt: now } }),
             ]);
-            await this.tell(school, "Your discount has ended", `${row.school.name}'s ${row.kind === "NGO" ? "NGO" : "mission"} discount was not re-verified and has ended, so the school is now on the Standard plan. Send your evidence to your account manager to be considered again.`, { key: "discount.ended", vars: { school: row.school.name, kind: row.kind === "NGO" ? "NGO" : "mission" } });
+            await this.tell(school, "Your discount has ended", `${row.school.name}'s ${row.kind === "NGO" ? "NGO" : "mission"} discount was not re-verified and has ended, so the school is back on the plan it was on before. Send your evidence to your account manager to be considered again.`, { key: "discount.ended", vars: { school: row.school.name, kind: row.kind === "NGO" ? "NGO" : "mission" } });
             await this.note(row.school.id, kind, "Concession expired — school moved off the discounted plan", { concessionId: row.id });
           }
           await prisma.auditLog.create({ data: { schoolId: row.school.id, action: AuditAction.UPDATE, entityType: "Lifecycle", entityId: row.id, metadata: { kind, concessionId: row.id } as Prisma.InputJsonValue } });
@@ -232,15 +237,19 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
         break;
       }
       case "DORMANT_WATCH": {
-        if (school.accountManagerId) await prisma.notificationLog.create({ data: { schoolId: school.id, userId: school.accountManagerId, channel: "IN_APP", title: `${school.name} has gone quiet`, body: `Nobody at ${school.name} has signed in for ${policy.dormancy.watchDays} days. A call now is cheaper than a lost school.`, status: "QUEUED", sentAt: now } });
+        const onTrial = (await prisma.school.findUnique({ where: { id: school.id }, select: { billingStatus: true } }))?.billingStatus === "TRIAL";
+        const watchDays = onTrial ? policy.dormancy.trialWatchDays : policy.dormancy.watchDays;
+        if (school.accountManagerId) await prisma.notificationLog.create({ data: { schoolId: school.id, userId: school.accountManagerId, channel: "IN_APP", title: `${school.name} has gone quiet`, body: `Nobody at ${school.name} has signed in for ${watchDays} days. A call now is cheaper than a lost school.`, status: "QUEUED", sentAt: now } });
         await prisma.school.update({ where: { id: school.id }, data: { lifecycleNote: "Inactivity watch", ...stamp } });
-        await this.note(school.id, kind, `Inactivity watch · ${policy.dormancy.watchDays} days without a sign-in`);
+        await this.note(school.id, kind, `Inactivity watch · ${watchDays} days without a sign-in`);
         break;
       }
       case "DORMANT": {
-        const due = new Date(now.getTime() + policy.dormancy.noticeDays * DAY);
+        const onTrial = (await prisma.school.findUnique({ where: { id: school.id }, select: { billingStatus: true } }))?.billingStatus === "TRIAL";
+        const dormantDays = onTrial ? policy.dormancy.trialDormantDays : policy.dormancy.dormantDays;
+        const due = new Date(now.getTime() + (onTrial ? policy.dormancy.trialNoticeDays : policy.dormancy.noticeDays) * DAY);
         await prisma.school.update({ where: { id: school.id }, data: { dormantAt: now, dormancyNoticeAt: now, addressReleaseDueAt: due, lifecycleNote: "Dormant — owner told", ...stamp } });
-        await this.tell(school, "Your school has been inactive", `Nobody has signed in to ${school.name} for ${policy.dormancy.dormantDays} days. Its web address (${school.subdomain ?? school.slug}) will be released on ${day(due)} unless someone signs in before then. Nothing else is deleted.`, { key: "dormant.notice", vars: { school: school.name, days: policy.dormancy.dormantDays, address: school.subdomain ?? school.slug, releaseDate: day(due) } });
+        await this.tell(school, "Your school has been inactive", `Nobody has signed in to ${school.name} for ${dormantDays} days. Its web address (${school.subdomain ?? school.slug}) will be released on ${day(due)} unless someone signs in before then. Nothing else is deleted.`, { key: "dormant.notice", vars: { school: school.name, days: dormantDays, address: school.subdomain ?? school.slug, releaseDate: day(due) } });
         await this.note(school.id, kind, "School judged dormant — owner told", { releaseDue: due.toISOString() });
         break;
       }
@@ -265,11 +274,13 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
           break;
         }
         const address = school.subdomain ?? school.slug;
+        const wasTrial = (await prisma.school.findUnique({ where: { id: school.id }, select: { billingStatus: true } }))?.billingStatus === "TRIAL";
+        const silentDays = wasTrial ? policy.dormancy.trialDormantDays + policy.dormancy.trialNoticeDays : policy.dormancy.dormantDays + policy.dormancy.noticeDays;
         await prisma.$transaction([
           prisma.webAddressRecord.updateMany({ where: { OR: [{ schoolId: school.id }, { address }] }, data: { state: "RETIRED", schoolId: null, retiredAt: now, releaseEligibleAt: now, changeReason: "Released after dormancy" } }),
           prisma.school.update({ where: { id: school.id }, data: { subdomain: null, status: "ARCHIVED", archivedAt: now, statusReason: "Dormant — web address released", statusChangedAt: now, lifecycleNote: "Address released", ...stamp } }),
         ]);
-        await this.tell(school, "Your web address has been released", `${address} was released after ${policy.dormancy.dormantDays + policy.dormancy.noticeDays} days of inactivity. Your records are kept; contact support to reopen the school on a new address.`, { key: "address.released", vars: { address, days: policy.dormancy.dormantDays + policy.dormancy.noticeDays } });
+        await this.tell(school, "Your web address has been released", `${address} was released after ${silentDays} days of inactivity. Your records are kept; contact support to reopen the school on a new address.`, { key: "address.released", vars: { address, days: silentDays } });
         await this.note(school.id, kind, "Web address released after dormancy", { address });
         break;
       }

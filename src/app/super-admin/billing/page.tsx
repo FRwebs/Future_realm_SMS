@@ -44,6 +44,8 @@ function planLabel(plan: string) {
 const invoiceStatusTone: Record<string, { bg: string; fg: string; label: string }> = {
   DRAFT: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Draft" },
   ISSUED: { bg: "var(--color-info-dim)", fg: "var(--color-info)", label: "Issued" },
+  SENT: { bg: "var(--color-info-dim)", fg: "var(--color-info)", label: "Issued" },
+  PENDING: { bg: "var(--color-info-dim)", fg: "var(--color-info)", label: "Issued" },
   PARTIALLY_PAID: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)", label: "Partially Paid" },
   PAID: { bg: "var(--color-success-dim)", fg: "var(--color-success)", label: "Paid" },
   OVERDUE: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: "Overdue" },
@@ -166,7 +168,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
   const churnRatePct = report.renewalRate === null ? null : Math.round((100 - report.renewalRate) * 10) / 10;
   const notRenewedCount = Math.max(0, report.activeSchoolCount - report.renewedRecently);
   const allInvoices = invoicesEnvelope.data ?? [];
-  const outstandingInvoiceCount = allInvoices.filter((item) => item.status === "ISSUED" || item.status === "PARTIALLY_PAID" || item.status === "OVERDUE").length;
+  const outstandingInvoiceCount = allInvoices.filter((item) => item.status === "ISSUED" || item.status === "SENT" || item.status === "PENDING" || item.status === "PARTIALLY_PAID" || item.status === "OVERDUE").length;
 
   // Tier recommendations: computed live from each school's real, confirmed student count against
   // every active plan's studentLimit — never stored or scheduled. Only a genuine mismatch (current
@@ -680,7 +682,7 @@ async function InvoicesTab({
 
         <TableCard
           title="NGO — verification due"
-          description="The discount is a grant with an end date. Each one records the evidence seen, who verified it and when it must be verified again. Thirty days before it ends the owner is told; if nobody re-verifies, the school moves to the Standard plan."
+          description="The discount is a grant with an end date. Each one records the evidence seen, who verified it and when it must be verified again. Thirty days before it ends the owner is told; if nobody re-verifies, the school returns to the plan it was on before the discount (Standard if none was recorded)."
           items={concessions}
           pageSize={false}
           getRowKey={(item) => item.id}
