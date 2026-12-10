@@ -56,7 +56,7 @@ export default async function SuperAdminSystemPage({ searchParams }: { searchPar
             note="A missed backup is critical and cannot be cleared until a successful one completes."
             fields={[
               { name: "scope", label: "What to back up", type: "static", placeholder: "Full platform", note: "Every manual run is the whole database — there is no partial or per-school option.", section: "Scope" },
-              { name: "region", label: "Storage region", type: "static", placeholder: data.backups.region ?? "This server", note: "Where the archive is written — set by BACKUP_REGION on the server, not chosen per run.", section: "Scope" },
+              { name: "region", label: "Storage region", type: "static", placeholder: data.backups.region ?? "This server", note: "Where the archive is written — set once for the server, not chosen per run.", section: "Scope" },
               { name: "window", label: "Window", type: "static", placeholder: "Starts now", note: "A manual run always starts immediately.", section: "Scope" },
               {
                 name: "lastRestoreTest",
@@ -127,8 +127,8 @@ function UptimeTab({ data }: { data: SuperAdminInfraMonitoring }) {
         title="Uptime and performance thresholds"
         description="Every metric this platform actually measures, with its real warning and critical levels — plus what genuinely happens on a breach, not what a mature system would do."
         items={[
-          { metric: "API uptime (30d)", current: data.uptime.apiUptime === null ? "Not measured" : `${data.uptime.apiUptime}%`, warning: "< 99.5%", critical: "< 99%", action: "An alert appears on the Command Center and this page. It is not yet sent to anyone by email or pager.", status: data.uptime.apiUptimeStatus },
-          { metric: "API response time (average)", current: data.uptime.avgResponseMs === null ? "Not measured" : `${data.uptime.avgResponseMs}ms`, warning: "> 1.5s", critical: "> 3s", action: "Same as above: an alert on the Command Center, not yet an email or page.", status: data.uptime.responseStatus }
+          { metric: "API uptime (30d)", current: data.uptime.apiUptime === null ? "Not measured" : `${data.uptime.apiUptime}%`, warning: "< 99.5%", critical: "< 99%", action: "An alert appears on the Command Center, and the Platform Owner and Super Admins get an in-app notice and an email, at most once a day per level. Email leaves once a mail server is connected; there is no paging.", status: data.uptime.apiUptimeStatus },
+          { metric: "API response time (average)", current: data.uptime.avgResponseMs === null ? "Not measured" : `${data.uptime.avgResponseMs}ms`, warning: "> 1.5s", critical: "> 3s", action: "Same as above: an alert on the Command Center, an in-app notice and an email, at most once a day per level.", status: data.uptime.responseStatus }
         ]}
         getRowKey={(row) => row.metric}
         columns={[
@@ -213,7 +213,7 @@ async function DeliveryTab({ data }: { data: SuperAdminInfraMonitoring }) {
         items={data.deliveryHealth}
         columns={[
           { key: "channel", header: "Channel", render: (item) => <span className="font-semibold text-(--color-text-primary)">{item.channel}</span> },
-          { key: "total", header: "Messages", render: (item) => <div><p>{item.total}</p><p className="text-[10px] text-(--color-text-muted)">{item.sent ?? 0} sent · {item.failed ?? 0} failed · {item.queued ?? 0} waiting{item.simulated ? ` · ${item.simulated} simulated` : ""}</p></div> },
+          { key: "total", header: "Messages", render: (item) => <div><p>{item.total}</p><p className="text-[11px] text-(--color-text-muted)">{item.sent ?? 0} sent · {item.failed ?? 0} failed · {item.queued ?? 0} waiting{item.simulated ? ` · ${item.simulated} simulated` : ""}</p></div> },
           { key: "failure", header: "Failure rate", render: (item) => `${item.failureRate}%` },
           { key: "warning", header: "Warning", render: (item) => thresholds[item.channel]?.warning ?? "—" },
           { key: "critical", header: "Critical", render: (item) => thresholds[item.channel]?.critical ?? "—" },
@@ -222,7 +222,7 @@ async function DeliveryTab({ data }: { data: SuperAdminInfraMonitoring }) {
             header: "Top failure reason",
             render: (item) => {
               const top = topReason(item.channel);
-              return top ? <span className="text-[11.5px] text-(--color-text-secondary)">{top.reason} <span className="text-(--color-text-muted)">({top.count})</span></span> : <span className="text-(--color-text-muted)">None recorded</span>;
+              return top ? <span className="text-[12px] text-(--color-text-secondary)">{top.reason} <span className="text-(--color-text-muted)">({top.count})</span></span> : <span className="text-(--color-text-muted)">None recorded</span>;
             }
           },
           { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} tone={statusTone(item.status)} /> }
@@ -253,7 +253,7 @@ async function DeliveryTab({ data }: { data: SuperAdminInfraMonitoring }) {
           { key: "name", header: "Integration", render: (item) => <span className="font-semibold text-(--color-text-primary)">{item.name}</span> },
           { key: "freq", header: "Check", render: (item) => item.checkFrequency },
           { key: "last", header: "Last checked", render: () => "Just now — this page load" },
-          { key: "onfail", header: "On failure", render: (item) => <span className="text-[11.5px] text-(--color-text-secondary)">{item.onFailure}</span> },
+          { key: "onfail", header: "On failure", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.onFailure}</span> },
           { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} tone={statusTone(item.status)} /> }
         ]}
       />
@@ -379,10 +379,10 @@ function BackupsTab({ data }: { data: SuperAdminInfraMonitoring }) {
           { key: "type", header: "Backup type", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.type}</span> },
           { key: "frequency", header: "Frequency", render: (row) => row.frequency },
           { key: "retention", header: "Retention", render: (row) => row.retention },
-          { key: "verification", header: "Verification", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.verification}</span> },
+          { key: "verification", header: "Verification", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.verification}</span> },
           { key: "last", header: "Last run", render: (row) => row.last }
         ]}
-        footnote={`Archives are written to ${backups.region ?? "this server"}. Keeping them on the same machine as the database does not protect against losing that machine — point BACKUP_DIR at separate storage for that.`}
+        footnote={`Archives are written to ${backups.region ?? "this server"}. Keeping them on the same machine as the database does not protect against losing that machine — keep a copy on separate storage for that.`}
       />
 
       <TableCard

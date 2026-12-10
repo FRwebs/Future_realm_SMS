@@ -10,7 +10,7 @@ import { EqualTable } from "@/components/ui/equal-table";
 type Kind<K extends FormField["kind"]> = Extract<FormField, { kind: K }>;
 
 const SEARCH =
-  "w-full min-w-0 rounded-[10px] border-[1.5px] bg-white px-[11px] py-[8px] text-[11.5px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
+  "w-full min-w-0 rounded-[10px] border-[1.5px] bg-white px-[11px] py-[8px] text-[12px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
 
 /** A list of checkboxes where the person may also type an option the list does not hold. */
 export function AddableChecks({
@@ -57,13 +57,13 @@ export function AddableChecks({
               style={rowWise ? { borderColor: on ? INK : CARD_BORDER, background: on ? "#F1F8F4" : "#fff" } : undefined}
             >
               <span
-                className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4.5px] border-[1.5px] text-[9.5px] font-extrabold text-white"
+                className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4.5px] border-[1.5px] text-[11px] font-extrabold text-white"
                 style={{ background: on ? INK : "#fff", borderColor: on ? INK : "#C2D2C8" }}
                 aria-hidden
               >
                 {on ? "✓" : ""}
               </span>
-              <span className="text-[11.5px]" style={{ color: on ? INK : "#435048", fontWeight: on ? 600 : 400 }}>
+              <span className="text-[12px]" style={{ color: on ? INK : "#435048", fontWeight: on ? 600 : 400 }}>
                 {option}
               </span>
             </button>
@@ -164,17 +164,17 @@ export function PickerField({
                 style={{ borderColor: "#F2F7F4", background: on ? "#F1F8F4" : undefined }}
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-[11.5px] font-semibold" style={{ color: INK }}>
+                  <span className="block truncate text-[12px] font-semibold" style={{ color: INK }}>
                     {option.label}
                   </span>
                   {option.sub || option.group ? (
-                    <span className="block truncate text-[10px]" style={{ color: MUTED }}>
+                    <span className="block truncate text-[11px]" style={{ color: MUTED }}>
                       {[option.sub, option.group].filter(Boolean).join(" · ")}
                     </span>
                   ) : null}
                 </span>
                 <span
-                  className="flex-none rounded-full border px-[9px] py-[3px] text-[10px] font-semibold"
+                  className="flex-none rounded-full border px-[9px] py-[3px] text-[11px] font-semibold"
                   style={{ borderColor: on ? INK : "#DEE8E2", background: on ? INK : "#fff", color: on ? "#fff" : "#5F6E65" }}
                 >
                   {on ? "Selected" : "Select"}
@@ -190,7 +190,7 @@ export function PickerField({
       </div>
       {value.length ? (
         <div className="flex flex-wrap items-center gap-[6px]">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: MUTED }}>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.06em]" style={{ color: MUTED }}>
             {value.length} {value.length === 1 ? noun : plural} selected
           </span>
           {value.map((item) => (
@@ -198,7 +198,7 @@ export function PickerField({
               key={item}
               type="button"
               onClick={() => setValue(value.filter((entry) => entry !== item))}
-              className="inline-flex items-center gap-[5px] rounded-full border px-[9px] py-[3px] text-[10.5px] font-semibold"
+              className="inline-flex items-center gap-[5px] rounded-full border px-[9px] py-[3px] text-[11px] font-semibold"
               style={{ borderColor: "#CFE4DB", background: "#F1F8F4", color: "#17714F" }}
               aria-label={`Remove ${field.options.find((option) => option.value === item)?.label ?? item}`}
             >
@@ -294,12 +294,12 @@ export function MatrixField({
               key={item.label}
               type="button"
               onClick={() => quick(item.set)}
-              className="rounded-full border border-[#DEE8E2] bg-white px-[11px] py-[5px] text-[10.5px] font-semibold text-[#435048] hover:bg-[#F7FAF8]"
+              className="rounded-full border border-[#DEE8E2] bg-white px-[11px] py-[5px] text-[11px] font-semibold text-[#435048] hover:bg-[#F7FAF8]"
             >
               {item.label}
             </button>
           ))}
-          <span className="ml-auto text-[10.5px]" style={{ color: MUTED }}>
+          <span className="ml-auto text-[11px]" style={{ color: MUTED }}>
             {ticks} {ticks === 1 ? "action" : "actions"} granted across {rows.length} {rows.length === 1 ? "row" : "rows"}
           </span>
         </div>
@@ -308,7 +308,7 @@ export function MatrixField({
         <EqualTable className="w-full min-w-[420px] border-collapse">
           <thead>
             <tr style={{ background: "#F7FAF8" }}>
-              <th className="sticky top-0 bg-[#F7FAF8] px-[11px] py-[8px] text-left text-[9.5px] font-semibold uppercase tracking-wider" style={{ color: MUTED }}>
+              <th className="sticky top-0 bg-[#F7FAF8] px-[11px] py-[8px] text-left text-[11px] font-semibold uppercase tracking-wider" style={{ color: MUTED }}>
                 {field.rowHead ?? "Row"}
               </th>
               {field.cols.map((col) => (
@@ -316,7 +316,7 @@ export function MatrixField({
                   <button
                     type="button"
                     onClick={() => toggleCol(col)}
-                    className="text-[9.5px] font-semibold uppercase tracking-wider hover:underline"
+                    className="text-[11px] font-semibold uppercase tracking-wider hover:underline"
                     style={{ color: MUTED }}
                     title={`Tick or clear ${col} for every row`}
                   >
@@ -334,7 +334,7 @@ export function MatrixField({
                 <Fragment key={row.key}>
                   {heading ? (
                     <tr key={`g-${heading}`}>
-                      <td colSpan={field.cols.length + 1} className="bg-[#FCFDFC] px-[11px] pb-[3px] pt-[8px] text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: "#12796A" }}>
+                      <td colSpan={field.cols.length + 1} className="bg-[#FCFDFC] px-[11px] pb-[3px] pt-[8px] text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: "#12796A" }}>
                         {heading}
                       </td>
                     </tr>
@@ -342,11 +342,11 @@ export function MatrixField({
                   <tr key={row.key} className="border-t" style={{ borderColor: "#F2F7F4" }}>
                     <td className="px-[11px] py-[7px]">
                       <button type="button" onClick={() => toggleRow(row)} className="text-left" title="Tick or clear the whole row">
-                        <span className="block text-[11.5px] font-semibold" style={{ color: INK }}>
+                        <span className="block text-[12px] font-semibold" style={{ color: INK }}>
                           {row.label}
                         </span>
                         {row.sub ? (
-                          <span className="block text-[10px]" style={{ color: MUTED }}>
+                          <span className="block text-[11px]" style={{ color: MUTED }}>
                             {row.sub}
                           </span>
                         ) : null}
@@ -368,7 +368,7 @@ export function MatrixField({
                               aria-checked={on}
                               aria-label={`${row.label} — ${col}`}
                               onClick={() => toggle(row, col)}
-                              className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] text-[10px] font-extrabold text-white"
+                              className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] text-[11px] font-extrabold text-white"
                               style={{ background: on ? INK : "#fff", borderColor: on ? INK : "#C2D2C8" }}
                             >
                               {on ? "✓" : ""}
@@ -418,7 +418,7 @@ export function LinesField({
               key={preset.label}
               type="button"
               onClick={() => setValue(preset.rows.map((row) => ({ ...row })))}
-              className="rounded-full border border-[#DEE8E2] bg-white px-[11px] py-[5px] text-[10.5px] font-semibold text-[#435048] hover:bg-[#F7FAF8]"
+              className="rounded-full border border-[#DEE8E2] bg-white px-[11px] py-[5px] text-[11px] font-semibold text-[#435048] hover:bg-[#F7FAF8]"
             >
               {preset.label}
             </button>
@@ -429,7 +429,7 @@ export function LinesField({
         <div className="grid min-w-[560px] gap-[5px]">
           <div className="grid items-end gap-[6px]" style={{ gridTemplateColumns: template }}>
             {field.cols.map((col) => (
-              <span key={col.key} className="text-[9.5px] font-semibold uppercase tracking-wider" style={{ color: MUTED }}>
+              <span key={col.key} className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: MUTED }}>
                 {col.label}
               </span>
             ))}

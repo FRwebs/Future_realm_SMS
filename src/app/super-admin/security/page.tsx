@@ -1,3 +1,4 @@
+import { plainRecord, plainWords } from "@/lib/domain/plain-words";
 import { FlowSteps } from "@/components/data-display/flow-steps";
 import { AlertTriangle, FileWarning, MonitorCheck, ShieldCheck } from "lucide-react";
 import Link from "next/link";
@@ -141,8 +142,9 @@ function auditActionTone(action: string) {
 function AuditDetailsPreview({ details }: { details: unknown }) {
   if (details === null || details === undefined) return <span className="text-(--color-text-muted)">—</span>;
   if (typeof details === "object" && Object.keys(details as object).length === 0) return <span className="text-(--color-text-muted)">—</span>;
-  const text = typeof details === "string" ? details : JSON.stringify(details);
-  return <span className="line-clamp-2 max-w-xs font-(--font-mono) text-[10px] text-(--color-text-secondary)">{text}</span>;
+  const text = plainRecord(details);
+  if (!text) return <span className="text-(--color-text-muted)">—</span>;
+  return <span className="line-clamp-2 max-w-xs text-[11px] text-(--color-text-secondary)">{text}</span>;
 }
 
 /**
@@ -157,7 +159,7 @@ function AuditDetailsPreview({ details }: { details: unknown }) {
 function AuditChange({ row }: { row: SuperAdminAuditLogRow }) {
   if (!row.before && !row.after) return <AuditDetailsPreview details={row.details} />;
   return (
-    <span className="flex min-w-0 flex-col gap-[2px] text-[10.5px] leading-[1.35]">
+    <span className="flex min-w-0 flex-col gap-[2px] text-[11px] leading-[1.35]">
       {row.before ? (
         <span className="truncate text-(--color-text-muted) line-through decoration-[#D6E0DA]">{row.before}</span>
       ) : null}
@@ -169,16 +171,12 @@ function AuditChange({ row }: { row: SuperAdminAuditLogRow }) {
 /** The kind of record, with its identifier kept short enough to scan past. */
 function AuditTarget({ row }: { row: SuperAdminAuditLogRow }) {
   if (!row.entityType) {
-    return <span className="font-(--font-mono) text-[10.5px]">{row.target}</span>;
+    return <span className="font-(--font-mono) text-[11px]">{row.target}</span>;
   }
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate text-[11px] font-semibold text-(--color-text-primary)">{row.entityType}</span>
-      {row.entityId ? (
-        <span className="truncate font-(--font-mono) text-[9.5px] text-(--color-text-muted)">
-          {row.entityId.slice(-8)}
-        </span>
-      ) : null}
+      <span className="truncate text-[11px] font-semibold text-(--color-text-primary)">{row.target}</span>
+      {row.target !== plainWords(row.entityType) ? <span className="truncate text-[11px] text-(--color-text-muted)">{plainWords(row.entityType)}</span> : null}
     </span>
   );
 }
@@ -226,7 +224,7 @@ export default async function SuperAdminSecurityPage({ searchParams }: { searchP
               { name: "dateTo", label: "To", type: "date", section: "Filters" },
               { name: "actorId", label: "Actor", type: "select", defaultValue: "", options: [{ label: "Anyone", value: "" }, ...actors.map((actor) => ({ label: `${actor.name} · ${actor.role.replaceAll("_", " ").toLowerCase()}`, value: actor.id }))], section: "Filters" },
               { name: "schoolId", label: "School", type: "select", defaultValue: "", options: [{ label: "Any school", value: "" }, ...schools.map((school) => ({ label: school.name, value: school.id }))], section: "Filters" },
-              { name: "action", label: "Action type", type: "select", defaultValue: "", options: [{ label: "Any action", value: "" }, ...["CREATE", "UPDATE", "DELETE", "LOGIN", "EXPORT", "APPROVE", "REJECT", "PAYMENT", "SUSPEND", "ACTIVATE", "RESET_PASSWORD", "IMPERSONATE", "SETTINGS_UPDATE", "BILLING_UPDATE"].map((value) => ({ label: value.replaceAll("_", " "), value }))], section: "Filters" },
+              { name: "action", label: "Action type", type: "select", defaultValue: "", options: [{ label: "Any action", value: "" }, ...["CREATE", "UPDATE", "DELETE", "LOGIN", "EXPORT", "APPROVE", "REJECT", "PAYMENT", "SUSPEND", "ACTIVATE", "RESET_PASSWORD", "IMPERSONATE", "SETTINGS_UPDATE", "BILLING_UPDATE"].map((value) => ({ label: value.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()), value }))], section: "Filters" },
               { name: "entityType", label: "Entity", type: "text", placeholder: "e.g. School, Invoice, User — blank for all", section: "Filters" },
               { name: "origin", label: "Origin", type: "select", defaultValue: "", options: [{ label: "Anywhere", value: "" }, { label: "Back Office (platform staff)", value: "BACK_OFFICE" }, { label: "School app (school staff)", value: "SCHOOL" }, { label: "System (no person — schedulers, signup)", value: "SYSTEM" }], note: "Worked out from who acted — a row with no actor is the system itself.", section: "Filters" },
               { name: "format", label: "Format", type: "select", defaultValue: "CSV", options: [{ label: "CSV", value: "CSV" }, { label: "JSON", value: "JSON" }], section: "Output" },
@@ -277,7 +275,7 @@ async function AuditLogTab({ sessions, attempts, mfaCoverage, signIn }: { sessio
         emptyState="No audit events recorded yet."
         columns={[
           { key: "timestamp", header: "Timestamp", render: (item) => formatDate(item.timestamp) },
-          { key: "admin", header: "Super Admin", render: (item) => item.superAdmin },
+          { key: "admin", header: "Who", render: (item) => item.superAdmin },
           {
             key: "action",
             header: "Action",
@@ -351,8 +349,8 @@ async function AuditLogTab({ sessions, attempts, mfaCoverage, signIn }: { sessio
         columns={[
           { key: "when", header: "Taken", render: (item) => formatDate(item.createdAt) },
           { key: "by", header: "By", render: (item) => item.by },
-          { key: "reason", header: "Reason", render: (item) => <span className="text-[11.5px] text-(--color-text-secondary)">{item.reason}</span> },
-          { key: "filters", header: "Filters", render: (item) => <span className="text-[10.5px] text-(--color-text-muted)">{Object.entries(item.filters).filter(([, value]) => value).map(([key, value]) => `${key}: ${String(value).slice(0, 10)}`).join(" · ") || "None"}</span> },
+          { key: "reason", header: "Reason", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.reason}</span> },
+          { key: "filters", header: "Filters", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{Object.entries(item.filters).filter(([, value]) => value).map(([key, value]) => `${key}: ${String(value).slice(0, 10)}`).join(" · ") || "None"}</span> },
           { key: "rows", header: "Rows", render: (item) => <span>{item.rowCount.toLocaleString()} {item.format}{item.truncated ? <span className="ml-1 text-(--color-warning)">truncated</span> : null}</span> },
           { key: "dl", header: "File", render: (item) => <a href={`/api/super-admin/compliance/audit-exports/${item.id}/download`} className="font-semibold text-(--color-text-accent) underline">Download</a> }
         ]}
@@ -365,7 +363,7 @@ const REGULATOR_WINDOW_HOURS = 72;
 
 function BreachSteps({ incident }: { incident: SecurityIncident }) {
   const step = (label: string, done: boolean, detail?: string | null) => (
-    <span key={label} className="inline-flex items-center gap-1 text-[10px]" title={detail ?? undefined}>
+    <span key={label} className="inline-flex items-center gap-1 text-[11px]" title={detail ?? undefined}>
       <span className={done ? "text-(--color-success)" : "text-(--color-text-muted)"}>{done ? "●" : "○"}</span>
       <span className={done ? "font-semibold text-(--color-text-primary)" : "text-(--color-text-muted)"}>{label}</span>
     </span>
@@ -382,7 +380,7 @@ function BreachSteps({ incident }: { incident: SecurityIncident }) {
         {step(incident.schoolsNotifiedCount ? `Schools (${incident.schoolsNotifiedCount})` : "Schools", Boolean(incident.schoolsNotifiedAt))}
       </div>
       {clock !== null ? (
-        <span className={clock < 0 ? "text-[10px] font-semibold text-danger" : clock < 24 ? "text-[10px] font-semibold text-(--color-warning)" : "text-[10px] text-(--color-text-muted)"}>
+        <span className={clock < 0 ? "text-[11px] font-semibold text-danger" : clock < 24 ? "text-[11px] font-semibold text-(--color-warning)" : "text-[11px] text-(--color-text-muted)"}>
           {clock < 0 ? `Regulator window passed ${Math.round(-clock)}h ago` : `Regulator window: ${Math.round(clock)}h left of ${REGULATOR_WINDOW_HOURS}h`}
         </span>
       ) : null}
@@ -418,7 +416,7 @@ function IncidentsTab({ incidents, schools }: { incidents: SecurityIncident[]; s
             method="POST"
             submitLabel="Log incident"
             fields={[
-              { name: "type", label: "Type", required: true, placeholder: "e.g. UNAUTHORIZED_ACCESS" },
+              { name: "type", label: "Type", required: true, placeholder: "e.g. Unauthorised access" },
               { name: "severity", label: "Severity", type: "select", options: [{ label: "Critical", value: "CRITICAL" }, { label: "High", value: "HIGH" }, { label: "Medium", value: "MEDIUM" }, { label: "Low", value: "LOW" }] },
               { name: "description", label: "Description", type: "textarea", required: true }
             ]}
@@ -426,7 +424,7 @@ function IncidentsTab({ incidents, schools }: { incidents: SecurityIncident[]; s
         }
         columns={[
           { key: "type", header: "Incident", render: (item) => <span className="font-(--font-mono) font-semibold text-(--color-text-primary)">{item.type.replaceAll("_", " ")}</span> },
-          { key: "description", header: "Description", render: (item) => <span className="text-[11.5px] text-(--color-text-secondary)">{item.description}</span> },
+          { key: "description", header: "Description", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.description}</span> },
           {
             key: "severity",
             header: "Severity",
@@ -612,7 +610,7 @@ async function ComplianceTab({ incidents, privacy, overview }: { incidents: Secu
           }
           columns={[
             { key: "version", header: "Version", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.version}</span> },
-            { key: "schools", header: "Schools", render: (row) => <div><p>{row.schools.length}</p><p className="max-w-[18rem] truncate text-[10px] text-(--color-text-muted)" title={row.schools.join(", ")}>{row.schools.slice(0, 3).join(", ")}{row.schools.length > 3 ? ` +${row.schools.length - 3}` : ""}</p></div> },
+            { key: "schools", header: "Schools", render: (row) => <div><p>{row.schools.length}</p><p className="max-w-[18rem] truncate text-[11px] text-(--color-text-muted)" title={row.schools.join(", ")}>{row.schools.slice(0, 3).join(", ")}{row.schools.length > 3 ? ` +${row.schools.length - 3}` : ""}</p></div> },
             { key: "state", header: "State", render: (row) => <StatusPill bg={row.label === "Current" ? "var(--color-success-dim)" : "var(--color-warning-dim)"} fg={row.label === "Current" ? "var(--color-success)" : "var(--color-warning)"} label={row.label} /> }
           ]}
           emptyState="No school is on the platform yet."
@@ -625,7 +623,7 @@ async function ComplianceTab({ incidents, privacy, overview }: { incidents: Secu
           getRowKey={(row) => row.school}
           columns={[
             { key: "school", header: "School", render: (row) => row.school },
-            { key: "coverage", header: "Coverage", render: (row) => <div><p className="font-semibold text-(--color-text-primary)">{row.pct}%</p><p className="text-[10px] text-(--color-text-muted)">{row.consented} of {row.guardians} guardians</p></div> },
+            { key: "coverage", header: "Coverage", render: (row) => <div><p className="font-semibold text-(--color-text-primary)">{row.pct}%</p><p className="text-[11px] text-(--color-text-muted)">{row.consented} of {row.guardians} guardians</p></div> },
             { key: "state", header: "State", render: (row) => <StatusPill bg={row.state === "COMPLIANT" ? "var(--color-success-dim)" : row.state === "PARTIAL" ? "var(--color-warning-dim)" : "var(--color-danger-dim)"} fg={row.state === "COMPLIANT" ? "var(--color-success)" : row.state === "PARTIAL" ? "var(--color-warning)" : "var(--color-danger)"} label={row.state === "COMPLIANT" ? "Covered" : row.state === "PARTIAL" ? "Partial" : "Gap"} /> }
           ]}
           emptyState="No school has guardians on record yet."
@@ -639,11 +637,11 @@ async function ComplianceTab({ incidents, privacy, overview }: { incidents: Secu
         items={overview.obligations}
         getRowKey={(row) => row.id}
         columns={[
-          { key: "obligation", header: "Obligation", render: (row) => <div><p className="font-semibold text-(--color-text-primary)">{row.title}</p>{row.evidence ? <p className="text-[10px] text-(--color-text-muted)">{row.evidence}</p> : null}</div> },
+          { key: "obligation", header: "Obligation", render: (row) => <div><p className="font-semibold text-(--color-text-primary)">{row.title}</p>{row.evidence ? <p className="text-[11px] text-(--color-text-muted)">{row.evidence}</p> : null}</div> },
           { key: "cadence", header: "Cadence", render: (row) => row.cadence },
           { key: "owner", header: "Owner", render: (row) => row.ownerRole },
           { key: "due", header: "Due", render: (row) => (row.dueAt ? <span className={row.state === "OVERDUE" ? "font-semibold text-danger" : ""}>{formatDate(row.dueAt)}</span> : <span className="text-(--color-text-muted)">Not set</span>) },
-          { key: "proof", header: "Proof", render: (row) => (row.reference ? <span className="font-(--font-mono) text-[10.5px]">{row.reference}</span> : <span className="text-(--color-text-muted)">None</span>) },
+          { key: "proof", header: "Proof", render: (row) => (row.reference ? <span className="font-(--font-mono) text-[11px]">{row.reference}</span> : <span className="text-(--color-text-muted)">None</span>) },
           { key: "state", header: "State", render: (row) => <ObligationState state={row.state} /> },
           {
             key: "actions",
@@ -737,7 +735,7 @@ async function ComplianceTab({ incidents, privacy, overview }: { incidents: Secu
             }
           },
           { key: "by", header: "Completed by", render: (item) => item.completedBy ?? "—" },
-          { key: "hash", header: "Confirmation hash", render: (item) => <span className="font-(--font-mono) text-[10px]">{item.confirmationHash ?? "—"}</span> }
+          { key: "hash", header: "Confirmation hash", render: (item) => <span className="font-(--font-mono) text-[11px]">{item.confirmationHash ?? "—"}</span> }
         ]}
         emptyState="No deletion requests recorded yet."
         footnote="All three below must be satisfied before a request can be marked complete."
@@ -824,7 +822,7 @@ async function ComplianceTab({ incidents, privacy, overview }: { incidents: Secu
           { key: "started", header: "Clock started", render: (row) => formatDate(row.started) },
           { key: "due", header: "Deletion due", render: (row) => formatDate(row.due) },
           { key: "state", header: "State", render: (row) => <StatusPill bg={row.state === "EXECUTED" ? "var(--color-success-dim)" : row.state === "DUE" ? "var(--color-danger-dim)" : "var(--color-bg-subtle)"} fg={row.state === "EXECUTED" ? "var(--color-success)" : row.state === "DUE" ? "var(--color-danger)" : "var(--color-text-muted)"} label={row.state === "EXECUTED" ? "Executed" : row.state === "DUE" ? "Due now" : row.state === "REJECTED" ? "Rejected" : "Scheduled"} /> },
-          { key: "evidence", header: "Evidence", render: (row) => (row.evidence ? <span className="font-(--font-mono) text-[10px]">{row.evidence}</span> : "—") }
+          { key: "evidence", header: "Evidence", render: (row) => (row.evidence ? <span className="font-(--font-mono) text-[11px]">{row.evidence}</span> : "—") }
         ]}
         emptyState="Nothing is scheduled — no school has asked to close and no erasure request is open."
       />
@@ -855,7 +853,7 @@ function RequestsTab({ privacy, schools }: { privacy: PrivacyRequest[]; schools:
         columns={[
           { key: "type", header: "Request type", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.type}</span> },
           { key: "route", header: "Route", render: (row) => row.route },
-          { key: "role", header: "Our role", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.role}</span> }
+          { key: "role", header: "Our role", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.role}</span> }
         ]}
       />
 
@@ -893,7 +891,7 @@ function RequestsTab({ privacy, schools }: { privacy: PrivacyRequest[]; schools:
             }
           },
           { key: "status", header: "State", render: (item) => <StatusBadge status={item.status} /> },
-          { key: "hash", header: "Confirmation hash", render: (item) => item.confirmationHash ? <span className="font-(--font-mono) text-[10px]">{item.confirmationHash.slice(0, 16)}…</span> : "-" },
+          { key: "hash", header: "Confirmation hash", render: (item) => item.confirmationHash ? <span className="font-(--font-mono) text-[11px]">{item.confirmationHash.slice(0, 16)}…</span> : "-" },
           {
             key: "actions",
             header: "Actions",

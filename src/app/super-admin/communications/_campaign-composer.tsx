@@ -223,7 +223,7 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
   return (
     <div className="grid gap-3.5 xl:grid-cols-[1fr_1.25fr_0.85fr]">
       <section className="rounded-[14px] border border-(--color-border-default) bg-white p-5">
-        <p className="mb-3.5 text-[12.5px] font-semibold text-[#0D2315]">Audience builder</p>
+        <p className="mb-3.5 text-[13px] font-semibold text-[#0D2315]">Audience builder</p>
         <div className="mb-4 flex gap-1.5 rounded-[9px] bg-[#F2F7F4] p-1">
           {(["OPERATIONAL", "PROMOTIONAL"] as const).map((t) => (
             <button
@@ -240,17 +240,17 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
 
         {audienceFilters.map((f) => (
           <div key={f.label} className="flex items-center justify-between gap-3 border-b border-[#F2F7F4] py-2.5">
-            <div className="text-[11.5px] text-[#5f6e65]">{f.label}</div>
+            <div className="text-[12px] text-[#5f6e65]">{f.label}</div>
             <div className="w-[55%]">{f.node}</div>
           </div>
         ))}
 
         <div className="mt-4 rounded-[11px] bg-[#0D2315] p-4 text-white">
-          <p className="mb-1.5 text-[10.5px] text-white/60">Estimated reach</p>
+          <p className="mb-1.5 text-[11px] text-white/60">Estimated reach</p>
           <p className="font-(--font-display) text-[23.5px] font-bold">
             {previewLoading ? "…" : (preview?.recipientCount ?? 0).toLocaleString()}
           </p>
-          <p className="mt-1.5 text-[10.5px] text-white/65">
+          <p className="mt-1.5 text-[11px] text-white/65">
             {(preview?.schoolCount ?? 0).toLocaleString()} school{(preview?.schoolCount ?? 0) === 1 ? "" : "s"} · {type === "PROMOTIONAL" ? "opted-in recipients only" : "everyone the audience matches"}
           </p>
         </div>
@@ -258,8 +258,8 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
 
       <section className="rounded-[14px] border border-(--color-border-default) bg-white p-5">
         <div className="mb-3.5 flex items-center justify-between">
-          <p className="text-[12.5px] font-semibold text-[#0D2315]">Message composer</p>
-          <p className="text-[10.5px] text-[#5f6e65]">Sender is always “{platformName}”</p>
+          <p className="text-[13px] font-semibold text-[#0D2315]">Message composer</p>
+          <p className="text-[11px] text-[#5f6e65]">Sender is always “{platformName}”</p>
         </div>
         <input {...form.register("name")} aria-invalid={Boolean(form.formState.errors.name)} aria-label="Campaign name" placeholder="Campaign name * — internal, recipients never see it" style={{ ...fieldInputStyle, marginBottom: 14, background: "#F7FAF8", border: "1px solid #E1EBE5", borderRadius: 9, padding: "11px 13px" }} />
 
@@ -271,7 +271,7 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
                 key={c.key}
                 type="button"
                 onClick={() => setChannel(c.key)}
-                className="flex items-center gap-2 rounded-[8px] px-3.5 py-2 text-[11.5px] font-semibold transition"
+                className="flex items-center gap-2 rounded-[8px] px-3.5 py-2 text-[12px] font-semibold transition"
                 style={{ background: on ? "#0D2315" : "#F2F7F4", color: on ? "#fff" : "#77857C", border: `1px solid ${on ? "#0D2315" : "#E1EBE5"}` }}
               >
                 <span className="h-[6.5px] w-[6.5px] rounded-full" style={{ background: on ? "#fff" : c.dot }} />
@@ -281,17 +281,17 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
           })}
         </div>
 
-        <div className="mb-1.5 text-[10px] font-semibold text-[#5f6e65]">Start from a template (optional)</div>
+        <div className="mb-1.5 text-[11px] font-semibold text-[#5f6e65]">Start from a template (optional)</div>
         <select {...form.register("templateId")} aria-label="Template" style={{ ...fieldInputStyle, marginBottom: 14, background: "#F7FAF8", border: "1px solid #E1EBE5", borderRadius: 9, padding: "11px 13px" }}>
           {templateOptions.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
         </select>
 
-        <div className="mb-1.5 text-[10px] font-semibold text-[#5f6e65]">Subject line (email only)</div>
+        <div className="mb-1.5 text-[11px] font-semibold text-[#5f6e65]">Subject line (email only)</div>
         <input {...form.register("subject")} aria-label="Subject line" placeholder="e.g. Term 2 fee reminder" style={{ ...fieldInputStyle, marginBottom: 14, background: "#F7FAF8", border: "1px solid #E1EBE5", borderRadius: 9, padding: "11px 13px" }} />
 
-        <div className="mb-1.5 text-[10px] font-semibold text-[#5f6e65]">Message body *</div>
+        <div className="mb-1.5 text-[11px] font-semibold text-[#5f6e65]">Message body *</div>
         <textarea
           {...form.register("body")}
           aria-label="Message body"
@@ -303,10 +303,10 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
         <div className="mt-2 flex items-center justify-between">
           <span className="flex flex-wrap gap-1.5">
             {MERGE_FIELDS.map((field) => (
-              <button key={field} type="button" onClick={() => setBody((current) => `${current}${current && !current.endsWith(" ") ? " " : ""}{{${field}}}`)} className="rounded-[6px] bg-[#E4F1EC] px-[7px] py-[3.5px] text-[10px] font-semibold text-[#12796A] hover:bg-[#D5EBE2]">{`{{${field}}}`}</button>
+              <button key={field} type="button" onClick={() => setBody((current) => `${current}${current && !current.endsWith(" ") ? " " : ""}{{${field}}}`)} className="rounded-[6px] bg-[#E4F1EC] px-[7px] py-[3.5px] text-[11px] font-semibold text-[#12796A] hover:bg-[#D5EBE2]">{`{{${field}}}`}</button>
             ))}
           </span>
-          <span className="text-[10.5px] font-semibold" style={{ color: channel === "SMS" ? (overLimit ? "#DB5555" : "#8A6410") : "#5E6D64" }}>
+          <span className="text-[11px] font-semibold" style={{ color: channel === "SMS" ? (overLimit ? "#DB5555" : "#8A6410") : "#5E6D64" }}>
             {channel === "SMS" ? smsCount : `${body.length} characters`}
           </span>
         </div>
@@ -329,29 +329,29 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
         </div>
         <InlineNotice notice={notice.notice} onDismiss={notice.notice?.variant === "success" ? undefined : notice.clear} className="mt-4" />
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => void handleSave()} disabled={pending} className="whitespace-nowrap rounded-[10px] bg-[#0D2315] px-4 py-2.5 text-[11.5px] font-semibold text-white transition hover:bg-[#17402A] disabled:opacity-60">
+          <button type="button" onClick={() => void handleSave()} disabled={pending} className="whitespace-nowrap rounded-[10px] bg-[#0D2315] px-4 py-2.5 text-[12px] font-semibold text-white transition hover:bg-[#17402A] disabled:opacity-60">
             {pending ? "Saving..." : scheduledAt ? "Schedule campaign" : "Save draft"}
           </button>
-          <button type="button" onClick={handleTest} disabled={testing} className="whitespace-nowrap rounded-[10px] border border-[#DEE8E2] px-3.5 py-2.5 text-[11.5px] font-semibold text-[#435048] transition hover:bg-[#EFF6F2] disabled:opacity-60">
+          <button type="button" onClick={handleTest} disabled={testing} className="whitespace-nowrap rounded-[10px] border border-[#DEE8E2] px-3.5 py-2.5 text-[12px] font-semibold text-[#435048] transition hover:bg-[#EFF6F2] disabled:opacity-60">
             {testing ? "Sending…" : "Send test"}
           </button>
-          <button type="button" onClick={closeComposer} className="rounded-[10px] px-3 py-2.5 text-[11.5px] font-semibold text-[#5f6e65] hover:text-[#0D2315]">Cancel</button>
+          <button type="button" onClick={closeComposer} className="rounded-[10px] px-3 py-2.5 text-[12px] font-semibold text-[#5f6e65] hover:text-[#0D2315]">Cancel</button>
           <span className="w-full text-[11px] text-[#5f6e65]">Nothing sends until it is approved</span>
         </div>
       </section>
 
       <div className="flex flex-col gap-3.5">
         <section className="rounded-[14px] border border-(--color-border-default) bg-white p-5">
-          <p className="mb-3.5 text-[12.5px] font-semibold text-[#0D2315]">Live preview</p>
+          <p className="mb-3.5 text-[13px] font-semibold text-[#0D2315]">Live preview</p>
           <div className="rounded-[14px] bg-[#F2F7F4] p-3.5">
             <div className="mb-2.5 flex items-center gap-2">
-              <div className="flex h-[23.5px] w-[23.5px] items-center justify-center rounded-[8px] bg-[#0D2315] font-(--font-display) text-[9px] font-bold text-white">{platformName.charAt(0).toUpperCase()}</div>
+              <div className="flex h-[23.5px] w-[23.5px] items-center justify-center rounded-[8px] bg-[#0D2315] font-(--font-display) text-[11px] font-bold text-white">{platformName.charAt(0).toUpperCase()}</div>
               <div>
                 <div className="text-[11px] font-semibold">{platformName}</div>
-                <div className="text-[9.5px] text-[#5f6e65]">{channel === "EMAIL" ? "Email · inbox preview" : channel === "SMS" ? "SMS · Termii gateway" : "WhatsApp Business"}</div>
+                <div className="text-[11px] text-[#5f6e65]">{channel === "EMAIL" ? "Email · inbox preview" : channel === "SMS" ? "SMS · Termii gateway" : "WhatsApp Business"}</div>
               </div>
             </div>
-            <div className="rounded-[10px] bg-white p-3.5 text-[11.5px] leading-relaxed text-[#2F3B34]">
+            <div className="rounded-[10px] bg-white p-3.5 text-[12px] leading-relaxed text-[#2F3B34]">
               {subject && channel === "EMAIL" ? <p className="mb-1.5 font-semibold">{subject}</p> : null}
               {body ? (channel === "SMS" ? `${smsPrefix}${body}` : body) : <span className="text-[#B4C4BB]">Nothing written yet — start typing in the message composer.</span>}
             </div>
@@ -359,16 +359,16 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
         </section>
 
         <div className="rounded-[14px] p-4" style={approvalNote.style}>
-          <p className="mb-1.5 text-[11.5px] font-semibold">{approvalNote.title}</p>
-          <p className="text-[10.5px] leading-relaxed">{approvalNote.body}</p>
+          <p className="mb-1.5 text-[12px] font-semibold">{approvalNote.title}</p>
+          <p className="text-[11px] leading-relaxed">{approvalNote.body}</p>
         </div>
 
         <section className="rounded-[14px] border border-(--color-border-default) bg-white p-5">
-          <p className="mb-2.5 text-[11.5px] font-semibold text-[#0D2315]">Channel rules</p>
+          <p className="mb-2.5 text-[12px] font-semibold text-[#0D2315]">Channel rules</p>
           {channelRules.map((cr) => (
             <div key={cr.channel} className="border-b border-[#F2F7F4] py-2 last:border-0">
-              <p className="text-[11.5px] font-semibold text-[#0D2315]">{cr.channel}</p>
-              <p className="mt-0.5 text-[10.5px] text-[#5f6e65]">{cr.rule}</p>
+              <p className="text-[12px] font-semibold text-[#0D2315]">{cr.channel}</p>
+              <p className="mt-0.5 text-[11px] text-[#5f6e65]">{cr.rule}</p>
             </div>
           ))}
         </section>
@@ -379,7 +379,7 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
 
 const fieldInputStyle: CSSProperties = {
   width: "100%",
-  fontSize: 12.5,
+  fontSize: 13,
   fontWeight: 600,
   color: "#0D2315",
   background: "transparent",

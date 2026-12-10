@@ -21,12 +21,12 @@ export default function ForgotPasswordPage() {
           <h1 className="mt-16 max-w-[460px] font-(--font-heading) text-[38px] font-extrabold leading-[1.18] text-white">
             Reset access without losing control.
           </h1>
-          <p className="mt-[18px] max-w-[420px] text-[14.5px] leading-[1.65] text-[rgba(255,255,255,0.62)]">
+          <p className="mt-[18px] max-w-[420px] text-[15px] leading-[1.65] text-[rgba(255,255,255,0.62)]">
             Recovery links expire quickly, active sessions are protected, and every reset is written to the audit trail.
           </p>
         </div>
         <div className="relative z-1 max-w-[440px] rounded-2xl border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.06)] px-6 py-[22px]">
-          <p className="text-[13.5px] leading-[1.6] text-[rgba(255,255,255,0.88)]">
+          <p className="text-[14px] leading-[1.6] text-[rgba(255,255,255,0.88)]">
             Use your registered work email. For parent and student accounts, the school office can also help reset access.
           </p>
         </div>
@@ -42,7 +42,7 @@ export default function ForgotPasswordPage() {
             <Link href="/login" className="font-(--font-heading) text-lg font-extrabold text-[#0d2315]">FutureRealm SMS</Link>
           </div>
           <h2 className="font-(--font-heading) text-[26px] font-bold tracking-[-0.01em] text-[#0d2315]">Forgot password?</h2>
-          <p className="mb-[30px] mt-1.5 text-[13.5px] text-[#5f6e65]">Enter your email and we&apos;ll prepare a secure reset link.</p>
+          <p className="mb-[30px] mt-1.5 text-[14px] text-[#5f6e65]">Enter your email and we&apos;ll prepare a secure reset link.</p>
           <ForgotPasswordForm />
         </div>
       </div>

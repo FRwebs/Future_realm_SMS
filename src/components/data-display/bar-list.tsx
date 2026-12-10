@@ -8,13 +8,13 @@ export function BarList({ title, sub, items, empty, footer }: { title: string; s
     <section className="surface-card min-w-0 overflow-hidden">
       <div className="px-5 pb-[14px] pt-4">
         <h2 className="text-pretty text-[14px] font-semibold leading-[1.3] text-(--color-text-primary)">{title}</h2>
-        {sub ? <p className="mt-1 text-pretty text-[11.5px] leading-normal text-[#5f6e65]">{sub}</p> : null}
+        {sub ? <p className="mt-1 text-pretty text-[12px] leading-normal text-[#5f6e65]">{sub}</p> : null}
       </div>
       <div className="px-5 pb-[18px] pt-1">
         {items.map((item) => (
           <div key={item.label} className="mt-[14px]">
             <div className="mb-[6px] flex items-center justify-between gap-3">
-              <span className="min-w-0 text-[12.5px] text-[#435048]">{item.label}</span>
+              <span className="min-w-0 text-[13px] text-[#435048]">{item.label}</span>
               <span className="flex-none font-(--font-heading) text-[13px] font-bold">{item.value}</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-[#EDF3EF]">
@@ -23,7 +23,7 @@ export function BarList({ title, sub, items, empty, footer }: { title: string; s
             {item.note ? <p className="mt-[5px] text-[11px] text-[#5E6D64]">{item.note}</p> : null}
           </div>
         ))}
-        {items.length === 0 ? <p className="mt-[14px] text-[12.5px] text-[#5f6e65]">{empty ?? "Nothing to show yet."}</p> : null}
+        {items.length === 0 ? <p className="mt-[14px] text-[13px] text-[#5f6e65]">{empty ?? "Nothing to show yet."}</p> : null}
       </div>
       {footer ? <div className="border-t border-[#F2F7F4] px-5 pb-[18px] pt-[14px]">{footer}</div> : null}
     </section>

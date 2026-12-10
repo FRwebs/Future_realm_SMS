@@ -43,11 +43,11 @@ type PasswordValues = z.infer<typeof passwordSchema>;
 function BackupCodesView({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   return (
     <div className="grid gap-4">
-      <p className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">
+      <p className="text-[12px] leading-relaxed text-(--color-text-secondary)">
         Save these codes somewhere safe. Each one works once, as a way in if you lose access to your authenticator app.
         They won&apos;t be shown again.
       </p>
-      <div className="grid grid-cols-2 gap-2 rounded-[9px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4 font-(--font-mono) text-[11.5px]">
+      <div className="grid grid-cols-2 gap-2 rounded-[9px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4 font-(--font-mono) text-[12px]">
         {codes.map((code) => (
           <span key={code}>{code}</span>
         ))}
@@ -103,7 +103,7 @@ function SetupFlow({ onClose }: { onClose: () => void }) {
   const codeField = form.register("code");
 
   if (step === "loading") {
-    return <p className="py-8 text-center text-[11.5px] text-(--color-text-secondary)">Setting up...</p>;
+    return <p className="py-8 text-center text-[12px] text-(--color-text-secondary)">Setting up...</p>;
   }
 
   if (step === "done") {
@@ -127,17 +127,17 @@ function SetupFlow({ onClose }: { onClose: () => void }) {
 
   return (
     <form onSubmit={form.handleSubmit(handleConfirm)} noValidate className="grid gap-4">
-      <p className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">
+      <p className="text-[12px] leading-relaxed text-(--color-text-secondary)">
         Scan this with an authenticator app (Google Authenticator, Authy, 1Password), or enter the code manually.
       </p>
       <div className="flex justify-center">
         <img src={setup.qrCodeDataUrl} alt="Scan this QR code with your authenticator app" width={200} height={200} className="rounded-[9px] border border-(--color-border-default)" />
       </div>
-      <div className="rounded-[7px] bg-(--color-bg-subtle) px-3 py-2 text-center font-(--font-mono) text-[11.5px] tracking-wider text-(--color-text-primary)">
+      <div className="rounded-[7px] bg-(--color-bg-subtle) px-3 py-2 text-center font-(--font-mono) text-[12px] tracking-wider text-(--color-text-primary)">
         {setup.secret}
       </div>
       <label className="block">
-        <span className="mb-1.5 block text-[10.5px] font-semibold text-[#435048]">Enter the 6-digit code to confirm</span>
+        <span className="mb-1.5 block text-[11px] font-semibold text-[#435048]">Enter the 6-digit code to confirm</span>
         <input
           type="text"
           inputMode="numeric"
@@ -152,7 +152,7 @@ function SetupFlow({ onClose }: { onClose: () => void }) {
           placeholder="123456"
         />
       </label>
-      {form.formState.errors.code ? <p role="alert" className="text-[11.5px] text-danger">{form.formState.errors.code.message}</p> : null}
+      {form.formState.errors.code ? <p role="alert" className="text-[12px] text-danger">{form.formState.errors.code.message}</p> : null}
       <InlineNotice notice={error ? { variant: "error", title: "That code did not work", description: error } : null} onDismiss={() => setError(null)} />
       <button type="submit" disabled={pending} className="btn-primary disabled:cursor-not-allowed disabled:opacity-60">
         {pending ? "Confirming..." : "Confirm and turn on"}
@@ -211,9 +211,9 @@ function PasswordConfirmFlow({
 
   return (
     <form onSubmit={form.handleSubmit(handleSubmit)} noValidate className="grid gap-4">
-      <p className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">{description}</p>
+      <p className="text-[12px] leading-relaxed text-(--color-text-secondary)">{description}</p>
       <label className="block">
-        <span className="mb-1.5 block text-[10.5px] font-semibold text-[#435048]">Current password</span>
+        <span className="mb-1.5 block text-[11px] font-semibold text-[#435048]">Current password</span>
         <input
           type="password"
           autoComplete="current-password"
@@ -226,8 +226,8 @@ function PasswordConfirmFlow({
           className="w-full rounded-[9px] border border-(--color-border-default) px-3.5 py-2.5 text-[12px] outline-hidden focus:border-(--color-accent-primary)"
         />
       </label>
-      {form.formState.errors.password ? <p role="alert" className="text-[11.5px] text-danger">{form.formState.errors.password.message}</p> : null}
-      {error ? <p className="text-[11.5px] text-danger">{error}</p> : null}
+      {form.formState.errors.password ? <p role="alert" className="text-[12px] text-danger">{form.formState.errors.password.message}</p> : null}
+      {error ? <p className="text-[12px] text-danger">{error}</p> : null}
       <button type="submit" disabled={pending} className="btn-destructive disabled:cursor-not-allowed disabled:opacity-60">
         {pending ? "Working..." : submitLabel}
       </button>
@@ -242,23 +242,23 @@ export function MfaPanel({ mfaEnabled, mfaEnrolledAt }: { mfaEnabled: boolean; m
     <>
       <div className="flex items-center justify-between gap-3.5 border-b border-[#F2F7F4] px-5 py-3">
         <div className="min-w-0">
-          <p className="text-[11.5px] font-semibold text-(--color-text-primary)">Two-factor authentication</p>
-          <p className="text-pretty mt-0.5 text-[10px] text-[#5f6e65]">
+          <p className="text-[12px] font-semibold text-(--color-text-primary)">Two-factor authentication</p>
+          <p className="text-pretty mt-0.5 text-[11px] text-[#5f6e65]">
             {mfaEnabled ? `On since ${mfaEnrolledAt ? formatDate(mfaEnrolledAt) : "unknown"} — an authenticator app code is required at sign-in.` : "Off — sign-in is email and password only."}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {mfaEnabled ? (
             <>
-              <button type="button" onClick={() => setDialog("regenerate")} className="text-[10.5px] font-semibold text-(--color-text-accent) hover:underline">
+              <button type="button" onClick={() => setDialog("regenerate")} className="text-[11px] font-semibold text-(--color-text-accent) hover:underline">
                 New backup codes
               </button>
-              <button type="button" onClick={() => setDialog("disable")} className="text-[10.5px] font-semibold text-danger hover:underline">
+              <button type="button" onClick={() => setDialog("disable")} className="text-[11px] font-semibold text-danger hover:underline">
                 Turn off
               </button>
             </>
           ) : (
-            <button type="button" onClick={() => setDialog("setup")} className="text-[10.5px] font-semibold text-(--color-text-accent) hover:underline">
+            <button type="button" onClick={() => setDialog("setup")} className="text-[11px] font-semibold text-(--color-text-accent) hover:underline">
               Turn on
             </button>
           )}

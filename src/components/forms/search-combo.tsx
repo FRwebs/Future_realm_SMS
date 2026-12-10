@@ -118,7 +118,7 @@ export function SearchCombo({ value, onChange, options, placeholder, emptyNote, 
             }
           }}
           placeholder={value || placeholder}
-          className="min-w-0 flex-1 border-none bg-transparent text-[13.5px] text-[#0d2315] outline-hidden placeholder:text-[#5f6e65]"
+          className="min-w-0 flex-1 border-none bg-transparent text-[14px] text-[#0d2315] outline-hidden placeholder:text-[#5f6e65]"
         />
         {/* The arrow is what a person reaches for to see the options. It was a bare icon, so the
             click landed on nothing; it is the control it looks like. */}
@@ -155,7 +155,7 @@ export function SearchCombo({ value, onChange, options, placeholder, emptyNote, 
                 onClick={() => commit(option)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); commit(option); } }}
                 onMouseEnter={() => setActive(index)}
-                className="cursor-pointer rounded-lg px-[10px] py-2 text-[11.5px]"
+                className="cursor-pointer rounded-lg px-[10px] py-2 text-[12px]"
                 style={
                   typed
                     ? { background: "#edf7f1", color: "#17604f", fontWeight: 600, outline: active === index ? "2px solid #12796a" : "none" }

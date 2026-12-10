@@ -35,14 +35,14 @@ export function FactRows({ facts }: { facts: PanelFact[] }) {
         >
           <div className="min-w-0 basis-[40%] max-md:order-2 max-md:basis-auto">
             <p
-              className="text-[9.5px] font-bold uppercase leading-[1.35] tracking-[0.06em]"
+              className="text-[11px] font-bold uppercase leading-[1.35] tracking-[0.06em]"
               style={{ color: MUTED }}
             >
               {label}
             </p>
             {note ? (
               <p
-                className="mt-[3px] text-pretty text-[10px] leading-[1.45]"
+                className="mt-[3px] text-pretty text-[11px] leading-[1.45]"
                 style={{ color: "#6B7A71" }}
               >
                 {note}
@@ -50,7 +50,7 @@ export function FactRows({ facts }: { facts: PanelFact[] }) {
             ) : null}
           </div>
           <p
-            className="min-w-0 max-w-full flex-1 whitespace-pre-line break-words text-pretty text-right text-[11.5px] font-semibold leading-[1.45] max-md:order-1 max-md:text-left max-md:text-[13.5px]"
+            className="min-w-0 max-w-full flex-1 whitespace-pre-line break-words text-pretty text-right text-[12px] font-semibold leading-[1.45] max-md:order-1 max-md:text-left max-md:text-[14px]"
             style={{ color: INK }}
           >
             {value}
@@ -217,7 +217,7 @@ export function ConfirmSheet({
             )}
           </svg>
         </span>
-        <p className="text-pretty text-[14.5px] font-extrabold leading-[1.3]" style={{ color: INK }}>
+        <p className="text-pretty text-[15px] font-extrabold leading-[1.3]" style={{ color: INK }}>
           {ui(title)}
         </p>
         <p className="mt-[6px] text-pretty text-[11px] leading-[1.55]" style={{ color: MUTED }}>
@@ -228,7 +228,7 @@ export function ConfirmSheet({
             type="button"
             ref={focusOnMount}
             onClick={onCancel}
-            className="flex flex-1 items-center justify-center whitespace-nowrap rounded-[9px] border bg-white px-[12px] py-[9px] text-[11.5px] font-semibold"
+            className="flex flex-1 items-center justify-center whitespace-nowrap rounded-[9px] border bg-white px-[12px] py-[9px] text-[12px] font-semibold"
             style={{ borderColor: "#DEE8E2", color: "#435048" }}
           >
             {ui(cancel)}
@@ -237,7 +237,7 @@ export function ConfirmSheet({
             type="button"
             onClick={onConfirm}
             disabled={pending}
-            className="flex flex-1 items-center justify-center whitespace-nowrap rounded-[9px] px-[12px] py-[10px] text-[11.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex flex-1 items-center justify-center whitespace-nowrap rounded-[9px] px-[12px] py-[10px] text-[12px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             style={{ background: palette.button, boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)" }}
           >
             {pending ? ui("Working…") : ui(ok)}
@@ -268,6 +268,21 @@ export const asText = (value: unknown) =>
         : value && typeof value === "object" && "data" in value && "name" in value
           ? String((value as { name: string }).name)
         : prettyDate(String(value ?? ""));
+
+/** What a grid of ticks gains and loses against the grid as it opened, in the row names and actions a person reads on it. */
+export function matrixChange(field: Extract<FormField, { kind: "matrix" }>, was: unknown, now: unknown): string {
+  const before = new Set(Array.isArray(was) ? (was as string[]) : []);
+  const after = new Set(Array.isArray(now) ? (now as string[]) : []);
+  const words = (tick: string) => {
+    const [row = "", column = ""] = tick.split("|");
+    return `${field.rows.find((entry) => entry.key === row)?.label ?? row} · ${column}`;
+  };
+  const list = (ticks: string[]) => ticks.slice(0, 6).map(words).join("; ") + (ticks.length > 6 ? ` and ${ticks.length - 6} more` : "");
+  const gained = [...after].filter((tick) => !before.has(tick));
+  const lost = [...before].filter((tick) => !after.has(tick));
+  if (!gained.length && !lost.length) return "Nothing changes";
+  return [gained.length ? `Gains ${list(gained)}` : "", lost.length ? `Loses ${list(lost)}` : ""].filter(Boolean).join(" · ");
+}
 
 /** What a field's answer reads as when it is read back before saving. */
 export function describe(field: FormField, value: unknown): string {
@@ -437,20 +452,20 @@ function SuccessSheet({
           </svg>
         </span>
         <p className="text-pretty text-[16px] font-bold leading-[1.3]" style={{ color: INK }}>{ui(title)}</p>
-        {body ? <p className="mt-[6px] text-pretty text-[11.5px] leading-[1.55]" style={{ color: MUTED }}>{ui(body)}</p> : null}
+        {body ? <p className="mt-[6px] text-pretty text-[12px] leading-[1.55]" style={{ color: MUTED }}>{ui(body)}</p> : null}
         {lines?.length ? (
           <div className="mt-[14px] text-left">
             <FactRows facts={lines.map(([label, value]) => [label, value])} />
           </div>
         ) : null}
-        {error ? <p className="mt-[12px] text-pretty text-[11.5px] font-semibold leading-normal" style={{ color: "#A32B2B" }}>{error}</p> : null}
+        {error ? <p className="mt-[12px] text-pretty text-[12px] font-semibold leading-normal" style={{ color: "#A32B2B" }}>{error}</p> : null}
         <div className="mt-[17px] flex gap-2">
           {undo && onUndo ? (
             <button
               type="button"
               onClick={onUndo}
               disabled={undoing}
-              className="flex flex-1 items-center justify-center whitespace-nowrap rounded-[9px] border bg-white px-[12px] py-[10px] text-[11.5px] font-semibold disabled:opacity-60"
+              className="flex flex-1 items-center justify-center whitespace-nowrap rounded-[9px] border bg-white px-[12px] py-[10px] text-[12px] font-semibold disabled:opacity-60"
               style={{ borderColor: "#CFDDD5", color: "#435048" }}
             >
               {undoing ? ui("Working…") : ui(undo)}
@@ -460,7 +475,7 @@ function SuccessSheet({
             type="button"
             ref={focusOnMount}
             onClick={onDone}
-            className="flex flex-1 items-center justify-center whitespace-nowrap rounded-[9px] px-[12px] py-[10px] text-[11.5px] font-semibold text-white"
+            className="flex flex-1 items-center justify-center whitespace-nowrap rounded-[9px] px-[12px] py-[10px] text-[12px] font-semibold text-white"
             style={{ background: INK, boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)" }}
           >
             {ui("Done")}
@@ -505,7 +520,7 @@ export function CommitDone({
                   ) : null}
                   {doneBody && !result?.queued ? (
                     <p
-                      className="text-pretty text-[11.5px] leading-[1.55]"
+                      className="text-pretty text-[12px] leading-[1.55]"
                       style={{ color: "#17604F" }}
                     >
                       {doneBody}
@@ -524,7 +539,7 @@ export function CommitDone({
                     <a href={result.checkoutUrl} className="inline-flex items-center justify-center rounded-[10px] px-[14px] py-[10px] text-[12px] font-semibold text-white" style={{ background: INK }}>
                       Continue to payment
                     </a>
-                    <p className="text-[10.5px] leading-normal" style={{ color: MUTED }}>
+                    <p className="text-[11px] leading-normal" style={{ color: MUTED }}>
                       {result.gateway === "test" ? "The payment provider is in test mode: no card is charged and the payment is simulated." : "Your card is entered on the payment provider's page — it never touches this school's records."}
                     </p>
                   </div>
@@ -546,7 +561,7 @@ export function CommitDone({
                     </p>
                     <ul className="mt-[4px] grid gap-[3px]">
                       {result.warnings.map((warning) => (
-                        <li key={warning} className="text-[10.5px] leading-normal" style={{ color: "#8A6410" }}>
+                        <li key={warning} className="text-[11px] leading-normal" style={{ color: "#8A6410" }}>
                           {warning}
                         </li>
                       ))}
@@ -557,7 +572,7 @@ export function CommitDone({
                   const links = result?.links ?? (result?.link ? [{ name: result.name ?? "Activation link", link: result.link }] : []);
                   return links.length ? (
                     <div className="grid gap-[7px]">
-                      <p className="text-[10.5px] leading-normal" style={{ color: MUTED }}>
+                      <p className="text-[11px] leading-normal" style={{ color: MUTED }}>
                         Share each link with the person it is for. It works once, and the one before it no longer does.
                       </p>
                       {links.map((item) => {
@@ -566,8 +581,8 @@ export function CommitDone({
                           <div key={item.link} className="grid gap-[4px] rounded-[11px] border px-[12px] py-[9px]" style={{ borderColor: "#E4EDE8" }}>
                             <span className="text-[11px] font-semibold" style={{ color: INK }}>{item.name}</span>
                             <div className="flex items-center gap-[7px]">
-                              <input readOnly value={full} aria-label={`Link for ${item.name}`} className="min-w-0 flex-1 rounded-[8px] border bg-[#F7FAF8] px-[9px] py-[6px] text-[10.5px]" style={{ borderColor: "#DEE8E2" }} onFocus={(event) => event.currentTarget.select()} />
-                              <button type="button" onClick={() => navigator.clipboard?.writeText(full)} className="rounded-[8px] border border-[#CFDDD5] bg-white px-[10px] py-[6px] text-[10.5px] font-semibold text-[#435048]">
+                              <input readOnly value={full} aria-label={`Link for ${item.name}`} className="min-w-0 flex-1 rounded-[8px] border bg-[#F7FAF8] px-[9px] py-[6px] text-[11px]" style={{ borderColor: "#DEE8E2" }} onFocus={(event) => event.currentTarget.select()} />
+                              <button type="button" onClick={() => navigator.clipboard?.writeText(full)} className="rounded-[8px] border border-[#CFDDD5] bg-white px-[10px] py-[6px] text-[11px] font-semibold text-[#435048]">
                                 Copy
                               </button>
                             </div>
@@ -750,6 +765,8 @@ function DrawerPanel({
     .filter((field) => field.kind !== "static" && fieldVisible(field, values))
     .map((field) => {
       const now = describe(field, values[field.label]);
+      // A grid of ticks is read back in the words the screen uses — what is gained and what is lost — never as the keys it is stored under.
+      if (field.kind === "matrix" && isEdit) return [field.label, now || "—", matrixChange(field, initialValue(field), values[field.label])];
       const was = before[field.label] ?? "";
       return [field.label, now || "—", isEdit && was && was !== now ? `Was: ${was}` : ""];
     });
@@ -949,10 +966,10 @@ function DrawerPanel({
               <div className="min-w-0 text-center">
                 <div className="line-clamp-2 text-[min(16.5px,4.8vw)] font-extrabold leading-[1.25] text-white">{committed ? doneTitle : spec.title}</div>
                 {!committed && (staged || steps.length) ? (
-                  <div className="truncate text-[12.5px] font-medium leading-[1.2]" style={{ color: "rgba(255,255,255,0.7)" }}>
+                  <div className="truncate text-[13px] font-medium leading-[1.2]" style={{ color: "rgba(255,255,255,0.7)" }}>
                     {staged ? (reviewing ? "Check, then send" : "Next: Check and confirm") : step?.title}
                   </div>
-                ) : spec.kicker ? <div className="truncate text-[12.5px] font-medium leading-[1.2]" style={{ color: "rgba(255,255,255,0.7)" }}>{spec.kicker}</div> : null}
+                ) : spec.kicker ? <div className="truncate text-[13px] font-medium leading-[1.2]" style={{ color: "rgba(255,255,255,0.7)" }}>{spec.kicker}</div> : null}
               </div>
               <span />
             </div>
@@ -962,7 +979,7 @@ function DrawerPanel({
                   const at = staged ? (reviewing ? 1 : 0) : stepIndex;
                   return <span key={index} className="h-[4px] flex-1 rounded-full" style={{ background: index <= at ? "#5FD6B4" : "rgba(255,255,255,0.16)" }} />;
                 })}
-                <span className="flex-none text-[12.5px] font-bold" style={{ color: "rgba(255,255,255,0.8)" }}>Step {(staged ? (reviewing ? 1 : 0) : stepIndex) + 1} of {staged ? 2 : steps.length}</span>
+                <span className="flex-none text-[13px] font-bold" style={{ color: "rgba(255,255,255,0.8)" }}>Step {(staged ? (reviewing ? 1 : 0) : stepIndex) + 1} of {staged ? 2 : steps.length}</span>
               </div>
             ) : null}
           </header>
@@ -985,7 +1002,7 @@ function DrawerPanel({
               {/* The mockup's eyebrow: the kicker when there is one, otherwise
                   what kind of modal this is — "FULL RECORD", "EDIT". */}
               <p
-                className="mb-[5.5px] text-[9.5px] font-bold tracking-[0.08em]"
+                className="mb-[5.5px] text-[11px] font-bold tracking-[0.08em]"
                 style={{ color: "rgba(255,255,255,0.45)" }}
               >
                 {ui(spec.kicker ?? modeMeta.label).toUpperCase()}
@@ -1012,7 +1029,7 @@ function DrawerPanel({
                   ].map((pill) => (
                     <span
                       key={pill.label}
-                      className="inline-flex items-center gap-[7px] whitespace-nowrap rounded-full py-[5px] pl-[6px] pr-[11px] text-[10.5px] font-semibold"
+                      className="inline-flex items-center gap-[7px] whitespace-nowrap rounded-full py-[5px] pl-[6px] pr-[11px] text-[11px] font-semibold"
                       style={{
                         color: pill.on || pill.done ? "#fff" : "rgba(255,255,255,0.5)",
                         background: pill.on ? "rgba(255,255,255,0.14)" : "transparent",
@@ -1020,7 +1037,7 @@ function DrawerPanel({
                       }}
                     >
                       <span
-                        className="flex h-[17px] w-[17px] flex-none items-center justify-center rounded-full text-[9px] font-extrabold"
+                        className="flex h-[17px] w-[17px] flex-none items-center justify-center rounded-full text-[11px] font-extrabold"
                         style={{
                           background: pill.done ? "#fff" : pill.on ? "#12796A" : "rgba(255,255,255,0.12)",
                           color: pill.done ? INK : "#fff",
@@ -1051,7 +1068,7 @@ function DrawerPanel({
 
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-[23.5px] py-[21.5px] max-md:px-[16px] max-md:py-[16px]">
           {/* The phone's copy rule: the sentence under a sheet's title keeps its lead, since the fields below it say the rest. */}
-          {phone && tightFor(true, "shsub", spec.sub) && !committed ? <p className="mb-[12px] px-[2px] text-pretty text-[13.5px] leading-[1.5] md:hidden" style={{ color: MUTED }}>{tightFor(true, "shsub", spec.sub)}</p> : null}
+          {phone && tightFor(true, "shsub", spec.sub) && !committed ? <p className="mb-[12px] px-[2px] text-pretty text-[14px] leading-[1.5] md:hidden" style={{ color: MUTED }}>{tightFor(true, "shsub", spec.sub)}</p> : null}
           <div className={`grid gap-[14px]${phone ? " max-md:rounded-[20px] max-md:bg-white max-md:p-[16px] max-md:shadow-[0_1px_2px_rgba(13,35,21,0.05),0_8px_22px_-16px_rgba(13,35,21,0.22)]" : ""}`}>
             {committed ? (
               <CommitDone spec={spec} result={result} doneTitle={doneTitle} doneBody={doneBody} doneLines={doneKind === "saved" && staged ? doneLines : undefined} />
@@ -1063,7 +1080,7 @@ function DrawerPanel({
                 className={`rounded-[12px] border px-[13px] py-[10px]${!spec.readOnlyNote && phoneKind === "student" ? " max-md:hidden" : ""}`}
                 style={{ background: "#F7FAF8", borderColor: "#E6EEE9" }}
               >
-                <p className="text-[10.5px] leading-normal" style={{ color: MUTED }}>
+                <p className="text-[11px] leading-normal" style={{ color: MUTED }}>
                   {spec.readOnlyNote ??
                     "This is a view only: nothing is changed from here."}
                 </p>
@@ -1075,7 +1092,7 @@ function DrawerPanel({
                 className="rounded-[12px] border px-[13px] py-[11px]"
                 style={{ background: "#FDF2F2", borderColor: "#F3D2D2" }}
               >
-                <p className="text-[11.5px] font-semibold leading-normal" style={{ color: "#A32B2B" }}>
+                <p className="text-[12px] font-semibold leading-normal" style={{ color: "#A32B2B" }}>
                   {error}
                 </p>
               </div>
@@ -1089,12 +1106,12 @@ function DrawerPanel({
                   <span className="text-[12px] font-semibold" style={{ color: INK }}>
                     {step?.title}
                   </span>
-                  <span className="text-[10.5px] font-semibold tabular-nums" style={{ color: MUTED }}>
+                  <span className="text-[11px] font-semibold tabular-nums" style={{ color: MUTED }}>
                     Step {stepIndex + 1} of {steps.length}
                   </span>
                 </div>
                 {step?.hint ? (
-                  <p className="text-[10.5px] leading-normal" style={{ color: MUTED }}>
+                  <p className="text-[11px] leading-normal" style={{ color: MUTED }}>
                     {step.hint}
                   </p>
                 ) : null}
@@ -1131,7 +1148,7 @@ function DrawerPanel({
                   <div className="grid gap-[9px]" aria-live="polite">
                     {outlook.state === "ready" ? <FactRows facts={outlook.facts} /> : null}
                     <p
-                      className="rounded-[11px] border px-[13px] py-[10px] text-pretty text-[11.5px] leading-[1.5]"
+                      className="rounded-[11px] border px-[13px] py-[10px] text-pretty text-[12px] leading-[1.5]"
                       style={outlook.state === "refused" || !outlook.canSend ? { background: "#FBEFEF", borderColor: "#F0D4D4", color: "#8F2D2D" } : { background: "#F4F7F5", borderColor: "#E4EDE8", color: MUTED }}
                     >
                       {outlook.note}
@@ -1163,7 +1180,7 @@ function DrawerPanel({
 
             {isCommit && needsReason && !committed && (!staged || reviewing) ? (
               <label className="grid gap-[6px]">
-                <span className="text-[10.5px] font-semibold" style={{ color: INK }}>
+                <span className="text-[11px] font-semibold" style={{ color: INK }}>
                   {submit?.reasonLabel ?? (isEdit ? "Reason for this change" : "Reason")}
                   {submit?.reasonRequired || isEdit ? (
                     <span style={{ color: "#B23B3B" }}> · required</span>
@@ -1175,7 +1192,7 @@ function DrawerPanel({
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
                   rows={3}
-                  className="w-full resize-y rounded-[10px] border px-[11px] py-[9px] text-[11.5px] leading-normal outline-hidden focus:border-[#BFDCD1]"
+                  className="w-full resize-y rounded-[10px] border px-[11px] py-[9px] text-[12px] leading-normal outline-hidden focus:border-[#BFDCD1]"
                   placeholder={
                     isEdit
                       ? "Say what changed and why — the next person to open this record sees it."
@@ -1184,7 +1201,7 @@ function DrawerPanel({
                   style={{ borderColor: "#DEE8E2", color: INK }}
                 />
                 {isEdit ? (
-                  <span className="text-[10px] leading-[1.45]" style={{ color: MUTED }}>
+                  <span className="text-[11px] leading-[1.45]" style={{ color: MUTED }}>
                     Kept with the before and after values, permanently.
                   </span>
                 ) : null}
@@ -1203,13 +1220,13 @@ function DrawerPanel({
                 type="button"
                 onClick={() => setConfirm("delete")}
                 disabled={pending}
-                className="whitespace-nowrap rounded-[9px] px-[4px] py-[6px] text-[11.5px] font-semibold disabled:opacity-50"
+                className="whitespace-nowrap rounded-[9px] px-[4px] py-[6px] text-[12px] font-semibold disabled:opacity-50"
                 style={{ color: "#B23B3B" }}
               >
                 Delete
               </button>
             ) : null}
-            <p className="text-pretty text-[10.5px] leading-[1.4]" style={{ color: MUTED }}>
+            <p className="text-pretty text-[11px] leading-[1.4]" style={{ color: MUTED }}>
               {committed
                 ? ""
                 : staged && reviewing
@@ -1227,7 +1244,7 @@ function DrawerPanel({
                   <button
                     type="button"
                     onClick={requestClose}
-                    className="whitespace-nowrap rounded-[9px] border bg-white px-[15.5px] py-[9px] text-[11.5px] font-semibold"
+                    className="whitespace-nowrap rounded-[9px] border bg-white px-[15.5px] py-[9px] text-[12px] font-semibold"
                     style={{ borderColor: "#CFDDD5", color: "#435048" }}
                   >
                     {ui("Cancel")}
@@ -1237,7 +1254,7 @@ function DrawerPanel({
                   <button
                     type="button"
                     onClick={() => setStepIndex((current) => current - 1)}
-                    className="whitespace-nowrap rounded-[9px] border bg-white px-[12px] py-[9px] text-[11.5px] font-semibold"
+                    className="whitespace-nowrap rounded-[9px] border bg-white px-[12px] py-[9px] text-[12px] font-semibold"
                     style={{ borderColor: "#DEE8E2", color: "#435048" }}
                   >
                     Back
@@ -1247,7 +1264,7 @@ function DrawerPanel({
                   <button
                     type="button"
                     onClick={() => setReviewing(false)}
-                    className="whitespace-nowrap rounded-[9px] border bg-white px-[12px] py-[9px] text-[11.5px] font-semibold"
+                    className="whitespace-nowrap rounded-[9px] border bg-white px-[12px] py-[9px] text-[12px] font-semibold"
                     style={{ borderColor: "#DEE8E2", color: "#435048" }}
                   >
                     {ui("Back to the form")}
@@ -1261,7 +1278,7 @@ function DrawerPanel({
                       setError(null);
                       setReviewing(true);
                     }}
-                    className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[11.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[12px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     style={{ background: INK, boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)" }}
                   >
                     {ui(reviewStepLabel(primaryLabel, isEdit))}
@@ -1276,7 +1293,7 @@ function DrawerPanel({
                       setTried(false);
                       setStepIndex((current) => current + 1);
                     }}
-                    className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[11.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[12px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     style={{ background: INK, boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)" }}
                   >
                     Next
@@ -1292,7 +1309,7 @@ function DrawerPanel({
                   }}
                   hidden={!onLastStep || (staged && !reviewing)}
                   disabled={pending || outlookBlocks}
-                  className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[11.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[12px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                   style={{
                     background: INK,
                     boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)",
@@ -1306,7 +1323,7 @@ function DrawerPanel({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="whitespace-nowrap rounded-[9px] border bg-white px-[15.5px] py-[9px] text-[11.5px] font-semibold"
+                  className="whitespace-nowrap rounded-[9px] border bg-white px-[15.5px] py-[9px] text-[12px] font-semibold"
                   style={{ borderColor: "#CFDDD5", color: "#435048" }}
                 >
                   {ui("Close")}
@@ -1315,7 +1332,7 @@ function DrawerPanel({
                   <button
                     type="button"
                     onClick={onEdit}
-                    className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[11.5px] font-semibold text-white"
+                    className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[12px] font-semibold text-white"
                     style={{ background: INK, boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)" }}
                   >
                     {spec.editLabel ?? "Edit this record"}

@@ -1,6 +1,7 @@
 import { admissionsTab, loadAdmissionOptions, loadBoard } from "@/lib/modules/live/m8-admissions";
 import { changesTab, loadChanges, safeguardingRows } from "@/lib/modules/live/m8-changes";
-import { loadMoveOptions, loadRegistry, registryTab } from "@/lib/modules/live/m8-registry";
+import { enrolDrawer } from "@/lib/modules/live/m8-forms";
+import { loadEnrolOptions, loadMoveOptions, loadRegistry, registryTab } from "@/lib/modules/live/m8-registry";
 import type { TabContent } from "@/lib/modules/panels";
 
 /**
@@ -13,8 +14,8 @@ import type { TabContent } from "@/lib/modules/panels";
 export async function studentRecordsLiveTab(tabSlug: string): Promise<TabContent | undefined> {
   if (tabSlug === "registry") {
     // The arms a child can be moved to serve only the move itself: someone who may not move anyone still reads the register.
-    const [data, rooms] = await Promise.all([loadRegistry(), loadMoveOptions().catch(() => [])]);
-    return registryTab(data, rooms);
+    const [data, rooms, enrol] = await Promise.all([loadRegistry(), loadMoveOptions().catch(() => []), loadEnrolOptions()]);
+    return registryTab(data, rooms, enrolDrawer(enrol));
   }
   if (tabSlug === "admissions") {
     const [board, options] = await Promise.all([loadBoard(), loadAdmissionOptions()]);

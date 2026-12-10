@@ -49,7 +49,7 @@ export function PhoneNotificationSheet({
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.1em]" style={{ color: "#12796A" }}>Notifications</p>
             <h2 className="mt-[1px] text-[22px] font-extrabold leading-[1.2] tracking-[-0.01em]" style={{ color: INK }}>{heading}</h2>
-            <p className="mt-[4px] text-[13.5px] font-medium leading-[1.5]" style={{ color: MUTED }}>Newest first. Tap one to go straight to the screen that clears it.</p>
+            <p className="mt-[4px] text-[14px] font-medium leading-[1.5]" style={{ color: MUTED }}>Newest first. Tap one to go straight to the screen that clears it.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-[40px] w-[40px] flex-none items-center justify-center rounded-full" style={{ background: "#EEF4F0", color: INK }}><X className="h-[18px] w-[18px]" strokeWidth={2.1} /></button>
         </div>
@@ -79,7 +79,7 @@ export function PhoneNotificationSheet({
             })}
           </div>
         ) : (
-          <p className="mt-[18px] rounded-[18px] px-[16px] py-[22px] text-center text-[13.5px] font-medium" style={{ background: "#F4F7F5", color: MUTED }}>Nothing has been routed to you. When something is yours to do, it appears here first.</p>
+          <p className="mt-[18px] rounded-[18px] px-[16px] py-[22px] text-center text-[14px] font-medium" style={{ background: "#F4F7F5", color: MUTED }}>Nothing has been routed to you. When something is yours to do, it appears here first.</p>
         )}
 
         {unread && onReadAll ? <button type="button" onClick={onReadAll} className="mt-[12px] block w-full text-center text-[13px] font-extrabold" style={{ color: "#12796A" }}>Mark all read</button> : null}

@@ -7,7 +7,10 @@ import { TableCard } from "@/components/data-display/table-card";
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
 import { UnbuiltAction } from "@/components/ui/unbuilt-action";
 
+const openLabel = (row: RoleBreakdownRow) => (!row.holders ? "Nobody holds it" : !row.modulesSet ? "Nothing set — role rules apply" : `${row.modulesWithAccess} of ${row.totalModules}${row.modulesSet < row.totalModules ? " (rest by role rules)" : ""}`);
+
 export interface RoleBreakdownRow {
+  modulesSet: number;
   role: string;
   roleValue: string;
   holders: number;
@@ -97,7 +100,7 @@ function RoleReview({ row }: { row: RoleBreakdownRow }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn-secondary px-4 text-[11.5px]">
+      <button type="button" onClick={() => setOpen(true)} className="btn-secondary px-4 text-[12px]">
         Open
       </button>
 
@@ -125,7 +128,7 @@ function RoleReview({ row }: { row: RoleBreakdownRow }) {
             rows={[
               { label: "Breadth", value: row.breadth === "Full" ? "Full — bypasses the permission grid entirely by role check" : "Scoped — gated by the module permission grid", bold: true },
               { label: "People holding it", value: String(row.holders) },
-              { label: "Modules with any access", value: `${row.modulesWithAccess} of ${row.totalModules}` },
+              { label: "Modules with any access", value: openLabel(row) },
               { label: "Modules at Full access", value: `${row.modulesAtFull} of ${row.totalModules}` },
               { label: "What it is for", value: row.purpose }
             ]}
@@ -136,7 +139,7 @@ function RoleReview({ row }: { row: RoleBreakdownRow }) {
           ) : null}
 
           <div className="rounded-[11px] border p-4" style={{ background: "var(--color-warning-dim)", borderColor: "#F2E4C6" }}>
-            <p className="mb-1.5 text-[11.5px] font-bold text-(--color-warning)">Two rules this module enforces</p>
+            <p className="mb-1.5 text-[12px] font-bold text-(--color-warning)">Two rules this module enforces</p>
             <p className="text-[11px] leading-relaxed text-(--color-warning)">
               &quot;A Department Lead can lower but never raise&quot; is enforced: a lead can change access only for members of their own department, only up to the
               ceiling the department carries, and never above what they hold themselves. A Super Admin is not limited by a ceiling. Also real: nobody, including Super Admin, holds an action that lets them read a child&apos;s record — that function was
@@ -153,7 +156,7 @@ export function PrivilegesByRoleTable({ items }: { items: RoleBreakdownRow[] }) 
   return (
     <TableCard
       title="Privileges by role"
-      description="Two things are controlled here, and they are not the same: whether a role can enter a module at all, and what it may do once inside. This system grants module-level access only — there is no separate per-action grant within a module."
+      description="Two things are controlled here, and they are not the same: whether a role can enter a module at all, and what it may do once inside. A level (View, Edit, Full) is shorthand for a set of actions; a person can also be given an exact set of actions from People → Fine-tune actions."
       items={items}
       getRowKey={(row) => row.role}
       columns={[
@@ -171,7 +174,7 @@ export function PrivilegesByRoleTable({ items }: { items: RoleBreakdownRow[] }) 
           )
         },
         { key: "holders", header: "People", render: (row) => row.holders },
-        { key: "modulesOpen", header: "Modules open", render: (row) => `${row.modulesWithAccess} of ${row.totalModules}` },
+        { key: "modulesOpen", header: "Modules open", render: (row) => openLabel(row) },
         { key: "modulesFull", header: "Modules at Full", render: (row) => `${row.modulesAtFull} of ${row.totalModules}` },
         { key: "purpose", header: "What it is for", render: (row) => <span className="text-[11px] text-(--color-text-secondary)">{row.purpose}</span> },
         { key: "actions", header: "", sortable: false, render: (row) => <RoleReview row={row} /> }
@@ -202,7 +205,7 @@ export function CustomRolesTable({ items, moduleLabels }: { items: CustomRoleRow
         { key: "name", header: "Role", render: (row) => (
           <div className="min-w-0">
             <p className="font-bold text-(--color-text-primary)">{row.name}</p>
-            {row.description ? <p className="text-[10px] text-(--color-text-muted)">{row.description}</p> : null}
+            {row.description ? <p className="text-[11px] text-(--color-text-muted)">{row.description}</p> : null}
           </div>
         ) },
         { key: "base", header: "Signs in as", render: (row) => <span className="text-(--color-text-secondary)">{row.baseRole.replace(/_/g, " ").toLowerCase()}</span> },
@@ -294,7 +297,7 @@ function EditRoleGrid({ row, moduleLabels }: { row: CustomRoleRow; moduleLabels:
           ["Never grants more than you hold", "A level above your own is refused when it is saved."]
         ]
       }}
-      note="This is module-level access. There is no separate per-action grant inside a module."
+      note="A role sets a level per module. An exact set of actions is given to one person at a time, from People → Fine-tune actions."
     />
   );
 }

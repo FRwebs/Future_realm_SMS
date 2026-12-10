@@ -21,9 +21,9 @@ const STATE: Record<string, { label: string; dot: string; chip: string }> = {
 };
 
 const GHOST =
-  "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] border border-[#CFDDD5] bg-white px-[14px] py-[9px] text-[11.5px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8]";
+  "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] border border-[#CFDDD5] bg-white px-[14px] py-[9px] text-[12px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8]";
 const SOLID =
-  "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] bg-[#0D2315] px-[16px] py-[9.5px] text-[11.5px] font-semibold text-white transition hover:bg-[#143a22] disabled:opacity-60";
+  "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] bg-[#0D2315] px-[16px] py-[9.5px] text-[12px] font-semibold text-white transition hover:bg-[#143a22] disabled:opacity-60";
 
 type Panel = null | "publish" | "delete" | "copy";
 
@@ -175,7 +175,7 @@ export function TimetablePreview({
 
   return (
     <div className="grid min-w-0 gap-[14px]">
-      <Link href={"/class-timetable/timetable" as Route} className="inline-flex w-fit items-center gap-[6px] text-[11.5px] font-semibold text-[#12796A] hover:underline print:hidden">
+      <Link href={"/class-timetable/timetable" as Route} className="inline-flex w-fit items-center gap-[6px] text-[12px] font-semibold text-[#12796A] hover:underline print:hidden">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M19 12H6M11 6.5 5.5 12l5.5 5.5" />
         </svg>
@@ -187,7 +187,7 @@ export function TimetablePreview({
           <div className="min-w-0 max-w-[640px]">
             <div className="mb-[5px] flex items-center gap-[7px]">
               <span className="h-[4.5px] w-[4.5px] rounded-full bg-[#5FD6B4]" />
-              <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/50">Class &amp; Timetable · Preview</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Class &amp; Timetable · Preview</span>
             </div>
             <h1 className="font-(family-name:--font-heading) text-[19px] font-extrabold leading-[1.15] tracking-[-0.024em] text-white">{version.name}</h1>
             <p className="mt-1 text-[11px] leading-[1.45] text-white/60">
@@ -196,7 +196,7 @@ export function TimetablePreview({
               {version.publishedAt ? ` · published ${formatDay(new Date(version.publishedAt), { day: "numeric", month: "long" })}` : ""}
             </p>
           </div>
-          <span className={cn("inline-flex items-center gap-[6px] rounded-full border px-[11px] py-[4px] text-[10.5px] font-semibold", state.chip)}>
+          <span className={cn("inline-flex items-center gap-[6px] rounded-full border px-[11px] py-[4px] text-[11px] font-semibold", state.chip)}>
             <span className="h-[5px] w-[5px] rounded-full" style={{ background: state.dot }} />
             {state.label}
           </span>
@@ -205,14 +205,14 @@ export function TimetablePreview({
 
       {version.scheduledFor ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-[#E7D9B4] bg-[#FBF6E8] px-[14px] py-[10px] print:hidden">
-          <p className="text-[11.5px] font-medium text-[#8A6410]">
+          <p className="text-[12px] font-medium text-[#8A6410]">
             Scheduled to publish on {formatDay(new Date(version.scheduledFor), { weekday: "long", day: "numeric", month: "long" })}. It becomes the running timetable that morning.
           </p>
           <button type="button" className={GHOST} disabled={pending} onClick={unschedule}>Take it off the schedule</button>
         </div>
       ) : null}
-      {notice ? <p className="rounded-[11px] border border-[#CFE4DB] bg-[#F1F8F4] px-[14px] py-[10px] text-[11.5px] font-medium text-[#17714F] print:hidden">{notice}</p> : null}
-      {error ? <p className="rounded-[11px] border border-[#E4B9B9] bg-[#FBF2F2] px-[14px] py-[10px] text-[11.5px] font-medium text-[#B23B3B] print:hidden">{error}</p> : null}
+      {notice ? <p className="rounded-[11px] border border-[#CFE4DB] bg-[#F1F8F4] px-[14px] py-[10px] text-[12px] font-medium text-[#17714F] print:hidden">{notice}</p> : null}
+      {error ? <p className="rounded-[11px] border border-[#E4B9B9] bg-[#FBF2F2] px-[14px] py-[10px] text-[12px] font-medium text-[#B23B3B] print:hidden">{error}</p> : null}
 
       <section className={cn(CARD, "p-[18px]")}>
         <div className="mb-[13px] flex flex-wrap items-start justify-between gap-3 border-b border-[#EDF3EF] pb-[12px]">
@@ -237,7 +237,7 @@ export function TimetablePreview({
         </div>
 
         <div className="mb-[10px] flex flex-wrap items-center gap-[6px] print:hidden">
-          <span className="mr-[4px] text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]">Read by</span>
+          <span className="mr-[4px] text-[11px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]">Read by</span>
           {[["Arm", false], ["Teacher", true]].map(([label, teacher]) => {
             const on = byTeacher === teacher;
             return (
@@ -245,7 +245,7 @@ export function TimetablePreview({
                 key={String(label)}
                 type="button"
                 onClick={() => setTeacherId(teacher ? teachers[0]?.[0] ?? "" : "")}
-                className={cn("rounded-full border px-[11px] py-[5.5px] text-[10.5px] font-semibold", on ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65]")}
+                className={cn("rounded-full border px-[11px] py-[5.5px] text-[11px] font-semibold", on ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65]")}
               >
                 {String(label)}
               </button>
@@ -259,7 +259,7 @@ export function TimetablePreview({
                   key={id}
                   type="button"
                   onClick={() => setTeacherId(id)}
-                  className={cn("rounded-full border px-[11px] py-[5.5px] text-[10.5px] font-semibold", id === teacherId ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65] hover:bg-[#F7FAF8]")}
+                  className={cn("rounded-full border px-[11px] py-[5.5px] text-[11px] font-semibold", id === teacherId ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65] hover:bg-[#F7FAF8]")}
                 >
                   {name}
                 </button>
@@ -273,7 +273,7 @@ export function TimetablePreview({
                 type="button"
                 onClick={() => setArmId(item.id)}
                 className={cn(
-                  "rounded-full border px-[11px] py-[5.5px] text-[10.5px] font-semibold",
+                  "rounded-full border px-[11px] py-[5.5px] text-[11px] font-semibold",
                   on ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65] hover:bg-[#F7FAF8]",
                 )}
               >
@@ -284,7 +284,7 @@ export function TimetablePreview({
         </div>
 
         {!pool.length ? (
-          <p className="rounded-[11px] border border-dashed border-[#DEE8E2] px-[14px] py-[22px] text-center text-[11.5px] text-[#5E6D64]">
+          <p className="rounded-[11px] border border-dashed border-[#DEE8E2] px-[14px] py-[22px] text-center text-[12px] text-[#5E6D64]">
             No periods are placed in any arm yet. Open the builder to start the week.
           </p>
         ) : (
@@ -292,21 +292,21 @@ export function TimetablePreview({
             <div className="min-w-[640px] overflow-hidden rounded-[11px] border border-[#E6EEE9]">
               <div className="grid gap-px bg-[#E6EEE9]" style={{ gridTemplateColumns: `58px 92px repeat(${days.length}, minmax(0, 1fr))` }}>
                 {["Period", "Time", ...days.map((day) => DAY_NAMES[day - 1])].map((label, index) => (
-                  <div key={label} className={cn("bg-[#F7FAF8] px-[10px] py-[9px] text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]", index > 1 && "text-center")}>
+                  <div key={label} className={cn("bg-[#F7FAF8] px-[10px] py-[9px] text-[11px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]", index > 1 && "text-center")}>
                     {label}
                   </div>
                 ))}
                 {periods.map((period) =>
                   period.n === "break" ? (
                     <div key={`break-${period.start}`} className="contents">
-                      <div className="bg-[#F7FAF8] px-[10px] py-[7px] text-[10.5px] font-semibold text-[#5E6D64]">—</div>
-                      <div className="bg-[#F7FAF8] px-[10px] py-[7px] text-[10px] tabular-nums text-[#5E6D64]">{period.start}–{period.end}</div>
-                      <div className="bg-[#F7FAF8] px-[10px] py-[7px] text-center text-[10.5px] text-[#5E6D64]" style={{ gridColumn: `span ${days.length}` }}>Break</div>
+                      <div className="bg-[#F7FAF8] px-[10px] py-[7px] text-[11px] font-semibold text-[#5E6D64]">—</div>
+                      <div className="bg-[#F7FAF8] px-[10px] py-[7px] text-[11px] tabular-nums text-[#5E6D64]">{period.start}–{period.end}</div>
+                      <div className="bg-[#F7FAF8] px-[10px] py-[7px] text-center text-[11px] text-[#5E6D64]" style={{ gridColumn: `span ${days.length}` }}>Break</div>
                     </div>
                   ) : (
                     <div key={`p-${period.n}`} className="contents">
-                      <div className="bg-white px-[10px] py-[10px] text-[10.5px] font-semibold text-[#0D2315]">{period.n}</div>
-                      <div className="bg-white px-[10px] py-[10px] text-[10px] tabular-nums text-[#5E6D64]">{period.start}–{period.end}</div>
+                      <div className="bg-white px-[10px] py-[10px] text-[11px] font-semibold text-[#0D2315]">{period.n}</div>
+                      <div className="bg-white px-[10px] py-[10px] text-[11px] tabular-nums text-[#5E6D64]">{period.start}–{period.end}</div>
                       {days.map((day) => {
                         if (byTeacher) {
                           const there = teacherCell(day, period.n as number);
@@ -315,7 +315,7 @@ export function TimetablePreview({
                               {there ? (
                                 <>
                                   <p className="truncate text-[11px] font-semibold text-[#243B2E]">{there.subject}</p>
-                                  <p className="mt-px truncate text-[9.5px] text-[#5E6D64]">{there.arm}</p>
+                                  <p className="mt-px truncate text-[11px] text-[#5E6D64]">{there.arm}</p>
                                 </>
                               ) : (
                                 <span className="text-[11px] text-[#C2D2C8]">—</span>
@@ -331,7 +331,7 @@ export function TimetablePreview({
                             {cell ? (
                               <>
                                 <p className={cn("truncate text-[11px] font-semibold", clash ? "text-[#B23B3B]" : "text-[#243B2E]")}>{subject?.name ?? "A subject"}</p>
-                                <p className="mt-px truncate text-[9.5px] text-[#5E6D64]">{subject?.teacher ?? "No teacher"}</p>
+                                <p className="mt-px truncate text-[11px] text-[#5E6D64]">{subject?.teacher ?? "No teacher"}</p>
                               </>
                             ) : (
                               <span className="text-[11px] text-[#C2D2C8]">—</span>
@@ -356,36 +356,36 @@ export function TimetablePreview({
 
       {panel === "publish" ? (
         <section ref={reveal} className={cn(CARD, "p-[18px] print:hidden")}>
-          <h2 className="text-[12.5px] font-semibold text-[#0D2315]">Publish {version.name}?</h2>
+          <h2 className="text-[13px] font-semibold text-[#0D2315]">Publish {version.name}?</h2>
           <p className="mt-[4px] text-[11px] leading-normal text-[#5E6D64]">
             It replaces the running timetable when it takes effect. The one it replaces is archived and can be published again. A timetable with a teacher in two rooms in one period is refused, and the answer names who.
           </p>
           <div className="mt-[12px] grid gap-[10px] sm:grid-cols-2">
-            <label className="grid gap-[4px] text-[10.5px] font-semibold text-[#435048]">
+            <label className="grid gap-[4px] text-[11px] font-semibold text-[#435048]">
               Takes effect
               <select
                 value={takes}
                 onChange={(event) => setTakes(event.target.value)}
-                className="rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[11.5px] font-medium text-[#0D2315]"
+                className="rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[12px] font-medium text-[#0D2315]"
               >
                 {["Immediately", "From tomorrow", "From next Monday", "On a date I choose"].map((option) => (
                   <option key={option}>{option}</option>
                 ))}
               </select>
             </label>
-            <label className="grid gap-[4px] text-[10.5px] font-semibold text-[#435048]">
+            <label className="grid gap-[4px] text-[11px] font-semibold text-[#435048]">
               Effective date
               <input
                 type="date"
                 value={effective}
                 disabled={takes !== "On a date I choose"}
                 onChange={(event) => setEffective(event.target.value)}
-                className="rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[11.5px] font-medium text-[#0D2315] disabled:opacity-50"
+                className="rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[12px] font-medium text-[#0D2315] disabled:opacity-50"
               />
             </label>
           </div>
-          <p className="mt-[12px] text-[10.5px] font-semibold text-[#435048]">Notify, in the app</p>
-          <div className="mt-[6px] flex flex-wrap gap-[14px] text-[11.5px] text-[#243B2E]">
+          <p className="mt-[12px] text-[11px] font-semibold text-[#435048]">Notify, in the app</p>
+          <div className="mt-[6px] flex flex-wrap gap-[14px] text-[12px] text-[#243B2E]">
             {[
               ["teachers-changed", "Teachers whose periods changed"],
               ["teachers-all", "All teaching staff"],
@@ -408,7 +408,7 @@ export function TimetablePreview({
             onChange={(event) => setNote(event.target.value)}
             placeholder="A note to staff (optional)"
             rows={2}
-            className="mt-[10px] w-full rounded-[9px] border-[1.5px] border-[#E4EDE8] bg-white px-[10px] py-[8px] text-[11.5px] outline-hidden focus:border-[#12796A]"
+            className="mt-[10px] w-full rounded-[9px] border-[1.5px] border-[#E4EDE8] bg-white px-[10px] py-[8px] text-[12px] outline-hidden focus:border-[#12796A]"
           />
           <div className="mt-[12px] flex gap-2">
             <button type="button" className={SOLID} disabled={pending} onClick={publish}>{pending ? "Publishing…" : "Publish it"}</button>
@@ -419,12 +419,12 @@ export function TimetablePreview({
 
       {panel === "copy" ? (
         <section ref={reveal} className={cn(CARD, "p-[18px] print:hidden")}>
-          <h2 className="text-[12.5px] font-semibold text-[#0D2315]">Make an editable draft from {version.name}</h2>
+          <h2 className="text-[13px] font-semibold text-[#0D2315]">Make an editable draft from {version.name}</h2>
           <p className="mt-[4px] text-[11px] leading-normal text-[#5E6D64]">The running timetable is not changed. The draft is yours to edit and publish when it is ready.</p>
           <input
             value={copyName}
             onChange={(event) => setCopyName(event.target.value)}
-            className="mt-[10px] w-full rounded-[9px] border-[1.5px] border-[#E4EDE8] bg-white px-[10px] py-[8px] text-[11.5px] outline-hidden focus:border-[#12796A]"
+            className="mt-[10px] w-full rounded-[9px] border-[1.5px] border-[#E4EDE8] bg-white px-[10px] py-[8px] text-[12px] outline-hidden focus:border-[#12796A]"
           />
           <div className="mt-[12px] flex gap-2">
             <button type="button" className={SOLID} disabled={pending} onClick={copy}>{pending ? "Creating…" : "Create the draft"}</button>
@@ -438,13 +438,13 @@ export function TimetablePreview({
           <p className="text-[11px] text-[#5E6D64]">Not the running timetable — safe to delete. The record that it existed stays in the publish history.</p>
           {panel === "delete" ? (
             <div className="flex items-center gap-2">
-              <button type="button" className="rounded-[9px] bg-[#B23B3B] px-[14px] py-[9px] text-[11.5px] font-semibold text-white disabled:opacity-60" disabled={pending} onClick={remove}>
+              <button type="button" className="rounded-[9px] bg-[#B23B3B] px-[14px] py-[9px] text-[12px] font-semibold text-white disabled:opacity-60" disabled={pending} onClick={remove}>
                 {pending ? "Deleting…" : "Yes, delete it"}
               </button>
               <button type="button" className={GHOST} onClick={() => setPanel(null)}>Keep it</button>
             </div>
           ) : (
-            <button type="button" className="inline-flex items-center rounded-[9px] border border-[#F0D9D9] bg-white px-[13px] py-[9px] text-[11.5px] font-semibold text-[#B23B3B]" onClick={() => setPanel("delete")}>
+            <button type="button" className="inline-flex items-center rounded-[9px] border border-[#F0D9D9] bg-white px-[13px] py-[9px] text-[12px] font-semibold text-[#B23B3B]" onClick={() => setPanel("delete")}>
               Delete this timetable
             </button>
           )}

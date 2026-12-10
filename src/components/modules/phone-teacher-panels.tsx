@@ -42,7 +42,7 @@ function plain(cell: TableCellKind | undefined): string {
 export function Pill({ label, tone }: { label: string; tone?: PanelTone }) {
   const swatch = toneOf(tone);
   return (
-    <span className="inline-flex max-w-full items-center whitespace-nowrap rounded-full px-[10px] py-[3px] text-[11.5px] font-extrabold" style={{ background: swatch.bg, color: swatch.fg }}>
+    <span className="inline-flex max-w-full items-center whitespace-nowrap rounded-full px-[10px] py-[3px] text-[12px] font-extrabold" style={{ background: swatch.bg, color: swatch.fg }}>
       {label}
     </span>
   );
@@ -85,7 +85,7 @@ export function BlockHead({ title, sub, tag, tagTone, acts, openDrawer }: { titl
 /** A panel's footnote on a phone: it keeps the figure it carries, or it is not drawn. */
 function PhoneFoot({ foot }: { foot?: string }) {
   const line = tightFor(true, "foot", foot);
-  return line ? <p className="mt-[10px] px-[4px] text-pretty text-[12.5px] leading-[1.5] text-[#5C6B62]">{line}</p> : null;
+  return line ? <p className="mt-[10px] px-[4px] text-pretty text-[13px] leading-[1.5] text-[#5C6B62]">{line}</p> : null;
 }
 
 /* ───────────────────────── stat cards ───────────────────────── */
@@ -181,20 +181,20 @@ function RowView({ row, last }: { row: Row; last: boolean }) {
           style={{ background: toneOf(row.lead.tone).bg, color: toneOf(row.lead.tone).fg }}
           aria-hidden
         >
-          {row.lead.top ? <span className="mb-[2px] text-[9.5px] font-extrabold uppercase tracking-[0.06em]">{row.lead.top}</span> : null}
+          {row.lead.top ? <span className="mb-[2px] text-[11px] font-extrabold uppercase tracking-[0.06em]">{row.lead.top}</span> : null}
           {row.lead.value}
         </span>
       ) : null}
       <span className="min-w-0 flex-1">
-        <span className="block text-pretty text-[13.5px] font-bold leading-[1.35] text-[#0D2315]">{row.title}</span>
-        {row.sub ? <span className="mt-[3px] block text-pretty text-[12.5px] font-medium leading-[1.45] text-[#5C6B62]">{row.sub}</span> : null}
+        <span className="block text-pretty text-[14px] font-bold leading-[1.35] text-[#0D2315]">{row.title}</span>
+        {row.sub ? <span className="mt-[3px] block text-pretty text-[13px] font-medium leading-[1.45] text-[#5C6B62]">{row.sub}</span> : null}
         {row.quote ? <span className="mt-[10px] block rounded-[14px] px-[14px] py-[11px] text-pretty text-[13px] font-medium italic leading-[1.5]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>{row.quote}</span> : null}
         {row.bar ? (
           <span className="mt-[8px] flex items-center gap-[10px]">
             <span className="h-[6px] min-w-0 flex-1 overflow-hidden rounded-full" style={{ background: "#EDF3EF" }}>
               <span className="block h-full rounded-full" style={{ width: `${Math.max(2, Math.min(100, row.bar.pct))}%`, background: toneOf(row.bar.tone ?? "attention").dot }} />
             </span>
-            <span className="flex-none text-[12.5px] font-semibold tabular-nums text-[#5C6B62]">{row.bar.label}</span>
+            <span className="flex-none text-[13px] font-semibold tabular-nums text-[#5C6B62]">{row.bar.label}</span>
           </span>
         ) : null}
         {row.choices ? (
@@ -245,7 +245,7 @@ export function RowsCard({ rows, empty, per = 10 }: { rows: Row[]; empty?: strin
       {visible.map((row, index) => <RowView key={row.key} row={row} last={index === visible.length - 1 && !rest} />)}
       {rest > 0 || (per && rows.length > per && shown > per) ? (
         <div className="flex items-center gap-[10px] border-t px-[16px] py-[12px]" style={{ borderColor: "#EDF3EF", background: "#FBFDFC" }}>
-          <span className="flex-1 text-[12.5px] font-semibold text-[#5C6B62]">Showing {visible.length} of {rows.length}</span>
+          <span className="flex-1 text-[13px] font-semibold text-[#5C6B62]">Showing {visible.length} of {rows.length}</span>
           {rest > 0 && rest > per ? (
             <button type="button" onClick={() => setShown(rows.length)} className="text-[13px] font-extrabold text-[#0D2315]">Show all</button>
           ) : null}
@@ -328,7 +328,7 @@ export function PhoneList({ panel, openDrawer }: { panel: Extract<Panel, { type:
       {searchable ? (
         <label className="mb-[14px] flex h-[48px] items-center gap-[10px] rounded-[16px] bg-white px-[14px]" style={{ boxShadow: RAISED }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C9A92" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
-          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Find by name" aria-label="Find in this list" className="min-w-0 flex-1 bg-transparent text-[13.5px] font-medium text-[#0D2315] outline-none placeholder:text-[#8C9A92]" />
+          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Find by name" aria-label="Find in this list" className="min-w-0 flex-1 bg-transparent text-[14px] font-medium text-[#0D2315] outline-none placeholder:text-[#8C9A92]" />
         </label>
       ) : null}
       <BlockHead title={panel.title} sub={panel.sub} tag={panel.tag} tagTone={panel.tagTone} acts={panel.acts} openDrawer={openDrawer} />
@@ -353,7 +353,7 @@ export function PhoneNote({ panel, openDrawer }: { panel: Extract<Panel, { type:
       </span>
       <div className="min-w-0 flex-1 pt-[2px]">
         {title ? <p className="text-pretty text-[14px] font-extrabold leading-[1.3]" style={{ color: tinted ? swatch.fg : "#0D2315" }}>{title}</p> : null}
-        {body ? <p className="mt-[4px] text-pretty text-[12.5px] font-medium leading-[1.55] text-[#435048]">{body}</p> : null}
+        {body ? <p className="mt-[4px] text-pretty text-[13px] font-medium leading-[1.55] text-[#435048]">{body}</p> : null}
         {panel.acts?.length ? (
           <div className="mt-[12px] flex flex-wrap gap-[8px]">
             {panel.acts.map((act) => {
@@ -384,10 +384,10 @@ export function PhoneFacts({ panel, openDrawer }: { panel: Extract<Panel, { type
     <>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-[8px]">
-          <span className="text-[14.5px] font-extrabold leading-[1.3] tracking-[-0.01em] text-[#0D2315]">{panel.title}</span>
+          <span className="text-[15px] font-extrabold leading-[1.3] tracking-[-0.01em] text-[#0D2315]">{panel.title}</span>
           {panel.tag ? <Pill label={panel.tag} tone={panel.tagTone ?? "attention"} /> : null}
         </span>
-        {panel.sub ? <span className="mt-[3px] block text-pretty text-[12.5px] leading-[1.45] text-[#5C6B62]">{panel.sub}</span> : null}
+        {panel.sub ? <span className="mt-[3px] block text-pretty text-[13px] leading-[1.45] text-[#5C6B62]">{panel.sub}</span> : null}
       </span>
       {fold ? (
         <span className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full" style={{ background: "#F1F5F3" }}>
@@ -408,7 +408,7 @@ export function PhoneFacts({ panel, openDrawer }: { panel: Extract<Panel, { type
           {panel.facts.map(([label, value, hint], index) => (
             <div key={`${index}-${label}`} className="mx-[16px] border-t py-[11px]" style={{ borderColor: "#EEF2F0" }}>
               <p className="text-[12px] font-semibold leading-[1.4] text-[#5C6B62]">{label}</p>
-              <p className="mt-[2px] text-pretty text-[13.5px] font-bold leading-[1.4] text-[#0D2315]">{value || "—"}</p>
+              <p className="mt-[2px] text-pretty text-[14px] font-bold leading-[1.4] text-[#0D2315]">{value || "—"}</p>
               {hint ? <p className="mt-[2px] text-pretty text-[12px] leading-[1.45] text-[#5C6B62]">{hint}</p> : null}
             </div>
           ))}
@@ -450,8 +450,8 @@ export function PhoneSteps({ panel }: { panel: Extract<Panel, { type: "steps" }>
                 </span>
               </span>
               <span className="min-w-0 flex-1 pt-[4px]">
-                <span className="block text-pretty text-[13.5px] font-extrabold leading-[1.3]" style={{ color: now || done ? "#0D2315" : "#5C6B62" }}>{step.label}</span>
-                {step.sub ? <span className="mt-[3px] block text-pretty text-[12.5px] font-medium leading-[1.45] text-[#5C6B62]">{step.sub}</span> : null}
+                <span className="block text-pretty text-[14px] font-extrabold leading-[1.3]" style={{ color: now || done ? "#0D2315" : "#5C6B62" }}>{step.label}</span>
+                {step.sub ? <span className="mt-[3px] block text-pretty text-[13px] font-medium leading-[1.45] text-[#5C6B62]">{step.sub}</span> : null}
               </span>
             </li>
           );

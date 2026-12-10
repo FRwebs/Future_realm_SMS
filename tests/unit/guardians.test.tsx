@@ -6,7 +6,7 @@ import { addGuardianDrawer, consentTypeDrawer, familyConsentDrawer, inviteDrawer
 import { familyPage, guardiansTab } from "@/lib/modules/live/m9-guardians";
 import { submissionsTab } from "@/lib/modules/live/m9-submissions";
 import type { ConsentOverview, Families, Family, FamilyRow, GuardianOptions, SubmissionItem, Submissions } from "@/lib/modules/live/m9-types";
-import type { TabContent } from "@/lib/modules/panels";
+import type { DrawerSpec, TabContent } from "@/lib/modules/panels";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
@@ -34,32 +34,32 @@ const options: GuardianOptions = { students: [{ id: "s-1", name: "Daniel Yusuf",
 
 describe("M9 Guardians", () => {
   it("is one row per family, with every child under it", () => {
-    const html = markup(guardiansTab(families()));
+    const html = markup(guardiansTab(families(), {} as DrawerSpec));
     expect(html).toContain("Daniel · Nursery 2 A");
     expect(html).toContain("Maryam · Nursery 2 A");
     expect(html).toContain("2 children");
   });
 
   it("says how many families never activated the portal, and how many children that leaves unreachable", () => {
-    const html = markup(guardiansTab(families()));
+    const html = markup(guardiansTab(families(), {} as DrawerSpec));
     expect(html).toContain("2 families have never activated the portal — 3 children between them");
   });
 
   it("does not count a deliberately phone-only family as a failure", () => {
     const data = families({ rows: [family({ phoneOnly: true })], totals: { ...families().totals, families: 1, never: 0, neverChildren: 0, phoneOnly: 1 } });
-    const html = markup(guardiansTab(data));
+    const html = markup(guardiansTab(data, {} as DrawerSpec));
     expect(html).toContain("Phone-only");
     expect(html).not.toContain("have never activated the portal");
   });
 
   it("offers to merge a duplicate whose records carry one name", () => {
-    const html = markup(guardiansTab(families()));
+    const html = markup(guardiansTab(families(), {} as DrawerSpec));
     expect(html).toContain("08031112223 appears on 2 guardian records");
     expect(html).toContain("Merge");
   });
 
   it("opens each family at its own page", () => {
-    expect(markup(guardiansTab(families()))).toContain("/parents-guardians/guardians/g-1");
+    expect(markup(guardiansTab(families(), {} as DrawerSpec))).toContain("/parents-guardians/guardians/g-1");
   });
 });
 

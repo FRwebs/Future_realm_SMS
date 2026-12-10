@@ -123,7 +123,7 @@ export function PhoneToday({ greeting, dateline, deck, nextLine, tiles, returned
               <span className="min-h-[14px] flex-1" />
               <div className="relative flex items-center gap-[12px]">
                 {current.cta ? (
-                  <Link data-slide="" href={current.cta.href as Route} className="inline-flex h-[46px] min-w-0 items-center gap-[8px] rounded-[14px] bg-white px-[18px] text-[13.5px] font-extrabold text-[#0D2315] active:scale-[0.97]">
+                  <Link data-slide="" href={current.cta.href as Route} className="inline-flex h-[46px] min-w-0 items-center gap-[8px] rounded-[14px] bg-white px-[18px] text-[14px] font-extrabold text-[#0D2315] active:scale-[0.97]">
                     <span className="truncate">{current.cta.label}</span>
                     <Icon path={ARROW} size={16} stroke={2.4} />
                   </Link>
@@ -179,7 +179,7 @@ export function PhoneToday({ greeting, dateline, deck, nextLine, tiles, returned
                   <span className="flex items-start gap-[9px]">
                     <span className="flex h-[38px] w-[38px] flex-none items-center justify-center rounded-full bg-white" style={{ color: swatch ? swatch.fg : "#17604F", boxShadow: swatch ? undefined : "inset 0 0 0 1px #E3ECE6" }}><Icon path={tile.icon} /></span>
                     <span className="min-w-0 pt-[1px]">
-                      <span className="block text-pretty text-[13.5px] font-extrabold leading-[1.25] text-[#0D2315]">{tile.label}</span>
+                      <span className="block text-pretty text-[14px] font-extrabold leading-[1.25] text-[#0D2315]">{tile.label}</span>
                       <span className="mt-[3px] block text-pretty text-[12px] font-medium leading-[1.4] text-[#5C6B62]">{tile.sub}</span>
                     </span>
                   </span>
@@ -200,9 +200,9 @@ export function PhoneToday({ greeting, dateline, deck, nextLine, tiles, returned
                   <span className="text-pretty text-[14px] font-extrabold leading-[1.3] text-[#0D2315]">{item.title}</span>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA8A0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="mt-[2px] flex-none"><path d="M9 6l6 6-6 6" /></svg>
                 </span>
-                <span className="mt-[3px] block text-[12.5px] font-medium text-[#5C6B62]">{item.by}{item.when ? ` · ${item.when}` : ""}</span>
+                <span className="mt-[3px] block text-[13px] font-medium text-[#5C6B62]">{item.by}{item.when ? ` · ${item.when}` : ""}</span>
                 <span className="mt-[10px] block rounded-[14px] px-[14px] py-[11px] text-pretty text-[13px] font-medium italic leading-[1.5]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>“{item.note}”</span>
-                <span className="mt-[10px] block text-[12.5px] leading-[1.45] text-[#5C6B62]">{item.fix}</span>
+                <span className="mt-[10px] block text-[13px] leading-[1.45] text-[#5C6B62]">{item.fix}</span>
               </Link>
             ))}
           </div>
@@ -212,7 +212,7 @@ export function PhoneToday({ greeting, dateline, deck, nextLine, tiles, returned
       <section>
         <BlockHead title="Your queue" tag={`${queue.length} ${queue.length === 1 ? "item" : "items"}`} tagTone={queue.length ? "attention" : "positive"} sub="In deadline order. One tap opens the screen that clears it." openDrawer={() => undefined} />
         <RowsCard rows={rows} per={4} empty="Nothing is waiting on you. An item appears here the moment something is yours to do." />
-        <p className="mt-[10px] px-[4px] text-pretty text-[12.5px] leading-[1.5] text-[#5C6B62]">An item leaves this list when the work is done — never because you looked at it.</p>
+        <p className="mt-[10px] px-[4px] text-pretty text-[13px] leading-[1.5] text-[#5C6B62]">An item leaves this list when the work is done — never because you looked at it.</p>
       </section>
 
       <section>
@@ -226,7 +226,7 @@ export function PhoneToday({ greeting, dateline, deck, nextLine, tiles, returned
                   <li key={`${period.from}-${index}`} className="relative flex gap-[12px] pb-[18px] last:pb-0">
                     <span className="w-[48px] flex-none tabular-nums leading-[1.2]">
                       <span className="block text-[13px] font-extrabold" style={{ color: period.state === "done" ? "#8C9A92" : "#0D2315" }}>{period.from}</span>
-                      <span className="block text-[11.5px] font-semibold text-[#8C9A92]">{period.to}</span>
+                      <span className="block text-[12px] font-semibold text-[#8C9A92]">{period.to}</span>
                     </span>
                     <span className="relative flex w-[14px] flex-none justify-center">
                       {index < periods.length - 1 ? <span aria-hidden className="absolute bottom-[-18px] top-[16px] w-[2px] rounded-full" style={{ background: "#E3ECE6" }} /> : null}
@@ -234,10 +234,10 @@ export function PhoneToday({ greeting, dateline, deck, nextLine, tiles, returned
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start justify-between gap-[8px]">
-                        <span className="text-pretty text-[13.5px] font-extrabold leading-[1.3]" style={{ color: period.state === "done" ? "#5C6B62" : "#0D2315" }}>{period.title}</span>
+                        <span className="text-pretty text-[14px] font-extrabold leading-[1.3]" style={{ color: period.state === "done" ? "#5C6B62" : "#0D2315" }}>{period.title}</span>
                         {period.state === "next" ? <Pill label="Next" tone="progress" /> : period.state === "now" ? <Pill label="Now" tone="submitted" /> : null}
                       </span>
-                      {period.sub ? <span className="mt-[2px] block text-pretty text-[12.5px] font-medium leading-[1.4] text-[#5C6B62]">{period.sub}</span> : null}
+                      {period.sub ? <span className="mt-[2px] block text-pretty text-[13px] font-medium leading-[1.4] text-[#5C6B62]">{period.sub}</span> : null}
                     </span>
                   </li>
                 );
@@ -247,7 +247,7 @@ export function PhoneToday({ greeting, dateline, deck, nextLine, tiles, returned
             <p className="py-[6px] text-[13px] text-[#5C6B62]">No period is timetabled for you today.</p>
           )}
         </div>
-        <p className="mt-[10px] px-[4px] text-pretty text-[12.5px] leading-[1.5] text-[#5C6B62]">A cover period is marked as cover, and leaves this page when the cover ends.</p>
+        <p className="mt-[10px] px-[4px] text-pretty text-[13px] leading-[1.5] text-[#5C6B62]">A cover period is marked as cover, and leaves this page when the cover ends.</p>
       </section>
 
       <section className="rounded-[20px] bg-white px-[16px] py-[14px]" style={{ boxShadow: RAISED }}>
@@ -258,7 +258,7 @@ export function PhoneToday({ greeting, dateline, deck, nextLine, tiles, returned
         <p className="mt-[6px] text-pretty text-[13px] leading-[1.45] text-[#5F6E65]">Never behind a menu — the pill at the top is always live.</p>
         {lastSync ? (
           <div className="mt-[12px] border-t pt-[12px]" style={{ borderColor: "#EDF3EF" }}>
-            <p className="text-[12.5px] font-semibold text-[#5C6B62]">Last queued work received</p>
+            <p className="text-[13px] font-semibold text-[#5C6B62]">Last queued work received</p>
             <p className="mt-[2px] text-[14px] font-extrabold text-[#0D2315]">{lastSync}</p>
           </div>
         ) : null}

@@ -98,8 +98,8 @@ function WorkflowsTab() {
         columns={[
           { key: "n", header: "#", render: (item) => <span className="font-(--font-mono) text-(--color-text-muted)">{item.n}</span> },
           { key: "flow", header: "Flow", render: (item) => <span className="font-bold text-(--color-text-primary)">{item.flow}</span> },
-          { key: "gate", header: "The gate", render: (item) => <span className="text-[11.5px] text-(--color-text-secondary)">{item.gate}</span> },
-          { key: "prevents", header: "What it prevents", render: (item) => <span className="text-[11.5px] text-(--color-text-secondary)">{item.prevents}</span> }
+          { key: "gate", header: "The gate", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.gate}</span> },
+          { key: "prevents", header: "What it prevents", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.prevents}</span> }
         ]}
       />
 
@@ -193,8 +193,8 @@ function PrinciplesTab() {
       getRowKey={(item) => item.code}
       columns={[
         { key: "code", header: "", render: (item) => <span className="font-(--font-mono) font-black text-(--color-text-primary)">{item.code}</span> },
-        { key: "principle", header: "Principle", render: (item) => <span className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">{item.principle}</span> },
-        { key: "forbids", header: "What it forbids", render: (item) => <span className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">{item.forbids}</span> }
+        { key: "principle", header: "Principle", render: (item) => <span className="text-[12px] leading-relaxed text-(--color-text-secondary)">{item.principle}</span> },
+        { key: "forbids", header: "What it forbids", render: (item) => <span className="text-[12px] leading-relaxed text-(--color-text-secondary)">{item.forbids}</span> }
       ]}
     />
   );
@@ -225,7 +225,7 @@ function AccessTab() {
             return <span className="inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: tone.bg, color: tone.fg }}>{item.status}</span>;
           }
         },
-        { key: "authority", header: "Authority", render: (item) => <span className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">{item.authority}</span> }
+        { key: "authority", header: "Authority", render: (item) => <span className="text-[12px] leading-relaxed text-(--color-text-secondary)">{item.authority}</span> }
       ]}
       emptyState="Nothing recorded."
     />
@@ -330,7 +330,7 @@ function ChangelogTab() {
         getRowKey={(item) => item.code}
         columns={[
           { key: "code", header: "", render: (item) => <span className="font-(--font-mono) text-(--color-text-muted)">{item.code}</span> },
-          { key: "correction", header: "Correction", render: (item) => <span className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">{item.correction}</span> }
+          { key: "correction", header: "Correction", render: (item) => <span className="text-[12px] leading-relaxed text-(--color-text-secondary)">{item.correction}</span> }
         ]}
       />
     </section>
@@ -355,7 +355,7 @@ function NonFunctionalTab() {
         getRowKey={(item) => item.area}
         columns={[
           { key: "area", header: "Area", render: (item) => <span className="font-bold text-(--color-text-primary)">{item.area}</span> },
-          { key: "requirement", header: "Requirement", render: (item) => <span className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">{item.requirement}</span> },
+          { key: "requirement", header: "Requirement", render: (item) => <span className="text-[12px] leading-relaxed text-(--color-text-secondary)">{item.requirement}</span> },
           { key: "state", header: "State", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{item.state}</span> }
         ]}
       />
@@ -377,7 +377,7 @@ function NonFunctionalTab() {
         getRowKey={(item) => item.excluded}
         columns={[
           { key: "excluded", header: "Excluded", render: (item) => <span className="font-bold text-(--color-text-primary)">{item.excluded}</span> },
-          { key: "returns", header: "Returns when", render: (item) => <span className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">{item.returns}</span> }
+          { key: "returns", header: "Returns when", render: (item) => <span className="text-[12px] leading-relaxed text-(--color-text-secondary)">{item.returns}</span> }
         ]}
       />
     </section>
@@ -401,7 +401,7 @@ function IssuesTab() {
       getRowKey={(item) => item.code}
       columns={[
         { key: "code", header: "", render: (item) => <span className="font-(--font-mono) font-black text-(--color-text-primary)">{item.code}</span> },
-        { key: "issue", header: "Issue", render: (item) => <span className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">{item.issue}</span> },
+        { key: "issue", header: "Issue", render: (item) => <span className="text-[12px] leading-relaxed text-(--color-text-secondary)">{item.issue}</span> },
         {
           key: "status",
           header: "Status",

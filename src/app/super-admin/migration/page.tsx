@@ -49,16 +49,17 @@ export default async function MigrationPage({ searchParams }: { searchParams?: P
     params.tab === "invitations" ? "invitations" :
     params.tab === "adapters" ? "adapters" : "jobs";
 
-  const [jobs, setupProgress] = await Promise.all([
+  const [jobs, setupProgress, invitationCount] = await Promise.all([
     loadJobs(),
-    apiGet("/api/super-admin/migration/setup-progress", observe<SuperAdminSetupProgress>(SuperAdminSetupProgressSchema))
+    apiGet("/api/super-admin/migration/setup-progress", observe<SuperAdminSetupProgress>(SuperAdminSetupProgressSchema)),
+    // The Invitations tab lists accounts waiting to accept — not migration jobs — so its badge counts those.
+    apiGet("/api/super-admin/migration/invitations?limit=1", observe<Invitations>(localContracts["src/app/super-admin/migration/page.tsx#9b69a35a"])).then((data) => data.waiting).catch(() => 0)
   ]);
-  const invitations = jobs.filter((job) => job.status === "INVITED");
 
   const tabs = [
     { label: "Migration Jobs", href: tabHref("jobs"), active: tab === "jobs", badge: jobs.length },
     { label: "Setup Progress", href: tabHref("setup"), active: tab === "setup", badge: setupProgress.stalled.length },
-    { label: "Invitations", href: tabHref("invitations"), active: tab === "invitations", badge: invitations.length },
+    { label: "Invitations", href: tabHref("invitations"), active: tab === "invitations", badge: invitationCount },
     { label: "Source Adapters", href: tabHref("adapters"), active: tab === "adapters" }
   ];
 
@@ -191,7 +192,7 @@ async function RetentionTable() {
         { key: "school", header: "School", render: (job) => <span className="font-semibold text-(--color-text-primary)">{job.school}</span> },
         { key: "signedOff", header: "Signed off", render: (job) => (job.signedOffAt ? formatDate(job.signedOffAt) : "—") },
         { key: "files", header: "Files held", render: (job) => (job.filesCount === null ? <span className="text-(--color-text-muted)">Not recorded</span> : job.filesCount) },
-        { key: "deletesOn", header: "Deletes on", render: (job) => <span>{formatDate(job.deletesOn)}{job.extended ? <span className="ml-1 text-[9.5px] text-(--color-text-muted)">extended</span> : null}</span>, sortValue: (job) => job.deletesOn },
+        { key: "deletesOn", header: "Deletes on", render: (job) => <span>{formatDate(job.deletesOn)}{job.extended ? <span className="ml-1 text-[11px] text-(--color-text-muted)">extended</span> : null}</span>, sortValue: (job) => job.deletesOn },
         {
           key: "state",
           header: "State",
@@ -346,11 +347,11 @@ async function InvitationsTab({ params }: { params: Record<string, string | unde
           />
         }
         columns={[
-          { key: "invitee", header: "Invitee", render: (row) => <div><p className="font-bold text-(--color-text-primary)">{row.name}</p><p className="text-[10px] text-(--color-text-muted)">{row.email}</p></div> },
+          { key: "invitee", header: "Invitee", render: (row) => <div><p className="font-bold text-(--color-text-primary)">{row.name}</p><p className="text-[11px] text-(--color-text-muted)">{row.email}</p></div> },
           { key: "school", header: "School", render: (row) => row.school },
           { key: "role", header: "Role", render: (row) => row.roleLabel },
           { key: "resends", header: "Resends", render: (row) => <span title={`${row.sentToday} of ${data.limit} links used in the last 24 hours`}>{row.resends}</span> },
-          { key: "issued", header: "Issued", render: (row) => <span>{formatDate(row.issuedAt)}<span className="block text-[10px] text-(--color-text-muted)">{row.ageDays} day{row.ageDays === 1 ? "" : "s"} ago</span></span>, sortValue: (row) => row.issuedAt },
+          { key: "issued", header: "Issued", render: (row) => <span>{formatDate(row.issuedAt)}<span className="block text-[11px] text-(--color-text-muted)">{row.ageDays} day{row.ageDays === 1 ? "" : "s"} ago</span></span>, sortValue: (row) => row.issuedAt },
           { key: "state", header: "State", render: (row) => { const tone = invitationState[row.state]; return <span className="inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: tone.bg, color: tone.fg }}>{tone.label}</span>; } },
           {
             key: "action",
@@ -413,7 +414,7 @@ async function SourceAdaptersTab() {
         { key: "name", header: "Source system", render: (adapter) => <span className="font-semibold text-(--color-text-primary)">{adapter.name}</span> },
         { key: "formats", header: "Accepted formats", render: (adapter) => adapter.formats ?? <span className="text-(--color-text-muted)">Not described</span> },
         { key: "jobsRun", header: "Jobs run", render: (adapter) => adapter.jobsRun },
-        { key: "quirks", header: "Known quirks", render: (adapter) => <span className="text-[11.5px] text-(--color-text-secondary)">{adapter.quirks ?? adapter.notes ?? "—"}</span> },
+        { key: "quirks", header: "Known quirks", render: (adapter) => <span className="text-[12px] text-(--color-text-secondary)">{adapter.quirks ?? adapter.notes ?? "—"}</span> },
         { key: "completion", header: "Completion rate", render: (adapter) => (adapter.completionRatePct === null ? "—" : `${adapter.completionRatePct}%`) },
         {
           key: "status",

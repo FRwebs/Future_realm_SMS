@@ -90,7 +90,7 @@ export function TabBar({ items, ariaLabel, hideOnTeacherPhone }: { items: TabBar
                 )}
               >
                 <span>{ui(item.label)}</span>
-                {item.count ? <span className={cn("rounded-full px-[6px] py-[1px] text-[10.5px] font-black", active ? "bg-white/20 text-white" : "bg-[#EDF3EF] text-[#435048]")}>{item.count}</span> : null}
+                {item.count ? <span className={cn("rounded-full px-[6px] py-[1px] text-[11px] font-black", active ? "bg-white/20 text-white" : "bg-[#EDF3EF] text-[#435048]")}>{item.count}</span> : null}
               </Link>
             );
           })}
@@ -112,7 +112,7 @@ export function TabBar({ items, ariaLabel, hideOnTeacherPhone }: { items: TabBar
             onMouseEnter={() => warm(item.href)}
             onFocus={() => warm(item.href)}
             className={cn(
-              "group -mb-px flex flex-none items-center gap-[7px] whitespace-nowrap border-b-2 px-[13px] py-[9px] text-[11.5px] transition-[color,border-color] duration-150 hover:border-b-[#BFDCD1] hover:text-[#0D2315]",
+              "group -mb-px flex flex-none items-center gap-[7px] whitespace-nowrap border-b-2 px-[13px] py-[9px] text-[12px] transition-[color,border-color] duration-150 hover:border-b-[#BFDCD1] hover:text-[#0D2315]",
               active
                 ? "border-b-[#12796A] font-semibold text-[#0D2315]"
                 : "border-b-transparent font-medium text-[#5E6D64]",
@@ -122,7 +122,7 @@ export function TabBar({ items, ariaLabel, hideOnTeacherPhone }: { items: TabBar
             {item.count ? (
               <span
                 className={cn(
-                  "rounded-full px-[6px] py-[1.5px] text-[9.5px] font-bold leading-[1.2]",
+                  "rounded-full px-[6px] py-[1.5px] text-[11px] font-bold leading-[1.2]",
                   active ? "bg-[#E4F1EC] text-[#17604F]" : "bg-[#F1F4F2] text-[#5C6A62]",
                 )}
               >

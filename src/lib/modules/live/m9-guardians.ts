@@ -5,7 +5,7 @@ import { duplicateReviewDrawer, editContactDrawer, inviteDrawer, mapChildDrawer,
 import { FEE_TONE, attTone, gradeTone, studentHref } from "@/lib/modules/live/m8-registry";
 import type { FeeState } from "@/lib/modules/live/m8-types";
 import type { Families, Family, FamilyRow, GuardianOptions } from "@/lib/modules/live/m9-types";
-import { name as nameCell, pill, text, type KpiCard, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
+import { name as nameCell, pill, text, type DrawerSpec, type KpiCard, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
 
 /**
  * Guardians: one guardian, one account, however many children. A family is not a row per child —
@@ -26,10 +26,10 @@ export const CONSENT_TONE: Record<string, PanelTone> = { Complete: "positive", G
 
 const kids = (row: Pick<FamilyRow, "children">) => row.children.map((child) => `${child.name.split(" ")[0]} · ${child.arm}`).join("  ·  ");
 
-export function guardiansTab(data: Families): TabContent {
+export function guardiansTab(data: Families, addSpec: DrawerSpec): TabContent {
   const { totals, rows } = data;
   const never = rows.filter((row) => row.portal !== "Active" && !row.phoneOnly);
-  const add = { label: "Add guardian", primary: true, href: "/parents-guardians/guardians/new" };
+  const add = { label: "Add guardian", primary: true, drawer: addSpec };
   const invite = inviteDrawer(never.length, totals.neverChildren);
   const phoneOnly = phoneOnlyDrawer(never.map((row) => ({ id: row.id, name: row.name, phone: row.phone })));
 
@@ -72,7 +72,7 @@ export function guardiansTab(data: Families): TabContent {
   return {
     title: "Guardians",
     desc: "One guardian, one account, however many children.",
-    primary: { label: "Add guardian", icon: "M12 5.5v13M5.5 12h13", href: "/parents-guardians/guardians/new" },
+    primary: { label: "Add guardian", icon: "M12 5.5v13M5.5 12h13", drawer: addSpec },
     launchers: [{ label: "Resend every outstanding invite", drawer: invite }, { label: "Request the missing consent", href: "/parents-guardians/consent" }],
     rows: [
       { cols: "1fr", panels: [{ type: "kpi", title: "Families", per: 5, cards }] },

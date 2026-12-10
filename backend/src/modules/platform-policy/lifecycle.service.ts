@@ -21,12 +21,14 @@ import type { Policy } from "./policy.shared";
 
 const DAY = 86_400_000;
 
-export type LifecycleKind = "REACTIVATION_ENDED" | "CONCESSION_DUE" | "CONCESSION_EXPIRED" | "TRIAL_ENDING" | "TRIAL_READ_ONLY" | "TRIAL_LOCK_DUE" | "TRIAL_LOCK" | "DORMANT_WATCH" | "DORMANT" | "RECOVERED" | "ADDRESS_RELEASE";
+export type LifecycleKind = "REACTIVATION_ENDED" | "CONCESSION_DUE" | "CONCESSION_EXPIRED" | "TRIAL_ENDING" | "TRIAL_READ_ONLY" | "TRIAL_LOCK_DUE" | "TRIAL_LOCK" | "DORMANT_WATCH" | "DORMANT" | "RECOVERED" | "ADDRESS_RELEASE" | "OVERDUE_GRACE";
 
 export type SchoolFacts = {
   status: string; billingStatus: string; isPersonalWorkspace: boolean;
   trialEndsAt: Date | null; createdAt: Date;
   dormantAt: Date | null; dormancyNoticeAt: Date | null; addressReleaseDueAt: Date | null;
+  /** The due date of the oldest platform invoice still unpaid, if any. */
+  overdueSince?: Date | null;
 };
 
 export type Done = { kind: LifecycleKind; at: Date };
@@ -49,6 +51,9 @@ export function decide(school: SchoolFacts, lastLoginAt: Date | null, policy: Po
       else if (policy.trial.lockReminderDays > 0 && now.getTime() >= lockAt - policy.trial.lockReminderDays * DAY && !sent("TRIAL_LOCK_DUE", school.trialEndsAt)) out.push("TRIAL_LOCK_DUE");
     }
   }
+
+  /* a subscription that lapsed: an Active school with one of our invoices unpaid past its due date moves to Grace Period (read-only) */
+  if (school.status === "ACTIVE" && school.billingStatus !== "TRIAL" && school.overdueSince && now.getTime() >= school.overdueSince.getTime() + policy.invoice.graceAfterDueDays * DAY) out.push("OVERDUE_GRACE");
 
   /* silence */
   const reference = lastLoginAt ?? school.createdAt;
@@ -91,17 +96,19 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
     const policy = await this.policy.get();
     const schools = await prisma.school.findMany({ where: { deletedAt: null, isPersonalWorkspace: false, status: { notIn: ["ARCHIVED", "DELETED"] } }, select: { id: true, name: true, slug: true, subdomain: true, status: true, billingStatus: true, isPersonalWorkspace: true, trialEndsAt: true, createdAt: true, dormantAt: true, dormancyNoticeAt: true, addressReleaseDueAt: true, ownerEmail: true, accountManagerId: true } });
     const ids = schools.map((school) => school.id);
-    const [logins, history] = await Promise.all([
+    const [logins, history, owing] = await Promise.all([
       prisma.loginAttempt.groupBy({ by: ["schoolId"], where: { schoolId: { in: ids }, success: true }, _max: { createdAt: true } }),
       prisma.auditLog.findMany({ where: { schoolId: { in: ids }, entityType: "Lifecycle" }, select: { schoolId: true, metadata: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 5000 }),
+      prisma.platformInvoice.groupBy({ by: ["schoolId"], where: { schoolId: { in: ids }, status: { in: ["PENDING", "SENT", "OVERDUE", "PARTIALLY_PAID"] }, dueAt: { lt: now } }, _min: { dueAt: true } }),
     ]);
+    const overdueOf = new Map(owing.map((row) => [row.schoolId, row._min.dueAt]));
     const lastLogin = new Map(logins.filter((row) => row.schoolId).map((row) => [row.schoolId as string, row._max.createdAt]));
     const doneOf = new Map<string, Done[]>();
     for (const row of history) {
       const kind = (row.metadata as { kind?: LifecycleKind } | null)?.kind;
       if (kind && row.schoolId) doneOf.set(row.schoolId, [...(doneOf.get(row.schoolId) ?? []), { kind, at: row.createdAt }]);
     }
-    return schools.map((school) => ({ school, lastLoginAt: lastLogin.get(school.id) ?? null, actions: decide(school, lastLogin.get(school.id) ?? null, policy, now, doneOf.get(school.id) ?? []) })).filter((entry) => entry.actions.length);
+    return schools.map((school) => ({ school, lastLoginAt: lastLogin.get(school.id) ?? null, actions: decide({ ...school, overdueSince: overdueOf.get(school.id) ?? null }, lastLogin.get(school.id) ?? null, policy, now, doneOf.get(school.id) ?? []) })).filter((entry) => entry.actions.length);
   }
 
   /** Concessions that need a reminder (30 days out) or have run out. */
@@ -222,6 +229,12 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
         await this.note(school.id, kind, "Trial ended — school made read-only", { lockOn: lockOn.toISOString() });
         break;
       }
+      case "OVERDUE_GRACE": {
+        await prisma.school.update({ where: { id: school.id }, data: { status: "GRACE_PERIOD", billingStatus: "OVERDUE", statusReason: "Subscription invoice unpaid past its due date — read-only until it is paid", statusChangedAt: now, lifecycleNote: "Payment overdue: read-only", ...stamp } });
+        await this.tell(school, "Your subscription payment is overdue", `${school.name} is now read-only: everything can be read and exported, but nothing can be changed until the overdue invoice is paid. Pay in Subscription & Billing and editing switches back on at once.`);
+        await this.note(school.id, kind, "Invoice unpaid past its due date — school moved to Grace Period");
+        break;
+      }
       case "TRIAL_LOCK_DUE": {
         await this.tell(school, "Your school will be locked soon", `${school.name} is read-only and will be locked in ${policy.trial.lockReminderDays} days unless a plan is chosen.`, { key: "trial.lock_reminder", vars: { school: school.name, days: policy.trial.lockReminderDays } });
         await this.note(school.id, kind, "Lock reminder sent");
@@ -278,9 +291,10 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
         const silentDays = wasTrial ? policy.dormancy.trialDormantDays + policy.dormancy.trialNoticeDays : policy.dormancy.dormantDays + policy.dormancy.noticeDays;
         await prisma.$transaction([
           prisma.webAddressRecord.updateMany({ where: { OR: [{ schoolId: school.id }, { address }] }, data: { state: "RETIRED", schoolId: null, retiredAt: now, releaseEligibleAt: now, changeReason: "Released after dormancy" } }),
-          prisma.school.update({ where: { id: school.id }, data: { subdomain: null, status: "ARCHIVED", archivedAt: now, statusReason: "Dormant — web address released", statusChangedAt: now, lifecycleNote: "Address released", ...stamp } }),
+          // Only the address goes back. The school is not archived (dormancy never does that); clearing the due date stops a second release.
+          prisma.school.update({ where: { id: school.id }, data: { subdomain: null, addressReleaseDueAt: null, lifecycleNote: "Address released", ...stamp } }),
         ]);
-        await this.tell(school, "Your web address has been released", `${address} was released after ${silentDays} days of inactivity. Your records are kept; contact support to reopen the school on a new address.`, { key: "address.released", vars: { address, days: silentDays } });
+        await this.tell(school, "Your web address has been released", `${address} was released after ${silentDays} days of inactivity. Your school and its records are kept; contact support for a new address.`, { key: "address.released", vars: { address, days: silentDays } });
         await this.note(school.id, kind, "Web address released after dormancy", { address });
         break;
       }

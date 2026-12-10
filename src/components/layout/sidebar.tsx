@@ -158,13 +158,19 @@ function SidebarContent({
       return (body.data ?? []).map((item) => ({ ...item, href: to(item.id) }));
     };
     const timer = window.setTimeout(() => {
-      void Promise.all([ask("/api/v1/student-records/search", (id) => `/student-records/registry/${id}`), ask("/api/v1/staff-access/search", (id) => `/staff-access/directory/${id}`)])
-        .then(([students, staff]) => setPeople({ for: query, items: [...students, ...staff] }))
-        .catch(() => undefined);
+      // Each list is asked for on its own: a refusal or a slow answer from one must not hide what the other found.
+      void Promise.allSettled([ask("/api/v1/student-records/search", (id) => `/student-records/registry/${id}`), ask("/api/v1/staff-access/search", (id) => `/staff-access/directory/${id}`)])
+        .then((answers) => {
+          if (controller.signal.aborted) return;
+          setPeople({ for: query, items: answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : [])) });
+        });
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [query, portalType]);
   const found = query.length >= 2 && people.for === query ? people.items : [];
+  // Until the people lists have answered, "nothing matches" is not yet true: saying it while the question is still out is what made a child
+  // look unsearchable.
+  const asking = portalType === "school" && query.length >= 2 && people.for !== query;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -264,7 +270,7 @@ function SidebarContent({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={portalType === "super_admin" ? t("searchEverything") : t("searchStudentsStaff")}
-              className="min-w-0 flex-1 bg-transparent text-[12.5px] leading-[1.2] text-white placeholder:text-[rgba(255,255,255,0.55)] outline-hidden"
+              className="min-w-0 flex-1 bg-transparent text-[13px] leading-[1.2] text-white placeholder:text-[rgba(255,255,255,0.55)] outline-hidden"
             />
             {search ? (
               <button
@@ -276,7 +282,7 @@ function SidebarContent({
                 <X className="h-3.5 w-3.5" />
               </button>
             ) : (
-              <span className="shrink-0 rounded-[5px] border border-[rgba(255,255,255,0.2)] px-[5px] py-px text-[10.5px] font-semibold leading-[1.2] text-[rgba(255,255,255,0.66)]">
+              <span className="shrink-0 rounded-[5px] border border-[rgba(255,255,255,0.2)] px-[5px] py-px text-[11px] font-semibold leading-[1.2] text-[rgba(255,255,255,0.66)]">
                 ⌘K
               </span>
             )}
@@ -311,7 +317,7 @@ function SidebarContent({
               <section key={group.title} className="grid gap-0">
                 {!collapsed && group.title && (
                   <div className="px-[9px] pb-[5px] pt-[11px]">
-                    <p className="text-[9px] font-bold uppercase leading-[1.2] tracking-widest text-[rgba(255,255,255,0.62)]">
+                    <p className="text-[11px] font-bold uppercase leading-[1.2] tracking-widest text-[rgba(255,255,255,0.62)]">
                       {group.title}
                     </p>
                   </div>
@@ -352,7 +358,7 @@ function SidebarContent({
                           className={cn(
                             // The module you are on is a solid white pill with ink
                             // text — the only white surface in the rail.
-                            "group relative flex items-center rounded-full text-[11.5px] leading-[1.2] transition-[background,color] duration-150",
+                            "group relative flex items-center rounded-full text-[12px] leading-[1.2] transition-[background,color] duration-150",
                             collapsed
                               ? "mx-auto h-11 w-11 justify-center p-0"
                               : "gap-[9px] px-[11px] py-[7.5px]",
@@ -396,7 +402,7 @@ function SidebarContent({
                           {!collapsed && badgeValue ? (
                             <span
                               className={cn(
-                                "relative z-1 shrink-0 rounded-full px-[6px] py-[1.5px] text-[9px] font-bold leading-[1.2] text-white",
+                                "relative z-1 shrink-0 rounded-full px-[6px] py-[1.5px] text-[11px] font-bold leading-[1.2] text-white",
                                 badgeTone === "danger"
                                   ? "bg-[#C93F3F]"
                                   : badgeTone === "warning"
@@ -448,16 +454,16 @@ function SidebarContent({
                 {found.map((person) => (
                   <li key={person.href}>
                     <Link href={person.href as Route} onClick={() => setSearch("")} className="block rounded-xl px-2 py-[7px] hover:bg-[rgba(255,255,255,0.08)]">
-                      <span className="block text-[12.5px] font-semibold text-white">{person.name}</span>
-                      <span className="block text-[10.5px] text-[rgba(255,255,255,0.55)]">{person.detail}</span>
+                      <span className="block text-[13px] font-semibold text-white">{person.name}</span>
+                      <span className="block text-[11px] text-[rgba(255,255,255,0.55)]">{person.detail}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : null}
 
-            {query && filteredGroups.length === 0 && !found.length ? (
-              <p className="px-3 text-[12.5px] text-[rgba(255,255,255,0.5)]">{t("noPagesMatch", { query: search })}</p>
+            {query && filteredGroups.length === 0 && !found.length && !asking ? (
+              <p className="px-3 text-[13px] text-[rgba(255,255,255,0.5)]">{t("noPagesMatch", { query: search })}</p>
             ) : null}
           </div>
         </nav>
@@ -468,7 +474,7 @@ function SidebarContent({
           <Link
             href="/super-admin/standards"
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-[9px] px-2 py-[7px] text-[11.5px] font-semibold leading-[1.2] transition hover:bg-[rgba(255,255,255,0.09)] hover:text-white",
+              "flex flex-1 items-center justify-center gap-1.5 rounded-[9px] px-2 py-[7px] text-[12px] font-semibold leading-[1.2] transition hover:bg-[rgba(255,255,255,0.09)] hover:text-white",
               normalizedPath === "/super-admin/standards" ? "bg-[rgba(255,255,255,0.14)] text-white" : "text-[rgba(255,255,255,0.6)]",
             )}
           >
@@ -478,7 +484,7 @@ function SidebarContent({
           <Link
             href="/super-admin/settings"
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-[9px] px-2 py-[7px] text-[11.5px] font-semibold leading-[1.2] transition hover:bg-[rgba(255,255,255,0.09)] hover:text-white",
+              "flex flex-1 items-center justify-center gap-1.5 rounded-[9px] px-2 py-[7px] text-[12px] font-semibold leading-[1.2] transition hover:bg-[rgba(255,255,255,0.09)] hover:text-white",
               normalizedPath === "/super-admin/settings" ? "bg-[rgba(255,255,255,0.14)] text-white" : "text-[rgba(255,255,255,0.6)]",
             )}
           >
@@ -488,7 +494,7 @@ function SidebarContent({
           <Link
             href="/super-admin/help"
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-[9px] px-2 py-[7px] text-[11.5px] font-semibold leading-[1.2] transition hover:bg-[rgba(255,255,255,0.09)] hover:text-white",
+              "flex flex-1 items-center justify-center gap-1.5 rounded-[9px] px-2 py-[7px] text-[12px] font-semibold leading-[1.2] transition hover:bg-[rgba(255,255,255,0.09)] hover:text-white",
               normalizedPath === "/super-admin/help" ? "bg-[rgba(255,255,255,0.14)] text-white" : "text-[rgba(255,255,255,0.6)]",
             )}
           >
@@ -503,12 +509,12 @@ function SidebarContent({
           reminding of is which term it is and who their form master is. */}
       {studentChrome && !collapsed ? (
         <div className="border-t px-[13px] pb-[14px] pt-[11px]" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
-          <p className="mb-[7px] text-[9px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.55)" }}>
+          <p className="mb-[7px] text-[11px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.55)" }}>
             {t("yourSchool")}
           </p>
           <p className="truncate text-[11px] font-semibold text-white">{studentChrome.school.name}</p>
-          <p className="mt-[2px] truncate text-[10px] font-semibold" style={{ color: "#3EE08A" }}>{studentChrome.school.term}</p>
-          <p className="mt-[2px] truncate text-[10px]" style={{ color: "rgba(255,255,255,0.6)" }}>{studentChrome.school.formMaster}</p>
+          <p className="mt-[2px] truncate text-[11px] font-semibold" style={{ color: "#3EE08A" }}>{studentChrome.school.term}</p>
+          <p className="mt-[2px] truncate text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>{studentChrome.school.formMaster}</p>
         </div>
       ) : null}
 
@@ -516,12 +522,12 @@ function SidebarContent({
           what they reach for is the school's phone number. */}
       {parentChrome && !collapsed ? (
         <div className="border-t px-[13px] pb-[14px] pt-[11px]" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
-          <p className="mb-[7px] text-[9px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.55)" }}>
+          <p className="mb-[7px] text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.55)" }}>
             School office
           </p>
           <p className="truncate text-[11px] font-semibold text-white">{parentChrome.office.name}</p>
-          <p className="mt-[2px] truncate text-[10px] font-semibold" style={{ color: "#3EE08A" }}>{parentChrome.office.term}</p>
-          <p className="mt-[2px] truncate text-[10px]" style={{ color: "rgba(255,255,255,0.6)" }} title={parentChrome.office.line}>{parentChrome.office.line}</p>
+          <p className="mt-[2px] truncate text-[11px] font-semibold" style={{ color: "#3EE08A" }}>{parentChrome.office.term}</p>
+          <p className="mt-[2px] truncate text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }} title={parentChrome.office.line}>{parentChrome.office.line}</p>
         </div>
       ) : null}
 
@@ -574,7 +580,7 @@ function SidebarContent({
             collapsed && !isMobile ? "justify-center p-1.5" : "px-1 py-1 hover:bg-[rgba(255,255,255,0.06)]",
           )}
         >
-          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[11px] bg-white text-[12.5px] font-bold font-(--font-heading) text-[#0d2315]">
+          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[11px] bg-white text-[13px] font-bold font-(--font-heading) text-[#0d2315]">
             {initials(session.name)}
           </span>
           {!collapsed && (

@@ -1,7 +1,7 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
-import { cardDrawer, completionHref, formMasterForm, remarkHref } from "@/lib/modules/live/m6-forms";
+import { cardDrawer, completionHref, formMasterDrawer, remarkHref } from "@/lib/modules/live/m6-forms";
 import type { ArchiveOverview, CardState, CompletionArmPage, CompletionOverview, RemarkPage, RemarksOverview } from "@/lib/modules/live/m6-types";
 import type { DrawerSpec, ListItem, Panel, PanelFact, PanelRow, PanelTone, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { pill, row, text } from "@/lib/modules/panels";
@@ -307,10 +307,8 @@ export function teacherRemarkPage(p: RemarkPage): TabContent & { crumb: { label:
        * A published card is a thing a family already has, so it is shown rather than offered for
        * typing — a correction goes through the Principal, not through this box.
        */
-      unlocked
-        ? formMasterForm(p)
-        : {
-            type: "quotes", title: "Your remark", sub: p.published ? "The card is published — a change reaches the family as a correction." : "Only the form master of this class writes it.",
+      {
+            type: "quotes", title: "Your remark", sub: p.published ? "The card is published — a change reaches the family as a correction." : unlocked ? "One paragraph, in your own words. A draft stays with you; nothing reaches a family until the Principal publishes the card." : "Only the form master of this class writes it.",
             quotes: [{ label: "Form master's remark", text: p.teacher.text, by: p.teacher.by ?? "You", role: p.teacher.role, when: p.teacher.when, pill: p.teacher.state, tone: remarkTone(p.teacher.state), emptyText: `You have not written ${p.student.first}'s remark yet.` }],
           },
       {
@@ -330,8 +328,8 @@ export function teacherRemarkPage(p: RemarkPage): TabContent & { crumb: { label:
     title: p.student.name,
     tag: p.teacher.state === "Submitted" ? "Written" : p.teacher.state, tagTone: p.teacher.state === "Submitted" ? "positive" : p.teacher.state === "Draft" ? "progress" : "attention",
     desc: `${p.arm.name} · ${p.student.adm} · your remark prints above the Principal’s.`,
-    primary: p.next ? { label: "Open the next child", icon: ARROW, href: remarkHref(p.arm.id, p.next.id) } : undefined,
-    launchers: [{ label: "Preview the card", drawer: cardDrawer(p.student.id, p.term.id, p.student.name) }, ...(p.published && p.canWriteFormMaster ? [{ label: "Request a correction", drawer: correctionDrawer(p) }] : [])],
+    primary: unlocked ? { label: p.teacher.state === "Submitted" ? "Edit the remark" : "Write the remark", drawer: formMasterDrawer(p) } : p.next ? { label: "Open the next child", icon: ARROW, href: remarkHref(p.arm.id, p.next.id) } : undefined,
+    launchers: [...(unlocked && p.next ? [{ label: "Open the next child", href: remarkHref(p.arm.id, p.next.id) }] : []), { label: "Preview the card", drawer: cardDrawer(p.student.id, p.term.id, p.student.name) }, ...(p.published && p.canWriteFormMaster ? [{ label: "Request a correction", drawer: correctionDrawer(p) }] : [])],
     rows,
   };
 }

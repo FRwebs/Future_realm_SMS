@@ -21,13 +21,13 @@ const hasNote = (week: SchemeWeek) => week.note.state !== "" && week.note.state 
 
 /* ───────────────────────── the panel's parts ───────────────────────── */
 
-const LABEL = "text-[9px] font-bold uppercase tracking-[0.07em]";
+const LABEL = "text-[11px] font-bold uppercase tracking-[0.07em]";
 const RULE = "#EDF3EF";
 const BAR: Record<string, string> = { Taught: "#22A06B", "In progress": "#12796A", "Partly taught": "#E2B655", Postponed: "#C9A08A", Planned: "#DCE7E1", Revision: "#C9B8E6", "Free week": "#F2E4C6", "Not planned": "#EEF2EF" };
 
 /** A header action, in the panel's own two faces: ink for the main one, outlined for the rest. */
 function Act({ children, onClick, href, primary, danger, disabled, busy }: { children: React.ReactNode; onClick?: () => void; href?: string; primary?: boolean; danger?: boolean; disabled?: boolean; busy?: boolean }) {
-  const className = `inline-flex items-center whitespace-nowrap rounded-[8px] text-[10.5px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${primary ? "bg-[#0D2315] px-[11px] py-[6.5px] text-white hover:bg-[#1B3A28]" : danger ? "border border-[#F0CFCF] bg-white px-[10px] py-[5.5px] text-[#B23B3B] hover:bg-[#FDF3F3]" : "border border-[#DEE8E2] bg-white px-[10px] py-[5.5px] text-[#435048] hover:border-[#BFDCD1] hover:bg-[#F1F8F4]"}`;
+  const className = `inline-flex items-center whitespace-nowrap rounded-[8px] text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${primary ? "bg-[#0D2315] px-[11px] py-[6.5px] text-white hover:bg-[#1B3A28]" : danger ? "border border-[#F0CFCF] bg-white px-[10px] py-[5.5px] text-[#B23B3B] hover:bg-[#FDF3F3]" : "border border-[#DEE8E2] bg-white px-[10px] py-[5.5px] text-[#435048] hover:border-[#BFDCD1] hover:bg-[#F1F8F4]"}`;
   return href ? <Link href={href as Route} className={className}>{children}</Link> : <button type="button" onClick={onClick} disabled={disabled || busy} className={className}>{busy ? "Working…" : children}</button>;
 }
 
@@ -60,16 +60,16 @@ function SubjectCards({ overview, selected, termId, locked, onBlocked, terms, cu
               <p className="min-w-0 truncate text-[12px] font-bold leading-[1.3]" style={{ color: INK }}>{card.subject}</p>
               <Chip tone={tone}>{card.status}</Chip>
             </div>
-            <p className="mt-0.5 truncate text-[10.5px]" style={{ color: MUTED }}>{card.arms.join(", ")}{card.earlyYears ? " · daily sessions" : card.per ? ` · ${card.per} periods a week` : ""}</p>
+            <p className="mt-0.5 truncate text-[11px]" style={{ color: MUTED }}>{card.arms.join(", ")}{card.earlyYears ? " · daily sessions" : card.per ? ` · ${card.per} periods a week` : ""}</p>
             <div className="mt-[9px] h-[4px] overflow-hidden rounded-full" style={{ background: "#E6EEE9" }}><div className="h-full rounded-full" style={{ width: `${pct}%`, background: "#22A06B" }} /></div>
-            <p className="mt-[5px] truncate text-[10px] tabular-nums" style={{ color: MUTED }}>{note}</p>
+            <p className="mt-[5px] truncate text-[11px] tabular-nums" style={{ color: MUTED }}>{note}</p>
           </Link>
         );
       })}
       {overview.canAdd ? (
         <Link href={"/lesson-notes/curriculum/add" as Route} onClick={(event) => { if (locked) { event.preventDefault(); onBlocked?.(); } }} className="flex min-w-[176px] flex-[0_1_210px] items-center gap-[10px] rounded-[12px] border-[1.5px] border-dashed bg-white px-[13px] py-[11px] transition hover:border-[#12796A] hover:bg-[#F6FAF8]" style={{ borderColor: "#C2D2C8" }}>
           <span className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full text-white" style={{ background: INK }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M12 5.5v13M5.5 12h13" /></svg></span>
-          <span className="min-w-0"><span className="block text-[12px] font-bold" style={{ color: INK }}>Add a subject</span><span className="mt-0.5 block text-[10px] leading-[1.35]" style={{ color: MUTED }}>From the standard curriculum, or built your way</span></span>
+          <span className="min-w-0"><span className="block text-[12px] font-bold" style={{ color: INK }}>Add a subject</span><span className="mt-0.5 block text-[11px] leading-[1.35]" style={{ color: MUTED }}>From the standard curriculum, or built your way</span></span>
         </Link>
       ) : null}
       {terms && terms.length > 1 ? (
@@ -78,7 +78,7 @@ function SubjectCards({ overview, selected, termId, locked, onBlocked, terms, cu
           <div className="flex items-center gap-[3px] rounded-[9px] border p-[2.5px]" style={{ background: "#F2F7F4", borderColor: "#E3ECE6" }} role="tablist" aria-label="Term">
             {terms.map((term) => (
               <Link key={term.id} role="tab" aria-selected={term.id === current} href={`/lesson-notes/curriculum?subject=${selected}&term=${term.id}` as Route} onClick={(event) => { if (editing) { event.preventDefault(); onTerm?.(); } }}
-                className="whitespace-nowrap rounded-[7px] px-[11px] py-[5px] text-[10.5px] font-semibold" style={term.id === current ? { background: "#fff", color: INK, boxShadow: "0 1px 2px rgba(13,35,21,0.12)" } : { color: MUTED }}>{term.name}</Link>
+                className="whitespace-nowrap rounded-[7px] px-[11px] py-[5px] text-[11px] font-semibold" style={term.id === current ? { background: "#fff", color: INK, boxShadow: "0 1px 2px rgba(13,35,21,0.12)" } : { color: MUTED }}>{term.name}</Link>
             ))}
           </div>
         </div>
@@ -97,7 +97,7 @@ function Ribbon({ weeks, selected, onPick, current }: { weeks: SchemeWeek[]; sel
         return (
           <button key={week.week} type="button" disabled={week.kind === "pre"} onClick={() => onPick(week.week)} title={`Week ${week.week} · ${week.dates}${week.topic ? ` · ${week.topic}` : ""}${week.short ? " · short week" : ""}`} className="flex min-w-0 cursor-pointer flex-col gap-[5px] disabled:cursor-default">
             <span className="block h-[9px] rounded-[3px]" style={{ backgroundColor: colour, backgroundImage: week.short ? `repeating-linear-gradient(135deg, ${colour} 0 4px, #fff 4px 6px)` : undefined, boxShadow: on ? "0 0 0 2px #fff, 0 0 0 3.5px #0D2315" : undefined }} />
-            <span className="text-center text-[9.5px] tabular-nums" style={{ fontWeight: on ? 800 : 600, color: on ? INK : current === week.week ? "#12796A" : "#5E6D64" }}>W{week.week}</span>
+            <span className="text-center text-[11px] tabular-nums" style={{ fontWeight: on ? 800 : 600, color: on ? INK : current === week.week ? "#12796A" : "#5E6D64" }}>W{week.week}</span>
           </button>
         );
       })}
@@ -167,7 +167,7 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
         {overview.subjects.length ? <SubjectCards overview={overview} selected={null} termId={overview.term.id} /> : null}
         {!overview.subjects.length ? (
           <Empty title="No subject on your scheme of work yet" body="A scheme of work belongs to a subject you teach in an arm. When the school names you on one, it appears here — or add a subject yourself if the school has not mapped it yet." icon="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v12.5H7.5A2.5 2.5 0 0 1 5 17zM9 8.5h5M9 12h5">
-            {overview.canAdd ? <Link href={"/lesson-notes/curriculum/add" as Route} className="inline-flex rounded-[10px] px-[14px] py-[8px] text-[11.5px] font-bold text-white" style={{ background: INK }}>Add a subject</Link> : null}
+            {overview.canAdd ? <Link href={"/lesson-notes/curriculum/add" as Route} className="inline-flex rounded-[10px] px-[14px] py-[8px] text-[12px] font-bold text-white" style={{ background: INK }}>Add a subject</Link> : null}
           </Empty>
         ) : null}
       </div>
@@ -274,10 +274,10 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
         <div className="flex flex-wrap items-start justify-between gap-[14px] border-b px-[18px] pb-[12px] pt-[14px]" style={{ borderColor: RULE }}>
           <div className="min-w-0 flex-[1_1_260px]">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-pretty text-[12.5px] font-semibold leading-[1.3]" style={{ color: INK }}>{readOnly ? `${scheme.owner ?? "The owner"}’s ${scheme.earlyYears ? "weekly plan" : "scheme of work"}` : scheme.earlyYears ? "Weekly plan" : "Scheme of work"} · {scheme.subject}</h2>
+              <h2 className="text-pretty text-[13px] font-semibold leading-[1.3]" style={{ color: INK }}>{readOnly ? `${scheme.owner ?? "The owner"}’s ${scheme.earlyYears ? "weekly plan" : "scheme of work"}` : scheme.earlyYears ? "Weekly plan" : "Scheme of work"} · {scheme.subject}</h2>
               {tag ? <Chip tone={tagTone}>{tag}</Chip> : null}
             </div>
-            <p className="mt-[3.5px] text-[10.5px] leading-normal" style={{ color: MUTED }}>{scheme.arms.join(", ")} · {scheme.term.name}, {scheme.term.session}{scheme.schemeStatus !== "None" ? ` · scheme ${scheme.schemeStatus.toLowerCase()}` : ""}</p>
+            <p className="mt-[3.5px] text-[11px] leading-normal" style={{ color: MUTED }}>{scheme.arms.join(", ")} · {scheme.term.name}, {scheme.term.session}{scheme.schemeStatus !== "None" ? ` · scheme ${scheme.schemeStatus.toLowerCase()}` : ""}</p>
           </div>
           <div className="flex flex-none flex-wrap items-center justify-end gap-[7px]">
             {editing ? (
@@ -311,13 +311,13 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
           <div className="px-[18px] pb-[26px] pt-[28px]">
             <div className="mx-auto mb-[18px] max-w-[540px] text-center">
               <p className="text-[16px] font-extrabold tracking-[-0.01em]" style={{ color: INK }}>{readOnly ? "The owner has not planned this term yet" : `Plan ${scheme.term.name.toLowerCase()} for ${scheme.subject}`}</p>
-              <p className="mt-[5px] text-[11.5px] leading-[1.55]" style={{ color: MUTED }}>{readOnly ? "When they plan it, the weeks appear here and you can teach from them." : `${scheme.term.weeks} weeks. Start from the curriculum your school follows and change whatever you like, or build it from nothing. Nothing is submitted until you say so.`}</p>
+              <p className="mt-[5px] text-[12px] leading-[1.55]" style={{ color: MUTED }}>{readOnly ? "When they plan it, the weeks appear here and you can teach from them." : `${scheme.term.weeks} weeks. Start from the curriculum your school follows and change whatever you like, or build it from nothing. Nothing is submitted until you say so.`}</p>
             </div>
             {!readOnly ? (
               <div className="mx-auto grid max-w-[880px] gap-[11px]" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))" }}>
                 <div className="flex flex-col gap-2 rounded-[13px] border bg-white px-4 py-[15px]" style={{ borderColor: CARD_BORDER }}>
-                  <p className="text-[12.5px] font-bold" style={{ color: INK }}>Start from the curriculum</p>
-                  <p className="text-[10.5px] leading-normal" style={{ color: MUTED }}>The published outline for this subject, stage and term.</p>
+                  <p className="text-[13px] font-bold" style={{ color: INK }}>Start from the curriculum</p>
+                  <p className="text-[11px] leading-normal" style={{ color: MUTED }}>The published outline for this subject, stage and term.</p>
                   {scheme.catalogue.length ? (
                     <div className="mt-auto grid gap-2">
                       <select className={inputClass} value={replace ?? scheme.catalogue[0]!.id} onChange={(event) => setReplace(event.target.value)} aria-label="Outline">
@@ -325,17 +325,17 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
                       </select>
                       <Btn kind="primary" busy={busy === "outline"} onClick={() => applyOutline(replace ?? scheme.catalogue[0]!.id)}>Fill the term</Btn>
                     </div>
-                  ) : <p className="mt-auto text-[10.5px] font-semibold" style={{ color: "#8A6410" }}>No published outline matches {scheme.subject} at this stage in {scheme.term.name}. Your school can load one from Excel in Coverage.</p>}
+                  ) : <p className="mt-auto text-[11px] font-semibold" style={{ color: "#8A6410" }}>No published outline matches {scheme.subject} at this stage in {scheme.term.name}. Your school can load one from Excel in Coverage.</p>}
                 </div>
                 <div className="flex flex-col gap-2 rounded-[13px] border bg-white px-4 py-[15px]" style={{ borderColor: CARD_BORDER }}>
-                  <p className="text-[12.5px] font-bold" style={{ color: INK }}>Import your own scheme</p>
-                  <p className="text-[10.5px] leading-normal" style={{ color: MUTED }}>An Excel or CSV file with Week, Topic and Sub-topics (separated by semicolons) — and, if you like, Assessment and Periods. You check every week before it is saved.</p>
+                  <p className="text-[13px] font-bold" style={{ color: INK }}>Import your own scheme</p>
+                  <p className="text-[11px] leading-normal" style={{ color: MUTED }}>An Excel or CSV file with Week, Topic and Sub-topics (separated by semicolons) — and, if you like, Assessment and Periods. You check every week before it is saved.</p>
                   <input ref={fileInput} type="file" accept=".xlsx,.csv" className="hidden" onChange={importFile} />
                   <div className="mt-auto"><Btn busy={busy === "import"} onClick={() => fileInput.current?.click()}>Choose a file</Btn></div>
                 </div>
                 <div className="flex flex-col gap-2 rounded-[13px] border bg-white px-4 py-[15px]" style={{ borderColor: CARD_BORDER }}>
-                  <p className="text-[12.5px] font-bold" style={{ color: INK }}>Start blank</p>
-                  <p className="text-[10.5px] leading-normal" style={{ color: MUTED }}>Add the weeks yourself, one topic at a time.</p>
+                  <p className="text-[13px] font-bold" style={{ color: INK }}>Start blank</p>
+                  <p className="text-[11px] leading-normal" style={{ color: MUTED }}>Add the weeks yourself, one topic at a time.</p>
                   <div className="mt-auto"><Btn onClick={() => { startEdit(); setSelected(1); }}>Plan the weeks</Btn></div>
                 </div>
               </div>
@@ -350,11 +350,11 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
               <div className="mb-[10px] flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                 <div className="min-w-0">
                   <p className="text-[15px] font-extrabold leading-tight tracking-[-0.01em]" style={{ color: INK }}>{headline}</p>
-                  <p className="mt-[3px] text-pretty text-[10.5px] leading-[1.45]" style={{ color: MUTED }}>{headSub}</p>
+                  <p className="mt-[3px] text-pretty text-[11px] leading-[1.45]" style={{ color: MUTED }}>{headSub}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   {legend.map(([label, status, striped]) => (
-                    <span key={label} className="flex items-center gap-[5px] whitespace-nowrap text-[10px]" style={{ color: "#5F6E65" }}>
+                    <span key={label} className="flex items-center gap-[5px] whitespace-nowrap text-[11px]" style={{ color: "#5F6E65" }}>
                       <span className="h-[7px] w-[10px] flex-none rounded-[2px]" style={{ backgroundColor: BAR[status], backgroundImage: striped ? "repeating-linear-gradient(135deg, #5E6D64 0 3px, #fff 3px 5px)" : undefined }} />{label}
                     </span>
                   ))}
@@ -383,19 +383,19 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
                         {/* A click anywhere on the row opens the week for the mouse; the week-number button is the same action for the keyboard. */}
                         {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
                         <div className="grid cursor-pointer items-center gap-3 px-[18px]" style={{ gridTemplateColumns: cols, paddingTop: editing ? 7 : 9, paddingBottom: editing ? 7 : 9 }} onClick={() => setSelected(entry.week)}>
-                          <button type="button" aria-label={`Open week ${entry.week}`} aria-current={on ? "true" : undefined} onClick={(event) => { event.stopPropagation(); setSelected(entry.week); }} className="flex h-[28px] w-[28px] items-center justify-center rounded-[8px] text-[10.5px] font-extrabold tabular-nums" style={badge}>{entry.week}</button>
+                          <button type="button" aria-label={`Open week ${entry.week}`} aria-current={on ? "true" : undefined} onClick={(event) => { event.stopPropagation(); setSelected(entry.week); }} className="flex h-[28px] w-[28px] items-center justify-center rounded-[8px] text-[11px] font-extrabold tabular-nums" style={badge}>{entry.week}</button>
                           <span className="min-w-0">
                             {editing ? (
-                              <input className="min-h-[30px] w-full min-w-0 rounded-[8px] border bg-white px-[9px] py-[6px] text-[11.5px] font-semibold outline-hidden focus:border-[#12796A]" style={{ color: INK, borderColor: free && !entry.topic ? "#C2D2C8" : marked ? "#BFDCD1" : CARD_BORDER, borderStyle: free && !entry.topic ? "dashed" : "solid" }} value={entry.topic} placeholder={free ? `Name a topic for week ${entry.week}` : `Topic for week ${entry.week}`} onClick={(event) => event.stopPropagation()} onFocus={() => setSelected(entry.week)} onChange={(event) => patch(index, { topic: event.target.value })} aria-label={`Week ${entry.week} topic`} />
+                              <input className="min-h-[30px] w-full min-w-0 rounded-[8px] border bg-white px-[9px] py-[6px] text-[12px] font-semibold outline-hidden focus:border-[#12796A]" style={{ color: INK, borderColor: free && !entry.topic ? "#C2D2C8" : marked ? "#BFDCD1" : CARD_BORDER, borderStyle: free && !entry.topic ? "dashed" : "solid" }} value={entry.topic} placeholder={free ? `Name a topic for week ${entry.week}` : `Topic for week ${entry.week}`} onClick={(event) => event.stopPropagation()} onFocus={() => setSelected(entry.week)} onChange={(event) => patch(index, { topic: event.target.value })} aria-label={`Week ${entry.week} topic`} />
                             ) : (
-                              <span className="block truncate text-[11.5px]" style={{ color: free ? "#5E6D64" : INK, fontWeight: free ? 500 : 600, fontStyle: free ? "italic" : undefined }}>{free ? "Free week · no topic yet" : entry.topic || "Untitled week"}</span>
+                              <span className="block truncate text-[12px]" style={{ color: free ? "#5E6D64" : INK, fontWeight: free ? 500 : 600, fontStyle: free ? "italic" : undefined }}>{free ? "Free week · no topic yet" : entry.topic || "Untitled week"}</span>
                             )}
-                            <span className="mt-0.5 block truncate text-[10px]" style={{ color: MUTED }}>{entry.dates}{entry.subtopics.length ? ` · ${entry.subtopics.length} sub-topic${entry.subtopics.length === 1 ? "" : "s"}` : ""}{entry.short ? " · short week" : ""}{entry.periods !== null && entry.periods !== per && !scheme.earlyYears ? ` · ${entry.periods} ${entry.periods === 1 ? "period" : "periods"}` : ""}{marked ? " · changed" : ""}</span>
+                            <span className="mt-0.5 block truncate text-[11px]" style={{ color: MUTED }}>{entry.dates}{entry.subtopics.length ? ` · ${entry.subtopics.length} sub-topic${entry.subtopics.length === 1 ? "" : "s"}` : ""}{entry.short ? " · short week" : ""}{entry.periods !== null && entry.periods !== per && !scheme.earlyYears ? ` · ${entry.periods} ${entry.periods === 1 ? "period" : "periods"}` : ""}{marked ? " · changed" : ""}</span>
                           </span>
                           <span className="relative min-w-0">
                             <DropdownMenu.Root open={menu === entry.week} onOpenChange={(open) => setMenu(open ? entry.week : null)}>
                               <DropdownMenu.Trigger asChild>
-                              <button type="button" disabled={readOnly || free || editing} title={readOnly || free ? undefined : "Change the status of this week"} onClick={(event) => event.stopPropagation()} className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[7px] py-[3px] text-[10px] font-bold" style={{ background: toneOf(statusTone(entry.status)).bg, color: toneOf(statusTone(entry.status)).fg, borderColor: menu === entry.week ? toneOf(statusTone(entry.status)).dot : toneOf(statusTone(entry.status)).bd, cursor: readOnly || free || editing ? "default" : "pointer" }}>
+                              <button type="button" disabled={readOnly || free || editing} title={readOnly || free ? undefined : "Change the status of this week"} onClick={(event) => event.stopPropagation()} className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[7px] py-[3px] text-[11px] font-bold" style={{ background: toneOf(statusTone(entry.status)).bg, color: toneOf(statusTone(entry.status)).fg, borderColor: menu === entry.week ? toneOf(statusTone(entry.status)).dot : toneOf(statusTone(entry.status)).bd, cursor: readOnly || free || editing ? "default" : "pointer" }}>
                                 <span className="h-[6px] w-[6px] rounded-full" style={{ background: toneOf(statusTone(entry.status)).dot }} />{entry.status}{!readOnly && !free && !editing ? <span aria-hidden className="text-[8px] opacity-75">▾</span> : null}
                               </button>
                               </DropdownMenu.Trigger>
@@ -404,7 +404,7 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
                                   <DropdownMenu.Label asChild>
                                     <p className={`px-[9px] pb-[2px] pt-[6px] ${LABEL}`} style={{ color: MUTED }}>Status</p>
                                   </DropdownMenu.Label>
-                                  <p className="mb-1 truncate border-b px-[9px] pb-[6px] text-[10.5px] font-semibold" style={{ color: INK, borderColor: RULE }}>Week {entry.week}{entry.topic ? ` · ${entry.topic}` : ""}</p>
+                                  <p className="mb-1 truncate border-b px-[9px] pb-[6px] text-[11px] font-semibold" style={{ color: INK, borderColor: RULE }}>Week {entry.week}{entry.topic ? ` · ${entry.topic}` : ""}</p>
                                   {[entry.auto, ...scheme.statuses.map(([name]) => name)].filter((name, i, all) => all.indexOf(name) === i).map((name) => {
                                     const auto = name === entry.auto;
                                     const hint = auto ? "From the term calendar" : scheme.statuses.find(([n]) => n === name)?.[1] ?? "";
@@ -412,7 +412,7 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
                                     return (
                                       <DropdownMenu.Item key={name} className="flex w-full cursor-pointer items-center gap-[9px] rounded-[8px] px-[9px] py-[7px] text-left outline-hidden data-highlighted:bg-[#F7FAF8]" style={{ background: current ? "#F1F8F4" : "transparent" }} onSelect={() => { setSelected(entry.week); void (async () => { const result = await run("mark", `${LN_API}/curriculum/${scheme.subjectId}/weeks/${entry.week}/coverage`, "POST", { termId: scheme.term.id, status: auto ? null : name }, auto ? "Back to following the calendar." : `Week ${entry.week} marked ${name.toLowerCase()}.`); if (result) router.refresh(); })(); }}>
                                         <span className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: toneOf(statusTone(name)).dot }} />
-                                        <span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold leading-[1.3]" style={{ color: INK }}>{name}</span><span className="mt-px block text-[9.5px] leading-[1.35]" style={{ color: MUTED }}>{hint}</span></span>
+                                        <span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold leading-[1.3]" style={{ color: INK }}>{name}</span><span className="mt-px block text-[11px] leading-[1.35]" style={{ color: MUTED }}>{hint}</span></span>
                                         <span className="flex-none text-[11px] font-extrabold" style={{ color: "#12796A" }}>{current ? "✓" : ""}</span>
                                       </DropdownMenu.Item>
                                     );
@@ -431,7 +431,7 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
                               <button type="button" aria-label={`Clear week ${entry.week}`} disabled={frozen(weeks[index]!) || (free && !entry.topic)} onClick={() => setDraft((current) => current!.map((item, at) => (at === index ? { ...emptyDraft() } : item)))} className="flex h-[24px] w-[24px] items-center justify-center rounded-[7px] border bg-white text-[12px] disabled:opacity-40" style={{ borderColor: CARD_BORDER, color: "#B23B3B" }}>×</button>
                             </span>
                           ) : (
-                            <span className="whitespace-nowrap text-right text-[10.5px] font-semibold" style={{ color: note.colour }}>{note.text}</span>
+                            <span className="whitespace-nowrap text-right text-[11px] font-semibold" style={{ color: note.colour }}>{note.text}</span>
                           )}
                         </div>
                       </li>
@@ -465,8 +465,8 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
 
       {confirm === "save" ? (
         <Confirm title={`Save ${changedCount} changed week${changedCount === 1 ? "" : "s"}?`} body={`This changes the scheme for ${scheme.arms.join(", ")}. ${scheme.schemeStatus === "Approved" || scheme.schemeStatus === "Submitted" ? "The scheme goes back to draft so it can be signed again. " : ""}Notes follow their topics when you move them.`} confirm="Save the scheme" busy={busy === "save"} onConfirm={save} onCancel={() => setConfirm(null)}>
-          {orphaned.length ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[11.5px] leading-[1.6]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>Week {orphaned.join(", ")} {orphaned.length === 1 ? "has a note that goes" : "have notes that go"} with {orphaned.length === 1 ? "its" : "their"} topic, because the topic is being removed.</p> : null}
-          <ul className="mt-3 max-h-[160px] overflow-auto text-[11.5px]" style={{ color: INK }}>{draft!.map((entry, index) => (changed[index] ? <li key={index} className="py-0.5">Week {index + 1}: {entry.topic.trim() || "cleared"}{entry.from !== null && entry.from !== index + 1 ? ` (moved from week ${entry.from})` : ""}</li> : null))}</ul>
+          {orphaned.length ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[12px] leading-[1.6]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>Week {orphaned.join(", ")} {orphaned.length === 1 ? "has a note that goes" : "have notes that go"} with {orphaned.length === 1 ? "its" : "their"} topic, because the topic is being removed.</p> : null}
+          <ul className="mt-3 max-h-[160px] overflow-auto text-[12px]" style={{ color: INK }}>{draft!.map((entry, index) => (changed[index] ? <li key={index} className="py-0.5">Week {index + 1}: {entry.topic.trim() || "cleared"}{entry.from !== null && entry.from !== index + 1 ? ` (moved from week ${entry.from})` : ""}</li> : null))}</ul>
         </Confirm>
       ) : null}
       {confirm === "discard" ? <Confirm title="Discard your changes?" body={`${changedCount} changed week${changedCount === 1 ? "" : "s"} will be lost. The saved scheme is untouched.`} confirm="Discard" danger onConfirm={() => { setDraft(null); setConfirm(null); }} onCancel={() => setConfirm(null)} /> : null}
@@ -490,7 +490,7 @@ function WeekDetail({ scheme, week, weeks, per, readOnly, frozen, busy, onTick, 
   const note = week.note;
   const mins = (week.periods ?? per) * scheme.lessonMinutes;
   const sw = toneOf(statusTone(week.status));
-  const fact = (label: string, value: string) => <div key={label}><dt className={LABEL} style={{ color: MUTED }}>{label}</dt><dd className="mt-[3px] text-[11.5px] font-semibold" style={{ color: INK }}>{value}</dd></div>;
+  const fact = (label: string, value: string) => <div key={label}><dt className={LABEL} style={{ color: MUTED }}>{label}</dt><dd className="mt-[3px] text-[12px] font-semibold" style={{ color: INK }}>{value}</dd></div>;
   return (
     <div>
       <div className="min-w-0">
@@ -499,13 +499,13 @@ function WeekDetail({ scheme, week, weeks, per, readOnly, frozen, busy, onTick, 
         {/* Status and the week's shape read as one line, the way the mockup has it — the
             status belongs beside what it describes, not floated away in the corner. */}
         <div className="mt-[8px] flex flex-wrap items-center gap-[7px]">
-          {!free ? <span className="inline-flex flex-none items-center gap-[5px] whitespace-nowrap rounded-full border px-[8px] py-[3px] text-[10px] font-bold" style={{ background: sw.bg, color: sw.fg, borderColor: sw.bd }}><span className="h-[6px] w-[6px] rounded-full" style={{ background: sw.dot }} />{week.status}</span> : null}
-          <span className="text-[10.5px]" style={{ color: MUTED }}>{week.short ? "Short week · mid-term break" : scheme.custom ? "Added by you · not on the timetable yet" : scheme.earlyYears ? "Daily sessions across all seven areas" : `${per} periods a week in each arm`}</span>
+          {!free ? <span className="inline-flex flex-none items-center gap-[5px] whitespace-nowrap rounded-full border px-[8px] py-[3px] text-[11px] font-bold" style={{ background: sw.bg, color: sw.fg, borderColor: sw.bd }}><span className="h-[6px] w-[6px] rounded-full" style={{ background: sw.dot }} />{week.status}</span> : null}
+          <span className="text-[11px]" style={{ color: MUTED }}>{week.short ? "Short week · mid-term break" : scheme.custom ? "Added by you · not on the timetable yet" : scheme.earlyYears ? "Daily sessions across all seven areas" : `${per} periods a week in each arm`}</span>
         </div>
       </div>
 
       {free ? (
-        <p className="mt-4 rounded-[10px] border border-dashed px-3 py-4 text-center text-[11.5px] leading-[1.6]" style={{ borderColor: "#CFDDD5", color: MUTED }}>
+        <p className="mt-4 rounded-[10px] border border-dashed px-3 py-4 text-center text-[12px] leading-[1.6]" style={{ borderColor: "#CFDDD5", color: MUTED }}>
           {readOnly ? "Nothing is planned for this week." : "A free week — no topic yet. Name one with Edit the scheme, or leave it free for a test, a trip or a break."}
           {!readOnly && week.kind === "free" ? <span className="mt-2 block"><Btn small kind="soft" onClick={onPlan}>Plan this week</Btn></span> : null}
         </p>
@@ -520,8 +520,8 @@ function WeekDetail({ scheme, week, weeks, per, readOnly, frozen, busy, onTick, 
                   return (
                     <li key={index}>
                       <button type="button" disabled={!tickable || busy} onClick={() => onTick(index)} title={tickable ? (done ? "Mark as not covered" : "Mark as covered") : undefined} className="flex w-full items-start gap-[9px] text-left disabled:cursor-default">
-                        <span className="mt-px flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[5px] border-[1.5px] text-[10px] font-extrabold text-white" style={{ background: done ? "#12796A" : "#fff", borderColor: done ? "#12796A" : "#C2D2C8" }}>{done ? "✓" : ""}</span>
-                        <span className="min-w-0 flex-1 text-[11.5px] leading-[1.45]" style={{ color: done ? "#435048" : INK, fontWeight: done ? 500 : 600 }}>{sub}</span>
+                        <span className="mt-px flex h-[16px] w-[16px] flex-none items-center justify-center rounded-[5px] border-[1.5px] text-[11px] font-extrabold text-white" style={{ background: done ? "#12796A" : "#fff", borderColor: done ? "#12796A" : "#C2D2C8" }}>{done ? "✓" : ""}</span>
+                        <span className="min-w-0 flex-1 text-[12px] leading-[1.45]" style={{ color: done ? "#435048" : INK, fontWeight: done ? 500 : 600 }}>{sub}</span>
                       </button>
                     </li>
                   );
@@ -579,17 +579,17 @@ function WeekDetail({ scheme, week, weeks, per, readOnly, frozen, busy, onTick, 
           <div className="mt-4">
             <p className={LABEL} style={{ color: MUTED }}>Resources{week.resources.length > 1 ? ` · ${week.resources.length}` : ""}</p>
             {week.resources.length ? (
-              <ul className="mt-[7px] grid gap-[7px]">{week.resources.map((resource, index) => <li key={index} className="flex items-center gap-[9px] text-[11.5px]"><span className="flex h-[26px] flex-none items-center rounded-[8px] border px-[7px] text-[9.5px] font-bold" style={{ background: "#F2F7F4", borderColor: "#E3ECE6", color: "#12796A" }}>{resource.kind}</span><span className="min-w-0 flex-1 truncate" style={{ color: INK }}>{resource.label}</span></li>)}</ul>
+              <ul className="mt-[7px] grid gap-[7px]">{week.resources.map((resource, index) => <li key={index} className="flex items-center gap-[9px] text-[12px]"><span className="flex h-[26px] flex-none items-center rounded-[8px] border px-[7px] text-[11px] font-bold" style={{ background: "#F2F7F4", borderColor: "#E3ECE6", color: "#12796A" }}>{resource.kind}</span><span className="min-w-0 flex-1 truncate" style={{ color: INK }}>{resource.label}</span></li>)}</ul>
             ) : <p className="mt-[7px] text-[11px]" style={{ color: MUTED }}>None listed.{readOnly ? "" : " Add them with Edit the scheme."}</p>}
           </div>
 
           <div className="mt-4 rounded-[12px] border p-[12px]" style={{ borderColor: CARD_BORDER, background: "#FAFCFB" }}>
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11.5px] font-bold" style={{ color: INK }}>{scheme.earlyYears ? "The week’s plan" : "The note"}</p>
+              <p className="text-[12px] font-bold" style={{ color: INK }}>{scheme.earlyYears ? "The week’s plan" : "The note"}</p>
               <Chip tone={stateTone(note.state || "Not started")}>{stateLabel(note.state === "Not started" || !note.state ? "Not written" : note.state)}</Chip>
             </div>
             <div className="mt-[9px] h-[4px] overflow-hidden rounded-full" style={{ background: "#E4EDE8" }}><div className="h-full rounded-full" style={{ width: `${note.of ? (note.done / note.of) * 100 : 0}%`, background: note.done === note.of ? "#22A06B" : "#4A83CE" }} /></div>
-            <p className="mt-[6px] text-[10.5px] leading-normal" style={{ color: MUTED }}>
+            <p className="mt-[6px] text-[11px] leading-normal" style={{ color: MUTED }}>
               {note.state === "Approved" ? `Signed · ${note.done} of ${note.of} sections` : note.state === "Submitted" ? "With the reviewer for signing" : note.state === "Returned" ? "Returned with a comment — open it to see what to change" : note.state === "Draft" ? `${note.done} of ${note.of} sections written` : readOnly ? "Not written yet by its owner." : "Nothing written yet. Reuse last session’s note, or draft it from these sub-topics."}
             </p>
             <div className="mt-[10px]"><Act primary={!readOnly && (!note.state || note.state === "Not started")} href={noteHref(scheme, week.week)}>{readOnly ? "Read the note" : !note.state || note.state === "Not started" ? (scheme.earlyYears ? "Write the plan" : "Write the note") : note.state === "Draft" ? "Continue the note" : note.state === "Returned" ? "Correct the note" : "Read the note"}</Act></div>
@@ -608,8 +608,8 @@ function WeekEditor({ scheme, index, value, locked, noted, onChange, onClear }: 
   const periodOptions = Array.from({ length: Math.max(scheme.per + 3, 6) }, (_, n) => n);
   return (
     <Card>
-      <p className="text-[10.5px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>Editing week {index + 1}</p>
-      {locked ? <p className="mt-2 rounded-[10px] px-3 py-2 text-[11.5px]" style={{ background: "#FDF6E7", color: "#8A6410" }}>This week is behind you. You can correct what it says, but it cannot be moved.</p> : null}
+      <p className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>Editing week {index + 1}</p>
+      {locked ? <p className="mt-2 rounded-[10px] px-3 py-2 text-[12px]" style={{ background: "#FDF6E7", color: "#8A6410" }}>This week is behind you. You can correct what it says, but it cannot be moved.</p> : null}
       <div className="mt-3 grid gap-3">
         <label className="block"><Label>Topic</Label><input className={inputClass} value={value.topic} onChange={(event) => onChange({ topic: event.target.value, kind: value.kind === "free" ? "teach" : value.kind })} placeholder="e.g. Quadratic equations" /></label>
         <div className="grid grid-cols-2 gap-3">
@@ -634,7 +634,7 @@ function WeekEditor({ scheme, index, value, locked, noted, onChange, onClear }: 
         <div>
           <Label>Resources</Label>
           {value.resources.length ? (
-            <ul className="mb-2 grid gap-1.5">{value.resources.map((resource, at) => <li key={at} className="flex items-center gap-2 text-[12px]"><span className="rounded-[6px] px-[7px] py-[2px] text-[10px] font-bold" style={{ background: "#EEF4F0", color: MUTED }}>{resource.kind}</span><span className="min-w-0 flex-1 truncate" style={{ color: INK }}>{resource.label}</span><button type="button" aria-label="Remove resource" onClick={() => onChange({ resources: value.resources.filter((_, i) => i !== at) })} className="text-[13px]" style={{ color: "#B23B3B" }}>×</button></li>)}</ul>
+            <ul className="mb-2 grid gap-1.5">{value.resources.map((resource, at) => <li key={at} className="flex items-center gap-2 text-[12px]"><span className="rounded-[6px] px-[7px] py-[2px] text-[11px] font-bold" style={{ background: "#EEF4F0", color: MUTED }}>{resource.kind}</span><span className="min-w-0 flex-1 truncate" style={{ color: INK }}>{resource.label}</span><button type="button" aria-label="Remove resource" onClick={() => onChange({ resources: value.resources.filter((_, i) => i !== at) })} className="text-[13px]" style={{ color: "#B23B3B" }}>×</button></li>)}</ul>
           ) : null}
           <div className="flex gap-1.5">
             <select className={`${inputClass} w-[130px]! flex-none`} value={resourceKind} onChange={(event) => setResourceKind(event.target.value)} aria-label="Kind of resource">{scheme.resourceKinds.map((kind) => <option key={kind}>{kind}</option>)}</select>
@@ -645,7 +645,7 @@ function WeekEditor({ scheme, index, value, locked, noted, onChange, onClear }: 
 
         <div className="flex flex-wrap justify-between gap-2 pt-1">
           <Btn small kind="danger" onClick={onClear}>Clear this week</Btn>
-          {noted ? <p className="max-w-[240px] text-right text-[10.5px]" style={{ color: MUTED }}>A note is written for this week. Moving the topic carries it along.</p> : null}
+          {noted ? <p className="max-w-[240px] text-right text-[11px]" style={{ color: MUTED }}>A note is written for this week. Moving the topic carries it along.</p> : null}
         </div>
       </div>
     </Card>

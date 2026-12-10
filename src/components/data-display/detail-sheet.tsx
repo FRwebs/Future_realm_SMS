@@ -69,10 +69,10 @@ export function DetailSheet({ open, onClose, eyebrow, title, subtitle, avatarLab
             <div className="flex items-start justify-between gap-[14.5px]">
               <div className="flex min-w-0 items-start gap-[11.5px]">
                 {avatarLabel ? (
-                  <div className="flex h-[38px] w-[38px] flex-none items-center justify-center rounded-[12px] bg-white/10 font-(--font-heading) text-[12.5px] font-extrabold text-white">{avatarLabel}</div>
+                  <div className="flex h-[38px] w-[38px] flex-none items-center justify-center rounded-[12px] bg-white/10 font-(--font-heading) text-[13px] font-extrabold text-white">{avatarLabel}</div>
                 ) : null}
                 <div className="min-w-0">
-                  <p className="text-[9px] font-bold uppercase tracking-[0.13em] text-white/50">{eyebrow}</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.13em] text-white/50">{eyebrow}</p>
                   <h2 className="mt-[4.5px] text-pretty font-(--font-heading) text-[17px] font-extrabold tracking-[-0.017em] text-white">{title}</h2>
                   {subtitle ? <p className="mt-[4.5px] text-pretty text-[11px] leading-normal text-white/60">{subtitle}</p> : null}
                 </div>
@@ -86,7 +86,7 @@ export function DetailSheet({ open, onClose, eyebrow, title, subtitle, avatarLab
                 {chips.map((chip) => {
                   const tone = chipToneStyle[chip.tone ?? "mute"];
                   return (
-                    <span key={chip.label} className="inline-block whitespace-nowrap rounded-full px-[9px] py-[3.5px] text-[10px] font-bold" style={{ background: tone.bg, color: tone.fg }}>
+                    <span key={chip.label} className="inline-block whitespace-nowrap rounded-full px-[9px] py-[3.5px] text-[11px] font-bold" style={{ background: tone.bg, color: tone.fg }}>
                       {chip.label}
                     </span>
                   );
@@ -112,8 +112,8 @@ export function SheetCard({ title, sub, children }: { title?: string; sub?: stri
     <section className="overflow-hidden rounded-[14px] border border-[#DEE8E2] bg-white">
       {title ? (
         <div className="border-b border-[#EDF3EF] px-[14.5px] pb-[10px] pt-[12.5px]">
-          <p className="text-[11.5px] font-semibold text-[#0D2315]">{title}</p>
-          {sub ? <p className="mt-[2.5px] text-pretty text-[10.5px] leading-normal text-[#5f6e65]">{sub}</p> : null}
+          <p className="text-[12px] font-semibold text-[#0D2315]">{title}</p>
+          {sub ? <p className="mt-[2.5px] text-pretty text-[11px] leading-normal text-[#5f6e65]">{sub}</p> : null}
         </div>
       ) : null}
       {children}
@@ -128,7 +128,7 @@ export function DetailFacts({ title, rows }: { title: string; rows: Array<{ labe
         {rows.map((row) => (
           <div key={row.label} className="flex items-start justify-between gap-[14.5px] border-b border-[#F4F8F6] py-2 last:border-b-0">
             <span className="max-w-[180px] flex-none text-[11px] text-[#5f6e65]">{row.label}</span>
-            <span className={`text-pretty text-right text-[11.5px] text-[#0D2315] ${row.bold ? "font-semibold" : "font-medium"}`}>{row.value}</span>
+            <span className={`text-pretty text-right text-[12px] text-[#0D2315] ${row.bold ? "font-semibold" : "font-medium"}`}>{row.value}</span>
           </div>
         ))}
       </div>

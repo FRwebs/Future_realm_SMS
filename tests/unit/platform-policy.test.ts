@@ -41,6 +41,8 @@ describe("a school nobody signs in to", () => {
     const dormant = { dormantAt: ago(31), dormancyNoticeAt: ago(31), addressReleaseDueAt: ago(1) };
     expect(decide(school({ ...dormant, billingStatus: "TRIAL" }), ago(160), DEFAULT_POLICY, now)).toEqual(["ADDRESS_RELEASE"]);
     expect(decide(school({ ...dormant, addressReleaseDueAt: new Date(now.getTime() + 5 * day), billingStatus: "TRIAL" }), ago(160), DEFAULT_POLICY, now)).toEqual([]);
+    // once released the due date is cleared, so the school stays dormant and nothing is released twice
+    expect(decide(school({ ...dormant, addressReleaseDueAt: null }), ago(160), DEFAULT_POLICY, now)).toEqual([]);
   });
 
   it("releases the address of a paying school too once the date passes — the engine itself holds it while real children are on the roll", () => {

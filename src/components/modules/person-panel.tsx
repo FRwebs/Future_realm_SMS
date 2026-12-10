@@ -30,7 +30,7 @@ function Section({ title, aside, children }: { title: string; aside?: React.Reac
   return (
     <section className="border-b px-[20px] py-[16px]" style={{ borderColor: "#EDF3EF" }}>
       <div className="mb-[10px] flex items-center justify-between">
-        <h3 className="text-[10px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>
           {title}
         </h3>
         {aside}
@@ -73,10 +73,10 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
           <h2 className="truncate text-[16px] font-bold leading-tight" style={{ color: INK }}>
             {panel.name}
           </h2>
-          <p className="mt-[2px] truncate text-[11.5px]" style={{ color: MUTED }}>
+          <p className="mt-[2px] truncate text-[12px]" style={{ color: MUTED }}>
             {panel.sub}
           </p>
-          <p className="mt-[6px] flex items-center gap-[6px] text-[11.5px]" style={{ color: swatch.fg }}>
+          <p className="mt-[6px] flex items-center gap-[6px] text-[12px]" style={{ color: swatch.fg }}>
             <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full" style={{ background: swatch.dot }} />
             {panel.status.label} · {panel.status.since}
           </p>
@@ -89,10 +89,10 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
       <div className="min-h-0 flex-1 overflow-y-auto">
         {panel.note ? (
           <div className="border-b px-[20px] py-[14px]" style={{ background: toneOf(panel.note.tone).bg, borderColor: toneOf(panel.note.tone).bd }}>
-            <p className="text-[12.5px] font-bold" style={{ color: toneOf(panel.note.tone).fg }}>
+            <p className="text-[13px] font-bold" style={{ color: toneOf(panel.note.tone).fg }}>
               {panel.note.title}
             </p>
-            <p className="mt-[3px] text-[11.5px]" style={{ color: "#435048" }}>
+            <p className="mt-[3px] text-[12px]" style={{ color: "#435048" }}>
               {panel.note.body}
             </p>
             <div className="mt-[10px] flex flex-wrap gap-[8px]">
@@ -117,7 +117,7 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
               <p className="text-[14px] font-bold" style={{ color: INK }}>
                 {panel.role.name}
               </p>
-              <p className="mt-[2px] text-[11.5px]" style={{ color: MUTED }}>
+              <p className="mt-[2px] text-[12px]" style={{ color: MUTED }}>
                 {panel.role.summary}
               </p>
             </div>
@@ -128,14 +128,14 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
             ) : null}
           </div>
           {panel.role.scheduled ? (
-            <p className="mt-[10px] text-[11.5px] font-semibold" style={{ color: "#2A5A96" }}>
+            <p className="mt-[10px] text-[12px] font-semibold" style={{ color: "#2A5A96" }}>
               {panel.role.scheduled}
             </p>
           ) : null}
           {panel.role.added.map((added) => (
             <div key={added.name} className="mt-[10px] flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[12.5px] font-semibold" style={{ color: "#8A6410" }}>
+                <p className="text-[13px] font-semibold" style={{ color: "#8A6410" }}>
                   + {added.name}
                 </p>
                 <p className="text-[11px]" style={{ color: MUTED }}>
@@ -143,7 +143,7 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
                 </p>
               </div>
               {added.remove ? (
-                <button type="button" onClick={() => open(added.remove)} className="flex-none text-[11.5px] font-semibold text-[#B23B3B]">
+                <button type="button" onClick={() => open(added.remove)} className="flex-none text-[12px] font-semibold text-[#B23B3B]">
                   Remove
                 </button>
               ) : null}
@@ -159,7 +159,7 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
                 <dd className="flex min-w-0 items-center justify-between gap-2" style={{ color: INK }}>
                   <span className="min-w-0 break-words">{detail.value}</span>
                   {detail.act ? (
-                    <button type="button" onClick={() => open(detail.act!.drawer)} className="flex-none text-[11.5px] font-semibold text-[#17714F]">
+                    <button type="button" onClick={() => open(detail.act!.drawer)} className="flex-none text-[12px] font-semibold text-[#17714F]">
                       {detail.act.label}
                     </button>
                   ) : null}
@@ -173,7 +173,7 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
           title="Access"
           aside={
             panel.access.fineTune ? (
-              <Link href={panel.access.fineTune as Route} className="text-[11.5px] font-semibold text-[#17714F] no-underline">
+              <Link href={panel.access.fineTune as Route} className="text-[12px] font-semibold text-[#17714F] no-underline">
                 Fine-tune
               </Link>
             ) : null
@@ -189,7 +189,7 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
           </dl>
           {panel.access.areas.length ? (
             <>
-              <p className="mt-[14px] text-[11.5px]" style={{ color: MUTED }}>
+              <p className="mt-[14px] text-[12px]" style={{ color: MUTED }}>
                 Opens {panel.access.opens} of {panel.access.of} areas
               </p>
               <ul className="mt-[6px]">
@@ -197,7 +197,7 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
                   <li key={area.name}>
                     <Link href={area.href as Route} className="flex items-center justify-between border-b py-[7px] text-[12px] no-underline" style={{ borderColor: "#F1F5F3", color: INK }}>
                       <span>{area.name}</span>
-                      <span className="flex items-center gap-[4px] text-[11.5px]" style={{ color: MUTED }}>
+                      <span className="flex items-center gap-[4px] text-[12px]" style={{ color: MUTED }}>
                         {area.tabs}
                         <ChevronRight size={12} aria-hidden="true" />
                       </span>

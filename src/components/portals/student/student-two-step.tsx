@@ -17,7 +17,7 @@ const confirmSchema = z.object({ code: z.string().regex(/^\d{6}$/, "Type the 6 d
 const offSchema = z.object({ password: z.string().min(1, "Type your password to turn it off.") });
 type ConfirmValues = z.infer<typeof confirmSchema>;
 type OffValues = z.infer<typeof offSchema>;
-const BTN = "inline-flex rounded-[9px] px-[14px] py-[9px] text-[11.5px] font-semibold disabled:opacity-50";
+const BTN = "inline-flex rounded-[9px] px-[14px] py-[9px] text-[12px] font-semibold disabled:opacity-50";
 
 async function call<T>(path: string, method: "POST" | "PATCH", body: Record<string, unknown> = {}): Promise<T> {
   const response = await fetch(`${API}${path}`, { method, credentials: "include", headers: { "Content-Type": "application/json", "x-csrf-token": readCookie("fr_csrf") ?? "" }, body: JSON.stringify(body) });
@@ -46,7 +46,7 @@ export function StudentTwoStep({ enabled, since }: TwoStepProps) {
 
   return (
     <section className="min-w-0 rounded-[14px] border px-[17px] py-[15px]" style={{ background: tone.bg, borderColor: tone.bd }}>
-      <p className="text-[11.5px] font-bold" style={{ color: tone.fg }}>{enabled ? "Two-step sign-in is on" : "Add two-step sign-in"}</p>
+      <p className="text-[12px] font-bold" style={{ color: tone.fg }}>{enabled ? "Two-step sign-in is on" : "Add two-step sign-in"}</p>
       <p className="mt-[3px] max-w-[640px] text-pretty text-[11px] leading-[1.55]" style={{ color: tone.fg }}>
         {enabled ? `A code from your authenticator app is asked for when you sign in${since ? ` — on since ${formatDay(new Date(since), { day: "numeric", month: "long", year: "numeric" })}` : ""}.` : "A code from an authenticator app when you sign in keeps your account yours, even if someone learns your password."}
       </p>
@@ -68,7 +68,7 @@ export function StudentTwoStep({ enabled, since }: TwoStepProps) {
           <div className="grid content-start gap-[8px]">
             <p className="text-[11px]" style={{ color: tone.fg }}>Scan this with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy). Cannot scan? Type this key in: <b className="break-all font-mono">{setup.secret}</b></p>
             <form noValidate className="grid gap-[8px]" onSubmit={confirmForm.handleSubmit((values) => run(async () => { const done = await call<{ backupCodes: string[] }>("/confirm", "POST", { code: values.code }); setCodes(done.backupCodes); setStage("codes"); }))}>
-              <label className="text-[10.5px] font-semibold" style={{ color: "#435048" }}>The 6-digit code the app shows
+              <label className="text-[11px] font-semibold" style={{ color: "#435048" }}>The 6-digit code the app shows
                 <input {...confirmForm.register("code", { onChange: (event) => { event.target.value = event.target.value.replace(/\D/g, "").slice(0, 6); } })} inputMode="numeric" autoComplete="one-time-code" aria-invalid={Boolean(confirmForm.formState.errors.code)} className="mt-[4px] block w-[160px] rounded-[9px] border bg-white px-[11px] py-[8px] text-[13px] tabular-nums tracking-[0.2em]" style={{ borderColor: "#CFDDD5" }} />
               </label>
               {confirmForm.formState.errors.code ? <p role="alert" className="text-[11px]" style={{ color: "#B23B3B" }}>{confirmForm.formState.errors.code.message}</p> : null}
@@ -91,7 +91,7 @@ export function StudentTwoStep({ enabled, since }: TwoStepProps) {
 
       {stage === "off" ? (
         <form noValidate className="mt-[12px] grid max-w-[360px] gap-[8px]" onSubmit={offForm.handleSubmit((values) => run(async () => { await call("/disable", "PATCH", { password: values.password }); offForm.reset(); setStage("idle"); router.refresh(); }))}>
-          <label className="text-[10.5px] font-semibold" style={{ color: "#435048" }}>Your password, to turn it off
+          <label className="text-[11px] font-semibold" style={{ color: "#435048" }}>Your password, to turn it off
             <input type="password" {...offForm.register("password")} autoComplete="current-password" aria-invalid={Boolean(offForm.formState.errors.password)} className="mt-[4px] block w-full rounded-[9px] border bg-white px-[11px] py-[8px] text-[12px]" style={{ borderColor: "#CFDDD5" }} />
           </label>
           {offForm.formState.errors.password ? <p role="alert" className="text-[11px]" style={{ color: "#B23B3B" }}>{offForm.formState.errors.password.message}</p> : null}
@@ -102,7 +102,7 @@ export function StudentTwoStep({ enabled, since }: TwoStepProps) {
         </form>
       ) : null}
 
-      {error ? <p className="mt-[8px] text-[11.5px]" style={{ color: "#B23B3B" }}>{error}</p> : null}
+      {error ? <p className="mt-[8px] text-[12px]" style={{ color: "#B23B3B" }}>{error}</p> : null}
     </section>
   );
 }

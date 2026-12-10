@@ -18,7 +18,7 @@ export const statusTone = (status: string): PanelTone =>
 export function Chip({ tone = "neutral", children, onClick, title }: { tone?: PanelTone; children: React.ReactNode; onClick?: () => void; title?: string }) {
   const swatch = toneOf(tone);
   const style = { background: swatch.bg, color: swatch.fg, borderColor: swatch.bd };
-  const className = "inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[3px] text-[10.5px] font-bold";
+  const className = "inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[3px] text-[11px] font-bold";
   const dot = <span className="h-[6px] w-[6px] rounded-full" style={{ background: swatch.dot }} />;
   return onClick ? (
     <button type="button" title={title} onClick={onClick} className={`${className} hover:brightness-95`} style={style}>{dot}{children}<span aria-hidden className="text-[8px]">▾</span></button>
@@ -39,7 +39,7 @@ export function Btn({ children, onClick, kind = "ghost", disabled, busy, small, 
     : kind === "soft" ? { background: "#F1F8F4", color: INK, borderColor: "#D4E5DB" }
     : { background: "#fff", color: "#435048", borderColor: "#CFDDD5" };
   return (
-    <button type={type} title={title} onClick={onClick} disabled={disabled || busy} className={`inline-flex items-center justify-center gap-[6px] whitespace-nowrap rounded-[10px] border font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${small ? "px-[10px] py-[5px] text-[11px]" : "px-[13px] py-[8px] text-[11.5px]"}`} style={look}>
+    <button type={type} title={title} onClick={onClick} disabled={disabled || busy} className={`inline-flex items-center justify-center gap-[6px] whitespace-nowrap rounded-[10px] border font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${small ? "px-[10px] py-[5px] text-[11px]" : "px-[13px] py-[8px] text-[12px]"}`} style={look}>
       {busy ? "Working…" : children}
     </button>
   );
@@ -49,7 +49,7 @@ export const inputClass = "w-full min-w-0 rounded-[10px] border-[1.5px] bg-white
 
 export function Label({ children, hint }: { children: React.ReactNode; hint?: string }) {
   return (
-    <span className="mb-[5px] block text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>
+    <span className="mb-[5px] block text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>
       {children}
       {hint ? <span className="ml-2 font-medium normal-case tracking-normal">{hint}</span> : null}
     </span>

@@ -66,7 +66,7 @@ export function ForgotPasswordForm() {
             <ShieldCheck className="h-5 w-5" />
           </div>
           <h3 className="mt-4 font-(--font-heading) text-[19px] font-bold text-[#0d2315]">{t("checkEmail")}</h3>
-          <p className="mt-2 text-[13.5px] leading-6 text-[#435048]" role="status">
+          <p className="mt-2 text-[14px] leading-6 text-[#435048]" role="status">
             {message ?? t("sentFallback")} {t("expires")}
           </p>
           {resetUrl ? (
@@ -80,7 +80,7 @@ export function ForgotPasswordForm() {
             </a>
           ) : null}
         </div>
-        <Link href="/login" className="mt-5 inline-flex items-center gap-2 text-[12.5px] font-semibold text-[#12796a] hover:underline">
+        <Link href="/login" className="mt-5 inline-flex items-center gap-2 text-[13px] font-semibold text-[#12796a] hover:underline">
           <ArrowLeft className="h-4 w-4" />
           {t("backToSignIn")}
         </Link>
@@ -111,7 +111,7 @@ export function ForgotPasswordForm() {
         {pending ? t("submitting") : t("submit")}
       </button>
 
-      <Link href="/login" className="mt-5 inline-flex items-center gap-2 text-[12.5px] font-semibold text-[#12796a] hover:underline">
+      <Link href="/login" className="mt-5 inline-flex items-center gap-2 text-[13px] font-semibold text-[#12796a] hover:underline">
         <ArrowLeft className="h-4 w-4" />
         {t("backToSignIn")}
       </Link>

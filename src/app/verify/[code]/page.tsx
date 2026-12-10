@@ -30,10 +30,10 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
         <h1 className="mt-4 text-[20px] font-extrabold leading-tight text-[#0D2315]">{genuine || verdict.certificate ? verdict.certificate : "No certificate has this code"}</h1>
         {genuine || verdict.certificate ? (
           <dl className="mt-5 grid gap-4 text-[13px]">
-            <div><dt className="text-[10px] font-bold uppercase tracking-[0.07em] text-[#5E6D64]">Earned by</dt><dd className="mt-1 font-semibold text-[#0D2315]">{verdict.holder}{verdict.school ? ` · ${verdict.school}` : ""}</dd></div>
-            <div><dt className="text-[10px] font-bold uppercase tracking-[0.07em] text-[#5E6D64]">Awarded by</dt><dd className="mt-1 font-semibold text-[#0D2315]">{verdict.issuedBy}</dd></div>
-            <div><dt className="text-[10px] font-bold uppercase tracking-[0.07em] text-[#5E6D64]">Issued</dt><dd className="mt-1 font-semibold text-[#0D2315]">{day(verdict.issuedAt)}</dd></div>
-            <div><dt className="text-[10px] font-bold uppercase tracking-[0.07em] text-[#5E6D64]">Valid until</dt><dd className="mt-1 font-semibold text-[#0D2315]">{verdict.expiresAt ? day(verdict.expiresAt) : "It does not expire"}</dd></div>
+            <div><dt className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#5E6D64]">Earned by</dt><dd className="mt-1 font-semibold text-[#0D2315]">{verdict.holder}{verdict.school ? ` · ${verdict.school}` : ""}</dd></div>
+            <div><dt className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#5E6D64]">Awarded by</dt><dd className="mt-1 font-semibold text-[#0D2315]">{verdict.issuedBy}</dd></div>
+            <div><dt className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#5E6D64]">Issued</dt><dd className="mt-1 font-semibold text-[#0D2315]">{day(verdict.issuedAt)}</dd></div>
+            <div><dt className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#5E6D64]">Valid until</dt><dd className="mt-1 font-semibold text-[#0D2315]">{verdict.expiresAt ? day(verdict.expiresAt) : "It does not expire"}</dd></div>
           </dl>
         ) : (
           <p className="mt-3 text-[13px] leading-[1.6] text-[#5F6E65]">Check the code against the certificate — it begins FR- and is followed by two groups of four letters and numbers. A certificate that has been replaced by a renewal, or that the school has not verified, does not appear here.</p>

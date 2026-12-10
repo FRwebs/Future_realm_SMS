@@ -14,7 +14,7 @@ export function FlowSteps({ title, sub, steps }: { title: string; sub?: string; 
     <section className="surface-card min-w-0 overflow-hidden">
       <div className="px-5 pb-[14px] pt-4">
         <h2 className="text-pretty text-[14px] font-semibold leading-[1.3] text-(--color-text-primary)">{title}</h2>
-        {sub ? <p className="mt-1 text-pretty text-[11.5px] leading-normal text-[#5f6e65]">{sub}</p> : null}
+        {sub ? <p className="mt-1 text-pretty text-[12px] leading-normal text-[#5f6e65]">{sub}</p> : null}
       </div>
       <div className="flex flex-wrap items-stretch gap-[9px] px-5 pb-5 pt-1">
         {steps.map((step, index) => {
@@ -22,8 +22,8 @@ export function FlowSteps({ title, sub, steps }: { title: string; sub?: string; 
           return (
             <div key={`${step.label}-${index}`} className="flex items-center gap-[9px]">
               <div className="min-w-[126px] max-w-[190px] rounded-[11px] border px-[14px] py-[11px]" style={{ background: tone.bg, color: tone.fg, borderColor: tone.bd }}>
-                <p className="text-[12.5px] font-semibold leading-[1.3]">{step.label}</p>
-                <p className="mt-1 text-[10.5px] leading-[1.4]">{step.note}</p>
+                <p className="text-[13px] font-semibold leading-[1.3]">{step.label}</p>
+                <p className="mt-1 text-[11px] leading-[1.4]">{step.note}</p>
               </div>
               {index < steps.length - 1 ? (
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#B4C4BB" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 12h14M13 7l5 5-5 5" /></svg>

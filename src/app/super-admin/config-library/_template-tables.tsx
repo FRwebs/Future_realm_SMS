@@ -34,8 +34,8 @@ function InertFooterAction({ label, note }: { label: string; note: string }) {
 type SheetTable = { title: string; sub?: string; head: string[]; rows: string[][]; foot?: string; cols?: string };
 
 /** Button looks inside the sheet's closing block: one dark primary, the rest outlined — the mockup's `actions` block. */
-const SHEET_NORMAL = "flex-1 cursor-pointer whitespace-nowrap rounded-[10px] border border-[#DEE8E2] bg-white px-[11.5px] py-[9px] text-center text-[11.5px] font-semibold text-[#435048] transition hover:border-[#BFDCD1] hover:bg-[#EFF6F2]";
-const SHEET_PRIMARY = "flex-1 cursor-pointer whitespace-nowrap rounded-[10px] bg-[#0D2315] px-[12.5px] py-[10px] text-center text-[11.5px] font-semibold text-white transition hover:bg-[#17402A]";
+const SHEET_NORMAL = "flex-1 cursor-pointer whitespace-nowrap rounded-[10px] border border-[#DEE8E2] bg-white px-[11.5px] py-[9px] text-center text-[12px] font-semibold text-[#435048] transition hover:border-[#BFDCD1] hover:bg-[#EFF6F2]";
+const SHEET_PRIMARY = "flex-1 cursor-pointer whitespace-nowrap rounded-[10px] bg-[#0D2315] px-[12.5px] py-[10px] text-center text-[12px] font-semibold text-white transition hover:bg-[#17402A]";
 
 /** The mockup's table block inside a sheet: a title and a line of context, a hairline header, then the rows on a grid. */
 function SheetTableBlock({ table }: { table: SheetTable }) {
@@ -45,19 +45,19 @@ function SheetTableBlock({ table }: { table: SheetTable }) {
     <SheetCard title={table.title} sub={table.sub}>
       <div className="px-[14.5px]">
         <div style={grid} className="border-b border-[#E6EEE9] py-2">
-          {table.head.map((cell, index) => <div key={index} className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[9px] font-bold uppercase tracking-wider text-[#5f6e65]">{cell}</div>)}
+          {table.head.map((cell, index) => <div key={index} className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-[#5f6e65]">{cell}</div>)}
         </div>
         {table.rows.map((row, index) => (
           <div key={index} style={grid} className="border-b border-[#F4F8F6] py-[9px] last:border-b-0">
             {row.map((cell, column) => {
               const lead = table.head[0] === "" ? column === 1 : column === 0;
               const dim = table.head[0] === "" ? column === 0 : column === row.length - 1 && row.length === 3 && table.head[2] === "Detail";
-              return <div key={column} className={`min-w-0 text-pretty ${lead ? "text-[11.5px] font-semibold text-[#0D2315]" : dim ? "text-[11px] text-[#5f6e65]" : "text-[11.5px] text-[#435048]"}`}>{cell}</div>;
+              return <div key={column} className={`min-w-0 text-pretty ${lead ? "text-[12px] font-semibold text-[#0D2315]" : dim ? "text-[11px] text-[#5f6e65]" : "text-[12px] text-[#435048]"}`}>{cell}</div>;
             })}
           </div>
         ))}
       </div>
-      {table.foot ? <p className="text-pretty border-t border-[#EDF3EF] bg-[#F7FAF8] px-[14.5px] py-[10px] text-[10.5px] leading-normal text-[#5f6e65]">{table.foot}</p> : null}
+      {table.foot ? <p className="text-pretty border-t border-[#EDF3EF] bg-[#F7FAF8] px-[14.5px] py-[10px] text-[11px] leading-normal text-[#5f6e65]">{table.foot}</p> : null}
     </SheetCard>
   );
 }
@@ -71,7 +71,7 @@ const PILL: Record<PillTone, { bg: string; fg: string }> = {
   mute: { bg: "#F1F4F2", fg: "#5C6A62" }
 };
 function Pill({ tone, children }: { tone: PillTone; children: ReactNode }) {
-  return <span className="inline-block whitespace-nowrap rounded-full px-2 py-[2.5px] text-[10px] font-bold" style={{ background: PILL[tone].bg, color: PILL[tone].fg }}>{children}</span>;
+  return <span className="inline-block whitespace-nowrap rounded-full px-2 py-[2.5px] text-[11px] font-bold" style={{ background: PILL[tone].bg, color: PILL[tone].fg }}>{children}</span>;
 }
 
 
@@ -196,7 +196,7 @@ const openRow = (id: string) => window.dispatchEvent(new CustomEvent("library-op
 
 /** The first cell of a library row: bold, and a way into the same sheet the link at the row's end opens. */
 function RowName({ id, children }: { id: string; children: ReactNode }) {
-  return <button type="button" onClick={() => openRow(id)} className="cursor-pointer text-left text-[11.5px] font-semibold text-[#0D2315] transition hover:text-[#0A5C4E] hover:underline">{children}</button>;
+  return <button type="button" onClick={() => openRow(id)} className="cursor-pointer text-left text-[12px] font-semibold text-[#0D2315] transition hover:text-[#0A5C4E] hover:underline">{children}</button>;
 }
 
 const Muted = ({ children }: { children: ReactNode }) => <span className="text-pretty text-[11px] leading-[1.45] text-[#5f6e65]">{children}</span>;

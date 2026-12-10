@@ -56,7 +56,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <div className="rounded-[14px] border border-[#f2d3d3] bg-[#fff7f7] p-5">
         <ShieldCheck className="h-5 w-5 text-danger" />
         <h3 className="mt-4 font-(--font-heading) text-[19px] font-bold text-[#0d2315]">{t("linkMissing")}</h3>
-        <p className="mt-2 text-[13.5px] leading-6 text-[#435048]">{t("linkMissingHelp")}</p>
+        <p className="mt-2 text-[14px] leading-6 text-[#435048]">{t("linkMissingHelp")}</p>
         <Link href="/forgot-password" className="mt-4 inline-flex h-10 items-center justify-center rounded-[10px] bg-[#0d2315] px-4 text-[13px] font-semibold text-white transition hover:bg-[#12796a]">
           {t("requestNew")}
         </Link>
@@ -69,7 +69,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <div className="rounded-[14px] border border-[#cfe7d7] bg-[#f2fbf5] p-5">
         <CheckCircle2 className="h-6 w-6 text-[#12796a]" />
         <h3 className="mt-4 font-(--font-heading) text-[19px] font-bold text-[#0d2315]">{t("changed")}</h3>
-        <p className="mt-2 text-[13.5px] leading-6 text-[#435048]">{t("changedHelp")}</p>
+        <p className="mt-2 text-[14px] leading-6 text-[#435048]">{t("changedHelp")}</p>
         <Link href="/login" className="mt-4 inline-flex h-10 items-center justify-center rounded-[10px] bg-[#0d2315] px-4 text-[13px] font-semibold text-white transition hover:bg-[#12796a]">
           {t("goToSignIn")}
         </Link>

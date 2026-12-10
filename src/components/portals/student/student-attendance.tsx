@@ -54,7 +54,7 @@ function Dow() {
   return (
     <div className="mb-[5px] grid grid-cols-5 gap-[6px]">
       {["Mon", "Tue", "Wed", "Thu", "Fri"].map((day) => (
-        <span key={day} className="text-[9.5px] font-bold uppercase tracking-[0.07em]" style={{ color: "#5E6D64" }}>{day}</span>
+        <span key={day} className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: "#5E6D64" }}>{day}</span>
       ))}
     </div>
   );
@@ -65,7 +65,7 @@ function Legend({ keys }: { keys: string[] }) {
   return (
     <div className="mt-[10px] flex flex-wrap items-center gap-x-[14px] gap-y-[5px]">
       {keys.map((key) => (
-        <span key={key} className="flex items-center gap-[5px] text-[9.5px] font-semibold" style={{ color: "#5F6E65" }}>
+        <span key={key} className="flex items-center gap-[5px] text-[11px] font-semibold" style={{ color: "#5F6E65" }}>
           <span className="h-[8px] w-[8px] rounded-full" style={{ background: toneOf(TONE[key] ?? "neutral").dot }} />
           {key === "ABSENT" ? "Absent, not explained" : key === "EXCUSED" ? "Away, explained" : NAME[key] ?? key}
         </span>
@@ -197,10 +197,10 @@ export function StudentAttendance({ terms, records, today, current, first, guard
       <section className="flex min-w-0 flex-wrap items-center justify-between gap-[10px] rounded-[14px] border bg-(--color-bg-surface) px-[14px] py-[12px]" style={{ borderColor: "#DEE8E2" }}>
         <div className="min-w-0">
           <p className="text-[14px] font-extrabold tracking-[-0.01em]" style={{ color: "#0D2315" }}>{label}</p>
-          <p className="mt-[2px] text-[10.5px]" style={{ color: "#5E6D64" }}>{range}</p>
+          <p className="mt-[2px] text-[11px]" style={{ color: "#5E6D64" }}>{range}</p>
         </div>
         <div className="flex flex-wrap items-center gap-[8px]">
-          <span className="rounded-full border px-[10px] py-[3px] text-[10.5px] font-semibold" style={{ background: toneOf(toneFor(S.pct)).bg, color: toneOf(toneFor(S.pct)).fg, borderColor: toneOf(toneFor(S.pct)).bd }}>{S.n ? `${pct(S.pct)} present` : "No school days yet"}</span>
+          <span className="rounded-full border px-[10px] py-[3px] text-[11px] font-semibold" style={{ background: toneOf(toneFor(S.pct)).bg, color: toneOf(toneFor(S.pct)).fg, borderColor: toneOf(toneFor(S.pct)).bd }}>{S.n ? `${pct(S.pct)} present` : "No school days yet"}</span>
           <div className="flex rounded-[10px] p-[3px]" style={{ background: "#F1F4F2" }}>
             {VIEWS.map(([key, text]) => <button key={key} type="button" onClick={() => go(key)} className="rounded-[8px] px-[11px] py-[5px] text-[11px] whitespace-nowrap" style={key === view ? { background: "#fff", color: "#0D2315", fontWeight: 700, boxShadow: "0 1px 2px rgba(13,35,21,0.14)" } : { color: "#5F6E65", fontWeight: 600 }}>{text}</button>)}
           </div>
@@ -223,15 +223,15 @@ export function StudentAttendance({ terms, records, today, current, first, guard
           { label: "Longest run present", value: `${S.best} ${S.best === 1 ? "day" : "days"}`, tone: "neutral" as PanelTone },
         ].map((card) => (
           <article key={card.label} className="rounded-[14px] border bg-(--color-bg-surface) px-[14px] pb-[14px] pt-[13px]" style={{ borderColor: "#DEE8E2" }}>
-            <p className="text-[9.5px] font-semibold uppercase tracking-wider" style={{ color: "#5E6D64" }}>{card.label}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: "#5E6D64" }}>{card.label}</p>
             <p className="mt-[8px] text-[20.5px] font-extrabold leading-none tracking-[-0.03em] tabular-nums" style={{ color: toneOf(card.tone).fg }}>{card.value}</p>
           </article>
         ))}
       </section>
 
       <section className="min-w-0 rounded-[14px] border bg-(--color-bg-surface) px-[16px] pb-[14px] pt-[14px]" style={{ borderColor: "#DEE8E2" }}>
-        <h2 className="text-[12.5px] font-semibold" style={{ color: "#0D2315" }}>{chartTitle}</h2>
-        <p className="mt-[3px] text-[10.5px]" style={{ color: "#5E6D64" }}>{chartSub}</p>
+        <h2 className="text-[13px] font-semibold" style={{ color: "#0D2315" }}>{chartTitle}</h2>
+        <p className="mt-[3px] text-[11px]" style={{ color: "#5E6D64" }}>{chartSub}</p>
         {series.length ? (
           <LineChart
             points={series}
@@ -240,33 +240,33 @@ export function StudentAttendance({ terms, records, today, current, first, guard
             toneFor={(value) => toneFor(value)}
             onPoint={(index) => series[index]?.go}
           />
-        ) : <p className="mt-[12px] text-[11.5px]" style={{ color: "#5f6e65" }}>No school days to show yet.</p>}
+        ) : <p className="mt-[12px] text-[12px]" style={{ color: "#5f6e65" }}>No school days to show yet.</p>}
       </section>
 
       <div className="grid min-w-0 gap-[14px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Detail view={view} cur={cur} scope={scope} today={today} terms={terms} current={current} past={past} go={go} open={open} termRows={termRows} lateCounts={lateCounts} />
         <section className="min-w-0 rounded-[14px] border bg-(--color-bg-surface) px-[16px] pb-[8px] pt-[14px]" style={{ borderColor: "#DEE8E2" }}>
-          <h2 className="text-[12.5px] font-semibold" style={{ color: "#0D2315" }}>Days away and late arrivals</h2>
-          <p className="mt-[3px] text-[10.5px]" style={{ color: "#5E6D64" }}>What happened, and who recorded it.</p>
+          <h2 className="text-[13px] font-semibold" style={{ color: "#0D2315" }}>Days away and late arrivals</h2>
+          <p className="mt-[3px] text-[11px]" style={{ color: "#5E6D64" }}>What happened, and who recorded it.</p>
           {away.length ? (
             <ul className="mt-[8px]">
               {away.map((record) => { const swatch = toneOf(TONE[record.status] ?? "neutral"); return (
                 <li key={record.date} className="border-b last:border-b-0" style={{ borderColor: "#F2F7F4" }}>
                   <button type="button" onClick={() => open(record, record.date)} className="flex w-full items-start gap-[10px] py-[10px] text-left">
-                    <span className="flex h-[38px] w-[38px] flex-none flex-col items-center justify-center rounded-[10px] border leading-none" style={{ background: swatch.bg, borderColor: swatch.bd, color: swatch.fg }}><span className="text-[8.5px] font-bold uppercase">{MONTHS[dayOf(record.date).getUTCMonth()]!.slice(0, 3)}</span><span className="mt-[2px] text-[14px] font-extrabold">{dayOf(record.date).getUTCDate()}</span></span>
-                    <span className="min-w-0 flex-1"><span className="block text-[11.5px] font-semibold" style={{ color: "#0D2315" }}>{long(record.date)}</span><span className="mt-[2px] block text-[10.5px]" style={{ color: "#5E6D64" }}>{record.reason ?? (record.status === "LATE" ? "Arrived after the morning register. Counted as present." : record.status === "EXCUSED" ? "Excused." : "No reason recorded yet.")}</span></span>
-                    <span className="flex-none rounded-full border px-[8px] py-[2.5px] text-[10px] font-semibold" style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}>{record.status === "ABSENT" ? "Not explained" : NAME[record.status]}</span>
+                    <span className="flex h-[38px] w-[38px] flex-none flex-col items-center justify-center rounded-[10px] border leading-none" style={{ background: swatch.bg, borderColor: swatch.bd, color: swatch.fg }}><span className="text-[11px] font-bold uppercase">{MONTHS[dayOf(record.date).getUTCMonth()]!.slice(0, 3)}</span><span className="mt-[2px] text-[14px] font-extrabold">{dayOf(record.date).getUTCDate()}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold" style={{ color: "#0D2315" }}>{long(record.date)}</span><span className="mt-[2px] block text-[11px]" style={{ color: "#5E6D64" }}>{record.reason ?? (record.status === "LATE" ? "Arrived after the morning register. Counted as present." : record.status === "EXCUSED" ? "Excused." : "No reason recorded yet.")}</span></span>
+                    <span className="flex-none rounded-full border px-[8px] py-[2.5px] text-[11px] font-semibold" style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}>{record.status === "ABSENT" ? "Not explained" : NAME[record.status]}</span>
                   </button>
                 </li>
               ); })}
             </ul>
-          ) : <p className="pb-[10px] pt-[10px] text-[11.5px]" style={{ color: "#5f6e65" }}>Present every school day in this period.</p>}
+          ) : <p className="pb-[10px] pt-[10px] text-[12px]" style={{ color: "#5f6e65" }}>Present every school day in this period.</p>}
         </section>
       </div>
 
       <section className="flex min-w-0 items-start gap-[12px] rounded-[14px] border px-[17px] py-[15px]" style={{ background: toneOf("progress").bg, borderColor: toneOf("progress").bd }}>
         <div className="min-w-0">
-          <p className="text-[11.5px] font-bold" style={{ color: toneOf("progress").fg }}>Absences are explained by your parent or guardian</p>
+          <p className="text-[12px] font-bold" style={{ color: toneOf("progress").fg }}>Absences are explained by your parent or guardian</p>
           <p className="mt-[3px] text-pretty text-[11px] leading-[1.55]" style={{ color: toneOf("progress").fg }}>{guardian ? `${guardian} can explain an absence in the Parent Portal. ` : ""}If you know you will be away, ask them to tell the school before the day.</p>
         </div>
       </section>
@@ -285,15 +285,15 @@ function Detail({ view, cur, scope, today, terms, current, past, go, open, termR
     const rec = past.find((record) => record.date === date); const swatch = rec ? toneOf(TONE[rec.status] ?? "neutral") : null;
     return (
       <button key={date} type="button" disabled={!rec} onClick={() => open(rec, date)} className="flex min-h-[62px] min-w-0 flex-col justify-between rounded-[10px] p-[7px] text-left" style={swatch ? { background: swatch.bg, border: `1px solid ${date === today ? "#0D2315" : swatch.bd}` } : { background: "#FBFDFC", border: "1px dashed #E4EDE8" }}>
-        <span className="text-[11.5px] font-bold" style={{ color: rec ? "#0D2315" : "#5E6D64" }}>{label ?? `${WEEKDAY[dayOf(date).getUTCDay()]!.slice(0, 3)} ${dayOf(date).getUTCDate()}`}</span>
-        <span className="truncate text-[9.5px] font-bold" style={{ color: swatch?.fg ?? "#5E6D64" }}>{rec ? `${NAME[rec.status]}${date === today ? " · today" : ""}` : date > today ? "Coming up" : "No register"}</span>
+        <span className="text-[12px] font-bold" style={{ color: rec ? "#0D2315" : "#5E6D64" }}>{label ?? `${WEEKDAY[dayOf(date).getUTCDay()]!.slice(0, 3)} ${dayOf(date).getUTCDate()}`}</span>
+        <span className="truncate text-[11px] font-bold" style={{ color: swatch?.fg ?? "#5E6D64" }}>{rec ? `${NAME[rec.status]}${date === today ? " · today" : ""}` : date > today ? "Coming up" : "No register"}</span>
       </button>
     );
   };
   if (view === "Week") return (
     <section className={shell} style={{ borderColor: "#DEE8E2" }}>
-      <h2 className="text-[12.5px] font-semibold" style={{ color: "#0D2315" }}>The week, day by day</h2>
-      <p className="mb-[10px] mt-[3px] text-[10.5px]" style={{ color: "#5E6D64" }}>Tap a day to see who marked it, and when.</p>
+      <h2 className="text-[13px] font-semibold" style={{ color: "#0D2315" }}>The week, day by day</h2>
+      <p className="mb-[10px] mt-[3px] text-[11px]" style={{ color: "#5E6D64" }}>Tap a day to see who marked it, and when.</p>
       <Dow />
       <div className="grid grid-cols-5 gap-[6px]">{[0, 1, 2, 3, 4].map((i) => cell(addDays(cur, i)))}</div>
       <Legend keys={["PRESENT", "LATE", "ABSENT", "EXCUSED"]} />
@@ -305,15 +305,15 @@ function Detail({ view, cur, scope, today, terms, current, past, go, open, termR
     const days: string[] = []; for (let d = 1; d <= lastDay; d += 1) { const date = `${cur}-${String(d).padStart(2, "0")}`; const w = dayOf(date).getUTCDay(); if (w > 0 && w < 6) days.push(date); }
     return (
       <section className={shell} style={{ borderColor: "#DEE8E2" }}>
-        <h2 className="text-[12.5px] font-semibold" style={{ color: "#0D2315" }}>{MONTHS[mo]} {y}</h2>
-        <p className="mb-[10px] mt-[3px] text-[10.5px]" style={{ color: "#5E6D64" }}>Tap a day to see who marked it, and when.</p>
+        <h2 className="text-[13px] font-semibold" style={{ color: "#0D2315" }}>{MONTHS[mo]} {y}</h2>
+        <p className="mb-[10px] mt-[3px] text-[11px]" style={{ color: "#5E6D64" }}>Tap a day to see who marked it, and when.</p>
         <Dow />
         <div className="grid grid-cols-5 gap-[6px]">{Array.from({ length: lead }, (_, i) => <span key={`g${i}`} />)}{days.map((date) => cell(date, String(dayOf(date).getUTCDate())))}</div>
         <Legend keys={["PRESENT", "LATE", "ABSENT", "EXCUSED"]} />
       </section>
     );
   }
-  const head = "text-[9.5px] font-semibold uppercase tracking-wider";
+  const head = "text-[11px] font-semibold uppercase tracking-wider";
   if (view === "Term") {
     const weeks = uniq(scope.map((record) => monday(record.date))).reverse();
     // Counted from the term's first Monday. Numbering by row position drifts
@@ -322,12 +322,12 @@ function Detail({ view, cur, scope, today, terms, current, past, go, open, termR
     const weekNo = (m: string) => (termStart ? Math.floor((dayOf(m).getTime() - dayOf(monday(termStart)).getTime()) / (7 * 86_400_000)) + 1 : 0);
     return (
       <section className={shell} style={{ borderColor: "#DEE8E2" }}>
-        <h2 className="text-[12.5px] font-semibold" style={{ color: "#0D2315" }}>Week by week</h2><p className="mb-[8px] mt-[3px] text-[10.5px]" style={{ color: "#5E6D64" }}>Open a week to see each day.</p>
+        <h2 className="text-[13px] font-semibold" style={{ color: "#0D2315" }}>Week by week</h2><p className="mb-[8px] mt-[3px] text-[11px]" style={{ color: "#5E6D64" }}>Open a week to see each day.</p>
         <div className="overflow-x-auto"><EqualTable className="w-full min-w-[420px] text-left"><thead><tr style={{ color: "#5E6D64" }}>{["Week", "Dates", "Present", "Away", "Late", "Rate"].map((h) => <th key={h} className={`${head} py-[6px] pr-[8px]`}>{h}</th>)}</tr></thead><tbody>
           {weeks.map((m, i) => { const s = summary(scope.filter((record) => monday(record.date) === m)); const swatch = toneOf(toneFor(s.pct)); return (
             <tr key={m} className="cursor-pointer border-t hover:bg-[#F1F8F4]" style={{ borderColor: "#F2F7F4" }} onClick={() => go("Week", m)}>
-              <td className="py-[9px] pr-[8px] text-[11.5px] font-bold">W{weekNo(m) || weeks.length - i}</td><td className="pr-[8px] text-[11.5px]" style={{ color: "#435048" }}>{short(m)} – {short(addDays(m, 4))}</td><td className="pr-[8px] text-[11.5px] tabular-nums">{s.present} of {s.counted}</td><td className="pr-[8px] text-[11.5px] tabular-nums">{s.away.length}</td><td className="pr-[8px] text-[11.5px] tabular-nums">{s.late}</td>
-              <td><span className="rounded-full border px-[8px] py-[2px] text-[10.5px] font-semibold" style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}>{pct(s.pct)}</span></td>
+              <td className="py-[9px] pr-[8px] text-[12px] font-bold">W{weekNo(m) || weeks.length - i}</td><td className="pr-[8px] text-[12px]" style={{ color: "#435048" }}>{short(m)} – {short(addDays(m, 4))}</td><td className="pr-[8px] text-[12px] tabular-nums">{s.present} of {s.counted}</td><td className="pr-[8px] text-[12px] tabular-nums">{s.away.length}</td><td className="pr-[8px] text-[12px] tabular-nums">{s.late}</td>
+              <td><span className="rounded-full border px-[8px] py-[2px] text-[11px] font-semibold" style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}>{pct(s.pct)}</span></td>
             </tr>
           ); })}
         </tbody></EqualTable></div>
@@ -338,15 +338,15 @@ function Detail({ view, cur, scope, today, terms, current, past, go, open, termR
   const rows = termRows(subset);
   return (
     <section className={shell} style={{ borderColor: "#DEE8E2" }}>
-      <h2 className="text-[12.5px] font-semibold" style={{ color: "#0D2315" }}>{view === "Year" ? `Terms in ${cur}` : "Every term on record"}</h2><p className="mb-[8px] mt-[3px] text-[10.5px]" style={{ color: "#5E6D64" }}>{view === "Year" ? "Open a term to see it week by week." : "Each figure matches the attendance line on that term’s report card."}</p>
+      <h2 className="text-[13px] font-semibold" style={{ color: "#0D2315" }}>{view === "Year" ? `Terms in ${cur}` : "Every term on record"}</h2><p className="mb-[8px] mt-[3px] text-[11px]" style={{ color: "#5E6D64" }}>{view === "Year" ? "Open a term to see it week by week." : "Each figure matches the attendance line on that term’s report card."}</p>
       <div className="overflow-x-auto"><EqualTable className="w-full min-w-[560px] text-left"><thead><tr style={{ color: "#5E6D64" }}>{["Term", "Class", "Dates", "Present", "Away", "Late", "Rate"].map((h) => <th key={h} className={`${head} py-[6px] pr-[8px]`}>{h}</th>)}</tr></thead><tbody>
         {rows.map(({ term, s }) => { const swatch = toneOf(toneFor(s.pct)); return (
           <tr key={term.id} className="cursor-pointer border-t hover:bg-[#F1F8F4]" style={{ borderColor: "#F2F7F4", background: term.id === current ? "#F7FAF8" : undefined }} onClick={() => go("Term", term.id)}>
-            <td className="py-[9px] pr-[8px]"><span className="block text-[11.5px] font-semibold">{term.name}</span><span className="block text-[10px]" style={{ color: "#5E6D64" }}>{term.session}{term.id === current ? " · now" : ""}</span></td>
-            <td className="pr-[8px] text-[11.5px]">{term.arm}</td>
-            <td className="whitespace-nowrap pr-[8px] text-[11.5px]" style={{ color: "#435048" }}>{short(term.start)} – {short(term.end)}</td>
-            <td className="pr-[8px] text-[11.5px] tabular-nums">{s.present} of {s.counted}</td><td className="pr-[8px] text-[11.5px] tabular-nums">{s.away.length}</td><td className="pr-[8px] text-[11.5px] tabular-nums">{s.late}</td>
-            <td><span className="rounded-full border px-[8px] py-[2px] text-[10.5px] font-semibold" style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}>{pct(s.pct)}</span></td>
+            <td className="py-[9px] pr-[8px]"><span className="block text-[12px] font-semibold">{term.name}</span><span className="block text-[11px]" style={{ color: "#5E6D64" }}>{term.session}{term.id === current ? " · now" : ""}</span></td>
+            <td className="pr-[8px] text-[12px]">{term.arm}</td>
+            <td className="whitespace-nowrap pr-[8px] text-[12px]" style={{ color: "#435048" }}>{short(term.start)} – {short(term.end)}</td>
+            <td className="pr-[8px] text-[12px] tabular-nums">{s.present} of {s.counted}</td><td className="pr-[8px] text-[12px] tabular-nums">{s.away.length}</td><td className="pr-[8px] text-[12px] tabular-nums">{s.late}</td>
+            <td><span className="rounded-full border px-[8px] py-[2px] text-[11px] font-semibold" style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}>{pct(s.pct)}</span></td>
           </tr>
         ); })}
       </tbody></EqualTable></div>

@@ -143,7 +143,7 @@ function SwitchField({ field, control }: { field: ResourceField; control: Contro
             </span>
             <span style={{ minWidth: 0 }}>
               <span style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#0D2315", textWrap: "pretty" }}>{field.label}</span>
-              {field.note ? <span style={{ display: "block", fontSize: 10, color: "#5f6e65", marginTop: 2, lineHeight: 1.4 }}>{field.note}</span> : null}
+              {field.note ? <span style={{ display: "block", fontSize: 11, color: "#5f6e65", marginTop: 2, lineHeight: 1.4 }}>{field.note}</span> : null}
             </span>
           </button>
         );
@@ -170,11 +170,11 @@ function PickerBody({ field, picked, onChange }: { field: ResourceField; picked:
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search"
-          style={{ flex: 1, minWidth: 0, fontSize: 11.5, border: "none", outline: "none", background: "transparent", color: "#0D2315" }}
+          style={{ flex: 1, minWidth: 0, fontSize: 12, border: "none", outline: "none", background: "transparent", color: "#0D2315" }}
         />
-        <span style={{ fontSize: 10.5, fontWeight: 600, color: picked.length ? "#12796A" : "#5E6D64", whiteSpace: "nowrap" }}>{picked.length ? `${picked.length} chosen` : "None chosen"}</span>
+        <span style={{ fontSize: 11, fontWeight: 600, color: picked.length ? "#12796A" : "#5E6D64", whiteSpace: "nowrap" }}>{picked.length ? `${picked.length} chosen` : "None chosen"}</span>
         {picked.length ? (
-          <button type="button" onClick={() => setPicked([])} style={{ fontSize: 10.5, fontWeight: 600, color: "#5f6e65", background: "none", border: "none", cursor: "pointer" }}>
+          <button type="button" onClick={() => setPicked([])} style={{ fontSize: 11, fontWeight: 600, color: "#5f6e65", background: "none", border: "none", cursor: "pointer" }}>
             Clear
           </button>
         ) : null}
@@ -188,7 +188,7 @@ function PickerBody({ field, picked, onChange }: { field: ResourceField; picked:
               key={option.value}
               type="button"
               onClick={() => toggle(option.value)}
-              style={{ display: "flex", width: "100%", alignItems: "center", gap: 9, padding: "7px 11px", textAlign: "left", fontSize: 11.5, color: "#0D2315", background: on ? "#F4FAF7" : "#fff", border: "none", borderBottom: "1px solid #F2F7F4", cursor: "pointer" }}
+              style={{ display: "flex", width: "100%", alignItems: "center", gap: 9, padding: "7px 11px", textAlign: "left", fontSize: 12, color: "#0D2315", background: on ? "#F4FAF7" : "#fff", border: "none", borderBottom: "1px solid #F2F7F4", cursor: "pointer" }}
             >
               <span style={{ width: 14, height: 14, borderRadius: 4.5, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", border: `1px solid ${on ? "#12796A" : "#D5E0DA"}`, background: on ? "#12796A" : "#fff" }}>
                 {on ? (
@@ -525,7 +525,7 @@ export function ResourceForm({
               >
                 {segment.section && segment.section !== segments[segIndex - 1]?.section ? (
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                    <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#5f6e65", whiteSpace: "nowrap" }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#5f6e65", whiteSpace: "nowrap" }}>
                       {segment.section}
                     </div>
                     <div style={{ height: 1, flex: 1, background: "#EDF3EF" }} />
@@ -542,7 +542,7 @@ export function ResourceForm({
                         </svg>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: 11, fontWeight: 600, color: "#77857C", textWrap: "pretty" }}>{field.label}</div>
-                          {field.placeholder || field.note ? <div style={{ fontSize: 10, color: "#5E6D64", marginTop: 2, lineHeight: 1.45, textWrap: "pretty" }}>{[field.placeholder, field.note].filter(Boolean).join(" — ")}</div> : null}
+                          {field.placeholder || field.note ? <div style={{ fontSize: 11, color: "#5E6D64", marginTop: 2, lineHeight: 1.45, textWrap: "pretty" }}>{[field.placeholder, field.note].filter(Boolean).join(" — ")}</div> : null}
                         </div>
                       </div>
                     ))}
@@ -597,7 +597,7 @@ export function ResourceForm({
                         </div>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: 11, fontWeight: 600, color: "#0D2315", textWrap: "pretty" }}>{field.label}</div>
-                          {field.note ? <div style={{ fontSize: 10, color: "#5f6e65", marginTop: 2, lineHeight: 1.4 }}>{field.note}</div> : null}
+                          {field.note ? <div style={{ fontSize: 11, color: "#5f6e65", marginTop: 2, lineHeight: 1.4 }}>{field.note}</div> : null}
                         </div>
                       </div>
                     ))}
@@ -613,7 +613,7 @@ export function ResourceForm({
                       const spanFull = field.full || field.type === "textarea" || field.type === "multiselect";
                       return (
                         <label key={field.name} style={{ minWidth: 0, gridColumn: spanFull ? "1 / -1" : undefined }}>
-                          <div style={{ fontSize: 10.5, fontWeight: 600, color: "#435048", marginBottom: 5.5 }}>
+                          <div style={{ fontSize: 11, fontWeight: 600, color: "#435048", marginBottom: 5.5 }}>
                             {field.label}
                             {field.required ? " *" : ""}
                           </div>
@@ -624,7 +624,7 @@ export function ResourceForm({
                               aria-required={field.required}
                               placeholder={field.placeholder}
                               rows={4}
-                              style={{ width: "100%", fontSize: 11.5, color: "#0D2315", fontWeight: 500, borderRadius: 10, padding: "10px 11.5px", background: "#fff", border: "1px solid #DEE8E2", outline: "none", resize: "vertical" }}
+                              style={{ width: "100%", fontSize: 12, color: "#0D2315", fontWeight: 500, borderRadius: 10, padding: "10px 11.5px", background: "#fff", border: "1px solid #DEE8E2", outline: "none", resize: "vertical" }}
                             />
                           ) : field.type === "multiselect" ? (
                             <MultiPicker field={field} control={control} />
@@ -660,7 +660,7 @@ export function ResourceForm({
                               }}
                             >
                               {field.type === "static" ? (
-                                <span style={{ fontSize: 11.5, color: "#5D6B63", fontWeight: 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                <span style={{ fontSize: 12, color: "#5D6B63", fontWeight: 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                   {field.compute ? field.compute(live) : field.placeholder}
                                 </span>
                               ) : field.type === "select" ? (
@@ -669,7 +669,7 @@ export function ResourceForm({
                                   aria-invalid={Boolean(problem(field))}
                                   aria-required={field.required}
                                   disabled={field.disabled}
-                                  style={{ fontSize: 11.5, color: "#0D2315", fontWeight: 500, background: "transparent", border: "none", outline: "none", width: "100%", appearance: "none" }}
+                                  style={{ fontSize: 12, color: "#0D2315", fontWeight: 500, background: "transparent", border: "none", outline: "none", width: "100%", appearance: "none" }}
                                 >
                                   {(field.options ?? []).map((option) => (
                                     <option key={option.value} value={option.value}>
@@ -686,7 +686,7 @@ export function ResourceForm({
                                   min={field.min}
                                   max={field.max}
                                   step={field.step}
-                                  style={{ fontSize: 11.5, color: "#0D2315", fontWeight: 500, background: "transparent", border: "none", outline: "none", width: "100%" }}
+                                  style={{ fontSize: 12, color: "#0D2315", fontWeight: 500, background: "transparent", border: "none", outline: "none", width: "100%" }}
                                   type={field.type ?? "text"}
                                 />
                               )}
@@ -703,7 +703,7 @@ export function ResourceForm({
                             </div>
                           )}
                           <FieldMessage id={`${formId ?? "form"}-${field.name}-error`}>{problem(field)}</FieldMessage>
-                          {field.note ? <div style={{ fontSize: 10, color: "#5f6e65", marginTop: 4.5, lineHeight: 1.45 }}>{field.note}</div> : null}
+                          {field.note ? <div style={{ fontSize: 11, color: "#5f6e65", marginTop: 4.5, lineHeight: 1.45 }}>{field.note}</div> : null}
                         {explained?.field === field.name ? <div style={{ marginTop: 7 }}><InlineNotice notice={explained.notice} onDismiss={() => setExplained(null)} compact /></div> : null}
                         </label>
                       );
@@ -716,12 +716,12 @@ export function ResourceForm({
 
         {impact && (!steps || stepIndex === steps.length - 1) ? (
           <div style={{ background: "#F7FAF8", border: "1px solid #E6EEE9", borderRadius: 13, padding: "13.5px 15.5px" }}>
-            <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#5f6e65", marginBottom: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#5f6e65", marginBottom: 10 }}>
               {impact.label}
             </div>
             {impact.rows.map(([label, value]) => (
               <div key={label} style={{ display: "flex", alignItems: "flex-start", gap: 11, padding: "6.5px 0" }}>
-                <div style={{ fontSize: 11.5, fontWeight: 600, color: "#0D2315", minWidth: 171, flex: "none", textWrap: "pretty" }}>{label}</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#0D2315", minWidth: 171, flex: "none", textWrap: "pretty" }}>{label}</div>
                 <div style={{ fontSize: 11, color: "#5D6B63", lineHeight: 1.5, textWrap: "pretty" }}>{value}</div>
               </div>
             ))}
@@ -738,7 +738,7 @@ export function ResourceForm({
           <div className={needsConfirmation && pendingPayload ? "hidden" : "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-[14.5px]"}>
             <div className="min-h-[24px]">
               {message === null && note ? (
-                <p className="max-w-[378px] text-pretty text-[10.5px] leading-normal text-[#5f6e65]">{note}</p>
+                <p className="max-w-[378px] text-pretty text-[11px] leading-normal text-[#5f6e65]">{note}</p>
               ) : null}
               {message ? (
                 <div
@@ -760,7 +760,7 @@ export function ResourceForm({
                   type="button"
                   onClick={() => onStepChange?.(stepIndex - 1)}
                   disabled={pending}
-                  className="rounded-[10px] border border-[#DEE8E2] bg-white px-[15.5px] py-[9px] text-[11.5px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8] disabled:opacity-50"
+                  className="rounded-[10px] border border-[#DEE8E2] bg-white px-[15.5px] py-[9px] text-[12px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8] disabled:opacity-50"
                 >
                   Back
                 </button>
@@ -770,7 +770,7 @@ export function ResourceForm({
                   type="button"
                   onClick={onCancel}
                   disabled={pending}
-                  className="rounded-[10px] border border-[#DEE8E2] bg-white px-[15.5px] py-[9px] text-[11.5px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-[10px] border border-[#DEE8E2] bg-white px-[15.5px] py-[9px] text-[12px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -778,7 +778,7 @@ export function ResourceForm({
               <button
                 type="submit"
                 disabled={pending}
-                className="whitespace-nowrap rounded-[10px] bg-[#0D2315] px-[16px] py-[10px] text-[11.5px] font-semibold text-white shadow-[0_7px_16px_-7px_rgba(13,35,21,0.5)] transition hover:bg-[#17402A] disabled:cursor-not-allowed disabled:opacity-60"
+                className="whitespace-nowrap rounded-[10px] bg-[#0D2315] px-[16px] py-[10px] text-[12px] font-semibold text-white shadow-[0_7px_16px_-7px_rgba(13,35,21,0.5)] transition hover:bg-[#17402A] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {pending ? "Saving..." : steps && stepIndex < steps.length - 1 ? "Continue" : submitLabel}
               </button>
@@ -836,7 +836,7 @@ export function ResourceForm({
 
           {reasonField ? (
             <>
-              <div style={{ fontSize: 10.5, fontWeight: 600, color: "#435048", margin: "18px 0 6px" }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: "#435048", margin: "18px 0 6px" }}>
                 {reasonField.label}
                 {reasonField.required ? " (required)" : ""}
               </div>
@@ -846,26 +846,26 @@ export function ResourceForm({
                 aria-required={reasonField.required}
                 placeholder={reasonField.placeholder ?? "Say what prompted this. It travels with the record permanently."}
                 rows={3}
-                style={{ width: "100%", minHeight: 74, fontSize: 11.5, color: "#0D2315", fontWeight: 500, borderRadius: 11, padding: "11px 13px", background: "#fff", border: "1.5px solid #DEE8E2", outline: "none", resize: "vertical", lineHeight: 1.55 }}
+                style={{ width: "100%", minHeight: 74, fontSize: 12, color: "#0D2315", fontWeight: 500, borderRadius: 11, padding: "11px 13px", background: "#fff", border: "1.5px solid #DEE8E2", outline: "none", resize: "vertical", lineHeight: 1.55 }}
               />
               <FieldMessage id={`${formId ?? "form"}-${reasonField.name}-error`}>{problem(reasonField)}</FieldMessage>
-              {reasonField.note ? <div style={{ fontSize: 10, color: "#5f6e65", marginTop: 4.5, lineHeight: 1.45 }}>{reasonField.note}</div> : null}
+              {reasonField.note ? <div style={{ fontSize: 11, color: "#5f6e65", marginTop: 4.5, lineHeight: 1.45 }}>{reasonField.note}</div> : null}
             </>
           ) : null}
 
           {reasonField || recorded ? (
           <div style={{ background: "#F7FAF8", border: "1px solid #E6EEE9", borderRadius: 13, padding: "14px 15px", marginTop: 15 }}>
-            <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#5f6e65", marginBottom: 9 }}>Will be recorded</div>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: "#0D2315" }}>{recorded?.line ?? `You · ${title}`}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#5f6e65", marginBottom: 9 }}>Will be recorded</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "#0D2315" }}>{recorded?.line ?? `You · ${title}`}</div>
             {recorded?.before || recorded?.after ? (
               <div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 7, flexWrap: "wrap" }}>
-                {recorded.before ? <span style={{ fontSize: 10.5, color: "#5f6e65", background: "#F4F8F6", border: "1px solid #EDF3EF", borderRadius: 7, padding: "2px 7px" }}>{recorded.before}</span> : null}
+                {recorded.before ? <span style={{ fontSize: 11, color: "#5f6e65", background: "#F4F8F6", border: "1px solid #EDF3EF", borderRadius: 7, padding: "2px 7px" }}>{recorded.before}</span> : null}
                 {recorded.before && recorded.after ? (
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#5E6D64" strokeWidth="2.2" strokeLinecap="round">
                     <path d="M5 12h13M13.5 7l5 5-5 5" />
                   </svg>
                 ) : null}
-                {recorded.after ? <span style={{ fontSize: 10.5, fontWeight: 600, color: "#17604F", background: "#EAF3EE", border: "1px solid #D5E5DC", borderRadius: 7, padding: "2px 7px" }}>{recorded.after}</span> : null}
+                {recorded.after ? <span style={{ fontSize: 11, fontWeight: 600, color: "#17604F", background: "#EAF3EE", border: "1px solid #D5E5DC", borderRadius: 7, padding: "2px 7px" }}>{recorded.after}</span> : null}
               </div>
             ) : null}
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, paddingTop: 10, borderTop: "1px solid #E6EEE9" }}>
@@ -873,7 +873,7 @@ export function ResourceForm({
                 <rect x="5" y="10.5" width="14" height="9.5" rx="2.2" />
                 <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
               </svg>
-              <div style={{ fontSize: 10.5, color: "#77857C" }}>Written to the audit log under your name, and cannot be edited afterwards.</div>
+              <div style={{ fontSize: 11, color: "#77857C" }}>Written to the audit log under your name, and cannot be edited afterwards.</div>
             </div>
           </div>
           ) : null}
@@ -886,14 +886,14 @@ export function ResourceForm({
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 9, padding: "14px 24px", borderTop: "1px solid #EDF3EF", background: "#FBFDFC" }}>
           {onCancel ? (
-            <button type="button" onClick={onCancel} disabled={pending} className="rounded-[10px] border border-[#DEE8E2] bg-white px-[15.5px] py-[9px] text-[11.5px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8] disabled:opacity-50">
+            <button type="button" onClick={onCancel} disabled={pending} className="rounded-[10px] border border-[#DEE8E2] bg-white px-[15.5px] py-[9px] text-[12px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8] disabled:opacity-50">
               Cancel
             </button>
           ) : null}
           <button
             type="submit"
             disabled={pending}
-            className={`whitespace-nowrap rounded-[10px] px-[16px] py-[10px] text-[11.5px] font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${danger ? "bg-[#B23B3B] shadow-[0_7px_16px_-7px_rgba(178,59,59,0.5)] hover:bg-[#9C3030]" : "bg-[#0D2315] shadow-[0_7px_16px_-7px_rgba(13,35,21,0.5)] hover:bg-[#17402A]"}`}
+            className={`whitespace-nowrap rounded-[10px] px-[16px] py-[10px] text-[12px] font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${danger ? "bg-[#B23B3B] shadow-[0_7px_16px_-7px_rgba(178,59,59,0.5)] hover:bg-[#9C3030]" : "bg-[#0D2315] shadow-[0_7px_16px_-7px_rgba(13,35,21,0.5)] hover:bg-[#17402A]"}`}
           >
             {pending ? "Saving..." : submitLabel}
           </button>

@@ -14,9 +14,9 @@ type Story = StoryObj<typeof meta>;
 export const Topics: Story = {
   args: {
     items: [
-      { id: "w1", title: "Week 1 · Cell structure", summary: "3 sub-topics", content: <p className="text-[12.5px]">Cell membrane, nucleus, cytoplasm.</p> },
-      { id: "w2", title: "Week 2 · Cell division", summary: "2 sub-topics", content: <p className="text-[12.5px]">Mitosis and meiosis.</p> },
-      { id: "w3", title: "Week 3 · Revision", content: <p className="text-[12.5px]">Past questions.</p> },
+      { id: "w1", title: "Week 1 · Cell structure", summary: "3 sub-topics", content: <p className="text-[13px]">Cell membrane, nucleus, cytoplasm.</p> },
+      { id: "w2", title: "Week 2 · Cell division", summary: "2 sub-topics", content: <p className="text-[13px]">Mitosis and meiosis.</p> },
+      { id: "w3", title: "Week 3 · Revision", content: <p className="text-[13px]">Past questions.</p> },
     ],
   },
 };

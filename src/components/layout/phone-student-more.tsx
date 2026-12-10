@@ -82,8 +82,8 @@ export function StudentMoreSheet({ items, primaryIds, counts, urgent, session, s
     return (
       <Link key={item.id} href={item.href as Route} className="relative flex min-h-[98px] flex-col items-center justify-center gap-[9px] rounded-[18px] px-[6px] py-[12px] text-center" style={CARD}>
         <span className="flex h-[44px] w-[44px] items-center justify-center rounded-full" style={{ background: "#EEF4F0", color: "#17604F" }}><Glyph path={item.icon} size={21} /></span>
-        <span className="text-[12.5px] font-bold leading-[1.25]" style={{ color: INK }}>{item.label}</span>
-        {count ? <span className="absolute right-[10px] top-[8px] flex h-[19px] min-w-[19px] items-center justify-center rounded-full px-[5px] text-[10.5px] font-black" style={{ background: urgent[item.id] ? "#C93F3F" : "#E0A526", color: urgent[item.id] ? "#fff" : INK, border: "2px solid #fff" }}>{count > 9 ? "9+" : count}</span> : null}
+        <span className="text-[13px] font-bold leading-[1.25]" style={{ color: INK }}>{item.label}</span>
+        {count ? <span className="absolute right-[10px] top-[8px] flex h-[19px] min-w-[19px] items-center justify-center rounded-full px-[5px] text-[11px] font-black" style={{ background: urgent[item.id] ? "#C93F3F" : "#E0A526", color: urgent[item.id] ? "#fff" : INK, border: "2px solid #fff" }}>{count > 9 ? "9+" : count}</span> : null}
       </Link>
     );
   };
@@ -103,9 +103,9 @@ export function StudentMoreSheet({ items, primaryIds, counts, urgent, session, s
           <span className="relative flex h-[46px] w-[46px] flex-none items-center justify-center rounded-full bg-[#E3F1EA] text-[15px] font-extrabold" style={{ color: INK }}>{initials(session.name)}</span>
           <span className="relative min-w-0 flex-1">
             <span className="block truncate text-[16px] font-extrabold text-white">{session.name}</span>
-            <span className="mt-[1px] block truncate text-[12.5px] font-medium" style={{ color: "rgba(255,255,255,0.7)" }}>{[line, school].filter(Boolean).join(" · ") || "Student"}</span>
+            <span className="mt-[1px] block truncate text-[13px] font-medium" style={{ color: "rgba(255,255,255,0.7)" }}>{[line, school].filter(Boolean).join(" · ") || "Student"}</span>
           </span>
-          <span className="relative flex flex-none items-center gap-[3px] text-[13.5px] font-extrabold" style={{ color: "#5FD6B4" }}>Account <Glyph path={CHEVRON} size={15} stroke={2.2} /></span>
+          <span className="relative flex flex-none items-center gap-[3px] text-[14px] font-extrabold" style={{ color: "#5FD6B4" }}>Account <Glyph path={CHEVRON} size={15} stroke={2.2} /></span>
         </Link>
 
         {[...groups, ...(loose.length ? [{ title: "Also for you", items: loose }] : [])].map((group) => (
@@ -120,8 +120,8 @@ export function StudentMoreSheet({ items, primaryIds, counts, urgent, session, s
                 <Link key={entry.label} href={entry.href as Route} className="flex min-h-[60px] items-center gap-[12px] px-[14px] py-[10px]" style={index === quick.length - 1 ? undefined : { borderBottom: "1px solid #EDF3EF" }}>
                   <span className="flex h-[40px] w-[40px] flex-none items-center justify-center rounded-full" style={{ background: "#EEF4F0", color: "#17604F" }}><Glyph path={entry.icon} size={18} /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[14.5px] font-bold leading-[1.3]" style={{ color: INK }}>{entry.label}</span>
-                    <span className="mt-[2px] block text-[12.5px] font-medium leading-[1.4]" style={{ color: MUTED }}>{entry.sub}</span>
+                    <span className="block text-[15px] font-bold leading-[1.3]" style={{ color: INK }}>{entry.label}</span>
+                    <span className="mt-[2px] block text-[13px] font-medium leading-[1.4]" style={{ color: MUTED }}>{entry.sub}</span>
                   </span>
                   <span style={{ color: "#A5B2AA" }}><Glyph path={CHEVRON} size={17} stroke={2} /></span>
                 </Link>
@@ -133,7 +133,7 @@ export function StudentMoreSheet({ items, primaryIds, counts, urgent, session, s
         <button type="button" onClick={() => void signOut()} className="mt-[22px] flex min-h-[54px] w-full items-center justify-center gap-[9px] rounded-[16px] text-[15px] font-extrabold" style={{ ...CARD, color: "#B23B3B" }}>
           <Glyph path={OUT} size={18} stroke={2} />Sign out
         </button>
-        <p className="mt-[10px] px-[10px] text-center text-[12.5px] font-medium leading-[1.45]" style={{ color: MUTED }}>Each page is read from your school as it opens, so sign out leaves nothing behind on this phone.</p>
+        <p className="mt-[10px] px-[10px] text-center text-[13px] font-medium leading-[1.45]" style={{ color: MUTED }}>Each page is read from your school as it opens, so sign out leaves nothing behind on this phone.</p>
       </div>
     </>
   );

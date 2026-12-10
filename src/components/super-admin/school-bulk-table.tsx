@@ -13,25 +13,28 @@ import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import { InlineNotice, useNotice } from "@/components/ui/inline-notice";
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
 import type { SuperAdminSchoolRow } from "@/lib/domain/types";
+import { SCHOOL_STAGES, STAGE_KEYS, type SchoolStageKey } from "@/lib/domain/school-stage";
 import { formatDate } from "@/lib/utils/formatters";
 import { safeCell } from "@/lib/domain/spreadsheet-safe";
 
-const statusTone: Record<string, { bg: string; fg: string; label: string }> = {
-  TRIAL: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)", label: "Trial Active" },
-  ACTIVE: { bg: "var(--color-success-dim)", fg: "var(--color-success)", label: "Active" },
-  GRACE_PERIOD: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)", label: "Grace Period" },
-  SUSPENDED: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: "Suspended" },
-  ARCHIVED: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Deactivated" },
-  DELETED: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: "Deleted" }
+const STAGE_COLOURS: Record<SchoolStageKey, { bg: string; fg: string }> = {
+  PROVISIONED: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)" },
+  TRIAL: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)" },
+  TRIAL_ENDED: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)" },
+  ACTIVE: { bg: "var(--color-success-dim)", fg: "var(--color-success)" },
+  GRACE_PERIOD: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)" },
+  SUSPENDED: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)" },
+  LOCKED: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)" },
+  DORMANT: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)" },
+  ARCHIVED: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)" },
+  DELETED: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)" }
 };
 
-const statusChangeOptions = [
-  { label: "Trial Active", value: "TRIAL" },
-  { label: "Active", value: "ACTIVE" },
-  { label: "Grace Period", value: "GRACE_PERIOD" },
-  { label: "Suspended", value: "SUSPENDED" },
-  { label: "Deactivated / Closed", value: "ARCHIVED" }
-];
+/** One reading of where a school is in its life — the same as the school's own page and the Change status form. */
+const stageOf = (school: SuperAdminSchoolRow): SchoolStageKey => school.stage ?? (school.status as SchoolStageKey);
+const statusToneOf = (school: SuperAdminSchoolRow) => ({ ...STAGE_COLOURS[stageOf(school)], label: SCHOOL_STAGES[stageOf(school)].label });
+
+const statusChangeOptions = STAGE_KEYS.filter((key) => key !== "DELETED").map((key) => ({ label: SCHOOL_STAGES[key].label, value: key }));
 
 function initials(name: string) {
   const letters = name
@@ -136,7 +139,7 @@ function downloadCsv(schools: SuperAdminSchoolRow[]) {
     school.name,
     school.slug,
     school.tier ?? school.plan,
-    school.status,
+    SCHOOL_STAGES[stageOf(school)].label,
     String(school.totalStudents),
     school.state ?? "",
     school.country ?? "",
@@ -229,7 +232,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
           authedFetch(`/api/super-admin/schools/${schoolId}/status`, "PATCH", { status: statusValue, reason: statusReason.trim(), ...(statusValue === "ACTIVE" ? { duration: statusDuration, until: statusUntil } : {}) })
         )
       );
-      barNotice.success("Status updated", `${selectedIds.length} school(s) moved to ${statusValue}.`);
+      barNotice.success("Status updated", `${selectedIds.length} school(s) moved to ${SCHOOL_STAGES[statusValue as SchoolStageKey]?.label ?? statusValue}.`);
       setStatusDialogOpen(false);
       setStatusReason("");
       clearSelection();
@@ -310,10 +313,10 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
               >
                 <X className="h-3 w-3 text-[#0d2315]" strokeWidth={3.4} />
               </button>
-              <p className="text-[11.5px] font-semibold text-white">
+              <p className="text-[12px] font-semibold text-white">
                 {selectedIds.length === 1 ? "1 school selected" : `${selectedIds.length} schools selected`}
               </p>
-              <button type="button" onClick={clearSelection} className="text-[10.5px] font-semibold text-[rgba(255,255,255,0.6)] hover:text-white">
+              <button type="button" onClick={clearSelection} className="text-[11px] font-semibold text-[rgba(255,255,255,0.6)] hover:text-white">
                 Clear
               </button>
             </div>
@@ -359,14 +362,14 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-(--color-accent-primary-dim) text-(--color-text-accent)">
               <span className="text-lg font-bold">+</span>
             </div>
-            <p className="mt-4 text-[13.5px] font-semibold text-[#0D2315]">Nothing to display yet</p>
-            <p className="mt-1 max-w-md text-[11.5px] text-[#435048]">No schools match the current filters.</p>
+            <p className="mt-4 text-[14px] font-semibold text-[#0D2315]">Nothing to display yet</p>
+            <p className="mt-1 max-w-md text-[12px] text-[#435048]">No schools match the current filters.</p>
           </div>
         ) : (
           <>
             <div className="grid gap-3 md:hidden">
               {schools.map((school) => {
-                const tone = statusTone[school.status] ?? statusTone.ARCHIVED;
+                const tone = statusToneOf(school);
                 const risk = churnRiskPct(school.healthScore);
                 const verification = verificationInfo(school);
                 const verificationColors = verificationToneColors[verification.tone];
@@ -389,8 +392,8 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                         {selected[school.id] ? <span className="block h-2 w-2 rounded-[2px] bg-white" /> : null}
                       </button>
                       <Link href={`/super-admin/schools/${school.id}`} className="min-w-0 flex-1">
-                        <p className="truncate text-[13.5px] font-semibold text-[#0D2315]">{school.name}</p>
-                        <p className="truncate text-[10px] text-[#5f6e65]">{[school.city, school.state].filter(Boolean).join(", ") || "—"}</p>
+                        <p className="truncate text-[14px] font-semibold text-[#0D2315]">{school.name}</p>
+                        <p className="truncate text-[11px] text-[#5f6e65]">{[school.city, school.state].filter(Boolean).join(", ") || "—"}</p>
                       </Link>
                       <span className="shrink-0 rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: tone.bg, color: tone.fg }}>
                         {tone.label}
@@ -400,24 +403,24 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                       <span className="rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: verificationColors.bg, color: verificationColors.fg }}>
                         {verification.label}
                       </span>
-                      <span className="truncate text-[10px] text-[#5E6D64]">{verification.note}</span>
+                      <span className="truncate text-[11px] text-[#5E6D64]">{verification.note}</span>
                     </div>
                     <dl className="mt-3 grid grid-cols-2 gap-3">
                       <div className="rounded-[9px] bg-[#F7FAF8] px-3 py-2">
-                        <dt className="text-[9px] font-semibold uppercase tracking-wider text-[#5f6e65]">Tier</dt>
-                        <dd className="mt-1 text-[11.5px] text-[#435048]">{planLabel(school.plan, school.tier)}</dd>
+                        <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]">Tier</dt>
+                        <dd className="mt-1 text-[12px] text-[#435048]">{planLabel(school.plan, school.tier)}</dd>
                       </div>
                       <div className="rounded-[9px] bg-[#F7FAF8] px-3 py-2">
-                        <dt className="text-[9px] font-semibold uppercase tracking-wider text-[#5f6e65]">Students</dt>
-                        <dd className="mt-1 text-[11.5px] text-[#435048]">{school.totalStudents.toLocaleString()}</dd>
+                        <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]">Students</dt>
+                        <dd className="mt-1 text-[12px] text-[#435048]">{school.totalStudents.toLocaleString()}</dd>
                       </div>
                       <div className="rounded-[9px] bg-[#F7FAF8] px-3 py-2">
-                        <dt className="text-[9px] font-semibold uppercase tracking-wider text-[#5f6e65]">Last login</dt>
-                        <dd className="mt-1 text-[11.5px] text-[#435048]">{school.lastSuccessfulLoginAt ? formatDate(school.lastSuccessfulLoginAt) : "Never"}</dd>
+                        <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]">Last login</dt>
+                        <dd className="mt-1 text-[12px] text-[#435048]">{school.lastSuccessfulLoginAt ? formatDate(school.lastSuccessfulLoginAt) : "Never"}</dd>
                       </div>
                       <div className="rounded-[9px] bg-[#F7FAF8] px-3 py-2">
-                        <dt className="text-[9px] font-semibold uppercase tracking-wider text-[#5f6e65]">Churn risk</dt>
-                        <dd className="mt-1 text-[11.5px] font-bold" style={{ color: riskColor(risk) }}>{risk}%</dd>
+                        <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]">Churn risk</dt>
+                        <dd className="mt-1 text-[12px] font-bold" style={{ color: riskColor(risk) }}>{risk}%</dd>
                       </div>
                     </dl>
                   </article>
@@ -434,12 +437,12 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                 {columnsOpen ? (
                   <div className="absolute right-[18px] top-[calc(100%-2px)] z-20 w-[210px] rounded-[12px] border border-[#DEE8E2] bg-white p-2 shadow-[0_18px_40px_-18px_rgba(13,35,21,0.45)]">
                     {COLUMNS.filter((column) => !("fixed" in column)).map((column) => (
-                      <label key={column.key} className="flex cursor-pointer items-center gap-2 rounded-[8px] px-2 py-[7px] text-[11.5px] text-[#435048] hover:bg-[#F1F8F4]">
+                      <label key={column.key} className="flex cursor-pointer items-center gap-2 rounded-[8px] px-2 py-[7px] text-[12px] text-[#435048] hover:bg-[#F1F8F4]">
                         <input type="checkbox" checked={table.getColumn(column.key)?.getIsVisible() ?? true} onChange={() => table.getColumn(column.key)?.toggleVisibility()} className="h-[13px] w-[13px] accent-[#0D2315]" />
                         {column.label}
                       </label>
                     ))}
-                    <p className="px-2 pb-1 pt-1.5 text-[10px] text-[#5f6e65]">Remembered on this device</p>
+                    <p className="px-2 pb-1 pt-1.5 text-[11px] text-[#5f6e65]">Remembered on this device</p>
                   </div>
                 ) : null}
               </div>
@@ -469,7 +472,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                         {COLUMNS.map(({ key, label }) => (
                           <th
                             key={key}
-                            className={`border-b border-[#E6EEE9] px-[16px] py-3 text-left text-[9.5px] font-semibold uppercase tracking-wider text-[#5f6e65] ${hide(key)}`}
+                            className={`border-b border-[#E6EEE9] px-[16px] py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65] ${hide(key)}`}
                           >
                             {label}
                           </th>
@@ -478,14 +481,14 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                     </thead>
                     <tbody>
                       {schools.map((school) => {
-                        const tone = statusTone[school.status] ?? statusTone.ARCHIVED;
+                        const tone = statusToneOf(school);
                         const risk = churnRiskPct(school.healthScore);
                         const verification = verificationInfo(school);
                         const verificationColors = verificationToneColors[verification.tone];
                         return (
                           <tr
                             key={school.id}
-                            className="text-[11.5px] text-[#435048] transition hover:bg-[#F7FBF9]"
+                            className="text-[12px] text-[#435048] transition hover:bg-[#F7FBF9]"
                             style={{ background: selected[school.id] ? "#F7FBF9" : "#fff" }}
                           >
                             <td className="border-b border-[#F2F7F4] px-[16px] py-3 align-top">
@@ -508,10 +511,10 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                                   {initials(school.name)}
                                 </span>
                                 <span className="min-w-0">
-                                  <span className="block truncate text-[11.5px] font-semibold text-[#0D2315] group-hover:text-[#12796A]">
+                                  <span className="block truncate text-[12px] font-semibold text-[#0D2315] group-hover:text-[#12796A]">
                                     {school.name}
                                   </span>
-                                  <span className="block truncate text-[10.5px] text-[#5f6e65]">{[school.city, school.state].filter(Boolean).join(", ") || "—"}</span>
+                                  <span className="block truncate text-[11px] text-[#5f6e65]">{[school.city, school.state].filter(Boolean).join(", ") || "—"}</span>
                                 </span>
                               </Link>
                             </td>
@@ -525,7 +528,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                               <span className="inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: verificationColors.bg, color: verificationColors.fg }}>
                                 {verification.label}
                               </span>
-                              <div className="mt-[2.5px] max-w-[160px] truncate text-[9.5px] text-[#5f6e65]">{verification.note}</div>
+                              <div className="mt-[2.5px] max-w-[160px] truncate text-[11px] text-[#5f6e65]">{verification.note}</div>
                             </td>
                             <td className={`border-b border-[#F2F7F4] px-[16px] py-3 align-top ${hide("students")}`}>{school.totalStudents.toLocaleString()}</td>
                             <td className={`border-b border-[#F2F7F4] px-[16px] py-3 align-top ${hide("login")}`}>
@@ -606,7 +609,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
             <select
               value={statusValue}
               onChange={(event) => setStatusValue(event.target.value)}
-              className="field-control h-10 w-full rounded-[9px] text-[11.5px]"
+              className="field-control h-10 w-full rounded-[9px] text-[12px]"
             >
               {statusChangeOptions.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
@@ -617,17 +620,17 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
             <>
               <label className="block">
                 <span className="mb-1.5 block text-[11px] font-semibold text-(--color-text-secondary)">Active for how long</span>
-                <select value={statusDuration} onChange={(event) => setStatusDuration(event.target.value)} className="field-control h-10 w-full rounded-[9px] text-[11.5px]">
+                <select value={statusDuration} onChange={(event) => setStatusDuration(event.target.value)} className="field-control h-10 w-full rounded-[9px] text-[12px]">
                   {REACTIVATION_LENGTHS.map((length) => (
                     <option key={length} value={length}>{length}</option>
                   ))}
                 </select>
-                <span className="mt-1 block text-[10.5px] text-[#5f6e65]">Indefinitely keeps the school active until somebody changes it. A period suspends it again by itself when it ends.</span>
+                <span className="mt-1 block text-[11px] text-[#5f6e65]">Indefinitely keeps the school active until somebody changes it. A period suspends it again by itself when it ends.</span>
               </label>
               {statusDuration === "Until a date" ? (
                 <label className="block">
                   <span className="mb-1.5 block text-[11px] font-semibold text-(--color-text-secondary)">Active through</span>
-                  <input type="date" value={statusUntil} onChange={(event) => setStatusUntil(event.target.value)} className="field-control h-10 w-full rounded-[9px] text-[11.5px]" />
+                  <input type="date" value={statusUntil} onChange={(event) => setStatusUntil(event.target.value)} className="field-control h-10 w-full rounded-[9px] text-[12px]" />
                 </label>
               ) : null}
             </>
@@ -638,7 +641,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
               value={statusReason}
               onChange={(event) => setStatusReason(event.target.value)}
               rows={3}
-              className="field-control w-full rounded-[9px] text-[11.5px]"
+              className="field-control w-full rounded-[9px] text-[12px]"
               placeholder="Why are these schools changing status?"
             />
           </label>
@@ -660,10 +663,10 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
               type="email"
               value={managerEmail}
               onChange={(event) => setManagerEmail(event.target.value)}
-              className="field-control h-10 w-full rounded-[9px] text-[11.5px]"
+              className="field-control h-10 w-full rounded-[9px] text-[12px]"
               placeholder="manager@futurerealm.sms"
             />
-            <span className="mt-1.5 block text-[10px] text-(--color-text-muted)">Must be an active internal team member.</span>
+            <span className="mt-1.5 block text-[11px] text-(--color-text-muted)">Must be an active internal team member.</span>
           </label>
         </div>
         <InlineNotice notice={dialogNotice.notice} onDismiss={dialogNotice.clear} className="mt-4" />
@@ -682,7 +685,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
             <input
               value={notifyTitle}
               onChange={(event) => setNotifyTitle(event.target.value)}
-              className="field-control h-10 w-full rounded-[9px] text-[11.5px]"
+              className="field-control h-10 w-full rounded-[9px] text-[12px]"
               placeholder="e.g. Scheduled maintenance this weekend"
             />
           </label>
@@ -692,7 +695,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
               value={notifyBody}
               onChange={(event) => setNotifyBody(event.target.value)}
               rows={4}
-              className="field-control w-full rounded-[9px] text-[11.5px]"
+              className="field-control w-full rounded-[9px] text-[12px]"
               placeholder="What do these schools need to know?"
             />
           </label>

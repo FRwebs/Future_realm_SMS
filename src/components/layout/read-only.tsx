@@ -52,7 +52,7 @@ export function ReadOnlyFence({ children }: { children: React.ReactNode }) {
   return (
     // One box, so the reason stays above what it is about wherever this sits.
     <div className="flex min-w-0 flex-col">
-      <p role="status" className="mb-[10px] rounded-[10px] border border-[#E9D49B] bg-[#FBF5E1] px-[12px] py-[9px] text-[11.5px] font-semibold text-[#7A5B0E]">{reason}</p>
+      <p role="status" className="mb-[10px] rounded-[10px] border border-[#E9D49B] bg-[#FBF5E1] px-[12px] py-[9px] text-[12px] font-semibold text-[#7A5B0E]">{reason}</p>
       {/* A switched-off control has to look switched off, or a press that does nothing reads as a fault. */}
       <fieldset disabled className="contents [&_:is(input,select,textarea):disabled]:cursor-not-allowed [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-45">{children}</fieldset>
     </div>

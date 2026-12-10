@@ -38,11 +38,11 @@ function Row({ label, value, hint }: { label: string; value: string; hint?: stri
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[2px] py-[9px]">
       <div className="min-w-0">
-        <div className="text-[11.5px] font-semibold" style={{ color: INK }}>
+        <div className="text-[12px] font-semibold" style={{ color: INK }}>
           {label}
         </div>
         {hint ? (
-          <div className="mt-px text-pretty text-[10.5px] leading-[1.45]" style={{ color: MUTED }}>
+          <div className="mt-px text-pretty text-[11px] leading-[1.45]" style={{ color: MUTED }}>
             {hint}
           </div>
         ) : null}
@@ -173,7 +173,7 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
           className="mb-[13px] flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[11px] border px-[13px] py-[11px]"
           style={{ background: toneSwatches.progress.bg, borderColor: toneSwatches.progress.bd }}
         >
-          <p className="text-pretty text-[11.5px] leading-normal" style={{ color: toneSwatches.progress.fg }}>
+          <p className="text-pretty text-[12px] leading-normal" style={{ color: toneSwatches.progress.fg }}>
             <span className="font-bold">Your plan will downgrade to {panel.pending.tier}</span> at the
             start of next term{panel.pending.from ? `, on ${day(panel.pending.from)}` : ""}. Nothing
             changes, and nothing is charged, before then.
@@ -183,7 +183,7 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
               type="button"
               onClick={() => void withdraw()}
               disabled={pending}
-              className="whitespace-nowrap rounded-[9px] border bg-white px-[15.5px] py-[9px] text-[11.5px] font-semibold disabled:opacity-50"
+              className="whitespace-nowrap rounded-[9px] border bg-white px-[15.5px] py-[9px] text-[12px] font-semibold disabled:opacity-50"
               style={{ borderColor: "#CFDDD5", color: "#435048" }}
             >
               {pending ? "Withdrawing…" : "Cancel downgrade"}
@@ -198,11 +198,11 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
           return (
             <div key={tier.key} className="rounded-[12px] border border-[#E4EDE8] px-[13px] py-[12px]">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[12.5px] font-bold" style={{ color: INK }}>
+                <span className="text-[13px] font-bold" style={{ color: INK }}>
                   {tier.name}
                 </span>
                 <span
-                  className="rounded-full px-[8px] py-[2px] text-[9.5px] font-bold uppercase tracking-[0.07em]"
+                  className="rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.07em]"
                   style={{
                     background: dearer ? toneSwatches.positive.bg : toneSwatches.neutral.bg,
                     color: dearer ? toneSwatches.positive.fg : toneSwatches.neutral.fg,
@@ -220,7 +220,7 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
                   setDone(null);
                   setOpen(tier.key);
                 }}
-                className="mt-[11px] w-full whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[11.5px] font-semibold text-white"
+                className="mt-[11px] w-full whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[12px] font-semibold text-white"
                 style={{ background: INK, boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)" }}
               >
                 {dearer ? "See what it costs" : "See when it starts"}
@@ -231,7 +231,7 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
       </div>
 
       {!upgrades.length ? (
-        <p className="text-[11.5px]" style={{ color: MUTED }}>
+        <p className="text-[12px]" style={{ color: MUTED }}>
           {panel.currentTier.name} is the highest plan, so there is nothing to move up to.
         </p>
       ) : null}
@@ -253,14 +253,14 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
               {downgrades.map((tier) => (
                 <div key={tier.key} className="rounded-[12px] border border-[#EDF3EF] px-[13px] py-[12px]">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[12.5px] font-semibold" style={{ color: INK }}>
+                    <span className="text-[13px] font-semibold" style={{ color: INK }}>
                       {tier.name}
                     </span>
-                    <span className="text-[10.5px]" style={{ color: MUTED }}>
+                    <span className="text-[11px]" style={{ color: MUTED }}>
                       {naira(tier.rate)} per student
                     </span>
                   </div>
-                  <p className="mt-[4px] text-pretty text-[10.5px] leading-[1.45]" style={{ color: MUTED }}>
+                  <p className="mt-[4px] text-pretty text-[11px] leading-[1.45]" style={{ color: MUTED }}>
                     {naira(Math.max(0, (panel.headcount ?? 0) * (panel.currentTier.rate - tier.rate)))} less a
                     term, from the start of next term.
                   </p>
@@ -311,7 +311,7 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
               </div>
               <div className="relative flex items-start justify-between gap-[18px]">
                 <div className="min-w-0">
-                  <p className="mb-[5.5px] text-[9.5px] font-bold tracking-[0.08em]" style={{ color: "rgba(255,255,255,0.45)" }}>
+                  <p className="mb-[5.5px] text-[11px] font-bold tracking-[0.08em]" style={{ color: "rgba(255,255,255,0.45)" }}>
                     {preview
                       ? preview.isUpgrade
                         ? "CONFIRM BEFORE IT RUNS"
@@ -345,7 +345,7 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
 
             <div className="min-h-0 flex-1 overflow-y-auto px-[23.5px] py-[21.5px]">
               {loading ? (
-                <p className="text-[11.5px]" style={{ color: MUTED }}>
+                <p className="text-[12px]" style={{ color: MUTED }}>
                   Reading the roll and the term dates…
                 </p>
               ) : null}
@@ -380,13 +380,13 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
                       { label: "Moving to", tier: preview.targetTier },
                     ].map((side) => (
                       <div key={side.label} className="rounded-[11px] border border-[#E4EDE8] px-[12px] py-[10px]">
-                        <div className="text-[9.5px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>
+                        <div className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>
                           {side.label}
                         </div>
                         <div className="mt-[3px] text-[13px] font-extrabold" style={{ color: INK }}>
                           {side.tier.name}
                         </div>
-                        <div className="text-[10.5px]" style={{ color: MUTED }}>
+                        <div className="text-[11px]" style={{ color: MUTED }}>
                           {naira(side.tier.rate)} per student
                         </div>
                       </div>
@@ -445,7 +445,7 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
                       className="mt-[14px] flex items-baseline justify-between gap-3 rounded-[12px] border px-[13px] py-[12px]"
                       style={{ background: toneSwatches.positive.bg, borderColor: toneSwatches.positive.bd }}
                     >
-                      <span className="text-[11.5px] font-bold" style={{ color: toneSwatches.positive.fg }}>
+                      <span className="text-[12px] font-bold" style={{ color: toneSwatches.positive.fg }}>
                         Due today
                       </span>
                       <span className="text-[17px] font-extrabold tabular-nums" style={{ color: INK }}>
@@ -470,7 +470,7 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
               className="flex flex-none flex-wrap items-center justify-between gap-x-[14.5px] gap-y-[10px] px-[23.5px] py-[14.5px]"
               style={{ background: "#FBFDFC", borderTop: "1px solid #EDF3EF" }}
             >
-              <p className="min-w-[140px] flex-1 basis-[200px] text-pretty text-[10.5px] leading-[1.4]" style={{ color: MUTED }}>
+              <p className="min-w-[140px] flex-1 basis-[200px] text-pretty text-[11px] leading-[1.4]" style={{ color: MUTED }}>
                 {done
                   ? ""
                   : preview?.isUpgrade
@@ -481,7 +481,7 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
                 <button
                   type="button"
                   onClick={() => setOpen(null)}
-                  className="whitespace-nowrap rounded-[9px] border bg-white px-[15.5px] py-[9px] text-[11.5px] font-semibold"
+                  className="whitespace-nowrap rounded-[9px] border bg-white px-[15.5px] py-[9px] text-[12px] font-semibold"
                   style={{ borderColor: "#CFDDD5", color: "#435048" }}
                 >
                   {done ? "Close" : "Cancel"}
@@ -491,7 +491,7 @@ export function TierChange({ panel }: { panel: TierChangePanel }) {
                     type="button"
                     onClick={() => void confirm()}
                     disabled={pending}
-                    className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[11.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[12px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     style={{ background: INK, boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)" }}
                   >
                     {pending

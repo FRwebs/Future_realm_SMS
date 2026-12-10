@@ -92,7 +92,7 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
         className="min-w-0 overflow-hidden rounded-[14px] border bg-(--color-bg-surface) px-[18px] py-[16px]"
         style={{ borderColor: CARD_BORDER }}
       >
-        <h2 className="text-[12.5px] font-semibold" style={{ color: INK }}>
+        <h2 className="text-[13px] font-semibold" style={{ color: INK }}>
           {panel.title}
         </h2>
         <p className="mt-[6px] text-[11px] leading-[1.55]" style={{ color: MUTED }}>
@@ -112,11 +112,11 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
         style={{ borderBottom: "1px solid #EDF3EF" }}
       >
         <div className="min-w-0">
-          <h2 className="text-[12.5px] font-semibold leading-[1.3]" style={{ color: INK }}>
+          <h2 className="text-[13px] font-semibold leading-[1.3]" style={{ color: INK }}>
             {panel.title}
           </h2>
           {panel.sub ? (
-            <p className="mt-[3px] text-[10.5px] leading-normal" style={{ color: MUTED }}>
+            <p className="mt-[3px] text-[11px] leading-normal" style={{ color: MUTED }}>
               {panel.sub}
             </p>
           ) : null}
@@ -125,7 +125,7 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
           {CHOICES.map((choice) => (
             <span
               key={choice.value}
-              className="rounded-full px-[9px] py-[3px] text-[10.5px] font-semibold tabular-nums"
+              className="rounded-full px-[9px] py-[3px] text-[11px] font-semibold tabular-nums"
               style={{ background: choice.bg, color: choice.tone }}
             >
               {counts[choice.value] ?? 0} {choice.label.toLowerCase()}
@@ -133,7 +133,7 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
           ))}
           {unmarked > 0 ? (
             <span
-              className="rounded-full border px-[9px] py-[3px] text-[10.5px] font-semibold tabular-nums"
+              className="rounded-full border px-[9px] py-[3px] text-[11px] font-semibold tabular-nums"
               style={{ borderColor: "#DEE8E2", color: MUTED }}
             >
               {unmarked} unmarked
@@ -146,13 +146,13 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
         className="flex flex-wrap items-center gap-[8px] px-[18px] py-[10px]"
         style={{ borderBottom: "1px solid #F2F7F4", background: "#FBFDFC" }}
       >
-        <span className="text-[10.5px] font-semibold" style={{ color: MUTED }}>
+        <span className="text-[11px] font-semibold" style={{ color: MUTED }}>
           Start from
         </span>
         <button
           type="button"
           onClick={() => setAll("PRESENT")}
-          className="rounded-[8px] border bg-white px-[10px] py-[5px] text-[10.5px] font-semibold"
+          className="rounded-[8px] border bg-white px-[10px] py-[5px] text-[11px] font-semibold"
           style={{ borderColor: "#DEE8E2", color: "#17714F" }}
         >
           Everyone present
@@ -163,12 +163,12 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
             setMarks({});
             setDone(null);
           }}
-          className="rounded-[8px] border bg-white px-[10px] py-[5px] text-[10.5px] font-semibold"
+          className="rounded-[8px] border bg-white px-[10px] py-[5px] text-[11px] font-semibold"
           style={{ borderColor: "#DEE8E2", color: "#435048" }}
         >
           Clear
         </button>
-        <span className="ml-auto text-[10.5px] tabular-nums" style={{ color: MUTED }}>
+        <span className="ml-auto text-[11px] tabular-nums" style={{ color: MUTED }}>
           {panel.date}
         </span>
       </div>
@@ -179,7 +179,7 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
             className="rounded-[12px] border px-[13px] py-[10px]"
             style={{ background: "#EAF6F0", borderColor: "#CFE4DB" }}
           >
-            <p className="text-[11.5px] font-bold" style={{ color: "#17714F" }}>
+            <p className="text-[12px] font-bold" style={{ color: "#17714F" }}>
               {done}
             </p>
           </div>
@@ -192,7 +192,7 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
             className="rounded-[12px] border px-[13px] py-[10px]"
             style={{ background: "#FDF2F2", borderColor: "#F3D2D2" }}
           >
-            <p className="text-[11.5px] font-semibold" style={{ color: "#A32B2B" }}>
+            <p className="text-[12px] font-semibold" style={{ color: "#A32B2B" }}>
               {error}
             </p>
           </div>
@@ -210,13 +210,13 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
             >
               <span className="min-w-0 flex-1">
                 <span
-                  className="block text-[11.5px] font-semibold leading-[1.35]"
+                  className="block text-[12px] font-semibold leading-[1.35]"
                   style={{ color: INK }}
                 >
                   {student.name}
                 </span>
                 {student.admissionNumber ? (
-                  <span className="block text-[10px] leading-[1.4]" style={{ color: MUTED }}>
+                  <span className="block text-[11px] leading-[1.4]" style={{ color: MUTED }}>
                     {student.admissionNumber}
                   </span>
                 ) : null}
@@ -256,7 +256,7 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
         className="flex flex-wrap items-center justify-between gap-[10px] px-[18px] py-[12px]"
         style={{ background: "#FBFDFC", borderTop: "1px solid #EDF3EF" }}
       >
-        <p className="text-[10.5px] leading-[1.45]" style={{ color: MUTED }}>
+        <p className="text-[11px] leading-[1.45]" style={{ color: MUTED }}>
           {unmarked > 0
             ? `${unmarked} child${unmarked === 1 ? "" : "ren"} still unmarked — only the marked ones are saved.`
             : "Every child on this roll has a mark."}
@@ -265,7 +265,7 @@ export function AttendanceGrid({ panel }: { panel: RosterPanel }) {
           type="button"
           onClick={save}
           disabled={pending}
-          className="rounded-[9px] px-[16px] py-[9px] text-[11.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-[9px] px-[16px] py-[9px] text-[12px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           style={{ background: INK, boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)" }}
         >
           {pending ? "Saving…" : "Save the register"}

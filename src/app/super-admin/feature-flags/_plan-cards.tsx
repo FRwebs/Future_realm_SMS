@@ -46,32 +46,32 @@ function PlanCard({ plan, others, rates }: { plan: SuperAdminPlanRow; others: Su
     <article className="flex min-w-0 flex-col rounded-[14px] border border-(--color-border-default) bg-white p-[18px]">
       <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0">
-          <p className="truncate font-(--font-heading) text-[14.5px] font-bold text-(--color-text-primary)">{plan.name}</p>
-          <p className="mt-[2.5px] truncate text-[10px] text-(--color-text-muted)">{planCode(plan)}</p>
+          <p className="truncate font-(--font-heading) text-[15px] font-bold text-(--color-text-primary)">{plan.name}</p>
+          <p className="mt-[2.5px] truncate text-[11px] text-(--color-text-muted)">{planCode(plan)}</p>
         </div>
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-[#F1F4F2] px-[8px] py-[2.5px] text-[10px] font-bold text-[#5C6A62]">
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-[#F1F4F2] px-[8px] py-[2.5px] text-[11px] font-bold text-[#5C6A62]">
           {lifecycle.charAt(0) + lifecycle.slice(1).toLowerCase()}{plan.version && plan.version > 1 ? ` · v${plan.version}` : ""}
         </span>
       </div>
 
       <div className="mt-4 flex items-baseline gap-1.5">
         <span className="text-[20.5px] font-bold text-(--color-text-primary)">{formatCurrency(plan.termRate ?? plan.monthlyPrice)}</span>
-        <span className="text-[10.5px] text-(--color-text-muted)">per student, per term{plan.termTier ? ` · ${plan.termTier} rate` : ""}</span>
+        <span className="text-[11px] text-(--color-text-muted)">per student, per term{plan.termTier ? ` · ${plan.termTier} rate` : ""}</span>
       </div>
-      <p className="mt-1 text-[10.5px] text-(--color-text-muted)">{planLimits(plan)}</p>
+      <p className="mt-1 text-[11px] text-(--color-text-muted)">{planLimits(plan)}</p>
 
       <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#EDF3EF] pt-3">
         <div>
-          <p className="text-[12.5px] font-bold text-(--color-text-primary)">{plan.subscriberCount}</p>
-          <p className="text-[9.5px] text-(--color-text-muted)">Schools</p>
+          <p className="text-[13px] font-bold text-(--color-text-primary)">{plan.subscriberCount}</p>
+          <p className="text-[11px] text-(--color-text-muted)">Schools</p>
         </div>
         <div>
-          <p className="truncate text-[12.5px] font-bold text-(--color-text-primary)">{formatCurrency(revenue)}</p>
-          <p className="text-[9.5px] text-(--color-text-muted)">Per term, paying</p>
+          <p className="truncate text-[13px] font-bold text-(--color-text-primary)">{formatCurrency(revenue)}</p>
+          <p className="text-[11px] text-(--color-text-muted)">Per term, paying</p>
         </div>
         <div>
-          <p className="truncate text-[12.5px] font-bold text-(--color-text-primary)">{plan.supportTier}</p>
-          <p className="text-[9.5px] text-(--color-text-muted)">Support</p>
+          <p className="truncate text-[13px] font-bold text-(--color-text-primary)">{plan.supportTier}</p>
+          <p className="text-[11px] text-(--color-text-muted)">Support</p>
         </div>
       </div>
 
@@ -80,7 +80,7 @@ function PlanCard({ plan, others, rates }: { plan: SuperAdminPlanRow; others: Su
           {shownBullets.map((line) => (
             <div key={line} className="flex items-start gap-2 pt-[4.5px]">
               <span className="mt-[5.5px] h-[4.5px] w-[4.5px] shrink-0 rounded-[2px] bg-[#9FC7B6]" />
-              <span className="text-[10.5px] leading-snug text-[#435048]">{line}</span>
+              <span className="text-[11px] leading-snug text-[#435048]">{line}</span>
             </div>
           ))}
         </div>
@@ -116,10 +116,10 @@ function PlanCard({ plan, others, rates }: { plan: SuperAdminPlanRow; others: Su
           </>
         ) : (
           <>
-            <Link href={"/super-admin/feature-flags?tab=matrix" as Route} className="rounded-[8px] border border-(--color-border-default) bg-transparent px-[11px] py-[6px] text-[11.5px] font-semibold text-[#435048] hover:border-(--color-border-strong)">
+            <Link href={"/super-admin/feature-flags?tab=matrix" as Route} className="rounded-[8px] border border-(--color-border-default) bg-transparent px-[11px] py-[6px] text-[12px] font-semibold text-[#435048] hover:border-(--color-border-strong)">
               Manage features
             </Link>
-            <Link href={"/super-admin/feature-flags?tab=plans#term-prices" as Route} className="rounded-[8px] border border-(--color-border-default) bg-transparent px-[11px] py-[6px] text-[11.5px] font-semibold text-[#435048] hover:border-(--color-border-strong)">
+            <Link href={"/super-admin/feature-flags?tab=plans#term-prices" as Route} className="rounded-[8px] border border-(--color-border-default) bg-transparent px-[11px] py-[6px] text-[12px] font-semibold text-[#435048] hover:border-(--color-border-strong)">
               Prices
             </Link>
             <ResourceActionDialog
@@ -164,7 +164,7 @@ export function PlanCardGrid({ plans, actions, rates }: { plans: SuperAdminPlanR
     <section className="grid gap-[14px]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[12.5px] font-bold text-(--color-text-primary)">Subscription plans</p>
+          <p className="text-[13px] font-bold text-(--color-text-primary)">Subscription plans</p>
           <p className="mt-1 max-w-2xl text-[11px] text-(--color-text-muted)">
             Priced per student, per term, in Naira — a school pays its enrolled children × the rate for its tier, and every invoice, revenue figure and plan card is worked out that way. The rates are set under “One price, five currencies” below.
           </p>
@@ -172,7 +172,7 @@ export function PlanCardGrid({ plans, actions, rates }: { plans: SuperAdminPlanR
         {actions}
       </div>
       {plans.length === 0 ? (
-        <p className="rounded-[14px] border border-(--color-border-default) bg-white p-6 text-[11.5px] text-(--color-text-muted)">
+        <p className="rounded-[14px] border border-(--color-border-default) bg-white p-6 text-[12px] text-(--color-text-muted)">
           No subscription plans configured yet — build one to get started.
         </p>
       ) : (

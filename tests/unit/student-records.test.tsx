@@ -7,7 +7,7 @@ import { advanceDrawer, collectorDrawer, decideChangeDrawer, enrolDrawer, mapGua
 import { studentRecordPage, type RecordSection } from "@/lib/modules/live/m8-record";
 import { registryTab } from "@/lib/modules/live/m8-registry";
 import type { AdmissionOptions, AdmissionsBoard, Applicant, ApplicantRow, ChangeItem, Changes, Dossier, EnrolOptions, Registry, RegistryRow } from "@/lib/modules/live/m8-types";
-import type { TabContent } from "@/lib/modules/panels";
+import type { DrawerSpec, TabContent } from "@/lib/modules/panels";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
@@ -39,32 +39,33 @@ const rooms = [{ id: "a-1", name: "JSS 1 A", level: "JSS 1", seats: 5 }];
 
 describe("M8 Registry", () => {
   it("names a student with no arm and no guardian rather than hiding them", () => {
-    const html = markup(registryTab(registry(), rooms));
+    const html = markup(registryTab(registry(), rooms, {} as DrawerSpec));
     expect(html).toContain("No arm");
     expect(html).toContain("None on file");
   });
 
   it("counts families, not children, against fees", () => {
-    const html = markup(registryTab(registry(), rooms));
+    const html = markup(registryTab(registry(), rooms, {} as DrawerSpec));
     expect(html).toContain("families, not children");
   });
 
   it("opens each student at their own record", () => {
-    const html = markup(registryTab(registry(), rooms));
+    const html = markup(registryTab(registry(), rooms, {} as DrawerSpec));
     expect(html).toContain("/student-records/registry/s-1");
   });
 
   it("states the net of a term as in and out, never as a bare number", () => {
-    const html = markup(registryTab(registry(), rooms));
+    const html = markup(registryTab(registry(), rooms, {} as DrawerSpec));
     expect(html).toContain("2 in · 1 out");
     expect(html).toContain("+1");
   });
 });
 
 describe("M8 enrolment and record forms", () => {
-  it("opens enrolment as a page of its own with four named stages", () => {
-    const html = markup(registryTab(registry(), rooms));
-    expect(html).toContain("/student-records/registry/new");
+  it("opens enrolment as a pop-up with four named stages", () => {
+    const html = markup(registryTab(registry(), rooms, {} as DrawerSpec));
+    expect(html).toContain("Add student");
+    expect(html).not.toContain("/student-records/registry/new");
     const spec = enrolDrawer(enrol);
     expect(spec.steps?.map((step) => step.title)).toEqual(["Student", "Academic", "Family", "Review"]);
     expect(spec.page?.back.href).toBe("/student-records/registry");

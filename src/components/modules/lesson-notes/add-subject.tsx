@@ -53,7 +53,7 @@ const STEP_TITLE = "whitespace-nowrap text-[13px] font-extrabold";
 function Step({ n, done, title, sub, children }: { n: number; done: boolean; title: string; sub?: string; children?: React.ReactNode }) {
   return (
     <div className="flex items-center gap-[9px]">
-      <span className="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-[7px] text-[10.5px] font-extrabold text-white" style={{ background: done ? "#12796A" : INK }} aria-hidden>{done ? "✓" : n}</span>
+      <span className="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-[7px] text-[11px] font-extrabold text-white" style={{ background: done ? "#12796A" : INK }} aria-hidden>{done ? "✓" : n}</span>
       <span className={STEP_TITLE} style={{ color: INK }}>{title}</span>
       {sub ? <span className="min-w-0 text-[11px]" style={LABEL}>{sub}</span> : null}
       {children ? <span className="ml-auto flex-none">{children}</span> : null}
@@ -241,21 +241,21 @@ export function AddSubject({ options }: { options: AddOptions }) {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border bg-white px-[18px] py-[14px]" style={{ borderColor: CARD_BORDER }}>
           <div className="min-w-0">
             <p className="text-[15px] font-extrabold" style={{ color: INK }}>Preview · {subject.name}</p>
-            <p className="mt-0.5 text-[11.5px]" style={LABEL}>The whole scheme, exactly as it will be added to {arms.join(", ")}. Nothing is saved until you confirm.</p>
+            <p className="mt-0.5 text-[12px]" style={LABEL}>The whole scheme, exactly as it will be added to {arms.join(", ")}. Nothing is saved until you confirm.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Btn onClick={() => setPreviewing(false)}>Back to editing</Btn>
             <Btn kind="primary" onClick={() => setConfirm(true)}>Add {subject.name} to my curriculum</Btn>
           </div>
         </div>
-        {refused ? <p role="alert" className="rounded-[10px] px-3 py-2 text-[11.5px] font-semibold leading-[1.6]" style={{ background: "#FCECEC", color: "#B23B3B" }}>{refused}</p> : null}
+        {refused ? <p role="alert" className="rounded-[10px] px-3 py-2 text-[12px] font-semibold leading-[1.6]" style={{ background: "#FCECEC", color: "#B23B3B" }}>{refused}</p> : null}
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {kpis.map(([label, value, unit, sub]) => (
             <div key={label} className="rounded-[14px] border bg-white px-[14px] py-[12px]" style={{ borderColor: CARD_BORDER }}>
-              <p className="text-[10px] font-bold uppercase tracking-[0.07em]" style={LABEL}>{label}</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.07em]" style={LABEL}>{label}</p>
               <p className="mt-1 text-[22px] font-extrabold leading-none" style={{ color: INK }}>{value}{unit ? <span className="ml-1 text-[11px] font-semibold" style={LABEL}>{unit}</span> : null}</p>
-              {sub ? <p className="mt-1.5 text-[10.5px]" style={LABEL}>{sub}</p> : null}
+              {sub ? <p className="mt-1.5 text-[11px]" style={LABEL}>{sub}</p> : null}
             </div>
           ))}
         </div>
@@ -263,25 +263,25 @@ export function AddSubject({ options }: { options: AddOptions }) {
         <div className="overflow-hidden rounded-[14px] border bg-white" style={{ borderColor: CARD_BORDER }}>
           <div className="flex flex-wrap items-center gap-2 px-[18px] pb-[10px] pt-[14px]">
             <p className="text-[13px] font-extrabold" style={{ color: INK }}>{options.term.name} · week by week</p>
-            <span className="rounded-full px-[9px] py-[2px] text-[10.5px] font-bold" style={{ background: named === rows.length ? "#EAF6F0" : "#FDF6E7", color: named === rows.length ? "#17714F" : "#8A6410" }}>{named} of {rows.length} weeks named</span>
+            <span className="rounded-full px-[9px] py-[2px] text-[11px] font-bold" style={{ background: named === rows.length ? "#EAF6F0" : "#FDF6E7", color: named === rows.length ? "#17714F" : "#8A6410" }}>{named} of {rows.length} weeks named</span>
           </div>
           <div className="overflow-x-auto">
             <div className="min-w-[760px]">
-              <div className="grid grid-cols-[48px_96px_1.3fr_2fr_56px_100px_88px] gap-3 border-y px-[18px] py-2 text-[10px] font-bold uppercase tracking-[0.07em]" style={{ borderColor: "#E6EEE9", background: "#F7FAF8", color: MUTED }}>
+              <div className="grid grid-cols-[48px_96px_1.3fr_2fr_56px_100px_88px] gap-3 border-y px-[18px] py-2 text-[11px] font-bold uppercase tracking-[0.07em]" style={{ borderColor: "#E6EEE9", background: "#F7FAF8", color: MUTED }}>
                 <span>Week</span><span>Dates</span><span>Topic</span><span>Sub-topics</span><span>Periods</span><span>Assessment</span><span>Status</span>
               </div>
               {rows.map((entry, index) => {
                 const status = statusOf(entry, index);
                 const tone = STATUS[status]!;
                 return (
-                  <div key={index} className="grid grid-cols-[48px_96px_1.3fr_2fr_56px_100px_88px] items-center gap-3 border-b px-[18px] py-[9px] text-[11.5px]" style={{ borderColor: "#F2F7F4" }}>
+                  <div key={index} className="grid grid-cols-[48px_96px_1.3fr_2fr_56px_100px_88px] items-center gap-3 border-b px-[18px] py-[9px] text-[12px]" style={{ borderColor: "#F2F7F4" }}>
                     <span className="font-extrabold" style={{ color: INK }}>W{index + 1}</span>
                     <span style={LABEL}>{span(options.term.startsOn, index + 1)}</span>
                     {entry.topic.trim() ? <span className="font-semibold" style={{ color: INK }}>{entry.topic}</span> : <span className="font-semibold" style={{ color: "#8A6410" }}>Not named yet</span>}
                     <span style={LABEL}>{entry.subs.split(";").map((part) => part.trim()).filter(Boolean).join(" · ") || "—"}</span>
                     <span className="font-semibold" style={{ color: INK }}>{entry.periods ?? per}</span>
                     <span style={{ color: INK }}>{entry.assessment ?? (entry.kind === "rev" ? "Quiz" : "Class exercise")}</span>
-                    <span><span className="rounded-full px-[9px] py-[2px] text-[10.5px] font-bold" style={{ background: tone.bg, color: tone.fg }}>{status}</span></span>
+                    <span><span className="rounded-full px-[9px] py-[2px] text-[11px] font-bold" style={{ background: tone.bg, color: tone.fg }}>{status}</span></span>
                   </div>
                 );
               })}
@@ -294,10 +294,10 @@ export function AddSubject({ options }: { options: AddOptions }) {
           <div className="overflow-hidden rounded-[14px] border bg-white" style={{ borderColor: CARD_BORDER }}>
             <div className="px-[18px] pb-[8px] pt-[14px]">
               <p className="text-[13px] font-extrabold" style={{ color: INK }}>Carried into {options.nextTerm?.name ?? "your next term"}</p>
-              <p className="mt-0.5 text-[11.5px]" style={LABEL}>The standard has more topics than fit in one term, so the rest continue in order next term.</p>
+              <p className="mt-0.5 text-[12px]" style={LABEL}>The standard has more topics than fit in one term, so the rest continue in order next term.</p>
             </div>
             {carry.slice(0, 14).map((entry, index) => (
-              <div key={index} className="grid grid-cols-[48px_1.3fr_2fr] gap-3 border-t px-[18px] py-[9px] text-[11.5px]" style={{ borderColor: "#F2F7F4" }}>
+              <div key={index} className="grid grid-cols-[48px_1.3fr_2fr] gap-3 border-t px-[18px] py-[9px] text-[12px]" style={{ borderColor: "#F2F7F4" }}>
                 <span className="font-extrabold" style={{ color: INK }}>W{index + 1}</span>
                 <span className="font-semibold" style={{ color: INK }}>{entry.topic || "—"}</span>
                 <span style={LABEL}>{entry.subs.split(";").map((part) => part.trim()).filter(Boolean).join(" · ") || "—"}</span>
@@ -311,9 +311,9 @@ export function AddSubject({ options }: { options: AddOptions }) {
             <p className="px-[18px] pb-[8px] pt-[14px] text-[13px] font-extrabold" style={{ color: INK }}>What you are adding</p>
             {([["Subject", subject.name, outline ? "From the curriculum" : "Your own plan"], ["Classes", arms.join(", "), level?.name ?? ""], ["Curriculum", outline ? outline.label : "None — your own scheme", outline?.source ?? ""], ["Starts", start, "The full term, so every topic is in view"], ["Notes vetted by", signer, ""]] as const).map(([label, value, note]) => (
               <div key={label} className="border-t px-[18px] py-[9px]" style={{ borderColor: "#F2F7F4" }}>
-                <p className="text-[10px] font-bold uppercase tracking-[0.06em]" style={LABEL}>{label}</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.06em]" style={LABEL}>{label}</p>
                 <p className="mt-0.5 text-[12px] font-semibold" style={{ color: INK }}>{value}</p>
-                {note ? <p className="text-[10.5px]" style={LABEL}>{note}</p> : null}
+                {note ? <p className="text-[11px]" style={LABEL}>{note}</p> : null}
               </div>
             ))}
           </div>
@@ -321,7 +321,7 @@ export function AddSubject({ options }: { options: AddOptions }) {
             <p className="px-[18px] pb-[8px] pt-[14px] text-[13px] font-extrabold" style={{ color: INK }}>When you confirm</p>
             {NEXT.map((line, index) => (
               <div key={line} className="border-t px-[18px] py-[9px]" style={{ borderColor: "#F2F7F4" }}>
-                <p className="text-[10px] font-bold uppercase tracking-[0.06em]" style={LABEL}>Step {index + 1}</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.06em]" style={LABEL}>Step {index + 1}</p>
                 <p className="mt-0.5 text-[12px] font-semibold" style={{ color: INK }}>{line}</p>
               </div>
             ))}
@@ -333,7 +333,7 @@ export function AddSubject({ options }: { options: AddOptions }) {
             <dl className="mt-3 overflow-hidden rounded-[11px] border text-[12px]" style={{ borderColor: "#E6EEE9" }}>
               {([["Classes", arms.join(", ")], ["Curriculum", outline ? outline.label : "Your own scheme"], ["Weeks planned", `${named} of ${rows.length}`], ["Teaching time", `${fmtTime(time)} this term`]] as const).map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-3 border-b px-3 py-[7px] last:border-b-0" style={{ borderColor: "#F2F7F4" }}>
-                  <dt className="text-[10px] font-bold uppercase tracking-[0.06em]" style={LABEL}>{label}</dt>
+                  <dt className="text-[11px] font-bold uppercase tracking-[0.06em]" style={LABEL}>{label}</dt>
                   <dd className="text-right font-semibold" style={{ color: INK }}>{value}</dd>
                 </div>
               ))}
@@ -374,8 +374,8 @@ export function AddSubject({ options }: { options: AddOptions }) {
               <>
                 <div className="mt-3 flex flex-wrap items-center gap-3 rounded-[12px] border px-[14px] py-[10px]" style={{ borderColor: "#E6EEE9", background: "#FBFDFC" }}>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.07em]" style={LABEL}>Curriculum</p>
-                    <p className="text-[11.5px] font-semibold" style={{ color: INK }}>Your school’s curriculum</p>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.07em]" style={LABEL}>Curriculum</p>
+                    <p className="text-[12px] font-semibold" style={{ color: INK }}>Your school’s curriculum</p>
                   </div>
                   <select className={`${inputClass} w-auto max-w-[320px]`} value={curriculum} onChange={(event) => { setCurriculum(event.target.value); setOutline(null); setOutlineId(""); }} aria-label="Curriculum">
                     <option value="">Not stated</option>{options.curricula.map((name) => <option key={name}>{name}</option>)}<option value="Own scheme">Own scheme</option>
@@ -388,11 +388,11 @@ export function AddSubject({ options }: { options: AddOptions }) {
                     const topics = topicsOf(entry.name);
                     return (
                       <button key={entry.id} type="button" onClick={() => { setSubjectId(entry.id); if (entry.periodsPerWeek) setPer(entry.periodsPerWeek); }} className="flex min-w-0 flex-col gap-1 rounded-[11px] border px-[12px] py-[10px] text-left hover:bg-[#F7FAF8]" style={{ borderColor: "#DEE8E2" }}>
-                        <span className="flex items-center justify-between gap-2"><span className="truncate text-[12px] font-bold" style={{ color: INK }}>{entry.name}</span><span className="flex-none rounded-[6px] px-[6px] py-[1px] text-[9.5px] font-bold" style={{ background: "#F2F5F3", color: "#5C6A62" }}>{stageOf(entry.levels, entry.section)}</span></span>
-                        <span className="truncate text-[10px]" style={{ color: mine ? "#8A6410" : MUTED }}>{mine ? `You plan it for ${mine.arms.join(", ")}` : `${topics ? `${topics} topics · ` : ""}${entry.periodsPerWeek} periods a week`}</span>
+                        <span className="flex items-center justify-between gap-2"><span className="truncate text-[12px] font-bold" style={{ color: INK }}>{entry.name}</span><span className="flex-none rounded-[6px] px-[6px] py-[1px] text-[11px] font-bold" style={{ background: "#F2F5F3", color: "#5C6A62" }}>{stageOf(entry.levels, entry.section)}</span></span>
+                        <span className="truncate text-[11px]" style={{ color: mine ? "#8A6410" : MUTED }}>{mine ? `You plan it for ${mine.arms.join(", ")}` : `${topics ? `${topics} topics · ` : ""}${entry.periodsPerWeek} periods a week`}</span>
                       </button>
                     );
-                  }) : <p className="py-2 text-[11.5px]" style={LABEL}>No subject matches “{query}”. If the school has not listed it, ask the school office to add it.</p>}
+                  }) : <p className="py-2 text-[12px]" style={LABEL}>No subject matches “{query}”. If the school has not listed it, ask the school office to add it.</p>}
                 </div>
               </>
             )}
@@ -404,13 +404,13 @@ export function AddSubject({ options }: { options: AddOptions }) {
               <Step n={2} done={arms.length > 0 && !clash} title="Classes and time" sub="Who will teach it, and how much time it gets." />
               <div className="mt-3 grid gap-4 md:grid-cols-[1fr_1.2fr_auto]">
                 <label className="block">
-                  <span className="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.07em]" style={LABEL}>Level</span>
+                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.07em]" style={LABEL}>Level</span>
                   <select className={inputClass} value={levelId} onChange={(event) => { setLevelId(event.target.value); setClassIds([]); setOutline(null); setOutlineId(""); if (mode === "standard") { setMode("build"); setRows(Array.from({ length: options.weeks }, blank)); setCarry([]); } }} aria-label="Level">
                     <option value="">Choose a level</option>{options.levels.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
                   </select>
                 </label>
                 <div>
-                  <span className="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.07em]" style={LABEL}>Classes</span>
+                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.07em]" style={LABEL}>Classes</span>
                   {level ? (
                     <div className="flex flex-wrap gap-1.5">
                       {level.arms.map((arm) => {
@@ -418,24 +418,24 @@ export function AddSubject({ options }: { options: AddOptions }) {
                         return <button key={arm.id} type="button" role="checkbox" aria-checked={on} onClick={() => setClassIds(on ? classIds.filter((id) => id !== arm.id) : [...classIds, arm.id])} className="inline-flex min-h-[34px] items-center rounded-full border px-[13px] text-[11px] font-semibold" style={pill(on)}>{arm.name}</button>;
                       })}
                     </div>
-                  ) : <p className="py-2 text-[11.5px]" style={LABEL}>Choose a level to see its arms.</p>}
-                  <p className="mt-1.5 text-[10.5px]" style={LABEL}>{arms.length > 1 ? `${arms.length} classes · one scheme and one note serve them all` : arms.length ? "Add more if you teach it to another arm too" : "Pick every arm you will teach it to. They share one scheme and one note."}</p>
+                  ) : <p className="py-2 text-[12px]" style={LABEL}>Choose a level to see its arms.</p>}
+                  <p className="mt-1.5 text-[11px]" style={LABEL}>{arms.length > 1 ? `${arms.length} classes · one scheme and one note serve them all` : arms.length ? "Add more if you teach it to another arm too" : "Pick every arm you will teach it to. They share one scheme and one note."}</p>
                 </div>
                 <div>
-                  <span className="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.07em]" style={LABEL}>Periods a week</span>
+                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.07em]" style={LABEL}>Periods a week</span>
                   <div className="flex items-center gap-2">
                     <button type="button" aria-label="Fewer periods" onClick={() => changePer(per - 1)} className="flex h-[32px] w-[32px] items-center justify-center rounded-[9px] border text-[15px] font-bold" style={{ borderColor: "#DEE8E2", color: INK }}>−</button>
                     <span className="min-w-[26px] text-center text-[18px] font-extrabold" style={{ color: INK }} aria-label="Periods a week">{per}</span>
                     <button type="button" aria-label="More periods" onClick={() => changePer(per + 1)} className="flex h-[32px] w-[32px] items-center justify-center rounded-[9px] border text-[15px] font-bold" style={{ borderColor: "#DEE8E2", color: INK }}>+</button>
-                    <span className="text-[10.5px]" style={LABEL}>{fmtTime(per * minutes)} a week</span>
+                    <span className="text-[11px]" style={LABEL}>{fmtTime(per * minutes)} a week</span>
                   </div>
                 </div>
               </div>
               <div className="mt-3">
-                <span className="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.07em]" style={LABEL}>Each period</span>
+                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.07em]" style={LABEL}>Each period</span>
                 <div className="inline-flex flex-wrap gap-0.5 rounded-[10px] p-[3px]" style={{ background: "#F2F7F4" }} role="radiogroup" aria-label="Each period">
                   {Array.from(new Set([...LENGTHS, minutes])).sort((a, b) => a - b).map((length) => (
-                    <button key={length} type="button" role="radio" aria-checked={length === minutes} onClick={() => setMinutes(length)} className="rounded-[7px] px-[10px] py-[5px] text-[10.5px] font-semibold" style={length === minutes ? { background: "#fff", color: INK, boxShadow: "0 1px 2px rgba(13,35,21,0.12)" } : { color: MUTED }}>{length} min</button>
+                    <button key={length} type="button" role="radio" aria-checked={length === minutes} onClick={() => setMinutes(length)} className="rounded-[7px] px-[10px] py-[5px] text-[11px] font-semibold" style={length === minutes ? { background: "#fff", color: INK, boxShadow: "0 1px 2px rgba(13,35,21,0.12)" } : { color: MUTED }}>{length} min</button>
                   ))}
                 </div>
               </div>
@@ -454,9 +454,9 @@ export function AddSubject({ options }: { options: AddOptions }) {
                       <button type="button" role="radio" aria-checked={on} disabled={item.off} onClick={() => choose(item.id)} className="flex items-center gap-2 text-left disabled:cursor-not-allowed">
                         <span className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-full border-[1.5px] bg-white" style={{ borderColor: on ? "#12796A" : "#C2D2C8" }} aria-hidden><span className="h-[7px] w-[7px] rounded-full" style={{ background: on ? "#12796A" : "transparent" }} /></span>
                         <span className="min-w-0 flex-1 text-[12px] font-bold" style={{ color: INK }}>{item.label}</span>
-                        <span className="flex-none rounded-[6px] px-[6px] py-[1px] text-[9.5px] font-bold" style={{ background: "#F2F5F3", color: "#5C6A62" }}>{item.tag}</span>
+                        <span className="flex-none rounded-[6px] px-[6px] py-[1px] text-[11px] font-bold" style={{ background: "#F2F5F3", color: "#5C6A62" }}>{item.tag}</span>
                       </button>
-                      <p className="text-[10.5px] leading-[1.5]" style={LABEL}>{item.sub}</p>
+                      <p className="text-[11px] leading-[1.5]" style={LABEL}>{item.sub}</p>
                       {item.id === "standard" && on && matches.length > 1 ? (
                         <select className={inputClass} value={outlineId} onChange={(event) => void pickOutline(event.target.value)} aria-label="Outline">
                           {matches.map((entry) => <option key={entry.id} value={entry.id}>{entry.curriculum} · {entry.stage} — {entry.topics} topics</option>)}
@@ -484,7 +484,7 @@ export function AddSubject({ options }: { options: AddOptions }) {
               </div>
               <div className="mt-3 overflow-x-auto">
                 <div className="min-w-[680px]">
-                  <div className="grid grid-cols-[64px_minmax(0,1.2fr)_minmax(0,1.5fr)_72px_58px] gap-[10px] border-y px-[18px] py-2 text-[9px] font-bold uppercase tracking-[0.07em]" style={{ borderColor: "#E6EEE9", background: "#F7FAF8", color: MUTED }}>
+                  <div className="grid grid-cols-[64px_minmax(0,1.2fr)_minmax(0,1.5fr)_72px_58px] gap-[10px] border-y px-[18px] py-2 text-[11px] font-bold uppercase tracking-[0.07em]" style={{ borderColor: "#E6EEE9", background: "#F7FAF8", color: MUTED }}>
                     <span>Week</span><span>Topic</span><span>Sub-topics</span><span>Periods</span><span />
                   </div>
                   {rows.map((entry, index) => {
@@ -493,12 +493,12 @@ export function AddSubject({ options }: { options: AddOptions }) {
                     return (
                       <div key={index} className="grid grid-cols-[64px_minmax(0,1.2fr)_minmax(0,1.5fr)_72px_58px] items-center gap-[10px] border-b px-[18px] py-[7px]" style={{ borderColor: "#F2F7F4" }}>
                         <div className="leading-tight">
-                          <span className="inline-flex h-[22px] min-w-[34px] items-center justify-center rounded-[7px] px-1.5 text-[10.5px] font-extrabold" style={entry.kind === "rev" ? { background: "#F5F0FA", color: "#6B4E9E" } : filled ? { background: "#EAF6F0", color: "#17714F" } : { background: "#F2F5F3", color: "#5C6A62" }}>W{index + 1}</span>
-                          <span className="mt-0.5 block text-[9.5px]" style={LABEL}>{span(options.term.startsOn, index + 1)}</span>
+                          <span className="inline-flex h-[22px] min-w-[34px] items-center justify-center rounded-[7px] px-1.5 text-[11px] font-extrabold" style={entry.kind === "rev" ? { background: "#F5F0FA", color: "#6B4E9E" } : filled ? { background: "#EAF6F0", color: "#17714F" } : { background: "#F2F5F3", color: "#5C6A62" }}>W{index + 1}</span>
+                          <span className="mt-0.5 block text-[11px]" style={LABEL}>{span(options.term.startsOn, index + 1)}</span>
                         </div>
-                        <input className="min-h-[32px] w-full min-w-0 rounded-[8px] bg-white px-[9px] py-[7px] text-[11.5px] font-semibold outline-hidden" style={{ color: INK, border: filled ? "1px solid #DEE8E2" : "1.5px dashed #C2D2C8" }} value={entry.topic} onChange={(event) => setRow(index, { topic: event.target.value })} placeholder={entry.kind === "rev" ? "Revision" : index === 0 ? (outline ? `e.g. ${outline.weeks[0]?.topic ?? "Name the first topic"}` : "Name the first topic") : `Week ${index + 1} topic`} aria-label={`Week ${index + 1} topic`} />
+                        <input className="min-h-[32px] w-full min-w-0 rounded-[8px] bg-white px-[9px] py-[7px] text-[12px] font-semibold outline-hidden" style={{ color: INK, border: filled ? "1px solid #DEE8E2" : "1.5px dashed #C2D2C8" }} value={entry.topic} onChange={(event) => setRow(index, { topic: event.target.value })} placeholder={entry.kind === "rev" ? "Revision" : index === 0 ? (outline ? `e.g. ${outline.weeks[0]?.topic ?? "Name the first topic"}` : "Name the first topic") : `Week ${index + 1} topic`} aria-label={`Week ${index + 1} topic`} />
                         <input className="min-h-[32px] w-full min-w-0 rounded-[8px] border bg-white px-[9px] py-[7px] text-[11px] outline-hidden" style={{ borderColor: "#DEE8E2", color: INK }} value={entry.subs} onChange={(event) => setRow(index, { subs: event.target.value })} placeholder={filled ? "What you will teach, separated by ;" : "Sub-topics, separated by ;"} aria-label={`Week ${index + 1} sub-topics`} />
-                        <select className="min-h-[32px] w-full rounded-[8px] border bg-white px-1.5 text-[11.5px] font-semibold" style={{ borderColor: "#DEE8E2", color: INK }} value={String(entry.periods ?? per)} onChange={(event) => setRow(index, { periods: Number(event.target.value) })} aria-label={`Week ${index + 1} periods`}>
+                        <select className="min-h-[32px] w-full rounded-[8px] border bg-white px-1.5 text-[12px] font-semibold" style={{ borderColor: "#DEE8E2", color: INK }} value={String(entry.periods ?? per)} onChange={(event) => setRow(index, { periods: Number(event.target.value) })} aria-label={`Week ${index + 1} periods`}>
                           {Array.from({ length: 11 }, (_, n) => <option key={n} value={n}>{n || "None"}</option>)}
                         </select>
                         <div className="flex gap-1">
@@ -521,41 +521,41 @@ export function AddSubject({ options }: { options: AddOptions }) {
         {/* the preview, filling in as the steps are answered */}
         <aside className="min-w-0 border-t p-[16px] lg:border-l lg:border-t-0" style={{ borderColor: "#EDF3EF", background: "#FBFDFC" }} aria-label="Preview">
           <div className="grid gap-3 lg:sticky lg:top-4">
-            <p className="text-[9px] font-bold uppercase tracking-[0.08em]" style={LABEL}>Preview</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.08em]" style={LABEL}>Preview</p>
             <div className="rounded-[12px] border bg-white px-[13px] py-[12px]" style={{ borderColor: "#E6EEE9" }}>
               <div className="flex items-start justify-between gap-2">
                 <p className="text-[14px] font-extrabold" style={{ color: INK }}>{subject?.name ?? "Your new subject"}</p>
-                <span className="flex-none rounded-full px-[8px] py-[2px] text-[9.5px] font-bold" style={{ background: "#EBF1FA", color: "#2A5A96" }}>Added by you</span>
+                <span className="flex-none rounded-full px-[8px] py-[2px] text-[11px] font-bold" style={{ background: "#EBF1FA", color: "#2A5A96" }}>Added by you</span>
               </div>
-              <p className="mt-0.5 text-[10.5px]" style={LABEL}>{arms.length ? arms.join(", ") : "No arms chosen yet"} · {per} × {minutes} min a week</p>
+              <p className="mt-0.5 text-[11px]" style={LABEL}>{arms.length ? arms.join(", ") : "No arms chosen yet"} · {per} × {minutes} min a week</p>
               <div className="mt-2.5 flex gap-[3px]" aria-hidden>{ribbon.map((cell, index) => <span key={index} title={cell.title} className="h-[16px] flex-1 rounded-[3px]" style={{ background: cell.color }} />)}</div>
-              <p className="mt-1.5 text-[9.5px]" style={LABEL}>{options.term.name} · weeks 1 – {rows.length} · the whole term</p>
+              <p className="mt-1.5 text-[11px]" style={LABEL}>{options.term.name} · weeks 1 – {rows.length} · the whole term</p>
             </div>
             <dl className="grid gap-1.5 text-[11px]">
               {([["Curriculum", outline ? (curriculum || "Standard") : subject ? "Your own" : curriculum || "Not stated"], ["Source", outline ? outline.source : subject ? "Your own scheme" : "—"], ["Starts", start], ["Weeks", `${named} of ${rows.length} named`], ["Teaching time", fmtTime(time)], ["Notes vetted by", "Your reviewer"]] as const).map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-3"><dt style={LABEL}>{label}</dt><dd className="text-right font-semibold" style={{ color: INK }}>{value}</dd></div>
               ))}
             </dl>
-            {carry.length ? <p className="rounded-[10px] px-[11px] py-[8px] text-[10.5px] leading-[1.55]" style={{ background: "#F5F0FA", color: "#6B4E9E" }}>{carry.length} more {carry.length === 1 ? "topic" : "topics"} from the outline {carry.length === 1 ? "goes" : "go"} into {options.nextTerm?.name ?? "your next term"}, in order.</p> : null}
+            {carry.length ? <p className="rounded-[10px] px-[11px] py-[8px] text-[11px] leading-[1.55]" style={{ background: "#F5F0FA", color: "#6B4E9E" }}>{carry.length} more {carry.length === 1 ? "topic" : "topics"} from the outline {carry.length === 1 ? "goes" : "go"} into {options.nextTerm?.name ?? "your next term"}, in order.</p> : null}
             <div>
-              <p className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.08em]" style={LABEL}>Before you add it</p>
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.08em]" style={LABEL}>Before you add it</p>
               <ul className="grid gap-1.5">
                 {checks.map(([state, label]) => (
                   <li key={label} className="flex items-start gap-2 text-[11px] leading-[1.4]" style={{ color: state ? INK : MUTED, fontWeight: state ? 600 : 500 }}>
-                    <span className="mt-px flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4.5px] border-[1.5px] text-[9.5px] font-extrabold text-white" style={{ background: state === "ok" ? "#12796A" : state === "warn" ? "#D9952B" : "#fff", borderColor: state === "ok" ? "#12796A" : state === "warn" ? "#D9952B" : "#C2D2C8" }} aria-hidden>{state === "ok" ? "✓" : state === "warn" ? "!" : ""}</span>
+                    <span className="mt-px flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4.5px] border-[1.5px] text-[11px] font-extrabold text-white" style={{ background: state === "ok" ? "#12796A" : state === "warn" ? "#D9952B" : "#fff", borderColor: state === "ok" ? "#12796A" : state === "warn" ? "#D9952B" : "#C2D2C8" }} aria-hidden>{state === "ok" ? "✓" : state === "warn" ? "!" : ""}</span>
                     {label}
                   </li>
                 ))}
               </ul>
             </div>
             <div>
-              <p className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.08em]" style={LABEL}>What happens next</p>
-              <ul className="grid gap-1.5 text-[10.5px] leading-[1.5]" style={LABEL}>{NEXT.map((line) => <li key={line}>{line}</li>)}</ul>
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.08em]" style={LABEL}>What happens next</p>
+              <ul className="grid gap-1.5 text-[11px] leading-[1.5]" style={LABEL}>{NEXT.map((line) => <li key={line}>{line}</li>)}</ul>
             </div>
             {problem && subject ? <p className="text-[11px] font-semibold" style={{ color: "#B23B3B" }}>{problem}</p> : null}
-            {refused ? <p role="alert" className="rounded-[10px] px-3 py-2 text-[11.5px] font-semibold leading-[1.6]" style={{ background: "#FCECEC", color: "#B23B3B" }}>{refused}</p> : null}
-            <button type="button" disabled={!ready} onClick={() => setPreviewing(true)} className="flex items-center justify-center rounded-[9px] px-3 py-[10px] text-center text-[11.5px] font-semibold disabled:cursor-not-allowed" style={ready ? { background: INK, color: "#fff", boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)" } : { background: "#E6EEE9", color: "#8C9A92" }}>{subject ? `Preview and add ${subject.name}` : "Preview and add"}</button>
-            <Link href={"/lesson-notes/curriculum" as Route} className="flex items-center justify-center rounded-[9px] border bg-white px-3 py-[9px] text-[11.5px] font-semibold" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Cancel</Link>
+            {refused ? <p role="alert" className="rounded-[10px] px-3 py-2 text-[12px] font-semibold leading-[1.6]" style={{ background: "#FCECEC", color: "#B23B3B" }}>{refused}</p> : null}
+            <button type="button" disabled={!ready} onClick={() => setPreviewing(true)} className="flex items-center justify-center rounded-[9px] px-3 py-[10px] text-center text-[12px] font-semibold disabled:cursor-not-allowed" style={ready ? { background: INK, color: "#fff", boxShadow: "0 7px 16px -9px rgba(13,35,21,0.6)" } : { background: "#E6EEE9", color: "#8C9A92" }}>{subject ? `Preview and add ${subject.name}` : "Preview and add"}</button>
+            <Link href={"/lesson-notes/curriculum" as Route} className="flex items-center justify-center rounded-[9px] border bg-white px-3 py-[9px] text-[12px] font-semibold" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Cancel</Link>
           </div>
         </aside>
       </div>

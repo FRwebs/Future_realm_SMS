@@ -57,7 +57,7 @@ export function ActionMenu({
           <button
             type="button"
             aria-label={triggerLabel}
-            className="inline-flex items-center justify-center rounded-lg border border-(--color-border-default) bg-(--color-bg-surface) px-3 py-1.5 text-[12.5px] font-semibold text-(--color-text-accent) shadow-(--shadow-sm) transition hover:border-(--color-accent-primary) hover:bg-(--color-accent-primary-dim)"
+            className="inline-flex items-center justify-center rounded-lg border border-(--color-border-default) bg-(--color-bg-surface) px-3 py-1.5 text-[13px] font-semibold text-(--color-text-accent) shadow-(--shadow-sm) transition hover:border-(--color-accent-primary) hover:bg-(--color-accent-primary-dim)"
           >
             {triggerText}
           </button>

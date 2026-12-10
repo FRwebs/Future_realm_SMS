@@ -13,7 +13,7 @@ import { formatDay } from "@/lib/date-format";
 type Policy = {
   trial: { days: number; readOnlyDays: number; lockReminderDays: number };
   dormancy: { watchDays: number; dormantDays: number; noticeDays: number; trialWatchDays: number; trialDormantDays: number; trialNoticeDays: number };
-  invoice: { netDays: number; rounding: "NONE" | "NEAREST_NAIRA" | "NEAREST_FIVE" | "NEAREST_TEN" };
+  invoice: { netDays: number; rounding: "NONE" | "NEAREST_NAIRA" | "NEAREST_FIVE" | "NEAREST_TEN"; graceAfterDueDays: number };
   identity: { platformName: string; supportEmail: string; supportPhone: string; timeZone: string };
   messaging: { quietFrom: string; quietTo: string; quietHoursOn: boolean; dailyCapPerRecipient: number; maxAttempts: number; providerCostSms: number; providerCostSmsInternational: number; providerCostWhatsapp: number; providerCostEmail: number };
 };
@@ -23,7 +23,7 @@ type CarrierStatus = { enabled: boolean; carriers: Array<{ channel: string; prov
 const ROUNDING_LABEL: Record<Policy["invoice"]["rounding"], string> = { NONE: "No rounding — to the kobo", NEAREST_NAIRA: "Nearest ₦1", NEAREST_FIVE: "Nearest ₦5", NEAREST_TEN: "Nearest ₦10" };
 const LIFECYCLE_LABEL: Record<string, string> = {
   CONCESSION_DUE: "Remind the owner the NGO / mission discount is ending",
-  CONCESSION_EXPIRED: "End the discount and move the school to Standard",
+  CONCESSION_EXPIRED: "End the discount and return the school to the plan it was on before",
   TRIAL_ENDING: "Remind the owner the trial is ending",
   TRIAL_READ_ONLY: "Make the school read-only (trial ended)",
   TRIAL_LOCK_DUE: "Remind the owner the school will be locked",
@@ -32,6 +32,7 @@ const LIFECYCLE_LABEL: Record<string, string> = {
   DORMANT: "Mark dormant and tell the owner",
   RECOVERED: "Clear dormancy — somebody signed in",
   ADDRESS_RELEASE: "Release the web address",
+  OVERDUE_GRACE: "Move the school to Grace Period (read-only) — an invoice is unpaid past its due date",
 };
 
 const loadPolicy = () => apiGet("/api/super-admin/platform-policy", observe<Policy>(localContracts["src/app/super-admin/settings/page.tsx#bb9cf141"]));
@@ -188,7 +189,7 @@ async function PlatformTab() {
             { setting: "Read-only window after a trial", value: `${policy.trial.readOnlyDays} days — the school can read and export but not change anything; paying switches editing back on` },
             { setting: "Trial lock", value: `Day ${policy.trial.readOnlyDays} after the trial ends — the school is locked and only support can reopen it. The owner is reminded ${policy.trial.lockReminderDays} days before.` },
             { setting: "Invoice payment terms", value: `Net ${policy.invoice.netDays} — every platform invoice falls due ${policy.invoice.netDays} days after it is raised` },
-            { setting: "Grace period after due", value: "Set by a Super Admin per school. An overdue school stays Active until a person moves it to Grace Period." },
+            { setting: "Grace period after due", value: policy.invoice.graceAfterDueDays === 0 ? "An Active school moves to Grace Period (read-only) the day one of our invoices falls due unpaid; paying switches editing back on." : `An Active school moves to Grace Period (read-only) ${policy.invoice.graceAfterDueDays} day${policy.invoice.graceAfterDueDays === 1 ? "" : "s"} after one of our invoices falls due unpaid; paying switches editing back on.` },
             { setting: "Dormancy stage 1 — watch", value: `${policy.dormancy.watchDays} days without a sign-in: the account manager is told` },
             { setting: "Dormancy stage 2 — dormant", value: `${policy.dormancy.dormantDays} days without a sign-in: the school is marked dormant and its owner is told when the address will be released` },
             { setting: "Web address release", value: `${policy.dormancy.noticeDays} days after the owner is told, unless somebody signs in. An address is only released when the school has no real student records; while any are on the roll it is held, and a person is told.` },
@@ -214,6 +215,7 @@ async function PlatformTab() {
                 { name: "dormancy_trialDormantDays", label: "Trial: dormant after (days)", type: "number", defaultValue: policy.dormancy.trialDormantDays, min: 7, max: 1080, section: "Dormancy" },
                 { name: "dormancy_trialNoticeDays", label: "Trial: release the address after the notice (days)", type: "number", defaultValue: policy.dormancy.trialNoticeDays, min: 3, max: 365, section: "Dormancy" },
                 { name: "invoice_netDays", label: "Invoice terms — Net (days)", type: "number", defaultValue: policy.invoice.netDays, min: 0, max: 90, section: "Invoices" },
+                { name: "invoice_graceAfterDueDays", label: "Move to Grace Period after the due date (days)", type: "number", defaultValue: policy.invoice.graceAfterDueDays, min: 0, max: 60, section: "Invoices" },
                 { name: "invoice_rounding", label: "Rounding", type: "select", defaultValue: policy.invoice.rounding, options: (Object.keys(ROUNDING_LABEL) as Array<Policy["invoice"]["rounding"]>).map((value) => ({ label: ROUNDING_LABEL[value], value })), section: "Invoices" }
               ]}
             />
@@ -272,7 +274,7 @@ async function PlatformTab() {
         columns={[
           { key: "school", header: "School", render: (item) => <span className="font-bold text-(--color-text-primary)">{item.school}</span> },
           { key: "status", header: "Status now", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{item.status.replaceAll("_", " ").toLowerCase()}</span> },
-          { key: "kind", header: "What happens", render: (item) => <span className="text-[11.5px] text-(--color-text-secondary)">{LIFECYCLE_LABEL[item.kind] ?? item.kind}</span> },
+          { key: "kind", header: "What happens", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{LIFECYCLE_LABEL[item.kind] ?? item.kind}</span> },
           { key: "login", header: "Last sign-in", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{item.lastLoginAt ? formatDay(new Date(item.lastLoginAt), { day: "2-digit", month: "2-digit", year: "numeric" }) : "Never"}</span> }
         ]}
       />
@@ -423,8 +425,8 @@ async function NotificationsTab() {
         title="Providers in use"
         sub="Read from this deployment's own settings — what is set up to send right now."
         items={[
-          { label: "Email", detail: carrier("EMAIL")?.configured ? "Sent over SMTP: signup and sign-in codes, invoices, notices, and the school's own queued mail." : "No mail server is set up on this deployment, so mail is logged, not sent. Set SMTP_HOST, SMTP_USER and SMTP_PASSWORD.", tone: carrier("EMAIL")?.configured ? "good" : "bad" },
-          { label: "SMS", detail: carrier("SMS")?.configured ? `Sent through ${carrier("SMS")?.provider}. ${carriers.enabled ? "The delivery worker is on." : "The delivery worker is off — queued messages wait. Set DELIVERY_ENABLED=true."}` : "No SMS carrier has keys on this deployment (TERMII_API_KEY, TERMII_SENDER_ID). SMS is queued and recorded, not sent.", tone: carrier("SMS")?.configured && carriers.enabled ? "good" : "bad" },
+          { label: "Email", detail: carrier("EMAIL")?.configured ? "Sent over SMTP: signup and sign-in codes, invoices, notices, and the school's own queued mail." : "No mail server is set up on this deployment, so mail is recorded, not sent. An engineer needs to connect the mail server.", tone: carrier("EMAIL")?.configured ? "good" : "bad" },
+          { label: "SMS", detail: carrier("SMS")?.configured ? `Sent through ${carrier("SMS")?.provider}. ${carriers.enabled ? "The delivery worker is on." : "The delivery worker is off — queued messages wait until an engineer switches it on."}` : "No SMS carrier is connected on this deployment, so SMS is queued and recorded, not sent.", tone: carrier("SMS")?.configured && carriers.enabled ? "good" : "bad" },
           { label: "WhatsApp Business", detail: carrier("WHATSAPP")?.configured ? `Sent through ${carrier("WHATSAPP")?.provider} as approved templates; delivery and read receipts come back through the webhook at /api/v1/webhooks/whatsapp.` : "Not connected. Set WHATSAPP_TOKEN and WHATSAPP_PHONE_ID (and WHATSAPP_BUSINESS_ID to submit templates, WHATSAPP_VERIFY_TOKEN and WHATSAPP_APP_SECRET for the webhook). Until then nothing is sent on it.", tone: carrier("WHATSAPP")?.configured ? "good" : "bad" },
           { label: "In-app", detail: "Real — its own delivery channel, written to the notification log and read back in the parent, teacher, and student portals' own notification inboxes.", tone: "good" }
         ]}
@@ -440,7 +442,7 @@ async function SecurityTab() {
       title="Internal security"
       description="Applied to FutureRealm team accounts. What's actually true of this system today, not what's planned."
       items={[
-        { requirement: "Two-factor authentication", spec: "Every team account, and every Principal, Proprietor and Bursar, confirms each sign-in with a 6-digit code sent by email — valid 10 minutes, 3 attempts. It applies wherever mail can be delivered (SMTP set, or AUTH_EMAIL_MFA=on); an authenticator-app code is available to anyone from Profile.", state: carriers.emailMfa ? "good" : "warn" },
+        { requirement: "Two-factor authentication", spec: "Every team account, and every Principal, Proprietor and Bursar, confirms each sign-in with a 6-digit code sent by email — valid 10 minutes, 3 attempts. It applies wherever mail can be delivered; an authenticator-app code is available to anyone from Profile.", state: carriers.emailMfa ? "good" : "warn" },
         { requirement: "Password minimum", spec: "8 characters with letters and numbers; no breach-list check", state: "warn" },
         { requirement: "Password reuse", spec: "A password cannot repeat any of the last 3", state: "good" },
         { requirement: "Sign-in lockout", spec: "5 failed attempts in 10 minutes lock the account for 15, counted per account whichever way it is typed", state: "good" },
@@ -457,7 +459,7 @@ async function SecurityTab() {
       getRowKey={(item) => item.requirement}
       columns={[
         { key: "requirement", header: "Requirement", render: (item) => <span className="font-bold text-(--color-text-primary)">{item.requirement}</span> },
-        { key: "spec", header: "Specification", render: (item) => <span className="text-[11.5px] leading-5 text-(--color-text-secondary)">{item.spec}</span> },
+        { key: "spec", header: "Specification", render: (item) => <span className="text-[12px] leading-5 text-(--color-text-secondary)">{item.spec}</span> },
         {
           key: "state",
           header: "State",
@@ -508,9 +510,9 @@ async function IntegrationsTab() {
       pageSize={false}
       getRowKey={(item) => item.name}
       columns={[
-        { key: "name", header: "Service", render: (item) => <div><p className="font-bold text-(--color-text-primary)">{item.name}</p><p className="text-[10px] text-(--color-text-muted)">Checked {item.checkFrequency.toLowerCase()}</p></div> },
+        { key: "name", header: "Service", render: (item) => <div><p className="font-bold text-(--color-text-primary)">{item.name}</p><p className="text-[11px] text-(--color-text-muted)">Checked {item.checkFrequency.toLowerCase()}</p></div> },
         { key: "purpose", header: "Purpose", render: (item) => purposeOf(item.name) },
-        { key: "onFailure", header: "If it fails", render: (item) => <span className="text-[11.5px] text-(--color-text-secondary)">{item.onFailure}</span> },
+        { key: "onFailure", header: "If it fails", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.onFailure}</span> },
         {
           key: "owner",
           header: "Owner",

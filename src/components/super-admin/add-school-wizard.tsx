@@ -179,7 +179,7 @@ function categoryFromLevels(levels: Record<string, boolean>): string {
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-[6.5px] flex items-center justify-between text-[10.5px] font-semibold text-[#435048]">
+      <span className="mb-[6.5px] flex items-center justify-between text-[11px] font-semibold text-[#435048]">
         {label}
         {hint ? <span className="font-medium text-[#5E6D64]">{hint}</span> : null}
       </span>
@@ -195,7 +195,7 @@ function Chip({ label, on, onToggle }: { label: string; on: boolean; onToggle: (
     <button
       type="button"
       onClick={onToggle}
-      className="flex items-center gap-[8px] rounded-[9px] border-[1.5px] px-[12.5px] py-[8px] text-[11.5px] font-medium transition"
+      className="flex items-center gap-[8px] rounded-[9px] border-[1.5px] px-[12.5px] py-[8px] text-[12px] font-medium transition"
       style={{
         borderColor: on ? "#0d2315" : "#dee8e2",
         color: on ? "#0d2315" : "#77857c",
@@ -229,7 +229,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
       schoolName: "", slug: "", country: "Nigeria", state: "Lagos", city: "", lga: "", address: "", schoolType: "Private", curriculum: "Nigerian NERDC",
       levels: { Nursery: true, Primary: true, JSS: true, SSS: false }, studentCount: "", cacNumber: "",
       firstName: "", lastName: "", position: "Proprietor / School Owner", gender: "Female", email: "", phone: "", sendChannels: { Email: true, WhatsApp: true, SMS: false },
-      tier: defaultPlan?.plan ?? "BASIC", accountType: "Trial", trialEndDate: "", billingCycle: "Per semester", leadSource: "Direct", partnerName: "None",
+      tier: defaultPlan?.plan ?? "BASIC", accountType: "Trial", trialEndDate: "", billingCycle: "Per term", leadSource: "Direct", partnerName: "None",
       accountManager: "", notificationCredits: "2,000 credits", internalNote: "",
     }),
     [defaultPlan?.plan],
@@ -252,7 +252,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
   const field = (name: keyof WizardValues) => ({ ...form.register(name), "aria-invalid": Boolean(form.formState.errors[name]) });
   const problem = (name: keyof WizardValues) => {
     const message = form.formState.errors[name]?.message;
-    return message ? <p role="alert" className="mt-[5px] text-[10.5px] text-danger">{String(message)}</p> : null;
+    return message ? <p role="alert" className="mt-[5px] text-[11px] text-danger">{String(message)}</p> : null;
   };
 
   function openWizard() {
@@ -370,7 +370,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
       <button
         type="button"
         onClick={openWizard}
-        className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-5 py-3 text-[11.5px] font-semibold text-[#0d2315] shadow-[0_10px_24px_-12px_rgba(0,0,0,0.65)] transition hover:bg-[#eaf3ee]"
+        className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-5 py-3 text-[12px] font-semibold text-[#0d2315] shadow-[0_10px_24px_-12px_rgba(0,0,0,0.65)] transition hover:bg-[#eaf3ee]"
       >
         <Plus className="h-4 w-4" />
         Add school
@@ -385,7 +385,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
               </svg>
               <div className="relative flex items-start justify-between gap-5">
                 <div>
-                  <p className="mb-1.5 text-[9.5px] font-bold tracking-[0.08em] text-[rgba(255,255,255,0.45)]">
+                  <p className="mb-1.5 text-[11px] font-bold tracking-[0.08em] text-[rgba(255,255,255,0.45)]">
                     MODULE 02 · SUPER ADMIN CREATES THE SCHOOL ACCOUNT
                   </p>
                   <p className="font-(--font-heading) text-[19px] font-bold tracking-[-0.01em] text-white">Onboard a school</p>
@@ -418,7 +418,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                       }}
                     >
                       <span
-                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9.5px] font-bold"
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
                         style={{
                           background: stepDone ? "#ffffff" : current ? "#12796a" : "rgba(255,255,255,0.12)",
                           color: stepDone ? "#0d2315" : "#ffffff",
@@ -426,7 +426,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                       >
                         {s.n}
                       </span>
-                      <span className="whitespace-nowrap text-[10.5px] font-semibold">{s.label}</span>
+                      <span className="whitespace-nowrap text-[11px] font-semibold">{s.label}</span>
                     </div>
                   );
                 })}
@@ -452,23 +452,23 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                         />
                         <span className="text-[12px] text-[#5f6e65]">.futurerealm.sms</span>
                         <span
-                          className="ml-auto shrink-0 rounded-full px-[8px] py-[2.5px] text-[9.5px] font-bold uppercase tracking-[0.04em]"
+                          className="ml-auto shrink-0 rounded-full px-[8px] py-[2.5px] text-[11px] font-bold uppercase tracking-[0.04em]"
                           style={{ background: slColors.bg, color: slColors.fg }}
                         >
                           {sl.badge}
                         </span>
                       </div>
                     </Field>
-                    <p className="mt-[5.5px] text-[10px] text-[#5f6e65]" aria-live="polite">{sl.note}</p>
+                    <p className="mt-[5.5px] text-[11px] text-[#5f6e65]" aria-live="polite">{sl.note}</p>
                     {slugSuggestions.length ? (
                       <div className="mt-[7px] flex flex-wrap items-center gap-[6px]">
-                        <span className="text-[10px] text-[#5f6e65]">Free instead:</span>
+                        <span className="text-[11px] text-[#5f6e65]">Free instead:</span>
                         {slugSuggestions.map((candidate) => (
                           <button
                             key={candidate}
                             type="button"
                             onClick={() => form.setValue("slug", candidate)}
-                            className="rounded-full border border-[#cfe4db] bg-[#f1f8f4] px-[9px] py-[3px] text-[10px] font-semibold text-[#17604f]"
+                            className="rounded-full border border-[#cfe4db] bg-[#f1f8f4] px-[9px] py-[3px] text-[11px] font-semibold text-[#17604f]"
                           >
                             {candidate}
                           </button>
@@ -542,7 +542,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                     </select>
                   </Field>
                   <div className="col-span-2">
-                    <p className="mb-[8px] text-[10.5px] font-semibold text-[#435048]">Levels operated</p>
+                    <p className="mb-[8px] text-[11px] font-semibold text-[#435048]">Levels operated</p>
                     <div className="flex flex-wrap gap-[8px]">
                       {["Nursery", "Primary", "JSS", "SSS"].map((name) => (
                         <Chip key={name} label={name} on={!!levels[name]} onToggle={() => form.setValue("levels", { ...levels, [name]: !levels[name] })} />
@@ -562,7 +562,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                 <div className="grid grid-cols-2 gap-x-[16px] gap-y-[13.5px]">
                   <div className="col-span-2 flex items-start gap-[10px] rounded-xl border border-[#e6eee9] bg-[#f7faf8] px-[13.5px] py-[11.5px]">
                     <ShieldCheck className="mt-px h-4 w-4 shrink-0" style={{ color: "#12796a" }} />
-                    <p className="text-[10.5px] leading-[1.55] text-[#435048]">
+                    <p className="text-[11px] leading-[1.55] text-[#435048]">
                       You do not set this person&apos;s password. They receive an invitation link — single use, tied to them, valid <b>24 hours</b> — and set it themselves.
                     </p>
                   </div>
@@ -596,17 +596,17 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                     {problem("email")}
                     <div className="mt-[6.5px] flex items-center gap-[6.5px]">
                       <Mail className="h-3 w-3 shrink-0" style={{ color: "#12796a" }} />
-                      <p className="text-[10px] font-medium" style={{ color: "#17604f" }}>Used to sign in and receive the invitation link</p>
+                      <p className="text-[11px] font-medium" style={{ color: "#17604f" }}>Used to sign in and receive the invitation link</p>
                     </div>
                   </div>
                   <div>
                     <Field label="Phone number">
                       <input {...field("phone")} placeholder="+234 803 442 1180" className={inputClass} />
                     </Field>
-                    <p className="mt-[6.5px] text-[10px] text-[#5f6e65]">WhatsApp and SMS notice sent alongside the email</p>
+                    <p className="mt-[6.5px] text-[11px] text-[#5f6e65]">WhatsApp and SMS notice sent alongside the email</p>
                   </div>
                   <div className="col-span-2">
-                    <p className="mb-[8px] text-[10.5px] font-semibold text-[#435048]">Send the invitation</p>
+                    <p className="mb-[8px] text-[11px] font-semibold text-[#435048]">Send the invitation</p>
                     <div className="flex flex-wrap gap-[8px]">
                       {["Email", "WhatsApp", "SMS"].map((name) => (
                         <Chip key={name} label={name} on={!!sendChannels[name]} onToggle={() => form.setValue("sendChannels", { ...sendChannels, [name]: !sendChannels[name] })} />
@@ -625,7 +625,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                       ) : (
                         plans.map((plan) => (
                           <option key={plan.id} value={plan.plan}>
-                            {plan.name} — {formatCurrency(plan.monthlyPrice)} / semester
+                            {plan.name} — {formatCurrency(plan.monthlyPrice)} / student / term
                           </option>
                         ))
                       )}
@@ -643,7 +643,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                   </Field>
                   <Field label="Billing cycle">
                     <select {...field("billingCycle")} className={inputClass}>
-                      <option>Per semester</option>
+                      <option>Per term</option>
                       <option>Trial term</option>
                       <option>NGO / Mission discount</option>
                     </select>
@@ -657,7 +657,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                         <option>Referral</option>
                       </select>
                     </Field>
-                    <p className="mt-[6.5px] text-[10px] text-[#5f6e65]">Drives partner commission — recorded on the deal</p>
+                    <p className="mt-[6.5px] text-[11px] text-[#5f6e65]">Drives partner commission — recorded on the deal</p>
                   </div>
                   <Field label="Partner name">
                     <select {...field("partnerName")} className={inputClass}>
@@ -678,12 +678,12 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                     </Field>
                   </div>
                   <div className="col-span-2 rounded-xl border border-[#e6eee9] bg-[#f7faf8] px-[16px] py-4">
-                    <p className="mb-[10px] text-[11.5px] font-semibold text-[#0d2315]">On submit, this creates automatically</p>
+                    <p className="mb-[10px] text-[12px] font-semibold text-[#0d2315]">On submit, this creates automatically</p>
                     <div className="grid grid-cols-2 gap-x-[16px] gap-y-[8px]">
                       {AUTO_ITEMS.map((item) => (
                         <div key={item} className="flex items-start gap-[8px]">
                           <Check className="mt-[2.5px] h-[11.5px] w-[11.5px] shrink-0" style={{ color: "#12796a" }} strokeWidth={2.6} />
-                          <p className="text-[10.5px] leading-normal text-[#435048]">{item}</p>
+                          <p className="text-[11px] leading-normal text-[#435048]">{item}</p>
                         </div>
                       ))}
                     </div>
@@ -696,16 +696,16 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
               <InlineNotice notice={notice.notice} onDismiss={notice.clear} />
             </div>
             <div className="flex items-center justify-between gap-4 border-t border-[#edf3ef] bg-[#fbfdfc] px-[23.5px] py-4">
-              <p className="text-[10.5px] text-[#5f6e65]">{footNote}</p>
+              <p className="text-[11px] text-[#5f6e65]">{footNote}</p>
               <div className="flex items-center gap-[8px]">
-                <button type="button" onClick={handleBack} className="rounded-[8px] border border-[#cfddd5] bg-white px-[15.5px] py-[9px] text-[11.5px] font-semibold text-[#435048]">
+                <button type="button" onClick={handleBack} className="rounded-[8px] border border-[#cfddd5] bg-white px-[15.5px] py-[9px] text-[12px] font-semibold text-[#435048]">
                   {backLabel}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleNext()}
                   disabled={submitting}
-                  className="btn-primary rounded-[8px] px-[17px] py-[10px] text-[11.5px] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="btn-primary rounded-[8px] px-[17px] py-[10px] text-[12px] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {nextLabel}
                 </button>
@@ -741,8 +741,8 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                 { k: "Account manager", v: accountManager || "Unassigned" },
               ].map((row) => (
                 <div key={row.k} className="flex items-center justify-between gap-3.5 py-[6.5px]">
-                  <span className="whitespace-nowrap text-[10.5px] text-[#5f6e65]">{row.k}</span>
-                  <span className="min-w-0 text-right text-[11.5px] font-semibold text-[#0d2315]">{row.v}</span>
+                  <span className="whitespace-nowrap text-[11px] text-[#5f6e65]">{row.k}</span>
+                  <span className="min-w-0 text-right text-[12px] font-semibold text-[#0d2315]">{row.v}</span>
                 </div>
               ))}
             </div>
@@ -750,7 +750,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
             <div className="flex justify-center gap-[9px]">
               <a
                 href={`/super-admin/schools/${result.id}`}
-                className="btn-primary rounded-[9px] px-[20px] py-3 text-[11.5px]"
+                className="btn-primary rounded-[9px] px-[20px] py-3 text-[12px]"
               >
                 Open school profile
               </a>
@@ -761,7 +761,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                   setResult(null);
                   resetForm();
                 }}
-                className="rounded-[9px] border border-[#cfddd5] bg-white px-5 py-3 text-[11.5px] font-semibold text-[#435048]"
+                className="rounded-[9px] border border-[#cfddd5] bg-white px-5 py-3 text-[12px] font-semibold text-[#435048]"
               >
                 Onboard another
               </button>

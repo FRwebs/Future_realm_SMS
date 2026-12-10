@@ -87,7 +87,7 @@ function Heading({ children }: { children: React.ReactNode }) {
 function Badge({ count, urgent }: { count: number; urgent: boolean }) {
   if (!count) return null;
   return (
-    <span className="absolute right-[10px] top-[8px] flex h-[19px] min-w-[19px] items-center justify-center rounded-full px-[5px] text-[10.5px] font-black" style={{ background: urgent ? "#C93F3F" : "#E0A526", color: urgent ? "#fff" : INK, border: "2px solid #fff" }}>
+    <span className="absolute right-[10px] top-[8px] flex h-[19px] min-w-[19px] items-center justify-center rounded-full px-[5px] text-[11px] font-black" style={{ background: urgent ? "#C93F3F" : "#E0A526", color: urgent ? "#fff" : INK, border: "2px solid #fff" }}>
       {count > 9 ? "9+" : count}
     </span>
   );
@@ -144,7 +144,7 @@ export function TeacherMoreSheet({
   const tile = (item: TabBarItem) => (
     <Link key={item.id} href={item.href as Route} className="relative flex min-h-[98px] flex-col items-center justify-center gap-[9px] rounded-[18px] px-[6px] py-[12px] text-center" style={CARD}>
       <span className="flex h-[44px] w-[44px] items-center justify-center rounded-full" style={{ background: "#EEF4F0", color: "#17604F" }}><Glyph path={item.icon} size={21} /></span>
-      <span className="text-[12.5px] font-bold leading-[1.25]" style={{ color: INK }}>{item.label}</span>
+      <span className="text-[13px] font-bold leading-[1.25]" style={{ color: INK }}>{item.label}</span>
       <Badge count={counts[item.id] ?? 0} urgent={Boolean(urgent[item.id])} />
     </Link>
   );
@@ -153,8 +153,8 @@ export function TeacherMoreSheet({
     <Link key={link.label} href={link.href as Route} className="flex min-h-[60px] items-center gap-[12px] px-[14px] py-[10px]" style={last ? undefined : { borderBottom: "1px solid #EDF3EF" }}>
       <span className="flex h-[40px] w-[40px] flex-none items-center justify-center rounded-full" style={{ background: "#EEF4F0", color: "#17604F" }}><Glyph path={link.icon} size={18} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13.5px] font-bold leading-[1.3]" style={{ color: INK }}>{link.label}</span>
-        {link.sub ? <span className="mt-[2px] block text-[12.5px] font-medium leading-[1.4]" style={{ color: MUTED }}>{link.sub}</span> : null}
+        <span className="block text-[14px] font-bold leading-[1.3]" style={{ color: INK }}>{link.label}</span>
+        {link.sub ? <span className="mt-[2px] block text-[13px] font-medium leading-[1.4]" style={{ color: MUTED }}>{link.sub}</span> : null}
       </span>
       <span style={{ color: "#A5B2AA" }}><Glyph path={CHEVRON} size={17} stroke={2} /></span>
     </Link>
@@ -177,7 +177,7 @@ export function TeacherMoreSheet({
           <span className="relative flex h-[46px] w-[46px] flex-none items-center justify-center rounded-full bg-[#E3F1EA] text-[14px] font-extrabold" style={{ color: INK }}>{initials(session.name)}</span>
           <span className="relative min-w-0 flex-1">
             <span className="block truncate text-[16px] font-extrabold text-white">{session.name}</span>
-            <span className="mt-[1px] block truncate text-[12.5px] font-medium" style={{ color: "rgba(255,255,255,0.7)" }}>{roleLabels[session.role]}{schoolName ? ` · ${schoolName}` : ""}</span>
+            <span className="mt-[1px] block truncate text-[13px] font-medium" style={{ color: "rgba(255,255,255,0.7)" }}>{roleLabels[session.role]}{schoolName ? ` · ${schoolName}` : ""}</span>
           </span>
           <span className="relative flex flex-none items-center gap-[3px] text-[13px] font-extrabold" style={{ color: "#5FD6B4" }}>Account <Glyph path={CHEVRON} size={15} stroke={2.2} /></span>
         </Link>
@@ -188,8 +188,8 @@ export function TeacherMoreSheet({
             <div className="overflow-hidden rounded-[18px]" style={CARD}>
               {schools.map((entry, index) => (
                 <button key={entry.schoolId} type="button" disabled={entry.current} onClick={() => void switchSchool(entry.schoolId)} className="flex min-h-[56px] w-full items-center justify-between gap-[10px] px-[16px] py-[10px] text-left disabled:bg-[#F7FAF8]" style={index ? { borderTop: "1px solid #EDF3EF" } : undefined}>
-                  <span className="min-w-0 truncate text-[13.5px] font-bold" style={{ color: INK }}>{entry.schoolName}</span>
-                  <span className="flex-none text-[12.5px] font-semibold" style={{ color: MUTED }}>{entry.current ? "You are here" : entry.role.replaceAll("_", " ").toLowerCase()}</span>
+                  <span className="min-w-0 truncate text-[14px] font-bold" style={{ color: INK }}>{entry.schoolName}</span>
+                  <span className="flex-none text-[13px] font-semibold" style={{ color: MUTED }}>{entry.current ? "You are here" : entry.role.replaceAll("_", " ").toLowerCase()}</span>
                 </button>
               ))}
             </div>
@@ -221,7 +221,7 @@ export function TeacherMoreSheet({
           <Glyph path={OUT} size={18} stroke={2} />
           Sign out
         </button>
-        <p className="mt-[10px] px-[10px] text-center text-[12.5px] font-medium leading-[1.45]" style={{ color: MUTED }}>Anything not yet synced stays saved on this device.</p>
+        <p className="mt-[10px] px-[10px] text-center text-[13px] font-medium leading-[1.45]" style={{ color: MUTED }}>Anything not yet synced stays saved on this device.</p>
       </div>
     </>
   );

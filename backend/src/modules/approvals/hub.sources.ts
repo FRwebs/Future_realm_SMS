@@ -7,6 +7,7 @@ import { reversalRequests } from "../fee-management/reversal.service";
 import { loadArm } from "../score-results/arm";
 import { itemKey, type Decided, type Item, type Person, type RouteType, type Source } from "./hub.shared";
 import { overtaken } from "../staff-access/leave.service";
+import { frameworkChangeRows } from "../academics/framework-changes.service";
 
 /**
  * Where each kind of decision is read from.
@@ -95,6 +96,11 @@ export async function loadPending(schoolId: string): Promise<Item[]> {
   for (const row of reversals) {
     add("PAYMENT_REVERSAL", row.code, { type: "PAYMENT_REVERSAL", title: `${row.student} · ${row.kind === "REVERSAL" ? "reversal" : "refund"} of ${naira(row.amount)} · ${row.receipt}`, summary: row.reason, requester: askers.get(row.requestedById) ?? null, raisedAt: new Date(row.requestedAt), state: "Awaiting", step: 1, blocking: "1 family's balance", evidence: null, href: "/fee-management/reversals", ref: {} });
   }
+  const curriculum = (await frameworkChangeRows(schoolId)).filter((row) => row.data.status === "PENDING");
+  const curriculumAskers = await peopleOf(schoolId, curriculum.map((row) => row.data.requestedById));
+  for (const row of curriculum) {
+    add("CURRICULUM_CHANGE", row.code!, { type: "CURRICULUM_CHANGE", title: row.data.summary, summary: row.data.reason, requester: curriculumAskers.get(row.data.requestedById) ?? null, raisedAt: new Date(row.data.requestedAt), state: "Awaiting", step: 1, blocking: `From the term after ${row.data.termName}`, evidence: null, href: "/school-configuration/curriculum", ref: {} });
+  }
   for (const row of changes) {
     const student = students.get(row.studentId);
     add("RECORD_CHANGE", row.id, { type: "RECORD_CHANGE", title: `${student?.name ?? "A child"} · ${row.field.toLowerCase()} change`, summary: `${text(row.before)} → ${row.after}${row.reason ? ` — ${row.reason}` : ""}`, requester: person(row.requestedById), raisedAt: row.createdAt, state: "Awaiting", step: 1, blocking: null, evidence: row.evidence?.trim() || null, href: "/student-records/changes", ref: {} });
@@ -146,6 +152,11 @@ export async function loadDecided(schoolId: string, since: Date): Promise<Decide
     const decidedAt = new Date(row.decidedAt as string);
     out.push({ key: itemKey("PAYMENT_REVERSAL", row.code), type: "PAYMENT_REVERSAL", title: `${row.student} · ${row.kind === "REVERSAL" ? "reversal" : "refund"} of ${naira(row.amount)}`, requesterId: row.requestedById, requesterName: reversalPeople.get(row.requestedById)?.name ?? null, decidedById: row.decidedById ?? null, decidedByName: row.decidedById ? reversalPeople.get(row.decidedById)?.name ?? null : null, raisedAt: new Date(row.requestedAt), decidedAt, outcome: row.status === "APPROVED" ? "Approved" : "Declined", note: row.note ?? null });
   }
+  const decidedCurriculum = (await frameworkChangeRows(schoolId)).filter((row) => row.data.status !== "PENDING" && row.data.decidedAt && new Date(row.data.decidedAt) >= since);
+  const curriculumPeople = await peopleOf(schoolId, decidedCurriculum.flatMap((row) => [row.data.requestedById, row.data.decidedById]));
+  for (const row of decidedCurriculum) {
+    out.push({ key: itemKey("CURRICULUM_CHANGE", row.code!), type: "CURRICULUM_CHANGE", title: row.data.summary, requesterId: row.data.requestedById, requesterName: curriculumPeople.get(row.data.requestedById)?.name ?? null, decidedById: row.data.decidedById ?? null, decidedByName: row.data.decidedById ? curriculumPeople.get(row.data.decidedById)?.name ?? null : null, raisedAt: new Date(row.data.requestedAt), decidedAt: new Date(row.data.decidedAt as string), outcome: row.data.status === "DECLINED" ? "Declined" : "Approved", note: row.data.note ?? null });
+  }
   for (const row of waivers) add("FEE_WAIVER", row.id, "FEE_WAIVER", "Fee waiver", row.requestedById, name(row.requestedById), row.approvedById, row.createdAt, row.approvedAt, row.status === "APPROVED" ? "Approved" : "Declined", null);
   for (const row of changes) add("RECORD_CHANGE", row.id, "RECORD_CHANGE", `${row.field} change`, row.requestedById, name(row.requestedById), row.decidedById, row.createdAt, row.decidedAt, row.status === "APPROVED" ? "Approved" : "Declined", row.decisionNote);
   for (const row of leave) add("LEAVE", row.id, "LEAVE", `${row.type} leave`, row.staff.user.id, who(row.staff.user), row.decidedById, row.createdAt, row.reviewedAt, row.status === "APPROVED" ? "Approved" : "Declined", row.decisionNote);
@@ -172,6 +183,16 @@ export async function contextOf(schoolId: string, item: Item): Promise<Context> 
       request: [["What is asked", `${row.kind === "REVERSAL" ? "Reverse the whole payment" : "Refund what was paid over"} · ${naira(row.amount)}`], ["Receipt", row.receipt], ["Child", row.student], ["Reason", row.reason], ["Requested by", requester]],
       context: [],
       downstream: [["If approved", row.kind === "REVERSAL" ? "The money is owed again on the bill it paid" : "The overpaid money is recorded as handed back", "The family is told"]],
+      evidence: [],
+    };
+  }
+  if (item.source === "CURRICULUM_CHANGE") {
+    const row = (await frameworkChangeRows(schoolId)).find((entry) => entry.code === item.id);
+    if (!row) return empty;
+    return {
+      request: [["What is asked", row.data.summary], ["Why", `“${row.data.reason}”`], ["Asked in", row.data.termName], ["Requested by", requester]],
+      context: [],
+      downstream: [["If approved", `From the term after ${row.data.termName}, marks are entered under the new rule`, "Results already issued keep the rules they were issued under"], ["If declined", "Nothing changes", "The requester is told why"]],
       evidence: [],
     };
   }

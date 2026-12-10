@@ -90,17 +90,17 @@ function NowCard({ card }: { card: MyWorkNowCard }) {
         <div className={`flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-[8px] ${toneToBadge[card.tone]}`}>
           <Icon className="h-[13.5px] w-[13.5px]" />
         </div>
-        <span className={`whitespace-nowrap rounded-full px-[8px] py-[2.5px] text-[10px] font-bold ${toneToBadge[card.tone]}`}>{card.pill}</span>
+        <span className={`whitespace-nowrap rounded-full px-[8px] py-[2.5px] text-[11px] font-bold ${toneToBadge[card.tone]}`}>{card.pill}</span>
       </div>
       <div className="mt-[11.5px] flex items-baseline gap-[6.5px]">
         <span className={`font-(--font-body) text-[24.5px] font-extrabold leading-none tracking-[-0.03em] [font-variant-numeric:tabular-nums] ${toneToValueColor[card.tone]}`}>{card.value}</span>
-        <span className="whitespace-nowrap text-[10.5px] text-[#5f6e65]">{card.unit}</span>
+        <span className="whitespace-nowrap text-[11px] text-[#5f6e65]">{card.unit}</span>
       </div>
-      <p className="mt-[4.5px] text-[11.5px] font-semibold text-(--color-text-primary)">{card.label}</p>
-      <p className="mt-1.5 text-[10.5px] leading-normal text-[#5f6e65]">{card.note}</p>
+      <p className="mt-[4.5px] text-[12px] font-semibold text-(--color-text-primary)">{card.label}</p>
+      <p className="mt-1.5 text-[11px] leading-normal text-[#5f6e65]">{card.note}</p>
       <Link
         href={card.link as Route}
-        className="mt-[11.5px] rounded-[7px] border border-[#e1ebe5] bg-[#f2f7f4] py-2 text-center text-[10.5px] font-semibold text-(--color-text-primary) transition hover:border-(--color-accent-primary) hover:text-(--color-text-accent)"
+        className="mt-[11.5px] rounded-[7px] border border-[#e1ebe5] bg-[#f2f7f4] py-2 text-center text-[11px] font-semibold text-(--color-text-primary) transition hover:border-(--color-accent-primary) hover:text-(--color-text-accent)"
       >
         {card.action}
       </Link>
@@ -127,11 +127,11 @@ export default async function MyWorkPage() {
 
       <div>
         <div className="mb-[10px] flex items-center gap-[10px]">
-          <h2 className="whitespace-nowrap text-[12.5px] font-semibold tracking-[-0.01em] text-(--color-text-primary)">
+          <h2 className="whitespace-nowrap text-[13px] font-semibold tracking-[-0.01em] text-(--color-text-primary)">
             Needs me now
           </h2>
           <div className="h-px flex-1 bg-(--color-border-default)" />
-          <span className="whitespace-nowrap text-[10.5px] text-(--color-text-muted)">Refreshed just now</span>
+          <span className="whitespace-nowrap text-[11px] text-(--color-text-muted)">Refreshed just now</span>
         </div>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -148,24 +148,24 @@ export default async function MyWorkPage() {
             <div className="flex items-center justify-between gap-3 border-b border-(--color-border-muted) px-[16px] pb-[11.5px] pt-[13.5px]">
               <div className="min-w-0">
                 <p className="font-(--font-heading) text-[12px] font-extrabold text-(--color-text-primary)">My schools</p>
-                <p className="mt-0.5 text-[10.5px] text-(--color-text-muted)">
+                <p className="mt-0.5 text-[11px] text-(--color-text-muted)">
                   {schools.portfolioTotal} {schools.source === "account_manager" ? "in your portfolio" : "with a case you own"} · {schools.signalTotal} carrying a signal
                 </p>
               </div>
-              <Link href={"/super-admin/schools" as Route} className="whitespace-nowrap text-[10.5px] font-semibold text-(--color-text-accent)">
+              <Link href={"/super-admin/schools" as Route} className="whitespace-nowrap text-[11px] font-semibold text-(--color-text-accent)">
                 Open directory
               </Link>
             </div>
 
             {schools.rows.length === 0 ? (
-              <div className="px-[16px] py-6 text-[11.5px] text-(--color-text-muted)">
+              <div className="px-[16px] py-6 text-[12px] text-(--color-text-muted)">
                 {schools.portfolioTotal === 0
                   ? "No schools are assigned to you as account manager, and you have no open cases tied to a school yet."
                   : "None of your schools are currently carrying a signal."}
               </div>
             ) : (
               <div>
-                <div className="grid grid-cols-[2fr_1fr_1.5fr_0.8fr] gap-3 border-b border-(--color-border-muted) bg-(--color-bg-subtle) px-[16px] py-[8px] text-[9px] font-semibold uppercase tracking-wider text-(--color-text-muted)">
+                <div className="grid grid-cols-[2fr_1fr_1.5fr_0.8fr] gap-3 border-b border-(--color-border-muted) bg-(--color-bg-subtle) px-[16px] py-[8px] text-[11px] font-semibold uppercase tracking-wider text-(--color-text-muted)">
                   <div>School</div>
                   <div>State</div>
                   <div>Signal</div>
@@ -174,15 +174,15 @@ export default async function MyWorkPage() {
                 {schools.rows.map((row) => (
                   <div key={row.id} className="grid grid-cols-[2fr_1fr_1.5fr_0.8fr] items-center gap-3 border-b border-(--color-border-muted) px-[16px] py-[10px] last:border-b-0">
                     <div className="min-w-0">
-                      <p className="truncate text-[11.5px] font-semibold text-(--color-text-primary)">{row.name}</p>
-                      <p className="truncate text-[10px] text-(--color-text-muted)">{row.meta}</p>
+                      <p className="truncate text-[12px] font-semibold text-(--color-text-primary)">{row.name}</p>
+                      <p className="truncate text-[11px] text-(--color-text-muted)">{row.meta}</p>
                     </div>
                     <div>
                       <StatusBadge status={row.status} tone={getWorkflowStatusTone(row.status)} />
                     </div>
-                    <div className="min-w-0 text-[10.5px] leading-5 text-(--color-text-secondary)">{row.signal}</div>
+                    <div className="min-w-0 text-[11px] leading-5 text-(--color-text-secondary)">{row.signal}</div>
                     <div className="text-right">
-                      <Link href={row.link as Route} className="whitespace-nowrap text-[10.5px] font-semibold text-(--color-text-accent)">
+                      <Link href={row.link as Route} className="whitespace-nowrap text-[11px] font-semibold text-(--color-text-accent)">
                         {row.action}
                       </Link>
                     </div>
@@ -197,20 +197,20 @@ export default async function MyWorkPage() {
             <div className="flex items-center justify-between gap-3 border-b border-(--color-border-muted) px-[16px] pb-[11.5px] pt-[13.5px]">
               <div className="min-w-0">
                 <p className="font-(--font-heading) text-[12px] font-extrabold text-(--color-text-primary)">My cases</p>
-                <p className="mt-0.5 text-[10.5px] text-(--color-text-muted)">
+                <p className="mt-0.5 text-[11px] text-(--color-text-muted)">
                   Assigned to you across support, migration, data-correction, and privacy-request cases
                 </p>
               </div>
-              <Link href={"/super-admin/support" as Route} className="whitespace-nowrap text-[10.5px] font-semibold text-(--color-text-accent)">
+              <Link href={"/super-admin/support" as Route} className="whitespace-nowrap text-[11px] font-semibold text-(--color-text-accent)">
                 Open queue
               </Link>
             </div>
 
             {cases.length === 0 ? (
-              <div className="px-[16px] py-6 text-[11.5px] text-(--color-text-muted)">Nothing assigned to you across case-bearing modules right now.</div>
+              <div className="px-[16px] py-6 text-[12px] text-(--color-text-muted)">Nothing assigned to you across case-bearing modules right now.</div>
             ) : (
               <>
-                <div className="grid grid-cols-[1.9fr_1.25fr_1fr_0.85fr] gap-3 border-b border-(--color-border-muted) bg-(--color-bg-subtle) px-[16px] py-[8px] text-[9px] font-semibold uppercase tracking-wider text-(--color-text-muted)">
+                <div className="grid grid-cols-[1.9fr_1.25fr_1fr_0.85fr] gap-3 border-b border-(--color-border-muted) bg-(--color-bg-subtle) px-[16px] py-[8px] text-[11px] font-semibold uppercase tracking-wider text-(--color-text-muted)">
                   <div>Subject</div>
                   <div>Type</div>
                   <div>Time left</div>
@@ -223,17 +223,17 @@ export default async function MyWorkPage() {
                     className="grid grid-cols-[1.9fr_1.25fr_1fr_0.85fr] items-center gap-3 border-b border-(--color-border-muted) px-[16px] py-[10px] transition last:border-b-0 hover:bg-(--color-bg-subtle)"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-[11.5px] font-semibold text-(--color-text-primary)">{row.subject}</p>
-                      <p className="truncate text-[10px] text-(--color-text-muted)">{row.module}</p>
+                      <p className="truncate text-[12px] font-semibold text-(--color-text-primary)">{row.subject}</p>
+                      <p className="truncate text-[11px] text-(--color-text-muted)">{row.module}</p>
                     </div>
                     <div>
                       <StatusBadge status={row.type} tone="neutral" />
                     </div>
-                    <div className={`text-[10.5px] font-semibold ${toneToText[row.slaTone]}`}>{row.sla}</div>
-                    <div className="text-right text-[10.5px] text-(--color-text-muted)">{row.age}</div>
+                    <div className={`text-[11px] font-semibold ${toneToText[row.slaTone]}`}>{row.sla}</div>
+                    <div className="text-right text-[11px] text-(--color-text-muted)">{row.age}</div>
                   </Link>
                 ))}
-                <div className="border-t border-(--color-border-muted) bg-(--color-bg-subtle) px-[16px] py-[10px] text-[10px] text-(--color-text-muted)">
+                <div className="border-t border-(--color-border-muted) bg-(--color-bg-subtle) px-[16px] py-[10px] text-[11px] text-(--color-text-muted)">
                   Countdowns run in the school&rsquo;s own working hours and time zone.
                 </div>
               </>
@@ -246,11 +246,11 @@ export default async function MyWorkPage() {
           <div id="approvals" className="overflow-hidden rounded-[14px] border border-(--color-border-default) bg-(--color-bg-surface) scroll-mt-6">
             <div className="border-b border-(--color-border-muted) px-[16px] pb-[11.5px] pt-[13.5px]">
               <p className="font-(--font-heading) text-[12px] font-extrabold text-(--color-text-primary)">Awaiting my approval</p>
-              <p className="mt-0.5 text-[10.5px] text-(--color-text-muted)">Only what your role can approve</p>
+              <p className="mt-0.5 text-[11px] text-(--color-text-muted)">Only what your role can approve</p>
             </div>
 
             {approvals.length === 0 ? (
-              <div className="px-[16px] py-6 text-[11.5px] text-(--color-text-muted)">
+              <div className="px-[16px] py-6 text-[12px] text-(--color-text-muted)">
                 Nothing is waiting on your approval right now — either the queue is empty or your role doesn&rsquo;t approve these items.
               </div>
             ) : (
@@ -259,15 +259,15 @@ export default async function MyWorkPage() {
                   <div key={item.id} className="border-b border-(--color-border-muted) px-[16px] py-[11.5px] last:border-b-0">
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0">
-                        <p className="text-[11.5px] font-semibold leading-5 text-(--color-text-primary)">{item.title}</p>
-                        <p className="mt-0.5 text-[10px] text-(--color-text-muted)">{item.meta}</p>
+                        <p className="text-[12px] font-semibold leading-5 text-(--color-text-primary)">{item.title}</p>
+                        <p className="mt-0.5 text-[11px] text-(--color-text-muted)">{item.meta}</p>
                       </div>
-                      <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[9.5px] font-bold ${toneToBadge[item.tone]}`}>{item.pill}</span>
+                      <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${toneToBadge[item.tone]}`}>{item.pill}</span>
                     </div>
                     <MyWorkApprovalActions item={item} />
                   </div>
                 ))}
-                <div className="bg-(--color-bg-subtle) px-[16px] py-[10px] text-[10px] text-(--color-text-muted)">
+                <div className="bg-(--color-bg-subtle) px-[16px] py-[10px] text-[11px] text-(--color-text-muted)">
                   Approving asks for a reason where required and logs the decision to the audit trail.
                 </div>
               </>
@@ -278,18 +278,18 @@ export default async function MyWorkPage() {
           <div className="overflow-hidden rounded-[14px] border border-(--color-border-default) bg-(--color-bg-surface)">
             <div className="flex items-center justify-between gap-3 border-b border-(--color-border-muted) px-[16px] pb-[11.5px] pt-[13.5px]">
               <p className="font-(--font-heading) text-[12px] font-extrabold text-(--color-text-primary)">My tickets</p>
-              <Link href={"/super-admin/support" as Route} className="text-[10.5px] font-semibold text-(--color-text-accent)">
+              <Link href={"/super-admin/support" as Route} className="text-[11px] font-semibold text-(--color-text-accent)">
                 Open board
               </Link>
             </div>
             <div>
               {tickets.map((row) => (
                 <div key={row.priority} className="flex items-center gap-3 border-b border-(--color-border-muted) px-[16px] py-[10px] last:border-b-0">
-                  <span className={`w-16 shrink-0 rounded-full px-2 py-0.5 text-center text-[9.5px] font-bold ${toneToBadge[row.tone]}`}>{row.priority}</span>
+                  <span className={`w-16 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-bold ${toneToBadge[row.tone]}`}>{row.priority}</span>
                   <div className="h-[4.5px] flex-1 overflow-hidden rounded-full bg-(--color-bg-subtle)">
                     <div className={`h-full rounded-full ${toneToBar[row.tone]}`} style={{ width: `${row.percent}%` }} />
                   </div>
-                  <span className="min-w-[20px] text-right font-(--font-heading) text-[11.5px] font-bold text-(--color-text-primary)">{row.count}</span>
+                  <span className="min-w-[20px] text-right font-(--font-heading) text-[12px] font-bold text-(--color-text-primary)">{row.count}</span>
                 </div>
               ))}
             </div>
@@ -299,16 +299,16 @@ export default async function MyWorkPage() {
           <div className="overflow-hidden rounded-[14px] border border-(--color-border-default) bg-(--color-bg-surface)">
             <div className="border-b border-(--color-border-muted) px-[16px] pb-[11.5px] pt-[13.5px]">
               <p className="font-(--font-heading) text-[12px] font-extrabold text-(--color-text-primary)">Recently viewed</p>
-              <p className="mt-0.5 text-[10.5px] text-[#5f6e65]">For resuming interrupted work</p>
+              <p className="mt-0.5 text-[11px] text-[#5f6e65]">For resuming interrupted work</p>
             </div>
             {recentViews.length === 0 ? (
-              <div className="px-[16px] py-6 text-[11.5px] text-(--color-text-muted)">Nothing yet — a school or ticket you open will appear here so you can pick it up again.</div>
+              <div className="px-[16px] py-6 text-[12px] text-(--color-text-muted)">Nothing yet — a school or ticket you open will appear here so you can pick it up again.</div>
             ) : (
               <div className="grid">
                 {recentViews.map((view) => (
                   <Link key={view.id} href={view.href as never} className="flex items-center justify-between gap-3 border-b border-(--color-border-muted) px-[16px] py-3 last:border-b-0 hover:bg-(--color-bg-subtle)">
-                    <span className="min-w-0 truncate text-[11.5px] font-semibold text-(--color-text-primary)">{view.label}</span>
-                    <span className="shrink-0 text-[10px] text-(--color-text-muted)">{timeAgoShort(view.viewedAt)}</span>
+                    <span className="min-w-0 truncate text-[12px] font-semibold text-(--color-text-primary)">{view.label}</span>
+                    <span className="shrink-0 text-[11px] text-(--color-text-muted)">{timeAgoShort(view.viewedAt)}</span>
                   </Link>
                 ))}
               </div>

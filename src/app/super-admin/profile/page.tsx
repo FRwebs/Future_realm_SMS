@@ -94,8 +94,8 @@ function initials(name: string) {
 function FieldLine({ label, value }: { label: string; value?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 border-b border-[#F2F7F4] px-5 py-[10px] last:border-b-0">
-      <dt className="text-[11.5px] text-[#5f6e65]">{label}</dt>
-      <dd className="text-right text-[11.5px] font-semibold text-(--color-text-primary)">{value || "Not recorded"}</dd>
+      <dt className="text-[12px] text-[#5f6e65]">{label}</dt>
+      <dd className="text-right text-[12px] font-semibold text-(--color-text-primary)">{value || "Not recorded"}</dd>
     </div>
   );
 }
@@ -124,7 +124,7 @@ export default async function SuperAdminProfilePage() {
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-(--font-heading) text-[19px] font-extrabold tracking-[-0.01em] text-white">{profile.fullName}</h1>
-            <p className="mt-[2.5px] text-[11.5px] text-white/66">
+            <p className="mt-[2.5px] text-[12px] text-white/66">
               {session ? roleLabels[session.role] : profile.role.replaceAll("_", " ")} · {profile.email}
             </p>
             <div className="mt-[11.5px] flex flex-wrap items-center gap-[6.5px]">
@@ -149,7 +149,7 @@ export default async function SuperAdminProfilePage() {
 
         <article className="overflow-hidden rounded-[14px] border border-(--color-border-default) bg-(--color-bg-surface)">
           <div className="flex items-center justify-between gap-3 border-b border-[#EDF3EF] px-5 py-[13.5px]">
-            <p className="text-[12.5px] font-semibold text-(--color-text-primary)">Your details</p>
+            <p className="text-[13px] font-semibold text-(--color-text-primary)">Your details</p>
             <ResourceActionDialog
               triggerLabel="Edit details"
               title="Update contact details"
@@ -183,8 +183,8 @@ export default async function SuperAdminProfilePage() {
 
         <article className="overflow-hidden rounded-[14px] border border-(--color-border-default) bg-(--color-bg-surface)">
           <div className="flex items-center justify-between gap-3 border-b border-[#EDF3EF] px-5 py-[13.5px]">
-            <p className="text-[12.5px] font-semibold text-(--color-text-primary)">Recent actions by you</p>
-            <p className="whitespace-nowrap text-[10.5px] text-[#5f6e65]">Immutable audit trail</p>
+            <p className="text-[13px] font-semibold text-(--color-text-primary)">Recent actions by you</p>
+            <p className="whitespace-nowrap text-[11px] text-[#5f6e65]">Immutable audit trail</p>
           </div>
           <div>
             {myActions.length ? (
@@ -192,16 +192,16 @@ export default async function SuperAdminProfilePage() {
                 <div key={log.id} className="flex items-start gap-[10px] border-b border-[#F2F7F4] px-5 py-3 last:border-b-0">
                   <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-(--color-accent-primary)" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-pretty text-[11.5px] text-(--color-text-primary)">
+                    <p className="text-pretty text-[12px] text-(--color-text-primary)">
                       {log.action.replaceAll("_", " ")} — {log.target}
                       {log.schoolName ? ` · ${log.schoolName}` : ""}
                     </p>
-                    <p className="mt-0.5 text-[10px] text-[#5E6D64]">{formatDate(log.timestamp)}</p>
+                    <p className="mt-0.5 text-[11px] text-[#5E6D64]">{formatDate(log.timestamp)}</p>
                   </div>
                 </div>
               ))
             ) : (
-              <p className="px-5 py-6 text-center text-[11.5px] text-(--color-text-secondary)">No actions recorded yet.</p>
+              <p className="px-5 py-6 text-center text-[12px] text-(--color-text-secondary)">No actions recorded yet.</p>
             )}
           </div>
         </article>
@@ -209,14 +209,14 @@ export default async function SuperAdminProfilePage() {
 
       <div className="flex min-w-0 flex-col gap-3.5">
         <article className="rounded-[14px] border border-(--color-border-default) bg-(--color-bg-surface) p-5">
-          <p className="text-[12.5px] font-semibold text-(--color-text-primary)">What you can do</p>
-          <p className="mb-3.5 mt-1 text-[10.5px] leading-normal text-[#5f6e65]">
+          <p className="text-[13px] font-semibold text-(--color-text-primary)">What you can do</p>
+          <p className="mb-3.5 mt-1 text-[11px] leading-normal text-[#5f6e65]">
             Derived from your role&apos;s real permission grant — not editable here.
           </p>
           {permissionRows.length ? (
             permissionRows.map((row) => (
               <div key={row.label} className="flex items-center justify-between gap-3 border-t border-[#F2F7F4] py-[8px] first:border-t-0">
-                <p className="min-w-0 text-[11.5px] text-[#435048]">{row.label}</p>
+                <p className="min-w-0 text-[12px] text-[#435048]">{row.label}</p>
                 <span
                   className={
                     row.level === "Full"
@@ -229,7 +229,7 @@ export default async function SuperAdminProfilePage() {
               </div>
             ))
           ) : (
-            <p className="py-4 text-center text-[11.5px] text-(--color-text-secondary)">No platform permissions granted.</p>
+            <p className="py-4 text-center text-[12px] text-(--color-text-secondary)">No platform permissions granted.</p>
           )}
         </article>
 
@@ -255,13 +255,13 @@ export default async function SuperAdminProfilePage() {
 
         <article className="overflow-hidden rounded-[14px] border border-(--color-border-default) bg-(--color-bg-surface)">
           <div className="flex items-center justify-between gap-3 border-b border-[#EDF3EF] px-5 py-[13.5px]">
-            <p className="text-[12.5px] font-semibold text-(--color-text-primary)">Sessions &amp; security</p>
+            <p className="text-[13px] font-semibold text-(--color-text-primary)">Sessions &amp; security</p>
           </div>
           <MfaPanel mfaEnabled={profile.mfaEnabled} mfaEnrolledAt={profile.mfaEnrolledAt} />
           <div className="flex items-center justify-between gap-3.5 border-b border-[#F2F7F4] px-5 py-3">
             <div className="min-w-0">
-              <p className="text-[11.5px] font-semibold text-(--color-text-primary)">Password</p>
-              <p className="text-pretty mt-0.5 text-[10px] text-[#5f6e65]">Keep your account secure with a strong password.</p>
+              <p className="text-[12px] font-semibold text-(--color-text-primary)">Password</p>
+              <p className="text-pretty mt-0.5 text-[11px] text-[#5f6e65]">Keep your account secure with a strong password.</p>
             </div>
             <ResourceActionDialog
               triggerLabel="Change"
@@ -282,8 +282,8 @@ export default async function SuperAdminProfilePage() {
           <SessionsList sessions={mySessions} />
           <div className="flex items-center justify-between gap-3.5 px-5 py-3">
             <div className="min-w-0">
-              <p className="text-[11.5px] font-semibold text-(--color-text-primary)">Production access</p>
-              <p className="text-pretty mt-0.5 text-[10px] text-[#5f6e65]">Granted {formatDate(profile.createdAt)} · every action is written to the audit log.</p>
+              <p className="text-[12px] font-semibold text-(--color-text-primary)">Production access</p>
+              <p className="text-pretty mt-0.5 text-[11px] text-[#5f6e65]">Granted {formatDate(profile.createdAt)} · every action is written to the audit log.</p>
             </div>
             <span className="shrink-0 rounded-full bg-(--color-bg-subtle) px-[9px] py-[3px] text-[11px] font-bold text-(--color-text-secondary)">Audited</span>
           </div>

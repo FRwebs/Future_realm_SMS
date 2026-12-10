@@ -52,13 +52,13 @@ const triggerStyles = {
   // hero (e.g. "Add school", "New campaign", "Create Ticket") — see ModuleHeroAction.
   heroWhite: "whitespace-nowrap rounded-full bg-white px-5 py-3 text-[#0d2315] shadow-[0_10px_24px_-12px_rgba(0,0,0,0.65)] hover:bg-[#eaf3ee]",
   // Matches the mockup's compact list-row action text (e.g. Profile page's "Sessions & security" list).
-  textAction: "text-[11.5px] font-semibold text-(--color-text-accent) hover:underline",
-  textActionDanger: "text-[11.5px] font-semibold text-danger hover:underline",
+  textAction: "text-[12px] font-semibold text-(--color-text-accent) hover:underline",
+  textActionDanger: "text-[12px] font-semibold text-danger hover:underline",
   // Matches the mockup's compact plan-card action buttons (e.g. "Edit plan" on a Plans &
   // Features subscription-plan card): filled ink, 8px radius, small padding, no icon.
-  cardPrimary: "rounded-[8px] bg-[#0d2315] px-3 py-[7px] text-[11.5px] font-semibold text-white hover:bg-[#132e1d]",
+  cardPrimary: "rounded-[8px] bg-[#0d2315] px-3 py-[7px] text-[12px] font-semibold text-white hover:bg-[#132e1d]",
   // Matches the mockup's compact bordered card action buttons (e.g. "Duplicate", "Archive").
-  cardCompact: "rounded-[8px] border border-(--color-border-default) bg-transparent px-[11px] py-[6px] text-[11.5px] font-semibold text-[#435048] hover:border-(--color-border-strong)",
+  cardCompact: "rounded-[8px] border border-(--color-border-default) bg-transparent px-[11px] py-[6px] text-[12px] font-semibold text-[#435048] hover:border-(--color-border-strong)",
 };
 
 const triggerIcons: Partial<Record<keyof typeof triggerStyles, typeof Plus>> = {
@@ -126,12 +126,12 @@ export function ResourceActionDialog({
           style={{ background: index === stepIndex ? "#fff" : index < stepIndex ? "rgba(95,214,180,0.14)" : "rgba(255,255,255,0.07)" }}
         >
           <span
-            className="flex h-[19px] w-[19px] flex-none items-center justify-center rounded-full font-(--font-heading) text-[10.5px] font-bold"
+            className="flex h-[19px] w-[19px] flex-none items-center justify-center rounded-full font-(--font-heading) text-[11px] font-bold"
             style={{ background: index === stepIndex ? "#0D2315" : index < stepIndex ? "#2FA98F" : "rgba(255,255,255,0.16)", color: index <= stepIndex ? "#fff" : "rgba(255,255,255,0.65)" }}
           >
             {index + 1}
           </span>
-          <span className="text-[11.5px] font-semibold" style={{ color: index === stepIndex ? "#0D2315" : index < stepIndex ? "#8FE0C6" : "rgba(255,255,255,0.62)" }}>{item.name}</span>
+          <span className="text-[12px] font-semibold" style={{ color: index === stepIndex ? "#0D2315" : index < stepIndex ? "#8FE0C6" : "rgba(255,255,255,0.62)" }}>{item.name}</span>
         </button>
       ))}
       <span className="ml-auto whitespace-nowrap text-[11px] font-semibold text-white/50">Step {stepIndex + 1} of {steps.length}</span>

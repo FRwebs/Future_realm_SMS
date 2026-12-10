@@ -69,10 +69,10 @@ export default async function PrintAllocationPage({ params, searchParams }: Page
             <header className="border-b-2 border-[#0D2315] pb-4">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6B7A71]">{schoolName}</p>
               <h1 className="mt-1 text-[24px] font-extrabold leading-tight">{list.name}</h1>
-              <p className="mt-1 text-[12.5px] text-[#435048]">
+              <p className="mt-1 text-[13px] text-[#435048]">
                 {[list.className ?? "Every class", list.term, list.session].filter(Boolean).join(" · ")}
               </p>
-              {place ? <p className="mt-0.5 text-[11.5px] text-[#6B7A71]">{place}</p> : null}
+              {place ? <p className="mt-0.5 text-[12px] text-[#6B7A71]">{place}</p> : null}
             </header>
 
             {categories.map((category) => {
@@ -86,7 +86,7 @@ export default async function PrintAllocationPage({ params, searchParams }: Page
                   </h2>
                   <table className="w-full border-collapse text-[12px]">
                     <thead>
-                      <tr className="border-b border-[#CFDDD5] text-left text-[10.5px] uppercase tracking-[0.06em] text-[#6B7A71]">
+                      <tr className="border-b border-[#CFDDD5] text-left text-[11px] uppercase tracking-[0.06em] text-[#6B7A71]">
                         <th className="py-1.5 pr-3 font-semibold">Item</th>
                         <th className="py-1.5 pr-3 font-semibold">Where to buy it</th>
                         <th className="py-1.5 pr-3 text-right font-semibold">Qty</th>
@@ -99,9 +99,9 @@ export default async function PrintAllocationPage({ params, searchParams }: Page
                         <tr key={item.id} className="border-b border-[#EDF3EF] align-top">
                           <td className="py-1.5 pr-3">
                             <span className="font-semibold">{item.label}</span>
-                            {item.isOptional ? <span className="ml-1.5 text-[10.5px] text-[#6B7A71]">optional</span> : null}
-                            {item.audience === "BOARDERS" ? <span className="ml-1.5 text-[10.5px] text-[#6B7A71]">boarders only</span> : null}
-                            {item.audience === "DAY" ? <span className="ml-1.5 text-[10.5px] text-[#6B7A71]">day students only</span> : null}
+                            {item.isOptional ? <span className="ml-1.5 text-[11px] text-[#6B7A71]">optional</span> : null}
+                            {item.audience === "BOARDERS" ? <span className="ml-1.5 text-[11px] text-[#6B7A71]">boarders only</span> : null}
+                            {item.audience === "DAY" ? <span className="ml-1.5 text-[11px] text-[#6B7A71]">day students only</span> : null}
                             {item.note ? <span className="block text-[11px] text-[#6B7A71]">{item.note}</span> : null}
                           </td>
                           <td className="py-1.5 pr-3 text-[#435048]">{item.source ?? "—"}</td>
@@ -129,7 +129,7 @@ export default async function PrintAllocationPage({ params, searchParams }: Page
                 <span className="font-bold">Required for every child</span>
                 <span className="font-extrabold tabular-nums">{naira(requiredTotal)}</span>
                 {optionalTotal ? (
-                  <span className="basis-full text-[11.5px] text-[#6B7A71]">
+                  <span className="basis-full text-[12px] text-[#6B7A71]">
                     Optional items add up to {naira(optionalTotal)} if a family takes them all.
                   </span>
                 ) : null}
@@ -138,7 +138,7 @@ export default async function PrintAllocationPage({ params, searchParams }: Page
 
             {list.familyNote ? <p className="mt-4 text-[12px] italic text-[#435048]">{list.familyNote}</p> : null}
             {list.ownerName ? (
-              <p className="mt-3 text-[11.5px] text-[#6B7A71]">Questions about this list: {list.ownerName}.</p>
+              <p className="mt-3 text-[12px] text-[#6B7A71]">Questions about this list: {list.ownerName}.</p>
             ) : null}
           </article>
         );

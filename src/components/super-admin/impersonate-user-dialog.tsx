@@ -77,7 +77,7 @@ export function ImpersonateUserDialog({ userId, userName }: ImpersonateUserDialo
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn-destructive inline-flex items-center justify-center gap-2 px-5 text-[11.5px] font-semibold">
+      <button type="button" onClick={() => setOpen(true)} className="btn-destructive inline-flex items-center justify-center gap-2 px-5 text-[12px] font-semibold">
         <AlertTriangle className="h-4 w-4" />
         Impersonate
       </button>
@@ -116,20 +116,20 @@ export function ImpersonateUserDialog({ userId, userName }: ImpersonateUserDialo
           </label>
 
           {confirming ? (
-            <div className="rounded-[11px] border border-(--color-warning-dim) bg-(--color-warning-dim) px-4 py-3 text-[11.5px] font-semibold text-(--color-warning)">
+            <div className="rounded-[11px] border border-(--color-warning-dim) bg-(--color-warning-dim) px-4 py-3 text-[12px] font-semibold text-(--color-warning)">
               This creates a time-boxed, fully-logged session with the school's approval, and tells its leadership it has begun.
             </div>
           ) : null}
 
           {error ? (
-            <div className="rounded-[11px] border border-(--color-danger-dim) bg-(--color-danger-dim) px-4 py-3 text-[11.5px] font-semibold text-danger">
+            <div className="rounded-[11px] border border-(--color-danger-dim) bg-(--color-danger-dim) px-4 py-3 text-[12px] font-semibold text-danger">
               {error}
             </div>
           ) : null}
 
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className="btn-secondary h-10 px-4 text-[11.5px]" onClick={() => setOpen(false)} disabled={pending}>Cancel</button>
-            <button type="button" className="btn-destructive h-10 px-4 text-[11.5px]" onClick={submit} disabled={pending || reason.trim().length < 3}>
+            <button type="button" className="btn-secondary h-10 px-4 text-[12px]" onClick={() => setOpen(false)} disabled={pending}>Cancel</button>
+            <button type="button" className="btn-destructive h-10 px-4 text-[12px]" onClick={submit} disabled={pending || reason.trim().length < 3}>
               {pending ? "Starting..." : confirming ? "Confirm Impersonation" : "Generate token"}
             </button>
           </div>

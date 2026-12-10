@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils/cn";
 
 const CARD = "min-w-0 rounded-[14px] border border-[#DEE8E2] bg-(--color-bg-surface)";
 const CELL =
-  "w-full min-w-0 rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[11.5px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
+  "w-full min-w-0 rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[12px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
 
 function naira(value: number): string {
   return `₦${Math.round(value).toLocaleString("en-NG")}`;
@@ -40,7 +40,7 @@ function Tag({ label, tone }: { label: string; tone: PanelTone }) {
   const swatch = toneSwatches[tone];
   return (
     <span
-      className="inline-flex flex-none items-center gap-[5px] whitespace-nowrap rounded-full border px-[8px] py-[3px] text-[9.5px] font-bold uppercase tracking-[0.07em]"
+      className="inline-flex flex-none items-center gap-[5px] whitespace-nowrap rounded-full border px-[8px] py-[3px] text-[11px] font-bold uppercase tracking-[0.07em]"
       style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}
     >
       <span className="h-[4px] w-[4px] rounded-full" style={{ background: swatch.dot }} />
@@ -319,10 +319,10 @@ export function AllocationBuilder({
           <div className="min-w-0 max-w-[620px]">
             <div className="mb-[5px] flex flex-wrap items-center gap-[7px]">
               <span className="h-[4.5px] w-[4.5px] flex-none rounded-full bg-[#5FD6B4]" />
-              <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.14em] text-white/50">
+              <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">
                 School Configuration
               </span>
-              <span className="rounded-full border border-white/18 bg-white/10 px-[8px] py-[2px] text-[9px] font-bold uppercase tracking-[0.08em] text-white/70">
+              <span className="rounded-full border border-white/18 bg-white/10 px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.08em] text-white/70">
                 {items.length ? `${items.length} items` : "Empty"}
               </span>
             </div>
@@ -346,7 +346,7 @@ export function AllocationBuilder({
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex flex-none items-center gap-[7px] whitespace-nowrap rounded-full bg-white px-[15px] py-[8px] text-[11.5px] font-semibold text-[#0D2315] shadow-[0_9px_20px_-11px_rgba(0,0,0,0.65)] transition hover:-translate-y-px hover:bg-[#EAF3EE]"
+              className="inline-flex flex-none items-center gap-[7px] whitespace-nowrap rounded-full bg-white px-[15px] py-[8px] text-[12px] font-semibold text-[#0D2315] shadow-[0_9px_20px_-11px_rgba(0,0,0,0.65)] transition hover:-translate-y-px hover:bg-[#EAF3EE]"
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M5 12.5l4.5 4.5 9-10" />
@@ -416,7 +416,7 @@ export function AllocationBuilder({
                 onClick={() => toggleCat(cat.label)}
                 title={cat.sub}
                 className={cn(
-                  "rounded-full border px-[11px] py-[6px] text-[10.5px] font-semibold transition",
+                  "rounded-full border px-[11px] py-[6px] text-[11px] font-semibold transition",
                   on
                     ? "border-[#12796A] bg-[#EAF6F0] text-[#12796A]"
                     : "border-[#DEE8E2] bg-white text-[#435048] hover:border-[#BFDCD1] hover:bg-[#F1F8F4]",
@@ -431,7 +431,7 @@ export function AllocationBuilder({
               value={newCat}
               onChange={(event) => setNewCat(event.target.value)}
               placeholder="Your own category…"
-              className="w-[170px] rounded-full border border-[#DEE8E2] bg-white px-[11px] py-[6px] text-[10.5px] outline-hidden focus:border-[#12796A]"
+              className="w-[170px] rounded-full border border-[#DEE8E2] bg-white px-[11px] py-[6px] text-[11px] outline-hidden focus:border-[#12796A]"
             />
             <Button
               label="Add"
@@ -461,12 +461,12 @@ export function AllocationBuilder({
                     <span className="text-[12px] font-bold" style={{ color: swatch.fg }}>
                       {cat}
                     </span>
-                    <span className="text-[10.5px] text-[#5E6D64]">
+                    <span className="text-[11px] text-[#5E6D64]">
                       {own.length} {own.length === 1 ? "item" : "items"}
                     </span>
                   </div>
                   <div className="flex items-center gap-[10px]">
-                    <span className="text-[11.5px] font-semibold text-[#0D2315]">
+                    <span className="text-[12px] font-semibold text-[#0D2315]">
                       {naira(sumLines(own.map((pair) => pair.item)))}
                     </span>
                     <RemoveButton onClick={() => toggleCat(cat)} label={`Remove the ${cat} category`} />
@@ -479,7 +479,7 @@ export function AllocationBuilder({
                       <span
                         key={head || index}
                         className={cn(
-                          "text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#8B9A91]",
+                          "text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91]",
                           (index === 1 || index === 2 || index === 3) && "text-right",
                         )}
                       >
@@ -510,14 +510,14 @@ export function AllocationBuilder({
                         onChange={(event) => patch(index, { unit: num(event.target.value) })}
                         className={cn(CELL, "text-right")}
                       />
-                      <span className="text-right text-[11.5px] font-semibold text-[#0D2315]">
+                      <span className="text-right text-[12px] font-semibold text-[#0D2315]">
                         {naira(lineTotal(item))}
                       </span>
                       <button
                         type="button"
                         onClick={() => patch(index, { req: !item.req })}
                         className={cn(
-                          "rounded-full border px-[9px] py-[5px] text-[10px] font-semibold transition",
+                          "rounded-full border px-[9px] py-[5px] text-[11px] font-semibold transition",
                           item.req
                             ? "border-[#CFE4DB] bg-[#EAF6F0] text-[#17714F]"
                             : "border-[#E4EDE8] bg-[#F2F7F4] text-[#5F6E65]",
@@ -575,11 +575,11 @@ export function AllocationBuilder({
         <div className="mt-[15px] grid gap-[10px] border-t border-[#EDF3EF] pt-[13px] grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
           {totals.map(([label, value, hint]) => (
             <div key={label}>
-              <div className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#8B9A91]">{label}</div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91]">{label}</div>
               <div className="mt-[3px] font-(family-name:--font-heading) text-[17px] font-extrabold tracking-[-0.02em] text-[#0D2315]">
                 {value}
               </div>
-              <div className="mt-[2px] text-pretty text-[10px] leading-[1.45] text-[#5E6D64]">{hint}</div>
+              <div className="mt-[2px] text-pretty text-[11px] leading-[1.45] text-[#5E6D64]">{hint}</div>
             </div>
           ))}
         </div>

@@ -260,6 +260,18 @@ export const POLICY_DEFINITIONS: PolicyDefinition[] = [
     defaults: { channel: "SMS", opens: "07:00", closes: "19:00" },
   },
   {
+    code: "school_day",
+    area: "academic",
+    label: "School day",
+    sub: "When lessons may start and must end",
+    changes: "A timetable whose first period starts before the day opens, or whose last period ends after it closes, is refused before it is saved.",
+    fields: [
+      { key: "starts", label: "The school day opens", kind: "select", options: ["06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00"] },
+      { key: "ends", label: "The school day closes", kind: "select", options: ["13:00", "14:00", "15:00", "16:00", "17:00", "18:00"] },
+    ],
+    defaults: { starts: "07:00", ends: "18:00" },
+  },
+  {
     code: "early_assessment_scores",
     area: "students",
     label: "Scores before the school releases them",
@@ -347,6 +359,9 @@ export function summarisePolicy(code: string, values: PolicyValues): string {
     return items.length
       ? items.map((item, index) => (index === 0 ? item : lower(item))).join(", ")
       : "No request is accepted";
+  }
+  if (code === "school_day") {
+    return `${one("starts")}–${one("ends")}`;
   }
   if (code === "default_channel_window") {
     return `${one("channel")} · ${one("opens")}–${one("closes")} WAT`;

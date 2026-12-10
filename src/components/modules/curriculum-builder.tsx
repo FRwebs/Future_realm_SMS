@@ -35,7 +35,7 @@ function Tag({ label, tone }: { label: string; tone: PanelTone }) {
   const swatch = toneSwatches[tone];
   return (
     <span
-      className="inline-flex flex-none items-center gap-[5px] whitespace-nowrap rounded-full border px-[8px] py-[3px] text-[9.5px] font-bold uppercase tracking-[0.07em]"
+      className="inline-flex flex-none items-center gap-[5px] whitespace-nowrap rounded-full border px-[8px] py-[3px] text-[11px] font-bold uppercase tracking-[0.07em]"
       style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}
     >
       <span className="h-[4px] w-[4px] rounded-full" style={{ background: swatch.dot }} />
@@ -90,8 +90,8 @@ function Rail({
     <aside className={cn(CARD, "h-fit px-[14px] py-[14px]")}>
       <div className="mb-[11px]">
         <div className="mb-[6px] flex items-baseline justify-between gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-[#5E6D64]">Progress</span>
-          <span className="text-[10.5px] font-semibold text-[#0D2315]">{doneCount} of 7 done</span>
+          <span className="text-[11px] font-bold uppercase tracking-widest text-[#5E6D64]">Progress</span>
+          <span className="text-[11px] font-semibold text-[#0D2315]">{doneCount} of 7 done</span>
         </div>
         <div className="h-[5px] w-full overflow-hidden rounded-full bg-[#EDF3EF]">
           <div
@@ -116,7 +116,7 @@ function Rail({
               >
                 <span
                   className={cn(
-                    "mt-px flex h-[17px] w-[17px] flex-none items-center justify-center rounded-full border text-[9.5px] font-bold",
+                    "mt-px flex h-[17px] w-[17px] flex-none items-center justify-center rounded-full border text-[11px] font-bold",
                     section.done
                       ? "border-[#22A06B] bg-[#22A06B] text-white"
                       : on
@@ -129,13 +129,13 @@ function Rail({
                 <span className="min-w-0">
                   <span
                     className={cn(
-                      "block text-[11.5px] font-semibold leading-[1.3]",
+                      "block text-[12px] font-semibold leading-[1.3]",
                       on ? "text-[#0D2315]" : "text-[#435048]",
                     )}
                   >
                     {section.label}
                   </span>
-                  <span className="mt-[2px] block text-pretty text-[10px] leading-[1.4] text-[#5E6D64]">
+                  <span className="mt-[2px] block text-pretty text-[11px] leading-[1.4] text-[#5E6D64]">
                     {section.sub}
                   </span>
                 </span>
@@ -154,10 +154,10 @@ function Meter({ pct, tone, label, note }: { pct: number; tone: PanelTone; label
   return (
     <div className="mt-[13px] rounded-[11px] border px-[13px] py-[11px]" style={{ background: swatch.bg, borderColor: swatch.bd }}>
       <div className="mb-[7px] flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="text-[11.5px] font-bold" style={{ color: swatch.fg }}>
+        <span className="text-[12px] font-bold" style={{ color: swatch.fg }}>
           {label}
         </span>
-        <span className="text-[10.5px] leading-[1.45] text-[#435048]">{note}</span>
+        <span className="text-[11px] leading-[1.45] text-[#435048]">{note}</span>
       </div>
       <div className="h-[5px] w-full overflow-hidden rounded-full bg-white/70">
         <div
@@ -170,7 +170,7 @@ function Meter({ pct, tone, label, note }: { pct: number; tone: PanelTone; label
 }
 
 const CELL =
-  "w-full min-w-0 rounded-[8px] border-[1.5px] bg-white px-[9px] py-[7px] text-[11.5px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
+  "w-full min-w-0 rounded-[8px] border-[1.5px] bg-white px-[9px] py-[7px] text-[12px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
 
 function GridCell({
   value,
@@ -207,7 +207,7 @@ function PresetRow({
 }) {
   return (
     <div className="mb-[13px]">
-      <div className="mb-[7px] text-[10px] font-semibold text-[#5E6D64]">{label}</div>
+      <div className="mb-[7px] text-[11px] font-semibold text-[#5E6D64]">{label}</div>
       <div className="flex flex-wrap gap-[6px]">
         {presets.map((preset) => (
           <button
@@ -215,7 +215,7 @@ function PresetRow({
             type="button"
             onClick={preset.onClick}
             className={cn(
-              "rounded-full border px-[11px] py-[6px] text-[10.5px] font-semibold transition",
+              "rounded-full border px-[11px] py-[6px] text-[11px] font-semibold transition",
               preset.on
                 ? "border-[#12796A] bg-[#EAF6F0] text-[#12796A]"
                 : "border-[#DEE8E2] bg-white text-[#435048] hover:border-[#BFDCD1] hover:bg-[#F1F8F4]",
@@ -285,10 +285,10 @@ function BuilderHead({
         <div className="min-w-0 max-w-[620px]">
           <div className="mb-[5px] flex flex-wrap items-center gap-[7px]">
             <span className="h-[4.5px] w-[4.5px] flex-none rounded-full bg-[#5FD6B4]" />
-            <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.14em] text-white/50">
+            <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">
               School Configuration
             </span>
-            <span className="rounded-full border border-white/18 bg-white/10 px-[8px] py-[2px] text-[9px] font-bold uppercase tracking-[0.08em] text-white/70">
+            <span className="rounded-full border border-white/18 bg-white/10 px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.08em] text-white/70">
               {tag}
             </span>
           </div>
@@ -319,7 +319,7 @@ function BuilderHead({
           <button
             type="button"
             onClick={onPrimary}
-            className="inline-flex flex-none items-center gap-[7px] whitespace-nowrap rounded-full bg-white px-[15px] py-[8px] text-[11.5px] font-semibold text-[#0D2315] shadow-[0_9px_20px_-11px_rgba(0,0,0,0.65)] transition hover:-translate-y-px hover:bg-[#EAF3EE]"
+            className="inline-flex flex-none items-center gap-[7px] whitespace-nowrap rounded-full bg-white px-[15px] py-[8px] text-[12px] font-semibold text-[#0D2315] shadow-[0_9px_20px_-11px_rgba(0,0,0,0.65)] transition hover:-translate-y-px hover:bg-[#EAF3EE]"
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d={primaryIcon} />
@@ -584,7 +584,7 @@ export function CurriculumBuilder({ backHref }: { backHref: string }) {
                     <span
                       key={head || index}
                       className={cn(
-                        "text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#8B9A91]",
+                        "text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91]",
                         (index === 1 || index === 2) && "text-right",
                       )}
                     >
@@ -693,7 +693,7 @@ export function CurriculumBuilder({ backHref }: { backHref: string }) {
                     <span
                       key={head || index}
                       className={cn(
-                        "text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#8B9A91]",
+                        "text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91]",
                         (index === 1 || index === 2 || index === 4) && "text-right",
                       )}
                     >

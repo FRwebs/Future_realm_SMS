@@ -120,7 +120,7 @@ export function PhoneParentBar({
             </div>
             <div className="min-w-0 text-center">
               <div className="truncate text-[min(16.5px,4.8vw)] font-extrabold leading-[1.25] text-white">{reading?.title ?? pages[slug] ?? "Your portal"}</div>
-              <div className="truncate text-[12.5px] font-medium leading-[1.2]" style={{ color: "rgba(255,255,255,0.7)" }}>{reading?.sub ?? who}</div>
+              <div className="truncate text-[13px] font-medium leading-[1.2]" style={{ color: "rgba(255,255,255,0.7)" }}>{reading?.sub ?? who}</div>
             </div>
             <div className="flex justify-center">
               <NotificationBell session={session} portalType={portalType} phone="dark" />
@@ -175,12 +175,12 @@ export function PhoneParentChips({ chrome }: { chrome: ParentChrome }) {
             {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : mark}
           </span>
           {needs ? (
-            <span className="absolute -right-[5px] -top-[5px] flex h-[19px] min-w-[19px] items-center justify-center rounded-full px-[5px] text-[10.5px] font-black" style={{ background: urgent ? "#C93F3F" : "#E0A526", color: urgent ? "#fff" : "#0D2315", border: `2px solid ${on ? "#0D2315" : "#fff"}` }}>{needs}</span>
+            <span className="absolute -right-[5px] -top-[5px] flex h-[19px] min-w-[19px] items-center justify-center rounded-full px-[5px] text-[11px] font-black" style={{ background: urgent ? "#C93F3F" : "#E0A526", color: urgent ? "#fff" : "#0D2315", border: `2px solid ${on ? "#0D2315" : "#fff"}` }}>{needs}</span>
           ) : null}
         </span>
         <span className="min-w-0 text-left">
           <span className="block whitespace-nowrap text-[14px] font-extrabold leading-[1.2]" style={{ color: on ? "#fff" : "#0D2315" }}>{name}</span>
-          {line ? <span className="block whitespace-nowrap text-[12.5px] font-semibold leading-[1.3]" style={{ color: on ? "rgba(255,255,255,0.78)" : INK[tone] ?? "#5C6B62" }}>{line}</span> : null}
+          {line ? <span className="block whitespace-nowrap text-[13px] font-semibold leading-[1.3]" style={{ color: on ? "rgba(255,255,255,0.78)" : INK[tone] ?? "#5C6B62" }}>{line}</span> : null}
         </span>
       </Link>
     );

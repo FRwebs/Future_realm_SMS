@@ -59,8 +59,8 @@ export function DevicePanel({ title, sub }: { title?: string; sub?: string }) {
     <section className="min-w-0 rounded-[14px] border bg-(--color-bg-surface) px-[18px] pb-[16px] pt-[14px]" style={{ borderColor: "#DEE8E2" }}>
       <header className="flex flex-wrap items-start justify-between gap-[12px]">
         <div>
-          <h2 className="text-[12.5px] font-semibold" style={{ color: INK }}>{title ?? "This device"}</h2>
-          <p className="mt-[3px] text-[10.5px]" style={{ color: MUTED }}>{sub ?? `Read from this device at ${device.checked}.`}</p>
+          <h2 className="text-[13px] font-semibold" style={{ color: INK }}>{title ?? "This device"}</h2>
+          <p className="mt-[3px] text-[11px]" style={{ color: MUTED }}>{sub ?? `Read from this device at ${device.checked}.`}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -75,13 +75,13 @@ export function DevicePanel({ title, sub }: { title?: string; sub?: string }) {
               setNote(!sent.sent ? (sent.remaining ? "This device could not reach the school. What it holds is kept, and goes when the connection returns." : "Nothing was waiting on this device. The figures above were re-read from the school's record.") : [sent.applied ? `${sent.applied} reached the school's record` : null, sent.conflicts ? `${sent.conflicts} changed on the record since and wait for a school administrator to choose` : null, sent.refused.length ? `${sent.refused.length} refused — ${sent.refused[0]}` : null].filter(Boolean).join(" · "));
               setBusy(false);
             }}
-            className="rounded-[9px] px-[14px] py-[8px] text-[11.5px] font-semibold text-white disabled:opacity-60"
+            className="rounded-[9px] px-[14px] py-[8px] text-[12px] font-semibold text-white disabled:opacity-60"
             style={{ background: INK }}
           >
             {busy ? "Syncing…" : "Sync now"}
           </button>
           {device.persisted === false ? (
-            <button type="button" onClick={async () => { await navigator.storage?.persist?.(); await check(); }} className="rounded-[9px] border bg-white px-[14px] py-[8px] text-[11.5px] font-semibold" style={{ borderColor: "#CFDDD5", color: "#435048" }}>
+            <button type="button" onClick={async () => { await navigator.storage?.persist?.(); await check(); }} className="rounded-[9px] border bg-white px-[14px] py-[8px] text-[12px] font-semibold" style={{ borderColor: "#CFDDD5", color: "#435048" }}>
               Ask the browser to keep it
             </button>
           ) : null}
@@ -101,7 +101,7 @@ export function DevicePanel({ title, sub }: { title?: string; sub?: string }) {
       <div className="mt-[12px] grid gap-[10px]" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(176px, 1fr))" }}>
         {cards.map((card) => (
           <article key={card.label} className="rounded-[14px] border px-[14px] pb-[13px] pt-[12px]" style={{ borderColor: "#DEE8E2" }}>
-            <p className="text-[9.5px] font-semibold uppercase tracking-wider" style={{ color: MUTED }}>{card.label}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: MUTED }}>{card.label}</p>
             <p className="mt-[8px] text-[20px] font-extrabold leading-none tracking-[-0.03em]" style={{ color: card.tone.fg }}>{card.value}</p>
           </article>
         ))}

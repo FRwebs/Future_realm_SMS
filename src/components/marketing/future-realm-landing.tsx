@@ -514,7 +514,7 @@ export function FutureRealmLandingPage() {
           <div className="mb-7 flex flex-wrap items-center gap-[11px] rounded-full border border-[#c9dacf] bg-white py-1.5 pl-1.5 pr-4 shadow-[0_2px_10px_-4px_rgba(13,35,21,0.18)]">
             <span className="flex items-center gap-[7px] rounded-full py-[5px] pl-2 pr-3" style={{ background: INK }}>
               <Check className="h-3 w-3" style={{ color: MINT }} strokeWidth={3} />
-              <span className="whitespace-nowrap text-[12.5px] font-semibold tracking-[0.02em] text-white">
+              <span className="whitespace-nowrap text-[13px] font-semibold tracking-[0.02em] text-white">
                 Offline-first school management
               </span>
             </span>
@@ -558,7 +558,7 @@ export function FutureRealmLandingPage() {
             {heroChecklist.map((item) => (
               <div key={item} className="flex items-center gap-2">
                 <Check className="h-3.5 w-3.5" style={{ color: TEAL }} strokeWidth={2.6} />
-                <span className="text-[13.5px] font-medium text-[#435048]">{item}</span>
+                <span className="text-[14px] font-medium text-[#435048]">{item}</span>
               </div>
             ))}
           </div>
@@ -588,7 +588,7 @@ export function FutureRealmLandingPage() {
                       className="rounded-[10px] p-3"
                       style={{ background: kpi.dark ? INK : "#eaf0ec" }}
                     >
-                      <p className="mb-1.5 text-[10px]" style={{ color: kpi.dark ? "#5E6D64" : "#77857c" }}>
+                      <p className="mb-1.5 text-[11px]" style={{ color: kpi.dark ? "#5E6D64" : "#77857c" }}>
                         {kpi.label}
                       </p>
                       <p className="font-(--font-heading) text-lg font-bold" style={{ color: kpi.dark ? "#fff" : INK }}>
@@ -677,7 +677,7 @@ export function FutureRealmLandingPage() {
                   <pillar.icon className="h-[18px] w-[18px] text-white" strokeWidth={1.9} />
                 </span>
                 <p className="mb-2 font-(--font-heading) text-lg font-semibold">{pillar.title}</p>
-                <p className="text-[13.5px] text-[#435048]">{pillar.subtitle}</p>
+                <p className="text-[14px] text-[#435048]">{pillar.subtitle}</p>
               </div>
             ))}
           </div>
@@ -693,7 +693,7 @@ export function FutureRealmLandingPage() {
           <h2 className="font-(--font-heading) text-[32px] font-bold leading-[1.12] tracking-[-0.02em] sm:text-[40px]">
             Everything a modern Nigerian school needs to run well
           </h2>
-          <p className="mt-4 text-[15.5px] text-[#435048]">
+          <p className="mt-4 text-[16px] text-[#435048]">
             Structured to support daily operations without forcing staff into bloated workflows.
           </p>
         </div>
@@ -719,7 +719,7 @@ export function FutureRealmLandingPage() {
                     </span>
                   ) : null}
                   <p className="mb-2.5 font-(--font-heading) text-[19px] font-semibold">{feature.title}</p>
-                  <p className="text-[14.5px] leading-[1.55] text-[#435048]">{feature.desc}</p>
+                  <p className="text-[15px] leading-[1.55] text-[#435048]">{feature.desc}</p>
                 </div>
               </div>
             );
@@ -733,7 +733,7 @@ export function FutureRealmLandingPage() {
           <div>
             <div className="mb-[26px] inline-flex items-center gap-2 rounded-full border border-[rgba(255,255,255,0.16)] bg-[rgba(255,255,255,0.09)] px-3.5 py-[7px]">
               <span className="h-[7px] w-[7px] rounded-full" style={{ background: MINT }} />
-              <span className="text-[12.5px] font-semibold text-white">Built for real conditions</span>
+              <span className="text-[13px] font-semibold text-white">Built for real conditions</span>
             </div>
             <h2 className="mb-5 font-(--font-heading) text-[32px] font-bold leading-[1.12] tracking-[-0.02em] text-white sm:text-[40px]">
               The power goes out. The register still opens.
@@ -785,12 +785,12 @@ export function FutureRealmLandingPage() {
                 }}
               >
                 <p
-                  className="mb-[9px] font-(--font-heading) text-[15.5px] font-bold"
+                  className="mb-[9px] font-(--font-heading) text-[16px] font-bold"
                   style={{ color: card.dark ? "#fff" : INK }}
                 >
                   {card.title}
                 </p>
-                <p className="text-[13.5px] leading-[1.55]" style={{ color: card.dark ? "#5E6D64" : "#435048" }}>
+                <p className="text-[14px] leading-[1.55]" style={{ color: card.dark ? "#5E6D64" : "#435048" }}>
                   {card.desc}
                 </p>
               </div>
@@ -824,13 +824,13 @@ export function FutureRealmLandingPage() {
                   { title: "Instant receipts", desc: "Issued the moment payment clears, with a permanent record on both sides." },
                 ].map((item) => (
                   <div key={item.title}>
-                    <p className="mb-2 font-(--font-heading) text-[15.5px] font-bold">{item.title}</p>
-                    <p className="text-[13.5px] leading-[1.55] text-[#435048]">{item.desc}</p>
+                    <p className="mb-2 font-(--font-heading) text-[16px] font-bold">{item.title}</p>
+                    <p className="text-[14px] leading-[1.55] text-[#435048]">{item.desc}</p>
                   </div>
                 ))}
               </div>
               <div className="mt-[30px] flex flex-wrap items-center gap-[22px] border-t border-[#dce6df] pt-6">
-                <span className="text-[12.5px] text-[#5f6e65]">Settles through</span>
+                <span className="text-[13px] text-[#5f6e65]">Settles through</span>
                 <div className="flex flex-wrap gap-3">
                   {["Paystack", "Flutterwave", "Bank transfer"].map((rail) => (
                     <span key={rail} className="rounded-[9px] border border-[#dce6df] bg-[#f3f7f4] px-4 py-2.5 text-[13px] font-semibold text-[#435048]">
@@ -842,7 +842,7 @@ export function FutureRealmLandingPage() {
             </div>
             <div className="flex flex-col justify-between rounded-[20px] p-[34px] text-white" style={{ background: INK }}>
               <div>
-                <p className="mb-2.5 text-[12.5px] text-[#5E6D64]">Collection rate, this term</p>
+                <p className="mb-2.5 text-[13px] text-[#5E6D64]">Collection rate, this term</p>
                 <p className="font-(--font-heading) text-[52px] font-extrabold leading-none tracking-[-0.02em]">88%</p>
                 <div className="my-5 h-[9px] overflow-hidden rounded-full bg-[rgba(255,255,255,0.16)]">
                   <div className="h-full rounded-full" style={{ width: "88%", background: MINT }} />
@@ -893,7 +893,7 @@ export function FutureRealmLandingPage() {
                     className="flex items-center gap-2 rounded-full border border-[rgba(255,255,255,0.16)] bg-[rgba(255,255,255,0.08)] py-2 pl-3 pr-4"
                   >
                     <channel.icon className="h-4 w-4" style={{ color: MINT }} strokeWidth={1.8} />
-                    <span className="text-[13.5px] font-semibold text-white">{channel.label}</span>
+                    <span className="text-[14px] font-semibold text-white">{channel.label}</span>
                   </div>
                 ))}
               </div>
@@ -907,25 +907,25 @@ export function FutureRealmLandingPage() {
             <div>
               <div className="overflow-hidden rounded-[20px] border border-[#dce6df] bg-white shadow-[0_40px_80px_-28px_rgba(0,0,0,0.55)]">
                 <div className="flex items-center justify-between border-b border-[#e3ece6] px-6 py-[18px]">
-                  <p className="font-(--font-heading) text-[14.5px] font-bold" style={{ color: INK }}>
+                  <p className="font-(--font-heading) text-[15px] font-bold" style={{ color: INK }}>
                     New message
                   </p>
-                  <span className="rounded-full border border-[#e3ece6] bg-[#f3f7f4] px-2.5 py-[5px] text-[11.5px] font-semibold text-[#435048]">
+                  <span className="rounded-full border border-[#e3ece6] bg-[#f3f7f4] px-2.5 py-[5px] text-[12px] font-semibold text-[#435048]">
                     Template · Fee reminder
                   </span>
                 </div>
                 <div className="p-6">
                   <div className="mb-4 flex flex-wrap items-center gap-2.5">
-                    <span className="shrink-0 text-[12.5px] text-[#5f6e65]">To</span>
-                    <span className="rounded-full border border-[#d3dfd7] bg-[#eaf0ec] px-3 py-1.5 text-[12.5px] font-semibold" style={{ color: INK }}>
+                    <span className="shrink-0 text-[13px] text-[#5f6e65]">To</span>
+                    <span className="rounded-full border border-[#d3dfd7] bg-[#eaf0ec] px-3 py-1.5 text-[13px] font-semibold" style={{ color: INK }}>
                       Year 8 Gold · parents
                     </span>
-                    <span className="rounded-full border border-[#d3dfd7] bg-[#eaf0ec] px-3 py-1.5 text-[12.5px] font-semibold" style={{ color: INK }}>
+                    <span className="rounded-full border border-[#d3dfd7] bg-[#eaf0ec] px-3 py-1.5 text-[13px] font-semibold" style={{ color: INK }}>
                       Unpaid balance
                     </span>
-                    <span className="text-[12.5px] font-semibold" style={{ color: TEAL }}>412 recipients</span>
+                    <span className="text-[13px] font-semibold" style={{ color: TEAL }}>412 recipients</span>
                   </div>
-                  <div className="mb-[18px] rounded-[14px] border border-[#e3ece6] bg-[#f7faf8] p-[18px] text-[13.5px] leading-[1.6]" style={{ color: INK }}>
+                  <div className="mb-[18px] rounded-[14px] border border-[#e3ece6] bg-[#f7faf8] p-[18px] text-[14px] leading-[1.6]" style={{ color: INK }}>
                     Dear <span className="rounded-sm bg-[#eaf0ec] px-[5px] py-px font-semibold">{"{parent_name}"}</span>, the
                     Term 2 balance for <span className="rounded-sm bg-[#eaf0ec] px-[5px] py-px font-semibold">{"{student}"}</span> is{" "}
                     <span className="rounded-sm bg-[#eaf0ec] px-[5px] py-px font-semibold">{"{balance}"}</span>, due{" "}
@@ -951,7 +951,7 @@ export function FutureRealmLandingPage() {
                         ) : (
                           <span className="h-4 w-4 shrink-0 rounded-full border-[1.5px] border-[#cfddd5]" />
                         )}
-                        <span className="text-[12.5px] font-semibold" style={{ color: index < 2 ? "#fff" : "#435048" }}>
+                        <span className="text-[13px] font-semibold" style={{ color: index < 2 ? "#fff" : "#435048" }}>
                           {channel.label}
                         </span>
                       </div>
@@ -979,7 +979,7 @@ export function FutureRealmLandingPage() {
               </div>
               <div className="mt-4 flex items-center justify-center gap-2.5">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: MINT }} />
-                <p className="text-[12.5px] text-[#5E6D64]">Two-way replies land in the school inbox, attached to the student record</p>
+                <p className="text-[13px] text-[#5E6D64]">Two-way replies land in the school inbox, attached to the student record</p>
               </div>
             </div>
           </div>
@@ -1007,7 +1007,7 @@ export function FutureRealmLandingPage() {
                   {step.n}
                 </span>
                 <p className="mb-2 font-(--font-heading) text-[17px] font-semibold">{step.title}</p>
-                <p className="text-[13.5px] leading-[1.55] text-[#435048]">{step.desc}</p>
+                <p className="text-[14px] leading-[1.55] text-[#435048]">{step.desc}</p>
               </div>
             ))}
           </div>
@@ -1045,12 +1045,12 @@ export function FutureRealmLandingPage() {
                 {tab.points.map((point) => (
                   <div key={point} className="mb-3 flex items-start gap-2.5">
                     <span
-                      className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-[10px] text-white"
+                      className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-[11px] text-white"
                       style={{ background: INK }}
                     >
                       ✓
                     </span>
-                    <span className="text-[14.5px] leading-normal text-[#435048]">{point}</span>
+                    <span className="text-[15px] leading-normal text-[#435048]">{point}</span>
                   </div>
                 ))}
               </div>
@@ -1060,7 +1060,7 @@ export function FutureRealmLandingPage() {
                   {tab.rows.map((row) => (
                     <div key={row.label}>
                       <div className="mb-[7px] flex items-baseline justify-between gap-3">
-                        <span className="text-[12.5px] text-[#435048]">{row.label}</span>
+                        <span className="text-[13px] text-[#435048]">{row.label}</span>
                         <span className="font-(--font-heading) text-sm font-bold">{row.value}</span>
                       </div>
                       <div className="h-[7px] overflow-hidden rounded-full bg-[#edf3ef]">
@@ -1136,7 +1136,7 @@ export function FutureRealmLandingPage() {
                 Six commitments we hold ourselves to — the terms your school can hold us to from day one.
               </p>
               <div className="border-l-2 pl-[18px]" style={{ borderColor: INK }}>
-                <p className="text-[14.5px] font-medium leading-[1.6]" style={{ color: INK }}>
+                <p className="text-[15px] font-medium leading-[1.6]" style={{ color: INK }}>
                   If we ever break one of these, you can export everything and leave the same day — no notice
                   period, no exit fee.
                 </p>
@@ -1159,7 +1159,7 @@ export function FutureRealmLandingPage() {
                         {item.title}
                       </p>
                     </div>
-                    <p className="text-[13.5px] leading-[1.55] text-[#435048]">{item.desc}</p>
+                    <p className="text-[14px] leading-[1.55] text-[#435048]">{item.desc}</p>
                   </div>
                 ))}
               </div>
@@ -1167,7 +1167,7 @@ export function FutureRealmLandingPage() {
                 <p className="text-[13px] text-[#eaf0ec]">Published as part of every school agreement</p>
                 <div className="flex items-center gap-2">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: MINT }} />
-                  <p className="font-(--font-heading) text-[12.5px] font-bold tracking-[0.02em] text-white">
+                  <p className="font-(--font-heading) text-[13px] font-bold tracking-[0.02em] text-white">
                     FutureRealm · Service commitments v1.0
                   </p>
                 </div>
@@ -1188,7 +1188,7 @@ export function FutureRealmLandingPage() {
             {testimonials.map((item) => (
               <div key={item.name} className="rounded-[18px] border border-[#e3ece6] bg-white p-[30px]">
                 <p className="mb-3.5 font-(--font-heading) text-[38px] font-extrabold leading-[0.7] text-[#cfddd5]">&ldquo;</p>
-                <p className="mb-6 text-[15.5px] leading-[1.62]">{item.quote}</p>
+                <p className="mb-6 text-[16px] leading-[1.62]">{item.quote}</p>
                 <div className="flex items-center gap-3">
                   <span
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-(--font-heading) text-sm font-bold text-white"
@@ -1202,8 +1202,8 @@ export function FutureRealmLandingPage() {
                       .toUpperCase()}
                   </span>
                   <div>
-                    <p className="text-[13.5px] font-semibold">{item.name}</p>
-                    <p className="text-[12.5px] text-[#5f6e65]">{item.role}</p>
+                    <p className="text-[14px] font-semibold">{item.name}</p>
+                    <p className="text-[13px] text-[#5f6e65]">{item.role}</p>
                   </div>
                 </div>
               </div>
@@ -1231,7 +1231,7 @@ export function FutureRealmLandingPage() {
             {trustCards.map((card) => (
               <div key={card.title} className="rounded-[18px] border border-[#e3ece6] bg-[#f3f7f4] p-7">
                 <p className="mb-2.5 font-(--font-heading) text-base font-bold">{card.title}</p>
-                <p className="text-[13.5px] leading-[1.55] text-[#435048]">{card.desc}</p>
+                <p className="text-[14px] leading-[1.55] text-[#435048]">{card.desc}</p>
               </div>
             ))}
           </div>
@@ -1296,7 +1296,7 @@ export function FutureRealmLandingPage() {
                     {plan.features.map((feature) => (
                       <div key={feature} className="flex items-start gap-2.5">
                         <span className="mt-px text-[13px]" style={{ color: TEAL }}>✓</span>
-                        <span className="text-[13.5px] leading-[1.4] text-[#435048]">{feature}</span>
+                        <span className="text-[14px] leading-[1.4] text-[#435048]">{feature}</span>
                       </div>
                     ))}
                   </div>
@@ -1308,7 +1308,7 @@ export function FutureRealmLandingPage() {
             <span className="text-[13px] text-[#5E6D64]">Every plan includes</span>
             <div className="flex flex-wrap gap-6">
               {["30-day free trial", "Guided onboarding", "Offline mode", "Unlimited staff accounts", "Data export"].map((item) => (
-                <span key={item} className="text-[13.5px] font-medium text-[#eaf0ec]">{item}</span>
+                <span key={item} className="text-[14px] font-medium text-[#eaf0ec]">{item}</span>
               ))}
             </div>
           </div>
@@ -1339,7 +1339,7 @@ export function FutureRealmLandingPage() {
                   </span>
                 </button>
                 {open ? (
-                  <p className="mt-3.5 max-w-[640px] text-[14.5px] leading-[1.6] text-[#435048]">{faq.a}</p>
+                  <p className="mt-3.5 max-w-[640px] text-[15px] leading-[1.6] text-[#435048]">{faq.a}</p>
                 ) : null}
               </div>
             );
@@ -1395,7 +1395,7 @@ export function FutureRealmLandingPage() {
                 </span>
                 <span className="font-(--font-heading) text-base font-extrabold">FutureRealm SMS</span>
               </div>
-              <p className="mb-[18px] max-w-[260px] text-[13.5px] leading-[1.6] text-[#5f6e65]">
+              <p className="mb-[18px] max-w-[260px] text-[14px] leading-[1.6] text-[#5f6e65]">
                 A school management platform for admissions, academics, finance and communication — built to help
                 school leaders run calmer, smarter institutions.
               </p>
@@ -1449,7 +1449,7 @@ export function FutureRealmLandingPage() {
           <div className="flex flex-col items-center justify-between gap-3 pb-7 text-[13px] text-[#5f6e65] sm:flex-row">
             <p>© {new Date().getFullYear()} FutureRealm SMS. All rights reserved.</p>
             <div className="flex items-center gap-2">
-              <span className="flex h-4 w-4 items-center justify-center rounded-sm border border-[#d3dfd7] bg-[#eaf0ec] text-[9px]" style={{ color: INK }}>
+              <span className="flex h-4 w-4 items-center justify-center rounded-sm border border-[#d3dfd7] bg-[#eaf0ec] text-[11px]" style={{ color: INK }}>
                 ✓
               </span>
               NDPC compliant

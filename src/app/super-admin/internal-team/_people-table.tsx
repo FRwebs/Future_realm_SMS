@@ -8,13 +8,14 @@ import { TableCard } from "@/components/data-display/table-card";
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
 import type { SuperAdminInternalMember, SuperAdminPermissionGridMatrix } from "@/lib/domain/types";
 import { formatDate } from "@/lib/utils/formatters";
+import { PLATFORM_SCOPES, PLATFORM_SCOPE_KEYS, type PlatformScopeKey } from "@/lib/domain/platform-scope";
 import { useQuery } from "@tanstack/react-query";
 import { apiJson, getUrl } from "@/lib/api/client";
 import { internalDevicesContract, internalOwnsContract } from "@/lib/api/contracts";
 
 const accessLevels = ["NONE", "VIEW", "EDIT", "FULL"].map((v) => ({ label: v, value: v }));
 
-export type PersonProfile = { departmentId: string | null; department: string | null; level: string | null; scopeStates: string[]; managerId: string | null; manager: string | null; staffNumber: string | null; isExternal: boolean; responsibilities?: string[]; mfaEnabled: boolean };
+export type PersonProfile = { departmentId: string | null; department: string | null; level: string | null; scopeStates: string[]; dataScope?: string | null; scope?: PlatformScopeKey; managerId: string | null; manager: string | null; staffNumber: string | null; isExternal: boolean; responsibilities?: string[]; mfaEnabled: boolean };
 type Option = { label: string; value: string };
 
 function initialsOf(name: string): string {
@@ -39,7 +40,7 @@ function MemberReview({ member, matrix, profile, departmentOptions, memberOption
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn-secondary px-4 text-[11.5px]">
+      <button type="button" onClick={() => setOpen(true)} className="btn-secondary px-4 text-[12px]">
         Manage
       </button>
 
@@ -102,7 +103,8 @@ function MemberReview({ member, matrix, profile, departmentOptions, memberOption
                 { name: "managerId", label: "Reports to", type: "select", defaultValue: profile?.managerId ?? "", options: [{ label: "Nobody", value: "" }, ...memberOptions.filter((option) => option.value !== member.id)] },
                 { name: "level", label: "Level", defaultValue: profile?.level ?? "", placeholder: "e.g. Lead, Senior, Associate" },
                 { name: "staffNumber", label: "Staff identifier", defaultValue: profile?.staffNumber ?? "" },
-                { name: "scopeStates", label: "Data scope — states (comma-separated)", type: "textarea", defaultValue: profile?.scopeStates.join(", ") ?? "", placeholder: "Blank for every school" },
+                { name: "dataScope", label: "Data scope", type: "select", defaultValue: profile?.dataScope ?? "", options: [{ label: "The default for their role", value: "" }, ...PLATFORM_SCOPE_KEYS.map((key) => ({ label: `${PLATFORM_SCOPES[key].label} — ${PLATFORM_SCOPES[key].meaning}`, value: key }))], note: "Applied inside every school list, invoice list and user list this person opens. Support Agents default to Assigned, Sales Managers to Region, everyone else to Global." },
+                { name: "scopeStates", label: "Region — states (comma-separated)", type: "textarea", defaultValue: profile?.scopeStates.join(", ") ?? "", placeholder: "Read when the scope is Region" },
                 { name: "responsibilities", label: "Answers for", type: "multiselect", defaultValue: profile?.responsibilities ?? [], options: [{ label: "Support Lead", value: "SUPPORT_LEAD" }, { label: "Data Protection Officer", value: "DPO" }, { label: "Finance Lead", value: "FINANCE_LEAD" }, { label: "Product Lead", value: "PRODUCT_LEAD" }, { label: "Comms Lead", value: "COMMS_LEAD" }, { label: "Sales Lead", value: "SALES_LEAD" }, { label: "Migration Specialist", value: "MIGRATION_SPECIALIST" }, { label: "CTO / Engineering on call", value: "CTO" }] },
                 { name: "isExternal", label: "External — contractor or partner staff", type: "switch", on: Boolean(profile?.isExternal), note: "Marked on their profile; access can be time-limited" }
               ]}
@@ -179,7 +181,7 @@ function MemberReview({ member, matrix, profile, departmentOptions, memberOption
               { label: "Department", value: profile?.department ?? "Not set" },
               { label: "Reports to", value: profile?.manager ?? "Nobody" },
               { label: "Level", value: profile?.level ?? "Not set" },
-              { label: "Data scope", value: profile?.scopeStates.length ? `${profile.scopeStates.join(", ")} — School Accounts shows only these states` : "The whole platform" },
+              { label: "Data scope", value: profile?.scope ? `${PLATFORM_SCOPES[profile.scope].label} — ${PLATFORM_SCOPES[profile.scope].meaning}${profile.scope === "REGION" ? (profile.scopeStates.length ? ` States: ${profile.scopeStates.join(", ")}.` : " No states are set yet, so only their own schools show.") : ""}${profile.dataScope ? "" : " (the default for their role)"}` : profile?.scopeStates.length ? `${profile.scopeStates.join(", ")} — School Accounts shows only these states` : "The whole platform" },
               { label: "Employment", value: profile?.isExternal ? "External" : "Employee" },
               { label: "Joined FutureRealm", value: formatDate(member.createdAt) },
               { label: "Last sign-in", value: member.lastLoginAt ? formatDate(member.lastLoginAt) : "Never" }
@@ -199,7 +201,7 @@ function MemberReview({ member, matrix, profile, departmentOptions, memberOption
 
           {suspended ? (
             <div className="rounded-[11px] border p-4" style={{ background: "var(--color-danger-dim)", borderColor: "#F3E0E0" }}>
-              <p className="mb-1.5 text-[11.5px] font-bold text-danger">Account suspended</p>
+              <p className="mb-1.5 text-[12px] font-bold text-danger">Account suspended</p>
               <p className="text-[11px] leading-relaxed text-danger">
                 Sign-in is blocked. Use “Reinstate the account” to restore it; offboarding is the permanent route.
               </p>
@@ -214,8 +216,8 @@ function MemberReview({ member, matrix, profile, departmentOptions, memberOption
               bold: (gridRow?.access[moduleId] ?? "NONE") !== "NONE"
             }))}
           />
-          <p className="text-[10px] leading-relaxed text-(--color-text-muted)">
-            Whole-module levels only (None/View/Edit/Full) — there is no per-action grant inside a module. These are enforced: a module reading None
+          <p className="text-[11px] leading-relaxed text-(--color-text-muted)">
+            Levels per module (None/View/Edit/Full); an exact set of actions is given separately with Fine-tune actions. These are enforced: a module reading None
             is hidden from their sidebar and its API refuses them; View blocks every change; Delete needs Full. A module with nothing set falls back to
             their role&apos;s template, then to what their role could always do.
           </p>
@@ -272,7 +274,7 @@ export function PeopleTable({
         { key: "role", header: "Role", render: (item) => item.role.replaceAll("_", " ") },
         { key: "department", header: "Department", render: (item) => profiles[item.id]?.department ?? <span className="text-(--color-text-muted)">None</span> },
         { key: "level", header: "Level", render: (item) => profiles[item.id]?.level ?? <span className="text-(--color-text-muted)">—</span> },
-        { key: "scope", header: "Data scope", render: (item) => (profiles[item.id]?.scopeStates.length ? profiles[item.id].scopeStates.join(", ") : <span className="text-(--color-text-muted)">Whole platform</span>) },
+        { key: "scope", header: "Data scope", render: (item) => { const profile = profiles[item.id]; if (!profile?.scope) return <span className="text-(--color-text-muted)">Whole platform</span>; return profile.scope === "REGION" && profile.scopeStates.length ? `Region — ${profile.scopeStates.join(", ")}` : PLATFORM_SCOPES[profile.scope].label; } },
         { key: "lastLogin", header: "Last sign-in", render: (item) => (item.lastLoginAt ? formatDate(item.lastLoginAt) : "Never") },
         { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} tone={item.status === "ACTIVE" ? "success" : item.status === "REVOKED" ? "danger" : "warning"} /> },
         {

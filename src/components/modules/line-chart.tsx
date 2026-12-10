@@ -132,7 +132,7 @@ export function LineChart({ points, ceiling = 100, target = null, keys, format, 
       <div className="mt-[12px] flex gap-[8px]">
         <div className="relative h-[188px] w-[34px] flex-none">
           {ticks.map((tick) => (
-            <span key={tick} className="absolute right-0 -translate-y-1/2 text-[9.5px] tabular-nums" style={{ top: `${y(tick)}%`, color: "#5E6D64" }}>
+            <span key={tick} className="absolute right-0 -translate-y-1/2 text-[11px] tabular-nums" style={{ top: `${y(tick)}%`, color: "#5E6D64" }}>
               {show(tick)}
             </span>
           ))}
@@ -167,7 +167,7 @@ export function LineChart({ points, ceiling = 100, target = null, keys, format, 
               return (
                 <span
                   key={`v-${point.label}-${index}`}
-                  className="pointer-events-none absolute -translate-x-1/2 whitespace-nowrap text-[9.5px] font-bold"
+                  className="pointer-events-none absolute -translate-x-1/2 whitespace-nowrap text-[11px] font-bold"
                   style={{ left: `${x(index)}%`, top: `calc(${y(point.v)}% - 20px)`, color: toneOf(toneOfPoint(point)).fg }}
                 >
                   {point.vLabel ?? show(point.v)}
@@ -181,7 +181,7 @@ export function LineChart({ points, ceiling = 100, target = null, keys, format, 
               const go = onPoint?.(index);
               const href = hrefFor?.(index);
               const style = { left: `${x(index)}%`, top: 7, color: point.on ? "#0D2315" : point.v === null ? "#5E6D64" : "#5E6D64", fontWeight: point.on ? 700 : 500 };
-              const labelClass = "absolute -translate-x-1/2 whitespace-nowrap text-[9.5px]";
+              const labelClass = "absolute -translate-x-1/2 whitespace-nowrap text-[11px]";
               if (go) return <button key={`x-${point.label}-${index}`} type="button" onClick={go} className={`${labelClass} cursor-pointer`} style={style}>{point.label}</button>;
               if (href) return <Link key={`x-${point.label}-${index}`} href={href as Route} className={`${labelClass} cursor-pointer`} style={style}>{point.label}</Link>;
               return <span key={`x-${point.label}-${index}`} className={labelClass} style={style}>{point.label}</span>;
@@ -190,7 +190,7 @@ export function LineChart({ points, ceiling = 100, target = null, keys, format, 
         </div>
       </div>
       {keys?.length || showTarget ? (
-        <div className="mt-[4px] flex flex-wrap items-center gap-x-[16px] gap-y-[5px] text-[10.5px]" style={{ color: "#435048" }}>
+        <div className="mt-[4px] flex flex-wrap items-center gap-x-[16px] gap-y-[5px] text-[11px]" style={{ color: "#435048" }}>
           {keys?.map((entry) => (
             <span key={entry.label} className="flex items-center gap-[6px]">
               <span className="h-[8px] w-[8px] flex-none rounded-full" style={{ background: toneOf(entry.tone).dot }} />

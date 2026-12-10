@@ -205,7 +205,7 @@ async function PlansTab() {
 
       {currencies.pending ? (
         <section className="rounded-[14px] px-5 py-4" style={{ background: "var(--color-warning-dim)", border: "1px solid var(--color-warning)" }}>
-          <p className="text-[11.5px] font-bold" style={{ color: "var(--color-warning)" }}>New rates for {currencies.pending.ratesFor} are held for Finance</p>
+          <p className="text-[12px] font-bold" style={{ color: "var(--color-warning)" }}>New rates for {currencies.pending.ratesFor} are held for Finance</p>
           <p className="mt-1 text-[11px] leading-5 text-(--color-text-secondary)">{currencies.pending.proposedBy} proposed ₦{currencies.pending.ngnPerUsd.toLocaleString("en-NG")} per dollar ({currencies.pending.source}). It moved {currencies.pending.moved}, past the {currencies.shockPercent}% guard. Nothing changes until it is decided; the current rates stay in force.</p>
           <div className="mt-3 flex gap-2">
             <ResourceActionDialog triggerLabel="Approve the new rates" title="Approve the held rates" description="The new rates take effect now and stay fixed for the whole term. Every school is invoiced at them from here." endpoint="/api/super-admin/billing-extras/pricing/decide" method="POST" variant="secondary" submitLabel="Approve the rates" recorded={{ line: `You · approved the held rates for ${currencies.pending.ratesFor}`, before: "Held for Finance", after: "In force" }} fields={[{ name: "approve", label: "Decision", type: "hidden", defaultValue: "true" }, { name: "reason", label: "Reason", type: "textarea", required: true }]} />
@@ -294,7 +294,7 @@ async function PlansTab() {
               return <span>{moves.upgrades} up · {moves.downgrades} down</span>;
             }
           },
-          { key: "verdict", header: "Verdict", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.verdict}</span> }
+          { key: "verdict", header: "Verdict", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.verdict}</span> }
         ]}
       />
 
@@ -352,7 +352,7 @@ async function TierMatrixTab() {
         getRowKey={(row) => row.requirement}
         columns={[
           { key: "requirement", header: "Requirement", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.requirement}</span> },
-          { key: "spec", header: "Specification", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.spec}</span> },
+          { key: "spec", header: "Specification", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.spec}</span> },
           {
             key: "state",
             header: "State",
@@ -417,7 +417,7 @@ async function PlanChangesSection() {
         getRowKey={(row) => row.id}
         columns={[
           { key: "plan", header: "Plan", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.plan}</span> },
-          { key: "price", header: "Monthly price", render: (row) => `${formatCurrency(row.oldMonthly)} → ${formatCurrency(row.newMonthly)}` },
+          { key: "price", header: "Price per student per term", render: (row) => `${formatCurrency(row.oldMonthly)} → ${formatCurrency(row.newMonthly)}` },
           { key: "announced", header: "Announced", render: (row) => `${formatDate(row.announcedAt)} · ${row.told} school${row.told === 1 ? "" : "s"} told` },
           { key: "effective", header: "Takes effect", render: (row) => formatDate(row.effectiveAt) },
           { key: "by", header: "By", render: (row) => row.by },
@@ -444,7 +444,7 @@ async function PlanChangesSection() {
         columns={[
           { key: "plan", header: "Plan", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.plan}</span> },
           { key: "version", header: "Version", render: (row) => `v${row.version}` },
-          { key: "summary", header: "What changed", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.summary}</span> },
+          { key: "summary", header: "What changed", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.summary}</span> },
           { key: "by", header: "By", render: (row) => row.by },
           { key: "at", header: "Effective", render: (row) => formatDate(row.at) }
         ]}
@@ -493,7 +493,7 @@ async function LifecycleSection() {
           <p className="text-[14px] font-semibold text-(--color-text-primary)">What happens to a school when its plan changes</p>
         </div>
         <div className="p-5">
-          <p className="text-[11.5px] leading-relaxed text-(--color-text-muted)">
+          <p className="text-[12px] leading-relaxed text-(--color-text-muted)">
             The school&apos;s plan field changes and the move is written to the audit log with where it came from and where it went. What the
             school may use is worked out live from the feature matrix each time it is asked — so a feature that the new plan does not include
             stops being available the next time the product checks (today that is custom branding). Nothing a school built is locked,
@@ -563,7 +563,7 @@ async function LifecycleSection() {
         getRowKey={(row) => row.rule}
         columns={[
           { key: "rule", header: "Rule", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.rule}</span> },
-          { key: "spec", header: "Specification", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.spec}</span> },
+          { key: "spec", header: "Specification", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.spec}</span> },
           {
             key: "state",
             header: "State",
@@ -605,7 +605,7 @@ async function ExceptionsTab() {
         getRowKey={(row) => row.step}
         columns={[
           { key: "step", header: "Step", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.step}</span> },
-          { key: "what", header: "Specification", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.what}</span> },
+          { key: "what", header: "Specification", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.what}</span> },
           {
             key: "state",
             header: "State",
@@ -629,7 +629,7 @@ async function ExceptionsTab() {
         getRowKey={(row) => row.requirement}
         columns={[
           { key: "requirement", header: "Requirement", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.requirement}</span> },
-          { key: "spec", header: "Specification", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.spec}</span> },
+          { key: "spec", header: "Specification", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.spec}</span> },
           {
             key: "state",
             header: "State",
@@ -890,7 +890,7 @@ async function ExceptionsCaseBoard() {
           { key: "logo", header: "Logo", render: (row) => (row.logoUrl ? <a href={row.logoUrl} target="_blank" rel="noreferrer" className="font-semibold text-(--color-text-accent) hover:underline">View logo</a> : <span className="text-(--color-text-muted)">None supplied</span>) },
           { key: "colours", header: "Brand colours", render: (row) => <span className="inline-flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-[4px] border border-[#DEE8E2]" style={{ background: row.primaryColour }} />{row.primaryColour}<span className="h-3.5 w-3.5 rounded-[4px] border border-[#DEE8E2]" style={{ background: row.secondaryColour }} />{row.secondaryColour}</span> },
           { key: "applied", header: "Applied to", render: (row) => row.appliedTo },
-          { key: "status", header: "Status", render: (row) => (<div><StatusBadge status={row.status} />{row.status === "APPLIED" && row.entitled === false ? <p className="mt-1 max-w-[220px] text-[10.5px] text-(--color-danger)">Not allowed now — {row.entitledWhy} Record an exception or withdraw it.</p> : null}</div>) },
+          { key: "status", header: "Status", render: (row) => (<div><StatusBadge status={row.status} />{row.status === "APPLIED" && row.entitled === false ? <p className="mt-1 max-w-[220px] text-[11px] text-(--color-danger)">Not allowed now — {row.entitledWhy} Record an exception or withdraw it.</p> : null}</div>) },
           { key: "preview", header: "", sortable: false, render: (row) => <BrandingPreview branding={{ schoolName: row.schoolName, logoUrl: row.logoUrl, primaryColour: row.primaryColour, secondaryColour: row.secondaryColour, status: row.status }} /> },
           { key: "decision", header: "", sortable: false, render: (row) => (row.status === "PENDING" || row.status === "APPROVED" ? brandingDecisions(row) : null) }
         ]}
@@ -948,7 +948,7 @@ async function FlagsSection() {
             render: (item) => (
               <div>
                 <p>{item.daysInStage ?? 0}d of {item.observationDays ?? 7}d window</p>
-                <p className={(item.windowOpensIn ?? 0) > 0 || item.rolloutStatus === "FULL" ? "text-[10px] text-(--color-text-muted)" : "text-[10px] font-semibold text-(--color-success)"}>
+                <p className={(item.windowOpensIn ?? 0) > 0 || item.rolloutStatus === "FULL" ? "text-[11px] text-(--color-text-muted)" : "text-[11px] font-semibold text-(--color-success)"}>
                   {item.rolloutStatus === "FULL" ? "At the last stage" : !item.owner || !item.exitCriteria ? `Needs ${!item.owner && !item.exitCriteria ? "an owner and exit criteria" : !item.owner ? "an owner" : "exit criteria"} first` : (item.windowOpensIn ?? 0) > 0 ? `Can move up in ${item.windowOpensIn}d` : "Ready to move up"}
                 </p>
               </div>
@@ -1024,7 +1024,7 @@ async function FlagsSection() {
         getRowKey={(row) => row.field}
         columns={[
           { key: "field", header: "Field", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.field}</span> },
-          { key: "spec", header: "Specification", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.spec}</span> },
+          { key: "spec", header: "Specification", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.spec}</span> },
           {
             key: "state",
             header: "State",
@@ -1042,7 +1042,7 @@ async function FlagsSection() {
         getRowKey={(row) => row.id}
         columns={[
           { key: "at", header: "When", render: (row) => formatDate(row.at) },
-          { key: "flag", header: "Flag", render: (row) => <div><p className="font-semibold text-(--color-text-primary)">{row.flag}</p><p className="text-[10px] text-(--color-text-muted)">{row.key}</p></div> },
+          { key: "flag", header: "Flag", render: (row) => <div><p className="font-semibold text-(--color-text-primary)">{row.flag}</p><p className="text-[11px] text-(--color-text-muted)">{row.key}</p></div> },
           { key: "move", header: "Move", render: (row) => (row.from === row.to ? row.to : `${row.from} → ${row.to}${row.to === "PARTIAL" ? ` (${row.percent}%)` : ""}`) },
           { key: "note", header: "Note", render: (row) => <span className="text-[11px] text-(--color-text-secondary)">{row.note ?? "—"}</span> },
           { key: "by", header: "By", render: (row) => row.by }

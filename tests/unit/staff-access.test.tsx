@@ -6,7 +6,7 @@ import { againstTemplate, roleGroupOf, rolesTab } from "@/lib/modules/live/m7-pe
 import { plainWords } from "@/lib/modules/live/m7-pages";
 import { activityTab, addStaffFor, nextStaffNumber, peopleTab } from "@/lib/modules/live/m7-staff-access";
 import type { AccessOverview, Activity, Directory, DirectoryRow, ModuleGrant, Person, PersonAccess } from "@/lib/modules/live/m7-types";
-import type { TabContent } from "@/lib/modules/panels";
+import type { DrawerSpec, TabContent } from "@/lib/modules/panels";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
@@ -77,6 +77,7 @@ describe("M07 People", () => {
     const tab = peopleTab(
       directory([row(), row({ id: "sp-2", userId: "u-2", name: "Ada Obi", account: "Never activated", lastLoginAt: null, accountDays: 12 })]),
       null,
+      {} as DrawerSpec,
     );
     const html = markup(tab);
     expect(html).toContain("Ada Obi");
@@ -92,29 +93,30 @@ describe("M07 People", () => {
       row({ id: "sp-3", userId: "u-3", name: "Peter Obi", account: "Dormant", accountDays: 96 }),
       row({ id: "sp-4", userId: "u-4", name: "Chinelo Obi" }),
     ];
-    const html = markup(peopleTab(directory(rows), overview([person({ userId: "u-4", name: "Chinelo Obi", above: 2 })])));
+    const html = markup(peopleTab(directory(rows), overview([person({ userId: "u-4", name: "Chinelo Obi", above: 2 })]), {} as DrawerSpec));
     expect(html).toMatch(/Needs attention[\s\S]*?>3</);
     expect(html).toContain("+ 2 extra actions");
     expect(html).toContain("Dormant · 96 days");
   });
 
   it("reads the last sign-in from the account, not from a typed field", () => {
-    const html = markup(peopleTab(directory([row({ accountDays: 0 }), row({ id: "sp-3", userId: "u-3", name: "Never In", account: "Never activated", lastLoginAt: null })]), null));
+    const html = markup(peopleTab(directory([row({ accountDays: 0 }), row({ id: "sp-3", userId: "u-3", name: "Never In", account: "Never activated", lastLoginAt: null })]), null, {} as DrawerSpec));
     expect(html).toContain("Today");
     expect(html).toContain("Never");
   });
 
   it("filters by status the way the mockup names them", () => {
-    const tab = peopleTab(directory([row()]), null);
+    const tab = peopleTab(directory([row()]), null, {} as DrawerSpec);
     const table = tab.rows.flatMap((item) => item.panels).find((panel) => panel.type === "table");
     const status = table && table.type === "table" ? table.filters?.find((filter) => filter.label === "Status") : null;
     expect(status?.options).toEqual(["All", "Active", "Needs attention", "Invite pending", "Dormant", "Suspended"]);
   });
 
   it("opens the wizard as a page of its own, and offboarding as a way out", () => {
-    const tab = peopleTab(directory([row()]), null);
+    const tab = peopleTab(directory([row()]), null, {} as DrawerSpec);
     expect(tab.title).toBe("People");
-    expect(tab.primary).toMatchObject({ label: "Add staff", href: "/staff-access/directory/new" });
+    expect(tab.primary).toMatchObject({ label: "Add staff", drawer: {} });
+    expect(tab.primary).not.toHaveProperty("href");
     expect(tab.launchers?.[0]).toMatchObject({ label: "Offboard someone", href: "/staff-access/directory/offboard" });
   });
 
@@ -131,7 +133,7 @@ describe("M07 People", () => {
   });
 
   it("sends every bulk action the ticked people, not a fixed list", () => {
-    const tab = peopleTab(directory([row()]), overview([person()]));
+    const tab = peopleTab(directory([row()]), overview([person()]), {} as DrawerSpec);
     const table = tab.rows.flatMap((item) => item.panels).find((panel) => panel.type === "table" && panel.title === "Staff");
     const acts = table && table.type === "table" ? table.bulkActs ?? [] : [];
     expect(acts.map((act) => act.label)).toEqual(["Change role", "Resend invites", "Reactivate", "Suspend", "Export"]);

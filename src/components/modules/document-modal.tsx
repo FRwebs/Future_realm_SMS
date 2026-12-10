@@ -11,8 +11,8 @@ import { DocumentPaper } from "@/components/modules/document-paper";
 import type { DocAct, DrawerSpec } from "@/lib/modules/panels";
 import { INK, toneOf } from "@/lib/modules/tones";
 
-const quiet = "whitespace-nowrap rounded-[9px] border bg-white px-[14px] py-[9px] text-[11.5px] font-semibold";
-const dark = "whitespace-nowrap rounded-[9px] px-[16px] py-[9.5px] text-[11.5px] font-semibold text-white";
+const quiet = "whitespace-nowrap rounded-[9px] border bg-white px-[14px] py-[9px] text-[12px] font-semibold";
+const dark = "whitespace-nowrap rounded-[9px] px-[16px] py-[9.5px] text-[12px] font-semibold text-white";
 
 /**
  * A document over the page it was opened from, as the mockup shows it: a bar saying what it is and
@@ -69,9 +69,9 @@ export function DocumentModal({ spec, onClose, onSwap }: { spec: DrawerSpec; onC
       <div ref={panel} tabIndex={-1} className="relative flex max-h-[calc(100vh-48px)] w-full max-w-[940px] flex-col overflow-hidden rounded-[18px] bg-white outline-hidden" style={{ boxShadow: "0 45px 90px -36px rgba(13,35,21,0.6)" }}>
         <div data-print-hide="true" className="flex flex-none items-center justify-between gap-[14px] px-5 py-[13px] text-white" style={{ background: INK }}>
           <div className="flex min-w-0 flex-wrap items-center gap-[10px]">
-            <p className="text-[9.5px] font-bold uppercase tracking-[0.08em]" style={{ color: "rgba(255,255,255,0.45)" }}>{doc.heading}</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: "rgba(255,255,255,0.45)" }}>{doc.heading}</p>
             {state && doc.state ? (
-              <span className="inline-flex items-center gap-[6px] rounded-full border px-[9px] py-[3px] text-[10.5px] font-semibold" style={{ background: state.bg, color: state.fg, borderColor: state.bd }}>
+              <span className="inline-flex items-center gap-[6px] rounded-full border px-[9px] py-[3px] text-[11px] font-semibold" style={{ background: state.bg, color: state.fg, borderColor: state.bd }}>
                 <span className="h-[6px] w-[6px] rounded-full" style={{ background: state.dot }} />
                 {doc.state.label}
               </span>
@@ -85,14 +85,14 @@ export function DocumentModal({ spec, onClose, onSwap }: { spec: DrawerSpec; onC
 
         {doc.peers && doc.peers.items.length > 1 ? (
           <div data-print-hide="true" className="flex flex-none flex-wrap items-center gap-[7px] border-b border-[#EDF3EF] bg-[#FBFDFC] px-5 py-[10px]">
-            <p className="mr-[2px] text-[9px] font-bold uppercase tracking-[0.06em] text-[#5f6e65]">{doc.peers.label}</p>
+            <p className="mr-[2px] text-[11px] font-bold uppercase tracking-[0.06em] text-[#5f6e65]">{doc.peers.label}</p>
             {doc.peers.items.map((peer) => (
               <button
                 key={peer.load}
                 type="button"
                 aria-current={peer.active ? "true" : undefined}
                 onClick={() => (peer.active ? undefined : onSwap({ mode: "document", title: peer.label, load: peer.load }))}
-                className="whitespace-nowrap rounded-full border px-[10px] py-[5px] text-[10.5px]"
+                className="whitespace-nowrap rounded-full border px-[10px] py-[5px] text-[11px]"
                 style={{ fontWeight: peer.active ? 700 : 500, borderColor: peer.active ? "#12796A" : "#DEE8E2", background: peer.active ? "#E4F1EC" : "#fff", color: peer.active ? "#12796A" : "#5F6E65" }}
               >
                 {peer.label}
@@ -106,7 +106,7 @@ export function DocumentModal({ spec, onClose, onSwap }: { spec: DrawerSpec; onC
         </div>
 
         <div data-print-hide="true" className="flex flex-none flex-wrap items-center justify-between gap-[14px] border-t border-[#EDF3EF] bg-[#FBFDFC] px-5 py-[13px]">
-          <p className="max-w-[340px] text-pretty text-[10.5px] leading-[1.45] text-[#5E6D64]">{doc.note}</p>
+          <p className="max-w-[340px] text-pretty text-[11px] leading-[1.45] text-[#5E6D64]">{doc.note}</p>
           <div className="flex flex-none flex-wrap items-center gap-2">{(doc.acts ?? []).map(act)}</div>
         </div>
       </div>

@@ -258,7 +258,7 @@ function StandardTableCardBody({
           <div>
             <h2 className="font-(--font-display) text-[16px] font-bold text-(--color-text-primary)">{title}</h2>
             {description ? (
-              <p className="mt-1 max-w-3xl text-[12.5px] leading-5 text-(--color-text-secondary)">
+              <p className="mt-1 max-w-3xl text-[13px] leading-5 text-(--color-text-secondary)">
                 {description}
               </p>
             ) : null}
@@ -269,7 +269,7 @@ function StandardTableCardBody({
               <DropdownMenu.Trigger asChild>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-[7px] rounded-[10px] border border-(--color-border-default) bg-(--color-bg-surface) px-[13px] py-[9px] text-[12.5px] font-semibold text-(--color-text-secondary) transition hover:border-(--color-border-strong) hover:text-(--color-text-primary)"
+                  className="inline-flex items-center gap-[7px] rounded-[10px] border border-(--color-border-default) bg-(--color-bg-surface) px-[13px] py-[9px] text-[13px] font-semibold text-(--color-text-secondary) transition hover:border-(--color-border-strong) hover:text-(--color-text-primary)"
                 >
                   <Columns3 className="h-3.5 w-3.5" />
                   Columns
@@ -277,14 +277,14 @@ function StandardTableCardBody({
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>
                 <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={8} className="popover-enter z-(--z-dropdown) w-52 rounded-[12px] border border-(--color-border-default) bg-(--color-bg-surface) p-2 shadow-(--shadow-md) outline-hidden">
-                  <DropdownMenu.Label className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-(--color-text-muted)">Show columns</DropdownMenu.Label>
+                  <DropdownMenu.Label className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-(--color-text-muted)">Show columns</DropdownMenu.Label>
                   {allColumns.map((column) => (
                     <DropdownMenu.CheckboxItem
                       key={column.key}
                       checked={columnVisibility[column.key] !== false}
                       // Keep the menu open so several columns can be switched in one go.
                       onSelect={(event) => { event.preventDefault(); toggleColumnVisibility(column.key); }}
-                      className="flex cursor-pointer items-center gap-2 rounded-[8px] px-2 py-1.5 text-[12.5px] text-(--color-text-primary) outline-hidden data-highlighted:bg-(--color-bg-subtle)"
+                      className="flex cursor-pointer items-center gap-2 rounded-[8px] px-2 py-1.5 text-[13px] text-(--color-text-primary) outline-hidden data-highlighted:bg-(--color-bg-subtle)"
                     >
                       <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-(--color-border-default)">
                         <DropdownMenu.ItemIndicator><Check className="h-3 w-3" /></DropdownMenu.ItemIndicator>
@@ -309,7 +309,7 @@ function StandardTableCardBody({
           {selection.actions.map((action) => (
             <span key={action.label} className="inline-flex items-center gap-1.5">
               {action.choice ? (
-                <select aria-label={action.choice.label} value={choices[action.label] ?? ""} onChange={(event) => setChoices((current) => ({ ...current, [action.label]: event.target.value }))} className="rounded-full border border-white/30 bg-[#0D2315] px-3 py-1.5 text-[11.5px] font-semibold text-white">
+                <select aria-label={action.choice.label} value={choices[action.label] ?? ""} onChange={(event) => setChoices((current) => ({ ...current, [action.label]: event.target.value }))} className="rounded-full border border-white/30 bg-[#0D2315] px-3 py-1.5 text-[12px] font-semibold text-white">
                   <option value="">{action.choice.label}</option>
                   {action.choice.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
@@ -319,7 +319,7 @@ function StandardTableCardBody({
             </button>
             </span>
           ))}
-          <button type="button" onClick={() => table.resetRowSelection(true)} className="ml-auto text-[11.5px] text-white/70 underline">Clear</button>
+          <button type="button" onClick={() => table.resetRowSelection(true)} className="ml-auto text-[12px] text-white/70 underline">Clear</button>
         </div>
       ) : null}
 
@@ -374,7 +374,7 @@ function StandardTableCardBody({
                           key={column.key}
                           className="rounded-xl bg-(--color-bg-subtle) px-3 py-2"
                         >
-                          <dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-(--color-text-muted)">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.16em] text-(--color-text-muted)">
                             {column.header}
                           </dt>
                           <dd className="mt-1 text-[13px] text-(--color-text-secondary)">
@@ -392,7 +392,7 @@ function StandardTableCardBody({
             <div className="hidden md:block">
               <div className="overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table ref={tableRef} className="min-w-full border-separate border-spacing-0 text-[12.5px]">
+                  <table ref={tableRef} className="min-w-full border-separate border-spacing-0 text-[13px]">
                     <caption className="sr-only">{title}</caption>
                     <thead className="bg-[#F7FAF8]">
                       <tr>
@@ -410,7 +410,7 @@ function StandardTableCardBody({
                               scope="col"
                               aria-sort={isActive ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
                               className={[
-                                "border-b border-[#E6EEE9] px-5 py-[11px] text-left text-[10.5px] font-semibold uppercase tracking-wider text-[#5f6e65]",
+                                "border-b border-[#E6EEE9] px-5 py-[11px] text-left text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]",
                                 column.headerClassName ?? "",
                               ].join(" ")}
                             >
@@ -446,7 +446,7 @@ function StandardTableCardBody({
                         return (
                         <tr
                           key={tableRow.id}
-                          className="bg-(--color-bg-surface) text-[12.5px] text-(--color-text-secondary) transition hover:bg-(--color-bg-elevated)"
+                          className="bg-(--color-bg-surface) text-[13px] text-(--color-text-secondary) transition hover:bg-(--color-bg-elevated)"
                         >
                           {selection ? (
                             <td className="w-10 border-b border-[#F2F7F4] px-5 py-[13px] align-top">
@@ -507,7 +507,7 @@ function StandardTableCardBody({
         )}
       </div>
 
-      {footnote ? <div className="border-t border-[#EDF3EF] bg-[#F7FAF8] px-5 py-3 text-[11.5px] text-[#5f6e65]">{footnote}</div> : null}
+      {footnote ? <div className="border-t border-[#EDF3EF] bg-[#F7FAF8] px-5 py-3 text-[12px] text-[#5f6e65]">{footnote}</div> : null}
     </section>
   );
 }

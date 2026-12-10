@@ -53,6 +53,11 @@ export type FrameworkChange = {
   failure?: string;
 };
 
+/** Every change asked for, for the Approvals queue to list beside the module's own page. */
+export async function frameworkChangeRows(schoolId: string) {
+  return new ConfigStore(schoolId, RESOURCE).list<FrameworkChange>();
+}
+
 const askSchema = z.object({ forNextTerm: flag().optional(), reason: z.string().trim().optional() });
 const decideSchema = z.object({ decision: z.string().min(1), note: z.string().trim().optional() });
 

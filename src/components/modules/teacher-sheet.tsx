@@ -212,8 +212,8 @@ export function TeacherSheet(props: TeacherSheetProps) {
             placeholder="–"
             aria-label={`${column.name} out of ${column.max} — ${row.name}`}
             onChange={(event) => type(row.id, column.key, event.target.value, isErasure(event))}
-            className="w-[56px] rounded-[8px] border px-[6px] py-[6px] text-center text-[11.5px] font-semibold tabular-nums outline-hidden focus:border-[#12796A] disabled:bg-[#F4F6F5]"
-            style={absent ? { background: "#F5F0FA", borderColor: "#E7DDF2", color: "#6B4E9E", fontSize: 10, letterSpacing: "0.04em" } : bad ? { background: "#FDF3F3", borderColor: "#E8B4B4", color: "#B23B3B" } : { borderColor: "#DEE8E2", color: "#0D2315" }}
+            className="w-[56px] rounded-[8px] border px-[6px] py-[6px] text-center text-[12px] font-semibold tabular-nums outline-hidden focus:border-[#12796A] disabled:bg-[#F4F6F5]"
+            style={absent ? { background: "#F5F0FA", borderColor: "#E7DDF2", color: "#6B4E9E", fontSize: 11, letterSpacing: "0.04em" } : bad ? { background: "#FDF3F3", borderColor: "#E8B4B4", color: "#B23B3B" } : { borderColor: "#DEE8E2", color: "#0D2315" }}
           />
         ),
       });
@@ -271,7 +271,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
             const on = only === name;
             return (
               <button key={name} type="button" role="tab" aria-selected={on} onClick={() => setOnly(name)} className="flex min-h-[40px] flex-none items-center gap-[7px] rounded-full border px-[15px] text-[14px] font-bold" style={on ? { background: "#E3F1EA", borderColor: "#5FBF9F", color: "#0D2315" } : { background: "#fff", borderColor: "#E4EDE8", color: "#435048" }}>
-                {name}<span className="rounded-full px-[7px] text-[11.5px] font-black" style={{ background: on ? "#0D2315" : "#EDF3EF", color: on ? "#fff" : "#435048" }}>{n}</span>
+                {name}<span className="rounded-full px-[7px] text-[12px] font-black" style={{ background: on ? "#0D2315" : "#EDF3EF", color: on ? "#fff" : "#435048" }}>{n}</span>
               </button>
             );
           })}
@@ -284,7 +284,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
                 <div className="flex items-start justify-between gap-[10px]">
                   <div className="min-w-0">
                     <p className="text-[15px] font-bold leading-[1.3]" style={{ color: "#0D2315" }}>{row.name}</p>
-                    <p className="mt-[1px] text-[12.5px] font-medium" style={{ color: entry.state === "Absent" ? "#6B4E9E" : entry.state === "Out of range" ? "#B23B3B" : "#5C6B62" }}>{identity(row)} · {entry.state}</p>
+                    <p className="mt-[1px] text-[13px] font-medium" style={{ color: entry.state === "Absent" ? "#6B4E9E" : entry.state === "Out of range" ? "#B23B3B" : "#5C6B62" }}>{identity(row)} · {entry.state}</p>
                   </div>
                   <div className="flex flex-none items-center gap-[8px]">
                     <span className="text-[20px] font-black leading-none tabular-nums" style={{ color: entry.complete ? "#0D2315" : "#B8C4BD" }}>{entry.held ? "—" : entry.complete ? entry.total : "—"}</span>
@@ -317,10 +317,10 @@ export function TeacherSheet(props: TeacherSheetProps) {
             );
           })}
         </ul>
-        <p className="px-[4px] text-[12.5px] font-medium" style={{ color: "#5C6B62" }}>Type a mark, or A for absent. Blank is not zero.{props.frameworkLabel ? ` ${props.frameworkLabel}.` : ""}</p>
+        <p className="px-[4px] text-[13px] font-medium" style={{ color: "#5C6B62" }}>Type a mark, or A for absent. Blank is not zero.{props.frameworkLabel ? ` ${props.frameworkLabel}.` : ""}</p>
         {!locked ? (
           <div className="sticky bottom-0 z-[30] -mx-4 -mb-4 rounded-t-[22px] bg-white px-[14px] pb-[12px] pt-[10px]" style={{ boxShadow: "0 -12px 30px -22px rgba(13,35,21,0.45)" }}>
-            <div className="mb-[8px] flex items-center justify-between px-[4px] text-[12.5px] font-bold">
+            <div className="mb-[8px] flex items-center justify-between px-[4px] text-[13px] font-bold">
               <span style={{ color: stats.complete === stats.roll ? "#17714F" : "#8A6410" }}>{stats.complete === stats.roll ? "Every child has a mark" : `${stats.roll - stats.complete} still to enter`}</span>
               <span style={{ color: "#5C6B62" }}>Average {stats.avg ?? "—"}</span>
             </div>

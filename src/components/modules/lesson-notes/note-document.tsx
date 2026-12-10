@@ -19,11 +19,11 @@ function Thread({ thread }: { thread: ThreadEntry[] }) {
   const tone = (kind: string) => (kind === "RETURN" ? { bg: "#FDF3F3", fg: "#B23B3B" } : kind === "SIGN" ? { bg: "#EAF6F0", fg: "#17714F" } : kind === "REPLY" ? { bg: "#EBF1FA", fg: "#2A5A96" } : { bg: "#F2F7F4", fg: "#5F6E65" });
   return (
     <Card>
-      <p className="text-[12.5px] font-extrabold" style={{ color: INK }}>The conversation</p>
+      <p className="text-[13px] font-extrabold" style={{ color: INK }}>The conversation</p>
       <ul className="mt-3 grid gap-2.5">
         {thread.map((entry) => (
           <li key={entry.id} className="rounded-[10px] px-3 py-2" style={{ background: tone(entry.kind).bg }}>
-            <p className="text-[10.5px] font-bold uppercase tracking-wider" style={{ color: tone(entry.kind).fg }}>{entry.kind === "RETURN" ? "Returned" : entry.kind === "SIGN" ? "Signed" : entry.kind === "REPLY" ? "Reply" : "Note"} · {entry.author} · {longDate(entry.at)}{entry.section ? ` · ${entry.section}` : ""}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: tone(entry.kind).fg }}>{entry.kind === "RETURN" ? "Returned" : entry.kind === "SIGN" ? "Signed" : entry.kind === "REPLY" ? "Reply" : "Note"} · {entry.author} · {longDate(entry.at)}{entry.section ? ` · ${entry.section}` : ""}</p>
             <p className="mt-0.5 whitespace-pre-wrap text-[12px] leading-[1.6]" style={{ color: INK }}>{entry.body}</p>
           </li>
         ))}
@@ -139,7 +139,7 @@ export function NoteDocument({ data }: { data: NoteData }) {
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>{data.subject} · {data.arms.join(", ")} · week {data.week} of {data.weeks} · {data.dates}</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>{data.subject} · {data.arms.join(", ")} · week {data.week} of {data.weeks} · {data.dates}</p>
             <h2 className="mt-0.5 text-[18px] font-extrabold" style={{ color: INK }}>{data.topic}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Chip tone={stateTone(data.state)}>{stateLabel(data.state)}</Chip>
@@ -151,21 +151,21 @@ export function NoteDocument({ data }: { data: NoteData }) {
           </div>
           <div className="flex flex-wrap items-center gap-2 max-md:hidden">
             <div className="inline-flex rounded-[10px] border p-[3px]" style={{ borderColor: CARD_BORDER, background: "#F6F9F7" }}>
-              {(["write", "read"] as const).map((mode) => <button key={mode} type="button" disabled={mode === "write" && !editable} onClick={() => setView(mode)} className="rounded-[8px] px-[12px] py-[5px] text-[11.5px] font-bold disabled:opacity-40" style={view === mode ? { background: INK, color: "#fff" } : { color: MUTED }}>{mode === "write" ? "Write" : "Read"}</button>)}
+              {(["write", "read"] as const).map((mode) => <button key={mode} type="button" disabled={mode === "write" && !editable} onClick={() => setView(mode)} className="rounded-[8px] px-[12px] py-[5px] text-[12px] font-bold disabled:opacity-40" style={view === mode ? { background: INK, color: "#fff" } : { color: MUTED }}>{mode === "write" ? "Write" : "Read"}</button>)}
             </div>
             <Btn onClick={() => { if (!printSheet({ letterhead: data.letterhead, kicker: data.earlyYears ? "Weekly plan" : "Lesson note", title: `${data.subject} · week ${data.week} — ${data.topic}`, sub: `${data.arms.join(", ")} · ${data.dates} · ${data.term.name}, ${data.term.session} · ${stateLabel(data.state)}${data.version > 1 ? ` · version ${data.version}` : ""}`, body: notesHtml(sections, text), by: data.person })) toast.show("Allow pop-ups to print.", "bad"); }}>Print</Btn>
-            {data.previous ? <Link href={`${base}/${data.previous.week}${termQuery}` as Route} title={data.previous.topic} className="rounded-[10px] border px-[11px] py-[8px] text-[11.5px] font-semibold" style={{ borderColor: "#CFDDD5", color: "#435048" }}>← Wk {data.previous.week}</Link> : null}
-            {data.next ? <Link href={`${base}/${data.next.week}${termQuery}` as Route} title={data.next.topic} className="rounded-[10px] border px-[11px] py-[8px] text-[11.5px] font-semibold" style={{ borderColor: "#CFDDD5", color: "#435048" }}>Wk {data.next.week} →</Link> : null}
+            {data.previous ? <Link href={`${base}/${data.previous.week}${termQuery}` as Route} title={data.previous.topic} className="rounded-[10px] border px-[11px] py-[8px] text-[12px] font-semibold" style={{ borderColor: "#CFDDD5", color: "#435048" }}>← Wk {data.previous.week}</Link> : null}
+            {data.next ? <Link href={`${base}/${data.next.week}${termQuery}` as Route} title={data.next.topic} className="rounded-[10px] border px-[11px] py-[8px] text-[12px] font-semibold" style={{ borderColor: "#CFDDD5", color: "#435048" }}>Wk {data.next.week} →</Link> : null}
           </div>
         </div>
-        {data.readOnly ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[11.5px]" style={{ background: "#F5F0FA", color: "#6B4E9E" }}>You hold this class on cover, so you read the note and teach from it. It is not yours to change.</p> : null}
+        {data.readOnly ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[12px]" style={{ background: "#F5F0FA", color: "#6B4E9E" }}>You hold this class on cover, so you read the note and teach from it. It is not yours to change.</p> : null}
       </Card>
 
       {data.returned ? (
         <div className="rounded-[14px] border p-4" style={{ borderColor: "#F3E0E0", background: "#FDF3F3" }}>
-          <p className="text-[12.5px] font-extrabold" style={{ color: "#B23B3B" }}>Returned for rework{data.returned.section ? ` · ${sections.find((s) => s.key === data.returned!.section)?.label ?? data.returned.section}` : ""}</p>
+          <p className="text-[13px] font-extrabold" style={{ color: "#B23B3B" }}>Returned for rework{data.returned.section ? ` · ${sections.find((s) => s.key === data.returned!.section)?.label ?? data.returned.section}` : ""}</p>
           <p className="mt-1 whitespace-pre-wrap text-[12px] leading-[1.65]" style={{ color: "#7A2A2A" }}>{data.returned.note || "No comment was left."}</p>
-          {data.returned.at ? <p className="mt-1 text-[10.5px]" style={{ color: "#B23B3B" }}>{longDate(data.returned.at)}</p> : null}
+          {data.returned.at ? <p className="mt-1 text-[11px]" style={{ color: "#B23B3B" }}>{longDate(data.returned.at)}</p> : null}
         </div>
       ) : null}
       {phone && editable && data.state === "Returned" ? <label className="block md:hidden"><Label>What you changed</Label><textarea className={`${inputClass} min-h-[80px] max-md:rounded-[14px] max-md:text-[16px]`} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="The reviewer reads this beside the note." /></label> : null}
@@ -177,9 +177,9 @@ export function NoteDocument({ data }: { data: NoteData }) {
         <Card>
           <p className="text-[13px] font-extrabold" style={{ color: INK }}>How do you want to start?</p>
           <div className="mt-3 grid gap-3 md:grid-cols-3">
-            <button type="button" disabled={!data.reuse} onClick={reuse} className="rounded-[12px] border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50" style={{ borderColor: CARD_BORDER }}><span className="block text-[12.5px] font-extrabold" style={{ color: INK }}>Reuse last session’s note</span><span className="mt-1 block text-[11.5px] leading-[1.6]" style={{ color: MUTED }}>{data.reuse ? `You taught “${data.topic}” in ${data.reuse.term}${data.reuse.session ? `, ${data.reuse.session}` : ""}. Start from that signed note and change what has moved.` : "You have no signed note on this topic from an earlier term."}</span></button>
-            <button type="button" disabled={!hasDraft} onClick={fromScheme} className="rounded-[12px] border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50" style={{ borderColor: CARD_BORDER }}><span className="block text-[12.5px] font-extrabold" style={{ color: INK }}>Draft from the scheme</span><span className="mt-1 block text-[11.5px] leading-[1.6]" style={{ color: MUTED }}>{hasDraft ? "Fills what the scheme already says — objectives from the sub-topics, resources, an assignment. Nothing is invented." : "The scheme has no sub-topics or resources for this week to draft from."}</span></button>
-            <button type="button" onClick={() => setStarted(true)} className="rounded-[12px] border p-4 text-left" style={{ borderColor: CARD_BORDER }}><span className="block text-[12.5px] font-extrabold" style={{ color: INK }}>Start blank</span><span className="mt-1 block text-[11.5px] leading-[1.6]" style={{ color: MUTED }}>Write each section yourself.</span></button>
+            <button type="button" disabled={!data.reuse} onClick={reuse} className="rounded-[12px] border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50" style={{ borderColor: CARD_BORDER }}><span className="block text-[13px] font-extrabold" style={{ color: INK }}>Reuse last session’s note</span><span className="mt-1 block text-[12px] leading-[1.6]" style={{ color: MUTED }}>{data.reuse ? `You taught “${data.topic}” in ${data.reuse.term}${data.reuse.session ? `, ${data.reuse.session}` : ""}. Start from that signed note and change what has moved.` : "You have no signed note on this topic from an earlier term."}</span></button>
+            <button type="button" disabled={!hasDraft} onClick={fromScheme} className="rounded-[12px] border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50" style={{ borderColor: CARD_BORDER }}><span className="block text-[13px] font-extrabold" style={{ color: INK }}>Draft from the scheme</span><span className="mt-1 block text-[12px] leading-[1.6]" style={{ color: MUTED }}>{hasDraft ? "Fills what the scheme already says — objectives from the sub-topics, resources, an assignment. Nothing is invented." : "The scheme has no sub-topics or resources for this week to draft from."}</span></button>
+            <button type="button" onClick={() => setStarted(true)} className="rounded-[12px] border p-4 text-left" style={{ borderColor: CARD_BORDER }}><span className="block text-[13px] font-extrabold" style={{ color: INK }}>Start blank</span><span className="mt-1 block text-[12px] leading-[1.6]" style={{ color: MUTED }}>Write each section yourself.</span></button>
           </div>
         </Card>
       ) : null}
@@ -191,9 +191,9 @@ export function NoteDocument({ data }: { data: NoteData }) {
             return (
               <Card key={section.key} className={flagged ? "border-[#E9B8B8]!" : ""}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[12.5px] font-extrabold" style={{ color: INK }}><span className="mr-1.5 text-[11px]" style={{ color: MUTED }}>{index + 1}</span>{section.label}{section.required ? <span className="ml-2 rounded-full px-[7px] py-px text-[9.5px] font-bold uppercase" style={{ background: "#FDF6E7", color: "#8A6410" }}>Required</span> : null}</p>
-                  <span className="text-[12.5px] font-medium md:hidden" style={{ color: MUTED }}>{(text[section.key] ?? "").trim() ? (text[section.key] ?? "").trim().split(/\s+/).length : 0} words</span>
-                  {editable && view === "write" && section.assist ? <button type="button" onClick={() => assist(section)} className="rounded-full border px-[10px] py-[3px] text-[10.5px] font-bold" style={{ borderColor: "#CFE4DB", color: "#17714F", background: "#F2FAF6" }}>✦ {section.assist}</button> : null}
+                  <p className="text-[13px] font-extrabold" style={{ color: INK }}><span className="mr-1.5 text-[11px]" style={{ color: MUTED }}>{index + 1}</span>{section.label}{section.required ? <span className="ml-2 rounded-full px-[7px] py-px text-[11px] font-bold uppercase" style={{ background: "#FDF6E7", color: "#8A6410" }}>Required</span> : null}</p>
+                  <span className="text-[13px] font-medium md:hidden" style={{ color: MUTED }}>{(text[section.key] ?? "").trim() ? (text[section.key] ?? "").trim().split(/\s+/).length : 0} words</span>
+                  {editable && view === "write" && section.assist ? <button type="button" onClick={() => assist(section)} className="rounded-full border px-[10px] py-[3px] text-[11px] font-bold" style={{ borderColor: "#CFE4DB", color: "#17714F", background: "#F2FAF6" }}>✦ {section.assist}</button> : null}
                 </div>
                 {section.kind === "week-grid" ? (
                   <WeekGridView grid={parseGrid(text[`${section.key}${GRID_SUFFIX}`])} fallback={text[section.key]} hint={section.hint} editable={view === "write" && editable} onChange={(day, slot, value) => setGrid(section.key, day, slot, value)} required={section.required} />
@@ -203,7 +203,7 @@ export function NoteDocument({ data }: { data: NoteData }) {
                     <textarea className={`${inputClass} mt-2 min-h-[110px] leading-[1.65] max-md:min-h-[130px] max-md:rounded-[14px] max-md:text-[16px]`} {...form.register(`text.${section.key}`)} placeholder={section.placeholder} aria-label={section.label} />
                   </>
                 ) : has(text[section.key]) ? (
-                  <p className="mt-2 whitespace-pre-wrap text-[12.5px] leading-[1.75]" style={{ color: INK }}>{text[section.key]}</p>
+                  <p className="mt-2 whitespace-pre-wrap text-[13px] leading-[1.75]" style={{ color: INK }}>{text[section.key]}</p>
                 ) : (
                   <p className="mt-2 text-[12px] italic" style={{ color: MUTED }}>{section.required ? "Required, and not written." : "Not written."}</p>
                 )}
@@ -215,7 +215,7 @@ export function NoteDocument({ data }: { data: NoteData }) {
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 max-md:order-first lg:sticky lg:top-4">
           {/* actions — on a phone the editable ones are the bar at the foot of the screen */}
           <Card className={editable ? "max-md:hidden" : ""}>
-            <p className="text-[12.5px] font-extrabold" style={{ color: INK }}>{data.state === "Approved" ? "Signed" : data.state === "Submitted" ? "With the reviewer" : "Before you submit"}</p>
+            <p className="text-[13px] font-extrabold" style={{ color: INK }}>{data.state === "Approved" ? "Signed" : data.state === "Submitted" ? "With the reviewer" : "Before you submit"}</p>
             <ul className="mt-2 grid gap-1.5">
               {sections.filter((s) => s.required).map((section) => <li key={section.key} className="flex items-center gap-2 text-[12px]" style={{ color: has(text[section.key]) ? "#17714F" : "#8A6410" }}><span aria-hidden>{has(text[section.key]) ? "✓" : "○"}</span>{section.label}</li>)}
             </ul>
@@ -236,28 +236,28 @@ export function NoteDocument({ data }: { data: NoteData }) {
                   {data.state === "Returned" ? <label className="block"><Label>What you changed</Label><textarea className={`${inputClass} min-h-[70px]`} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="The reviewer reads this beside the note." /></label> : null}
                   <Btn busy={busy === "save"} disabled={!dirty} onClick={() => save()}>Save draft</Btn>
                   <Btn kind="primary" disabled={Boolean(missing.length) || (data.state === "Returned" && !reply.trim())} onClick={() => setConfirm("submit")} title={missing.length ? `Still required: ${missing.map((s) => s.label).join(", ")}` : undefined}>{data.state === "Returned" ? "Resubmit for signing" : "Submit for signing"}</Btn>
-                  {data.signer ? <p className="text-[10.5px]" style={{ color: MUTED }}>{data.signer.name} signs it. They never edit it.</p> : <p className="text-[10.5px]" style={{ color: "#8A6410" }}>No one is named to sign notes yet, so a submitted note will wait.</p>}
+                  {data.signer ? <p className="text-[11px]" style={{ color: MUTED }}>{data.signer.name} signs it. They never edit it.</p> : <p className="text-[11px]" style={{ color: "#8A6410" }}>No one is named to sign notes yet, so a submitted note will wait.</p>}
                 </>
               ) : null}
               {!data.readOnly && data.state === "Submitted" ? <Btn onClick={() => setConfirm("withdraw")}>Withdraw to edit</Btn> : null}
-              {!data.readOnly && data.state === "Approved" ? <><Btn onClick={() => setConfirm("revise")}>Revise this note</Btn><p className="text-[10.5px]" style={{ color: MUTED }}>Revising makes version {data.version + 1}, which goes for signing again.</p></> : null}
+              {!data.readOnly && data.state === "Approved" ? <><Btn onClick={() => setConfirm("revise")}>Revise this note</Btn><p className="text-[11px]" style={{ color: MUTED }}>Revising makes version {data.version + 1}, which goes for signing again.</p></> : null}
             </div>
           </Card>
 
           {/* scheme */}
           <Card>
-            <p className="text-[12.5px] font-extrabold" style={{ color: INK }}>From the scheme</p>
-            {data.subtopics.length ? <ul className="mt-2 grid gap-1">{data.subtopics.map((sub) => <li key={sub.name} className="flex gap-2 text-[12px]" style={{ color: INK }}><span aria-hidden style={{ color: sub.covered ? "#17714F" : MUTED }}>{sub.covered ? "✓" : "○"}</span>{sub.name}</li>)}</ul> : <p className="mt-2 text-[11.5px]" style={{ color: MUTED }}>No sub-topics are listed for this week.</p>}
+            <p className="text-[13px] font-extrabold" style={{ color: INK }}>From the scheme</p>
+            {data.subtopics.length ? <ul className="mt-2 grid gap-1">{data.subtopics.map((sub) => <li key={sub.name} className="flex gap-2 text-[12px]" style={{ color: INK }}><span aria-hidden style={{ color: sub.covered ? "#17714F" : MUTED }}>{sub.covered ? "✓" : "○"}</span>{sub.name}</li>)}</ul> : <p className="mt-2 text-[12px]" style={{ color: MUTED }}>No sub-topics are listed for this week.</p>}
             <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5 text-[12px]">
-              <div><dt className="text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Status</dt><dd className="font-semibold" style={{ color: INK }}>{data.schemeStatus}</dd></div>
-              <div><dt className="text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Assessment</dt><dd className="font-semibold" style={{ color: INK }}>{data.assessment ?? "None set"}</dd></div>
-              <div><dt className="text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Periods</dt><dd className="font-semibold" style={{ color: INK }}>{data.periods ?? "The usual"}</dd></div>
-              <div><dt className="text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Term</dt><dd className="font-semibold" style={{ color: INK }}>{data.term.name}</dd></div>
+              <div><dt className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Status</dt><dd className="font-semibold" style={{ color: INK }}>{data.schemeStatus}</dd></div>
+              <div><dt className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Assessment</dt><dd className="font-semibold" style={{ color: INK }}>{data.assessment ?? "None set"}</dd></div>
+              <div><dt className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Periods</dt><dd className="font-semibold" style={{ color: INK }}>{data.periods ?? "The usual"}</dd></div>
+              <div><dt className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Term</dt><dd className="font-semibold" style={{ color: INK }}>{data.term.name}</dd></div>
             </dl>
             {data.taughtTo.length ? (
               <div className="mt-3"><Label>Taught to</Label><ul className="grid gap-1">{data.taughtTo.map((arm) => <li key={arm.arm} className="flex items-center justify-between text-[12px]"><span style={{ color: INK }}>{arm.arm}</span><Chip tone={arm.taught ? "positive" : arm.covered ? "attention" : "neutral"}>{arm.taught ? "Taught" : arm.covered ? `${arm.covered} of ${arm.of}` : "Not yet"}</Chip></li>)}</ul></div>
             ) : null}
-            {data.resources.length ? <div className="mt-3"><Label>Resources in the scheme</Label><ul className="grid gap-1 text-[12px]">{data.resources.map((resource, index) => <li key={index} style={{ color: INK }}><span className="mr-1.5 text-[10px] font-bold" style={{ color: MUTED }}>{resource.kind}</span>{resource.label}</li>)}</ul></div> : null}
+            {data.resources.length ? <div className="mt-3"><Label>Resources in the scheme</Label><ul className="grid gap-1 text-[12px]">{data.resources.map((resource, index) => <li key={index} style={{ color: INK }}><span className="mr-1.5 text-[11px] font-bold" style={{ color: MUTED }}>{resource.kind}</span>{resource.label}</li>)}</ul></div> : null}
             <p className="mt-3 text-[11px]"><Link href={`/lesson-notes/curriculum?subject=${data.subjectId}&term=${data.term.id}&week=${data.week}` as Route} className="font-semibold underline" style={{ color: INK }}>Open the scheme at this week</Link></p>
           </Card>
 
@@ -267,7 +267,7 @@ export function NoteDocument({ data }: { data: NoteData }) {
 
       {phone && editable && view === "write" ? (
         <div className="sticky bottom-0 z-[30] -mx-4 -mb-4 rounded-t-[22px] bg-white px-[14px] pb-[12px] pt-[10px] md:hidden" style={{ boxShadow: "0 -12px 30px -22px rgba(13,35,21,0.45)" }}>
-          <div className="mb-[8px] flex items-center justify-between px-[4px] text-[12.5px] font-bold">
+          <div className="mb-[8px] flex items-center justify-between px-[4px] text-[13px] font-bold">
             <span style={{ color: missing.length ? "#8A6410" : "#17714F" }}>{missing.length ? `${missing.length} required still empty` : "Ready to submit"}</span>
             <span style={{ color: MUTED }}>{written.length}/{sections.length}</span>
           </div>
@@ -317,7 +317,7 @@ export function NoteReader({ data }: { data: ReaderData }) {
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>{data.subject} · {data.arms.join(", ")} · week {data.week} · {data.term}</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>{data.subject} · {data.arms.join(", ")} · week {data.week} · {data.term}</p>
             <h2 className="mt-0.5 text-[18px] font-extrabold" style={{ color: INK }}>{data.topic}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Chip tone={stateTone(data.state)}>{stateLabel(data.state)}</Chip>
@@ -331,15 +331,15 @@ export function NoteReader({ data }: { data: ReaderData }) {
             {data.review?.canSign ? <><Btn kind="danger" onClick={() => setPanel("return")}>Return it</Btn><Btn kind="primary" onClick={() => setPanel("sign")}>Sign the note</Btn></> : null}
           </div>
         </div>
-        {data.review?.own ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[11.5px]" style={{ background: "#FDF6E7", color: "#8A6410" }}>You wrote this note, so someone else signs it — it goes to the academic lead.</p> : null}
-        {data.review?.resubmitReply ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[11.5px]" style={{ background: "#EBF1FA", color: "#2A5A96" }}><b>What the teacher changed:</b> {data.review.resubmitReply}</p> : null}
+        {data.review?.own ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[12px]" style={{ background: "#FDF6E7", color: "#8A6410" }}>You wrote this note, so someone else signs it — it goes to the academic lead.</p> : null}
+        {data.review?.resubmitReply ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[12px]" style={{ background: "#EBF1FA", color: "#2A5A96" }}><b>What the teacher changed:</b> {data.review.resubmitReply}</p> : null}
       </Card>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           {data.sections.map((entry, index) => (
             <Card key={entry.key}>
-              <p className="text-[12.5px] font-extrabold" style={{ color: INK }}><span className="mr-1.5 text-[11px]" style={{ color: MUTED }}>{index + 1}</span>{entry.label}{entry.required ? <span className="ml-2 rounded-full px-[7px] py-px text-[9.5px] font-bold uppercase" style={{ background: "#FDF6E7", color: "#8A6410" }}>Required</span> : null}</p>
-              {has(data.text[entry.key]) ? <p className="mt-2 whitespace-pre-wrap text-[12.5px] leading-[1.75]" style={{ color: INK }}>{data.text[entry.key]}</p> : <p className="mt-2 text-[12px] italic" style={{ color: MUTED }}>{entry.required ? "Required, and not written." : "Not written."}</p>}
+              <p className="text-[13px] font-extrabold" style={{ color: INK }}><span className="mr-1.5 text-[11px]" style={{ color: MUTED }}>{index + 1}</span>{entry.label}{entry.required ? <span className="ml-2 rounded-full px-[7px] py-px text-[11px] font-bold uppercase" style={{ background: "#FDF6E7", color: "#8A6410" }}>Required</span> : null}</p>
+              {has(data.text[entry.key]) ? <p className="mt-2 whitespace-pre-wrap text-[13px] leading-[1.75]" style={{ color: INK }}>{data.text[entry.key]}</p> : <p className="mt-2 text-[12px] italic" style={{ color: MUTED }}>{entry.required ? "Required, and not written." : "Not written."}</p>}
             </Card>
           ))}
         </div>
@@ -360,23 +360,23 @@ export function NoteReader({ data }: { data: ReaderData }) {
 function WeekGridView({ grid, fallback, hint, editable, onChange, required }: { grid: ReturnType<typeof parseGrid>; fallback?: string; hint: string; editable: boolean; onChange: (day: string, slot: string, value: string) => void; required: boolean }) {
   const filled = Object.values(grid).some((day) => Object.values(day).some((cell) => cell.trim()));
   if (!editable && !filled) {
-    return has(fallback) ? <p className="mt-2 whitespace-pre-wrap text-[12.5px] leading-[1.75]" style={{ color: INK }}>{fallback}</p> : <p className="mt-2 text-[12px] italic" style={{ color: MUTED }}>{required ? "Required, and not written." : "Not written."}</p>;
+    return has(fallback) ? <p className="mt-2 whitespace-pre-wrap text-[13px] leading-[1.75]" style={{ color: INK }}>{fallback}</p> : <p className="mt-2 text-[12px] italic" style={{ color: MUTED }}>{required ? "Required, and not written." : "Not written."}</p>;
   }
   return (
     <div>
       {editable ? <p className="mt-1 text-[11px]" style={{ color: MUTED }}>{hint} Fill the parts of each day you plan; leave the rest empty.</p> : null}
       <div className="mt-2 overflow-x-auto">
-        <table className="w-full min-w-[640px] border-separate border-spacing-[5px] text-[11.5px]">
-          <thead><tr><th className="w-[84px]" />{GRID_SLOTS.map((slot) => <th key={slot} className="text-left text-[10px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{slot}</th>)}</tr></thead>
+        <table className="w-full min-w-[640px] border-separate border-spacing-[5px] text-[12px]">
+          <thead><tr><th className="w-[84px]" />{GRID_SLOTS.map((slot) => <th key={slot} className="text-left text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{slot}</th>)}</tr></thead>
           <tbody>
             {GRID_DAYS.map((day) => (
               <tr key={day}>
-                <th className="text-left align-top text-[11.5px] font-extrabold" style={{ color: INK }}>{day}</th>
+                <th className="text-left align-top text-[12px] font-extrabold" style={{ color: INK }}>{day}</th>
                 {GRID_SLOTS.map((slot) => {
                   const value = grid[day]?.[slot] ?? "";
                   return (
                     <td key={slot} className="align-top">
-                      {editable ? <textarea className={`${inputClass} min-h-[62px]! px-2! py-1.5! text-[11.5px]!`} value={value} onChange={(event) => onChange(day, slot, event.target.value)} aria-label={`${day} ${slot}`} /> : <div className="min-h-[34px] rounded-[8px] border px-2 py-1.5" style={{ borderColor: value ? "#DCE7E0" : "#EEF3F0", background: value ? "#fff" : "#FAFCFB", color: INK }}>{value}</div>}
+                      {editable ? <textarea className={`${inputClass} min-h-[62px]! px-2! py-1.5! text-[12px]!`} value={value} onChange={(event) => onChange(day, slot, event.target.value)} aria-label={`${day} ${slot}`} /> : <div className="min-h-[34px] rounded-[8px] border px-2 py-1.5" style={{ borderColor: value ? "#DCE7E0" : "#EEF3F0", background: value ? "#fff" : "#FAFCFB", color: INK }}>{value}</div>}
                     </td>
                   );
                 })}

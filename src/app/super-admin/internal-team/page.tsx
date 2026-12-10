@@ -23,6 +23,8 @@ import type {
   SuperAdminTeamActivity
 } from "@/lib/domain/types";
 import { formatDate } from "@/lib/utils/formatters";
+import { PLATFORM_SCOPES, PLATFORM_SCOPE_KEYS } from "@/lib/domain/platform-scope";
+
 import { DepartmentsTable } from "./_departments-table";
 import { PeopleTable } from "./_people-table";
 import { CustomRolesTable, PrivilegesByRoleTable, type CustomRoleRow, type RoleBreakdownRow } from "./_roles-table";
@@ -105,7 +107,8 @@ export default async function SuperAdminInternalTeamPage({ searchParams }: { sea
               { name: "staffNumber", label: "Staff identifier", section: "Person" },
               { name: "isExternal", label: "External — contractor or partner staff", type: "switch", on: false, note: "Marked on their profile; access can be time-limited", section: "Person" },
               { name: "role", label: "Role template", type: "select", required: true, options: roleChoices(roleOptions), section: "Access", note: "Sets module access and function rights — nothing is granted until you choose one" },
-              { name: "scopeStates", label: "Data scope — states (comma-separated)", type: "textarea", placeholder: "Blank for every school", note: "Limits School Accounts to schools in these states. Module access is set afterwards from their Manage menu; their role template applies at once if one exists.", section: "Access" },
+              { name: "dataScope", label: "Data scope", type: "select", defaultValue: "", options: [{ label: "The default for their role", value: "" }, ...PLATFORM_SCOPE_KEYS.map((key) => ({ label: `${PLATFORM_SCOPES[key].label} — ${PLATFORM_SCOPES[key].meaning}`, value: key }))], section: "Access", note: "Support Agents default to Assigned, Sales Managers to Region, everyone else to Global." },
+              { name: "scopeStates", label: "Region — states (comma-separated)", type: "textarea", placeholder: "Read when the scope is Region", note: "Limits School Accounts to schools in these states. Module access is set afterwards from their Manage menu; their role template applies at once if one exists.", section: "Access" },
               { name: "mfa", label: "Multi-factor authentication", type: "static", disabled: true, placeholder: "Email code at every sign-in", note: "An authenticator app is turned on by the new person from Profile → Sessions & security.", section: "Fixed for everyone" },
               { name: "sessionTimeout", label: "Session timeout", type: "toggle", disabled: true, note: "Real — 8-hour session, and signed out after 30 minutes without a request.", section: "Fixed for everyone" },
               { name: "attribution", label: "Every action attributed", type: "toggle", disabled: true, note: "Real — there are no shared accounts; every change is written to the audit log against the person.", section: "Fixed for everyone" }
@@ -276,15 +279,17 @@ async function RolesTab() {
     const holders = members.filter((member) => member.role === option.value);
     const modulesWithAccess = modules.filter((moduleId) => holders.some((holder) => (holder.access[moduleId] ?? "NONE") !== "NONE"));
     const modulesAtFull = modules.filter((moduleId) => holders.some((holder) => holder.access[moduleId] === "FULL"));
+    const modulesSet = modules.filter((moduleId) => holders.some((holder) => holder.access[moduleId]));
     return {
       role: option.label,
       roleValue: option.value,
       holders: holders.length,
       modulesWithAccess: modulesWithAccess.length,
+      modulesSet: modulesSet.length,
       modulesAtFull: modulesAtFull.length,
       totalModules: modules.length,
       purpose: rolePurpose[option.value] ?? "Not documented.",
-      breadth: option.value === "SUPER_ADMIN" ? "Full" : "Scoped",
+      breadth: option.value === "SUPER_ADMIN" || option.value === "PLATFORM_OWNER" ? "Full" : "Scoped",
       holderNames: holders.map((h) => h.name)
     };
   });
@@ -325,7 +330,7 @@ async function RolesTab() {
           { dimension: "Role", question: "Which of the seven platform roles is this person?", enforcedWhere: "Set on the account at creation; embedded in their session token and checked by every guarded endpoint on every request.", state: "Real" as const },
           { dimension: "Module access", question: "Can this person open a given module at all?", enforcedWhere: "Every Back Office request is checked against the person's grid row for the module it belongs to, else their role template: None is refused, View allows reading only, Edit allows changes, and deleting needs Full. The sidebar hides what is None. Nothing set means the role's own rules, as before.", state: "Real" as const },
           { dimension: "Time-bound access", question: "Is a temporary grant still valid?", enforcedWhere: "A live grant raises the person to Edit in that module while it lasts; the same check ignores it the moment it expires or is revoked.", state: "Real" as const },
-          { dimension: "Data scope (regional/school row-level)", question: "Of the records a function can touch, which ones belong to this person?", enforcedWhere: "A person's data scope (a list of states, on their profile) limits School Accounts — the list and each school's page — to schools in those states. Other modules still show the whole platform, so scope is a limit on schools, not on every record.", state: "Recorded only" as const }
+          { dimension: "Data scope (regional/school row-level)", question: "Of the records a function can touch, which ones belong to this person?", enforcedWhere: "A person's data scope (Global, Region, Portfolio, Assigned or None — the default for their role unless the profile sets another) is part of the query behind School Accounts (the list and each school's page), the invoice list and the user list. Support Agents default to Assigned, Sales Managers to Region. Other modules — support tickets, analytics, audit — still show the whole platform, and the Partner and Own scopes are not built.", state: "Partly real" as const }
         ]}
         getRowKey={(row) => row.dimension}
         columns={[
@@ -339,7 +344,7 @@ async function RolesTab() {
               const tone =
                 row.state === "Real"
                   ? { bg: "var(--color-success-dim)", fg: "var(--color-success)" }
-                  : row.state === "Recorded only"
+                  : row.state === "Partly real"
                     ? { bg: "var(--color-warning-dim)", fg: "var(--color-warning)" }
                     : { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)" };
               return <StatusPill bg={tone.bg} fg={tone.fg} label={row.state} />;
@@ -541,7 +546,7 @@ async function SecurityTab() {
         actions={<ResourceActionDialog triggerLabel="Scan now" title="Scan for large exports" description="Looks back over the last 20 minutes of the audit trail. It runs by itself every 15 minutes." endpoint="/api/super-admin/internal-team/anomalies/scan" method="POST" variant="secondary" submitLabel="Scan" fields={[]} />}
         columns={[
           { key: "person", header: "Person", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.person}</span> },
-          { key: "flag", header: "Flag", render: (row) => <div><p className="font-semibold">{ANOMALY_LABEL[row.kind] ?? row.kind}</p><p className="text-[11.5px] text-(--color-text-secondary)">{row.detail}</p></div> },
+          { key: "flag", header: "Flag", render: (row) => <div><p className="font-semibold">{ANOMALY_LABEL[row.kind] ?? row.kind}</p><p className="text-[12px] text-(--color-text-secondary)">{row.detail}</p></div> },
           { key: "when", header: "When", render: (row) => formatDate(row.detectedAt) },
           { key: "outcome", header: "Outcome", render: (row) => (row.status === "OPEN" ? <span className="text-(--color-warning) font-semibold">Open</span> : <span className="text-[12px]">{row.status === "ESCALATED" ? "Escalated" : "Reviewed"} by {row.reviewedBy ?? "—"}{row.note ? ` — ${row.note}` : ""}</span>) },
           {

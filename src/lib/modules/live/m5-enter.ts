@@ -167,7 +167,7 @@ export function previewPage(g: Grid): { content: TabContent & Crumb } {
     panels: [{
       type: "kpi", title: "What you are about to submit", sub: "Recomputed from the grid, not typed here.", per: 6,
       cards: [
-        { label: "Complete rows", value: `${s.scored} of ${s.roll}`, tone: blanks ? "attention" : "positive" },
+        { label: "Scored", value: `${s.scored} of ${s.roll}`, tone: blanks ? "attention" : "positive" },
         { label: "Subject average", value: num(s.mean), unit: `/ ${maxTotal}`, tone: s.mean !== null && s.armMean !== null && s.mean >= s.armMean ? "positive" : "attention" },
         { label: "Highest", value: s.high ? String(s.high.total) : "—", tone: "positive" },
         { label: "Lowest", value: s.low ? String(s.low.total) : "—", tone: s.low && s.low.total < g.passMark ? "negative" : "attention" },

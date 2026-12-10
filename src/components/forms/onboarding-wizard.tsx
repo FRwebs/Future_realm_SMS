@@ -167,13 +167,13 @@ function inputClass(extra = "") {
 /** A field's label, with what is wrong with the field said on the same line when something is. */
 function fieldLabel(text: string, optional?: boolean, required?: boolean, error?: string) {
   return (
-    <div className="mb-[6.5px] flex items-baseline justify-between gap-3 text-[10.5px] font-semibold text-[#435048]">
+    <div className="mb-[6.5px] flex items-baseline justify-between gap-3 text-[11px] font-semibold text-[#435048]">
       <span>
         {text}
         {required ? <span className="ml-[2px] font-semibold text-[#b23b3b]">*</span> : null}
         {optional ? <span className="ml-1 font-medium text-[#5f6e65]">optional</span> : null}
       </span>
-      {error ? <span role="alert" className="text-right text-[10.5px] font-medium text-[#a13d3d]">{error}</span> : null}
+      {error ? <span role="alert" className="text-right text-[11px] font-medium text-[#a13d3d]">{error}</span> : null}
     </div>
   );
 }
@@ -622,7 +622,7 @@ export function OnboardingWizard() {
       <div className="flex min-h-screen flex-col text-[#0d2315]" style={{ background: "#f4f8f6" }}>
         <div className="flex items-center justify-between px-6 py-[22px] sm:px-12">
           <span className="font-(--font-heading) text-lg font-extrabold text-[#0d2315]">FutureRealm SMS</span>
-          <div className="text-[11.5px] text-[#435048]">
+          <div className="text-[12px] text-[#435048]">
             Already have an account?{" "}
             <Link href="/login" className="font-semibold text-[#12796a] hover:underline">
               Sign in
@@ -634,7 +634,7 @@ export function OnboardingWizard() {
             <div className="mb-[30px] text-center">
               <div className="mb-[16px] inline-flex items-center gap-[7px] rounded-full border border-[#d3dfd7] bg-[#eaf0ec] px-[12.5px] py-[5.5px]">
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#12796a" }} />
-                <span className="text-[10.5px] font-semibold tracking-[0.02em] text-[#17604f]">
+                <span className="text-[11px] font-semibold tracking-[0.02em] text-[#17604f]">
                   INSTANT SETUP · NO APPROVAL NEEDED
                 </span>
               </div>
@@ -657,7 +657,7 @@ export function OnboardingWizard() {
                   <SchoolIcon className="h-[19px] w-[19px] text-white" strokeWidth={1.9} />
                 </div>
                 <div className="mb-[5.5px] font-(--font-heading) text-[18px] font-bold text-[#0d2315]">School Administrator</div>
-                <p className="mb-[16px] text-[11.5px] leading-[1.6] text-[#5f6e65]">
+                <p className="mb-[16px] text-[12px] leading-[1.6] text-[#5f6e65]">
                   Proprietor, Director, Principal, Head of School or Administrator setting up their school.
                 </p>
                 <div className="flex flex-col gap-[8px]">
@@ -667,13 +667,13 @@ export function OnboardingWizard() {
                     "30-day free trial · no card required",
                     "Permanent login, issued immediately"
                   ].map((line) => (
-                    <div key={line} className="flex items-center gap-[8px] text-[11.5px] text-[#435048]">
+                    <div key={line} className="flex items-center gap-[8px] text-[12px] text-[#435048]">
                       <Check className="h-[11.5px] w-[11.5px] shrink-0" style={{ color: "#12796a" }} strokeWidth={2.6} />
                       {line}
                     </div>
                   ))}
                 </div>
-                <div className="mt-[20px] flex items-center gap-[7px] text-[11.5px] font-semibold text-[#0d2315]">
+                <div className="mt-[20px] flex items-center gap-[7px] text-[12px] font-semibold text-[#0d2315]">
                   Continue as school administrator
                   <ArrowRight className="h-[13.5px] w-[13.5px] transition group-hover:translate-x-0.5" />
                 </div>
@@ -688,7 +688,7 @@ export function OnboardingWizard() {
                   <GraduationCap className="h-[19px] w-[19px] text-white" strokeWidth={1.9} />
                 </div>
                 <div className="mb-[5.5px] font-(--font-heading) text-[18px] font-bold text-[#0d2315]">Teacher</div>
-                <p className="mb-[16px] text-[11.5px] leading-[1.6] text-[#5f6e65]">
+                <p className="mb-[16px] text-[12px] leading-[1.6] text-[#5f6e65]">
                   Signing up on your own, whether or not your school is on FutureRealm yet.
                 </p>
                 <div className="flex flex-col gap-[8px]">
@@ -698,20 +698,20 @@ export function OnboardingWizard() {
                     "Free, indefinitely · no school required",
                     "Link to your school any time later"
                   ].map((line) => (
-                    <div key={line} className="flex items-center gap-[8px] text-[11.5px] text-[#435048]">
+                    <div key={line} className="flex items-center gap-[8px] text-[12px] text-[#435048]">
                       <Check className="h-[11.5px] w-[11.5px] shrink-0" style={{ color: "#12796a" }} strokeWidth={2.6} />
                       {line}
                     </div>
                   ))}
                 </div>
-                <div className="mt-[20px] flex items-center gap-[7px] text-[11.5px] font-semibold text-[#0d2315]">
+                <div className="mt-[20px] flex items-center gap-[7px] text-[12px] font-semibold text-[#0d2315]">
                   Continue as teacher
                   <ArrowRight className="h-[13.5px] w-[13.5px] transition group-hover:translate-x-0.5" />
                 </div>
               </button>
             </div>
 
-            <p className="mt-[23.5px] text-center text-[11.5px] text-[#5f6e65]">
+            <p className="mt-[23.5px] text-center text-[12px] text-[#5f6e65]">
               Parents and students receive their accounts from their school — they cannot sign up here.
             </p>
           </div>
@@ -730,7 +730,7 @@ export function OnboardingWizard() {
           </svg>
           <div className="relative z-1">
             <span className="mb-10 block font-(--font-heading) text-base font-extrabold text-white">FutureRealm SMS</span>
-            <div className="mb-[7px] text-[9.5px] font-bold tracking-[0.08em] text-[rgba(255,255,255,0.45)]">
+            <div className="mb-[7px] text-[11px] font-bold tracking-[0.08em] text-[rgba(255,255,255,0.45)]">
               {admin ? "SCHOOL ADMINISTRATOR SIGNUP" : "TEACHER SIGNUP"}
             </div>
             <div className="mb-8 font-(--font-heading) text-[20.5px] font-bold leading-tight text-white">
@@ -745,7 +745,7 @@ export function OnboardingWizard() {
                   <div key={s.label} className="flex items-start gap-[13px]">
                     <div className="flex shrink-0 flex-col items-center">
                       <div
-                        className="flex h-[23.5px] w-[23.5px] items-center justify-center rounded-full text-[10.5px] font-bold"
+                        className="flex h-[23.5px] w-[23.5px] items-center justify-center rounded-full text-[11px] font-bold"
                         style={{
                           background: done ? "#fff" : current ? "#12796a" : "rgba(255,255,255,0.1)",
                           color: done ? "#0d2315" : current ? "#fff" : "rgba(255,255,255,0.5)",
@@ -765,7 +765,7 @@ export function OnboardingWizard() {
                       <div className="text-[13px] font-semibold" style={{ color: current || done ? "#fff" : "rgba(255,255,255,0.55)" }}>
                         {s.label}
                       </div>
-                      <div className="mt-[3px] text-[11.5px] leading-normal text-[rgba(255,255,255,0.42)]">{s.sub}</div>
+                      <div className="mt-[3px] text-[12px] leading-normal text-[rgba(255,255,255,0.42)]">{s.sub}</div>
                     </div>
                   </div>
                 );
@@ -773,7 +773,7 @@ export function OnboardingWizard() {
             </div>
           </div>
           <div className="relative z-1 rounded-[13px] border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.06)] px-[14.5px] py-[13.5px]">
-            <p className="text-[10.5px] leading-[1.55] text-[rgba(255,255,255,0.8)]">
+            <p className="text-[11px] leading-[1.55] text-[rgba(255,255,255,0.8)]">
               {admin
                 ? "Nothing here waits for approval. When you finish, your school exists, your address is live, and you are signed in."
                 : "No school required, no review, no waiting. If your school joins FutureRealm later, you keep this account."}
@@ -786,7 +786,7 @@ export function OnboardingWizard() {
             <div className="text-[11px] text-[#5f6e65]">
               Step {step} of {lastStep}
             </div>
-            <div className="text-[11.5px] text-[#435048]">
+            <div className="text-[12px] text-[#435048]">
               Already have an account?{" "}
               <Link href="/login" className="font-semibold text-[#12796a] hover:underline">
                 Sign in
@@ -797,7 +797,7 @@ export function OnboardingWizard() {
           <div className="max-w-[718px] flex-1 px-6 py-[23.5px] sm:px-[39.5px]">
             {fromDraft ? (
               <div role="status" className="mb-[18px] flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#dee8e2] bg-white px-[15px] py-[11px]">
-                <p className="text-[11.5px] leading-[1.6] text-[#435048]">
+                <p className="text-[12px] leading-[1.6] text-[#435048]">
                   Carried on from where you left off. Nothing has been sent to us yet.
                 </p>
                 <button type="button" onClick={startAgain} className="rounded-[9px] border border-[#cfddd5] px-[11px] py-[6px] text-[11px] font-semibold text-[#435048] hover:bg-[#f2f7f4]">
@@ -847,7 +847,7 @@ export function OnboardingWizard() {
                           placeholder={PHONE_PLACEHOLDER[country] ?? "+000 000 0000"}
                         />
                       )}
-                      <div className="mt-1.5 text-[10px] text-[#5f6e65]">Include your country dialling code.</div>
+                      <div className="mt-1.5 text-[11px] text-[#5f6e65]">Include your country dialling code.</div>
                     </label>
                     <label className="sm:col-span-2">
                       {fieldLabel("Email address", false, true, problem("email"))}
@@ -860,7 +860,7 @@ export function OnboardingWizard() {
                           placeholder="you@yourschool.edu.ng"
                         />
                       )}
-                      <div className="mt-1.5 text-[10px] text-[#5f6e65]">
+                      <div className="mt-1.5 text-[11px] text-[#5f6e65]">
                         One email address is one account across the whole platform. We&apos;ll send a 6-digit
                         verification code here.
                       </div>
@@ -883,7 +883,7 @@ export function OnboardingWizard() {
                       </label>
                     ) : null}
                   </div>
-                  <div className="mt-[14.5px] text-[10px] text-[#5E6D64]">
+                  <div className="mt-[14.5px] text-[11px] text-[#5E6D64]">
                     Fields marked <span className="font-bold text-[#b23b3b]">*</span> are required.
                   </div>
                 </div>
@@ -907,11 +907,11 @@ export function OnboardingWizard() {
                     </label>
                     <label className="sm:col-span-2">
                       <div className="mb-[6.5px] flex items-center justify-between">
-                        <span className="text-[10.5px] font-semibold text-[#435048]">
+                        <span className="text-[11px] font-semibold text-[#435048]">
                           Short name — creates your web address<span className="ml-[2px] font-semibold text-[#b23b3b]">*</span>
                         </span>
                         <span
-                          className="rounded-full px-[9px] py-[3px] text-[9.5px] font-bold uppercase tracking-[0.04em]"
+                          className="rounded-full px-[9px] py-[3px] text-[11px] font-bold uppercase tracking-[0.04em]"
                           style={{ background: slugToneColors[slugState.tone][0], color: slugToneColors[slugState.tone][1] }}
                         >
                           {slugState.badge}
@@ -926,7 +926,7 @@ export function OnboardingWizard() {
                         />
                         <span className="text-[12px] text-[#5f6e65]">.futurerealm.school</span>
                       </div>
-                      <div className="mt-1.5 text-[10px] leading-normal text-[#5f6e65]">{slugState.note}</div>
+                      <div className="mt-1.5 text-[11px] leading-normal text-[#5f6e65]">{slugState.note}</div>
                     </label>
                     <label>
                       {fieldLabel("Country", false, true, problem("country"))}
@@ -981,10 +981,10 @@ export function OnboardingWizard() {
                     </label>
                     <label className="sm:col-span-2">
                       <div className="mb-[9px] flex items-center justify-between">
-                        <span className="text-[10.5px] font-semibold text-[#435048]">
+                        <span className="text-[11px] font-semibold text-[#435048]">
                           Levels operated<span className="ml-[2px] font-semibold text-[#b23b3b]">*</span>
                         </span>
-                        <span className="text-[10px] text-[#5E6D64]">
+                        <span className="text-[11px] text-[#5E6D64]">
                           {Object.values(levels).filter(Boolean).length ? `${Object.values(levels).filter(Boolean).length} selected` : "Pick at least one"}
                         </span>
                       </div>
@@ -996,7 +996,7 @@ export function OnboardingWizard() {
                               type="button"
                               key={lv}
                               onClick={() => toggleLevel(lv)}
-                              className="flex items-center gap-[9px] rounded-[10px] border-[1.5px] px-[14px] py-[9px] text-[11.5px] font-medium transition"
+                              className="flex items-center gap-[9px] rounded-[10px] border-[1.5px] px-[14px] py-[9px] text-[12px] font-medium transition"
                               style={{
                                 borderColor: on ? "#0d2315" : "#dee8e2",
                                 color: on ? "#0d2315" : "#77857c",
@@ -1014,7 +1014,7 @@ export function OnboardingWizard() {
                           );
                         })}
                       </div>
-                      <div className="mb-[6.5px] mt-3 text-[10.5px] font-semibold text-[#435048]">
+                      <div className="mb-[6.5px] mt-3 text-[11px] font-semibold text-[#435048]">
                         Any level we haven&apos;t listed <span className="font-medium text-[#5E6D64]">optional</span>
                       </div>
                       {fieldWrap(
@@ -1062,13 +1062,13 @@ export function OnboardingWizard() {
                       )}
                     </label>
                   </div>
-                  <div className="mt-4 text-[10px] text-[#5E6D64]">
+                  <div className="mt-4 text-[11px] text-[#5E6D64]">
                     Fields marked <span className="font-bold text-[#b23b3b]">*</span> are required. Registration
                     numbers can be added later from School Configuration.
                   </div>
                 </div>
                 <div className="flex items-start gap-[11px] rounded-[13px] border border-[#e6eee9] bg-[#f7faf8] px-4 py-[14px]">
-                  <p className="text-[10.5px] leading-[1.55] text-[#435048]">
+                  <p className="text-[11px] leading-[1.55] text-[#435048]">
                     Your address is permanent from day one — never changed once teachers and parents have been
                     invited. Blocked names such as <b>admin</b>, <b>app</b>, <b>waec</b> or <b>neco</b> cannot be
                     used, and we never add numbers automatically.
@@ -1107,11 +1107,11 @@ export function OnboardingWizard() {
                         <path d="m8 12.4 2.6 2.6L16 9.6" />
                       </svg>
                       <div className="min-w-0">
-                        <div className="mb-[2.5px] text-[11.5px] font-semibold text-[#17604f]">
+                        <div className="mb-[2.5px] text-[12px] font-semibold text-[#17604f]">
                           {teacherSchoolMatches[0]!.name} is already on FutureRealm
                           {teacherSchoolMatches[0]!.location ? ` (${teacherSchoolMatches[0]!.location})` : ""}.
                         </div>
-                        <div className="mb-[10px] text-[10.5px] leading-[1.55] text-[#435048]">
+                        <div className="mb-[10px] text-[11px] leading-[1.55] text-[#435048]">
                           Would you like to request to join their portal? Your account is created immediately either
                           way — an administrator at the school approves the link.
                         </div>
@@ -1139,11 +1139,11 @@ export function OnboardingWizard() {
                     </div>
                   ) : null}
                   {joinRequestChoice === "sent" ? (
-                    <div className="mt-[11px] rounded-xl border border-[#bfe3cd] bg-[#edf7f1] px-[13.5px] py-[10px] text-[10.5px] leading-[1.55] text-[#17604f]">
+                    <div className="mt-[11px] rounded-xl border border-[#bfe3cd] bg-[#edf7f1] px-[13.5px] py-[10px] text-[11px] leading-[1.55] text-[#17604f]">
                       <b>Join request ready.</b> It goes to {teacherSchoolMatches[0]?.name ?? "the school"} when you create your account. You can use your workspace while you wait.
                     </div>
                   ) : null}
-                  <div className="mt-1.5 text-[10px] text-[#5f6e65]">
+                  <div className="mt-1.5 text-[11px] text-[#5f6e65]">
                     {teacherSchoolName.trim().length >= 2 && teacherSchoolMatches.length === 0
                       ? "No match yet — the name is stored as a claim only, and nothing is shared with that school."
                       : "Matched against schools already on FutureRealm as you type."}
@@ -1152,8 +1152,8 @@ export function OnboardingWizard() {
                   <div className="my-[22px] h-px bg-[#edf3ef]" />
 
                   <div className="mb-[9px] flex items-center justify-between">
-                    <span className="text-[11.5px] font-semibold text-[#435048]">Subjects you teach</span>
-                    <span className="text-[10px] text-[#5E6D64]">
+                    <span className="text-[12px] font-semibold text-[#435048]">Subjects you teach</span>
+                    <span className="text-[11px] text-[#5E6D64]">
                       {Object.values(subjects).filter(Boolean).length ? `${Object.values(subjects).filter(Boolean).length} selected` : "Pick at least one"}
                     </span>
                   </div>
@@ -1165,7 +1165,7 @@ export function OnboardingWizard() {
                           type="button"
                           key={sb}
                           onClick={() => toggleSubject(sb)}
-                          className="rounded-full border-[1.5px] px-[14px] py-2 text-[12.5px] font-medium transition"
+                          className="rounded-full border-[1.5px] px-[14px] py-2 text-[13px] font-medium transition"
                           style={{
                             borderColor: on ? "#0d2315" : "#dee8e2",
                             color: on ? "#fff" : "#77857c",
@@ -1185,7 +1185,7 @@ export function OnboardingWizard() {
                       placeholder="Any subject not listed — Kiswahili, Sanskrit, Design Technology — separate with commas"
                     />
                   )}
-                  <div className="mt-1.5 text-[10px] leading-normal text-[#5f6e65]">
+                  <div className="mt-1.5 text-[11px] leading-normal text-[#5f6e65]">
                     Type as many as you like, separated by commas. Each one becomes a gradebook you can open on day
                     one.
                   </div>
@@ -1193,8 +1193,8 @@ export function OnboardingWizard() {
                   <div className="my-[22px] h-px bg-[#edf3ef]" />
 
                   <div className="mb-[9px] flex items-center justify-between">
-                    <span className="text-[11.5px] font-semibold text-[#435048]">Levels you teach</span>
-                    <span className="text-[10px] text-[#5E6D64]">
+                    <span className="text-[12px] font-semibold text-[#435048]">Levels you teach</span>
+                    <span className="text-[11px] text-[#5E6D64]">
                       {Object.values(levels).filter(Boolean).length ? `${Object.values(levels).filter(Boolean).length} selected` : "Pick at least one"}
                     </span>
                   </div>
@@ -1206,7 +1206,7 @@ export function OnboardingWizard() {
                           type="button"
                           key={lv}
                           onClick={() => toggleLevel(lv)}
-                          className="flex items-center gap-[9px] rounded-[10px] border-[1.5px] px-[14px] py-[9px] text-[12.5px] font-medium transition"
+                          className="flex items-center gap-[9px] rounded-[10px] border-[1.5px] px-[14px] py-[9px] text-[13px] font-medium transition"
                           style={{
                             borderColor: on ? "#0d2315" : "#dee8e2",
                             color: on ? "#0d2315" : "#77857c",
@@ -1224,7 +1224,7 @@ export function OnboardingWizard() {
                       );
                     })}
                   </div>
-                  <div className="mb-[7px] mt-3 text-[11.5px] font-semibold text-[#435048]">
+                  <div className="mb-[7px] mt-3 text-[12px] font-semibold text-[#435048]">
                     Any level we haven&apos;t listed <span className="font-medium text-[#5E6D64]">optional</span>
                   </div>
                   {fieldWrap(
@@ -1237,7 +1237,7 @@ export function OnboardingWizard() {
                   )}
                 </div>
                 <div className="flex items-start gap-[11px] rounded-[13px] border border-[#e6eee9] bg-[#f7faf8] px-4 py-[14px]">
-                  <p className="text-[11.5px] leading-[1.55] text-[#435048]">
+                  <p className="text-[12px] leading-[1.55] text-[#435048]">
                     Your workspace is personal — no school data, and nothing shared with anyone. If you are later
                     linked to a school, you keep this account and gain a school ID.
                   </p>
@@ -1273,7 +1273,7 @@ export function OnboardingWizard() {
                       <div key={i} className="h-1 flex-1 rounded-full" style={{ background: pwScore >= i ? pwColor : "#edf3ef" }} />
                     ))}
                   </div>
-                  <div className="mb-5 text-[10.5px] text-[#5f6e65]">
+                  <div className="mb-5 text-[11px] text-[#5f6e65]">
                     Strength: <span style={{ fontWeight: 600, color: pwColor }}>{pwLabel}</span>
                   </div>
                   <label>
@@ -1297,7 +1297,7 @@ export function OnboardingWizard() {
                 </div>
                 {!admin ? (
                   <div className="mt-4 flex max-w-[468px] items-start gap-[11px] rounded-[13px] border border-[#e6eee9] bg-[#f7faf8] px-4 py-[14px]">
-                    <p className="text-[10.5px] leading-[1.55] text-[#435048]">
+                    <p className="text-[11px] leading-[1.55] text-[#435048]">
                       Signup and first login need internet. After your first successful login, offline features work
                       as usual.
                     </p>
@@ -1315,12 +1315,12 @@ export function OnboardingWizard() {
                     <div className="relative">
                       <div className="mb-[16px] inline-flex items-center gap-[7px] rounded-full border border-[rgba(255,255,255,0.16)] bg-[rgba(255,255,255,0.1)] px-[12.5px] py-[5.5px]">
                         <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#3ee08a" }} />
-                        <span className="text-[9.5px] font-bold tracking-[0.06em] text-white">30 DAYS · EVERY FEATURE</span>
+                        <span className="text-[11px] font-bold tracking-[0.06em] text-white">30 DAYS · EVERY FEATURE</span>
                       </div>
                       <div className="mb-3.5 font-(--font-heading) text-[20px] font-bold leading-[1.3] text-white">
                         A whole term, end to end — attendance marked, scores approved, report cards issued and fees reconciled, with parents told the moment anything changes.
                       </div>
-                      <div className="mb-6 text-[11.5px] leading-[1.6] text-[rgba(255,255,255,0.6)]">
+                      <div className="mb-6 text-[12px] leading-[1.6] text-[rgba(255,255,255,0.6)]">
                         Your school arrives fully populated with a demo class — 30 students, a marked term of attendance,
                         complete scores and 30 finished report cards — so you can see the payoff in your first hour, not
                         your first term.
@@ -1333,14 +1333,14 @@ export function OnboardingWizard() {
                           Not yet
                         </button>
                       </div>
-                      <div className="mt-3 text-[10px] leading-normal text-[rgba(255,255,255,0.5)]">
+                      <div className="mt-3 text-[11px] leading-normal text-[rgba(255,255,255,0.5)]">
                         Choosing &ldquo;Not yet&rdquo; still creates your school. The 30 days only begin when you start them from your dashboard.
                       </div>
                     </div>
                   </div>
                   <div className="rounded-[18px] border border-[#dee8e2] bg-white p-[21.5px]">
-                    <div className="mb-1 text-[11.5px] font-semibold text-[#0d2315]">Set up automatically</div>
-                    <div className="mb-4 text-[10.5px] text-[#5f6e65]">In under 60 seconds, with no human involved</div>
+                    <div className="mb-1 text-[12px] font-semibold text-[#0d2315]">Set up automatically</div>
+                    <div className="mb-4 text-[11px] text-[#5f6e65]">In under 60 seconds, with no human involved</div>
                     <div className="flex flex-col gap-[11px]">
                       {AUTO_SETUP_ADMIN.map((line) => (
                         <div key={line} className="flex items-start gap-[9px]">
@@ -1374,7 +1374,7 @@ export function OnboardingWizard() {
                 <ArrowRight className="h-[13.5px] w-[13.5px]" />
               </button>
               ) : null}
-              <span className="hidden text-[10.5px] text-[#5E6D64] sm:inline">
+              <span className="hidden text-[11px] text-[#5E6D64] sm:inline">
                 Progress is saved at every step — you can leave and come back.
               </span>
             </div>
@@ -1417,15 +1417,15 @@ export function OnboardingWizard() {
           <div className="mb-[21.5px] rounded-[14px] border border-[#e6eee9] bg-[#f7faf8] px-[18px] py-[16px] text-left">
             {doneRows.map((row) => (
               <div key={row.k} className="flex items-center justify-between gap-3.5 py-2">
-                <div className="whitespace-nowrap text-[10.5px] text-[#5f6e65]">{row.k}</div>
-                <div className="min-w-0 text-right text-[11.5px] font-semibold text-[#0d2315]">{row.v}</div>
+                <div className="whitespace-nowrap text-[11px] text-[#5f6e65]">{row.k}</div>
+                <div className="min-w-0 text-right text-[12px] font-semibold text-[#0d2315]">{row.v}</div>
               </div>
             ))}
           </div>
 
           <div className="mb-[21.5px] flex items-start gap-[11px] rounded-[13px] border border-[#dee8e2] bg-white px-[14px] py-[12.5px] text-left">
             <Mail className="mt-px h-[15px] w-[15px] shrink-0" style={{ color: "#12796a" }} strokeWidth={1.9} />
-            <div className="text-[10.5px] leading-[1.55] text-[#435048]">
+            <div className="text-[11px] leading-[1.55] text-[#435048]">
               Check your inbox for a <b>6-digit verification code</b>. It is valid for 15 minutes, allows 3 attempts,
               and you can request a new one at any time. We never send passwords by email.
             </div>
@@ -1470,7 +1470,7 @@ export function OnboardingWizard() {
             <Mail className="h-[19px] w-[19px] text-[#0d2315]" strokeWidth={1.9} />
           </div>
           <div className="mb-[5.5px] font-(--font-heading) text-[20.5px] font-bold tracking-[-0.015em] text-[#0d2315]">Verify your email</div>
-          <p className="mb-[23.5px] text-[11.5px] leading-[1.6] text-[#5f6e65]">
+          <p className="mb-[23.5px] text-[12px] leading-[1.6] text-[#5f6e65]">
             Enter the 6-digit code we sent to <b className="text-[#0d2315]">{email}</b>. Valid for 15 minutes · 3
             attempts.
           </p>
@@ -1511,7 +1511,7 @@ export function OnboardingWizard() {
             type="button"
             disabled={!otpComplete || verifyPending}
             onClick={handleVerify}
-            className="w-full rounded-[11px] py-[11px] text-center text-[12.5px] font-semibold transition"
+            className="w-full rounded-[11px] py-[11px] text-center text-[13px] font-semibold transition"
             style={
               otpComplete
                 ? { background: "#0d2315", color: "#fff", boxShadow: "0 10px 22px -10px rgba(13,35,21,0.55)" }
@@ -1525,11 +1525,11 @@ export function OnboardingWizard() {
             <button type="button" onClick={handleResend} className="text-[11px] text-[#5f6e65]">
               Didn&apos;t get it? <span className="font-semibold text-[#12796a] hover:underline">Send me a new code</span>
             </button>
-            <div className="text-[10.5px] text-[#b4c4bb]">Expires in {otpExpiryLabel}</div>
+            <div className="text-[11px] text-[#b4c4bb]">Expires in {otpExpiryLabel}</div>
           </div>
 
           <div className="my-[20px] h-px bg-[#edf3ef]" />
-          <p className="text-[10.5px] leading-[1.55] text-[#5f6e65]">
+          <p className="text-[11px] leading-[1.55] text-[#5f6e65]">
             Codes go to email only. We never send passwords by email.
           </p>
           <div className="mt-[14px] text-[11px] text-[#5E6D64]">
@@ -1543,7 +1543,7 @@ export function OnboardingWizard() {
                   placeholder="The right email address"
                   className={inputClass("flex-1")}
                 />
-                <button type="button" onClick={handleChangeEmail} className="rounded-[10px] px-[14px] py-[8px] text-[11.5px] font-semibold text-white" style={{ background: "#0d2315" }}>
+                <button type="button" onClick={handleChangeEmail} className="rounded-[10px] px-[14px] py-[8px] text-[12px] font-semibold text-white" style={{ background: "#0d2315" }}>
                   Resend
                 </button>
               </span>

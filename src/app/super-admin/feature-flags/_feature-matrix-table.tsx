@@ -54,8 +54,8 @@ export function FeatureMatrixTable({ view, actions }: { view: View; actions: Rea
           header: "Feature",
           render: (item) => (
             <div>
-              <p className="font-semibold text-(--color-text-primary)">{item.name} <span className="text-[10px] font-normal text-(--color-text-muted)">v{item.version}</span></p>
-              <p className="text-[10px] text-(--color-text-muted)">{item.enforcedAt ? `Enforced: ${item.enforcedAt}` : "Catalogue only — nothing in the product reads this yet"}</p>
+              <p className="font-semibold text-(--color-text-primary)">{item.name} <span className="text-[11px] font-normal text-(--color-text-muted)">v{item.version}</span></p>
+              <p className="text-[11px] text-(--color-text-muted)">{item.enforcedAt ? `Enforced: ${item.enforcedAt}` : "Catalogue only — nothing in the product reads this yet"}</p>
             </div>
           )
         },

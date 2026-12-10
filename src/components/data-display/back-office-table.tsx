@@ -159,7 +159,7 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
   }
 
   const allOn = shown.length > 0 && table.getIsAllPageRowsSelected();
-  const box = (on: boolean) => `flex h-4 w-4 flex-none cursor-pointer items-center justify-center rounded-[4.5px] border-[1.5px] text-[10.5px] font-extrabold text-white ${on ? "border-[#0D2315] bg-[#0D2315]" : "border-[#C2D2C8] bg-white"}`;
+  const box = (on: boolean) => `flex h-4 w-4 flex-none cursor-pointer items-center justify-center rounded-[4.5px] border-[1.5px] text-[11px] font-extrabold text-white ${on ? "border-[#0D2315] bg-[#0D2315]" : "border-[#C2D2C8] bg-white"}`;
   const pageButton = (on: boolean, disabled: boolean) => `flex h-[25px] min-w-[25px] items-center justify-center rounded-lg border px-[7px] text-[11px] font-semibold ${on ? "border-[#0D2315] bg-[#0D2315] text-white" : `border-[#DEE8E2] bg-white ${disabled ? "cursor-default text-[#C2D2C8]" : "cursor-pointer text-[#435048] hover:border-[#BFDCD1] hover:bg-[#EFF6F2]"}`}`;
 
   // Which page numbers to draw: all of them up to seven, else first, last and the neighbours of the current one.
@@ -180,12 +180,12 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-[12.5px] border-b border-[#EDF3EF] px-[18px] pb-[12.5px] pt-[14.5px]">
           <div className="min-w-0 flex-[1_1_300px]">
-            <h2 className="text-pretty text-[12.5px] font-semibold leading-[1.3] text-(--color-text-primary)">{title}</h2>
-            {description ? <p className="mt-[3.5px] text-pretty text-[10.5px] leading-normal text-[#5f6e65]">{description}</p> : null}
+            <h2 className="text-pretty text-[13px] font-semibold leading-[1.3] text-(--color-text-primary)">{title}</h2>
+            {description ? <p className="mt-[3.5px] text-pretty text-[11px] leading-normal text-[#5f6e65]">{description}</p> : null}
           </div>
           {actions || meta ? (
             <div className="flex min-w-0 flex-[0_1_auto] items-center justify-end gap-[12.5px]">
-              {meta ? <div className="min-w-0 text-pretty text-right text-[10.5px] leading-[1.45] text-[#5f6e65]">{meta}</div> : null}
+              {meta ? <div className="min-w-0 text-pretty text-right text-[11px] leading-[1.45] text-[#5f6e65]">{meta}</div> : null}
               {actions ? <div className="flex flex-none items-center gap-[7px]">{actions}</div> : null}
             </div>
           ) : null}
@@ -197,10 +197,10 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
         <div className="flex flex-wrap items-center gap-[7px] border-b border-[#EDF3EF] bg-[#FCFDFC] px-[18px] py-[12.5px]">
           <div className="flex min-w-[236px] items-center gap-2 rounded-[9px] border border-[#DEE8E2] bg-white px-[11px] py-[7px]">
             <Search className="h-3 w-3 shrink-0 text-[#5E6D64]" strokeWidth={1.9} />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${String(columns[0]?.header || "this table").toLowerCase()}`} aria-label="Search this table" className="min-w-0 flex-1 border-none bg-transparent text-[11.5px] text-[#0D2315] outline-hidden placeholder:text-[#7a8f82]" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${String(columns[0]?.header || "this table").toLowerCase()}`} aria-label="Search this table" className="min-w-0 flex-1 border-none bg-transparent text-[12px] text-[#0D2315] outline-hidden placeholder:text-[#7a8f82]" />
             {query ? <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="flex shrink-0 text-[#5E6D64] hover:text-[#0D2315]"><X className="h-3 w-3" /></button> : null}
           </div>
-          {needle ? <span className="ml-auto text-[10.5px] text-[#5f6e65]">{matching.length} of {all.length} shown</span> : null}
+          {needle ? <span className="ml-auto text-[11px] text-[#5f6e65]">{matching.length} of {all.length} shown</span> : null}
         </div>
       ) : null}
 
@@ -212,8 +212,8 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
               <button type="button" aria-label="Clear the selection" onClick={() => table.resetRowSelection(true)} className="flex h-[17px] w-[17px] flex-none items-center justify-center rounded-[5px] bg-white">
                 <span className="block h-[2px] w-[9px] rounded-sm bg-[#0D2315]" />
               </button>
-              <span className="text-[12.5px] font-semibold text-white">{picked.length} {picked.length === 1 ? selection.noun : selection.nounPlural} selected</span>
-              <button type="button" onClick={() => table.resetRowSelection(true)} className="text-[11.5px] text-white/60 hover:text-white">Clear</button>
+              <span className="text-[13px] font-semibold text-white">{picked.length} {picked.length === 1 ? selection.noun : selection.nounPlural} selected</span>
+              <button type="button" onClick={() => table.resetRowSelection(true)} className="text-[12px] text-white/60 hover:text-white">Clear</button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {selection.actions.map((action) => (
@@ -235,10 +235,10 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
       ) : null}
 
       {matching.length === 0 ? (
-        <div className="px-[18px] py-[23.5px] text-center text-[11.5px] text-[#5f6e65]">{needle && all.length ? `Nothing matches “${query.trim()}” in this table.` : emptyState}</div>
+        <div className="px-[18px] py-[23.5px] text-center text-[12px] text-[#5f6e65]">{needle && all.length ? `Nothing matches “${query.trim()}” in this table.` : emptyState}</div>
       ) : (
         <div className="overflow-x-auto">
-          <table ref={tableRef} className="w-full min-w-full border-separate border-spacing-0 text-[11.5px]">
+          <table ref={tableRef} className="w-full min-w-full border-separate border-spacing-0 text-[12px]">
             <caption className="sr-only">{title}</caption>
             <thead>
               <tr>
@@ -248,7 +248,7 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
                   </th>
                 ) : null}
                 {columns.map((column) => (
-                  <th key={column.key} scope="col" className={["whitespace-nowrap border-b border-[#E6EEE9] bg-[#F7FAF8] px-[6.25px] py-[10px] text-left text-[9.5px] font-semibold uppercase tracking-wider text-[#5f6e65] first:pl-[18px] last:pr-[18px]", column.headerClassName ?? ""].join(" ")}>
+                  <th key={column.key} scope="col" className={["whitespace-nowrap border-b border-[#E6EEE9] bg-[#F7FAF8] px-[6.25px] py-[10px] text-left text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65] first:pl-[18px] last:pr-[18px]", column.headerClassName ?? ""].join(" ")}>
                     {column.header}
                   </th>
                 ))}
@@ -259,7 +259,7 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
                 const row = tableRow.original;
                 const on = tableRow.getIsSelected();
                 return (
-                <tr key={tableRow.id} className="text-[11.5px] text-[#435048]">
+                <tr key={tableRow.id} className="text-[12px] text-[#435048]">
                   {selection ? (
                     <td className="w-[34px] border-b border-[#F2F7F4] py-[11.5px] pl-[18px] pr-[6.25px] align-middle">
                       <button type="button" role="checkbox" aria-checked={on} aria-label="Select this row" onClick={() => tableRow.toggleSelected()} className={box(on)}>{on ? "✓" : ""}</button>
@@ -280,7 +280,7 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
 
       {per && pages > 1 ? (
         <div className="flex items-center justify-between gap-[14px] border-t border-[#EDF3EF] bg-[#FCFDFC] px-[18px] py-[10px]">
-          <p className="text-[10.5px] text-[#5f6e65]">Showing {first}–{last} of {matching.length}</p>
+          <p className="text-[11px] text-[#5f6e65]">Showing {first}–{last} of {matching.length}</p>
           <div className="flex flex-none items-center gap-[6px]">
             <button type="button" aria-label="Previous page" disabled={current === 0} onClick={() => table.setPageIndex(Math.max(0, current - 1))} className={pageButton(false, current === 0)}>‹</button>
             {numbers.map((n, index) =>
@@ -295,7 +295,7 @@ export function BackOfficeTable({ title, description, meta, emptyState, actions,
         </div>
       ) : null}
 
-      {footnote ? <div className="border-t border-[#EDF3EF] bg-[#F7FAF8] px-[18px] py-[11px] text-[10.5px] text-[#5f6e65]">{footnote}</div> : null}
+      {footnote ? <div className="border-t border-[#EDF3EF] bg-[#F7FAF8] px-[18px] py-[11px] text-[11px] text-[#5f6e65]">{footnote}</div> : null}
     </section>
   );
 }

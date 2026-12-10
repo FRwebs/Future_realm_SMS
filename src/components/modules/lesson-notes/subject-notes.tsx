@@ -53,29 +53,29 @@ export function SubjectNotes({ data }: { data: SubjectNotesData }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-[18px] font-extrabold" style={{ color: INK }}>{data.subject} <span className="font-semibold" style={{ color: MUTED }}>· {data.arms.join(", ")}</span></h2>
-            <p className="mt-1 text-[11.5px]" style={{ color: MUTED }}>{data.term.name}, {data.term.session} · {data.weeks.length} planned week{data.weeks.length === 1 ? "" : "s"}{data.signer && !data.readOnly ? ` · signed by ${data.signer.name}` : ""}</p>
+            <p className="mt-1 text-[12px]" style={{ color: MUTED }}>{data.term.name}, {data.term.session} · {data.weeks.length} planned week{data.weeks.length === 1 ? "" : "s"}{data.signer && !data.readOnly ? ` · signed by ${data.signer.name}` : ""}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {data.terms.length > 1 ? (
               <div className="inline-flex rounded-[10px] border p-[3px]" style={{ borderColor: CARD_BORDER, background: "#F6F9F7" }}>
-                {data.terms.map((term) => <Link key={term.id} href={`/lesson-notes/notes/${data.subjectId}?term=${term.id}` as Route} className="rounded-[8px] px-[11px] py-[5px] text-[11.5px] font-bold" style={term.id === data.term.id ? { background: INK, color: "#fff" } : { color: MUTED }}>{term.name}</Link>)}
+                {data.terms.map((term) => <Link key={term.id} href={`/lesson-notes/notes/${data.subjectId}?term=${term.id}` as Route} className="rounded-[8px] px-[11px] py-[5px] text-[12px] font-bold" style={term.id === data.term.id ? { background: INK, color: "#fff" } : { color: MUTED }}>{term.name}</Link>)}
               </div>
             ) : null}
             <Btn onClick={printAll}>Print</Btn>
             {!data.readOnly && drafts.length ? <Btn kind="primary" onClick={() => setConfirm(true)}>Submit {drafts.length} draft{drafts.length === 1 ? "" : "s"}</Btn> : null}
           </div>
         </div>
-        {data.readOnly ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[11.5px]" style={{ background: "#F5F0FA", color: "#6B4E9E" }}>You hold this on cover, so you read these notes and teach from them. They are not yours to write.</p> : null}
+        {data.readOnly ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[12px]" style={{ background: "#F5F0FA", color: "#6B4E9E" }}>You hold this on cover, so you read these notes and teach from them. They are not yours to write.</p> : null}
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
           {([["Not started", count("Not started"), "neutral"], ["Draft", count("Draft"), "progress"], ["With the reviewer", count("Submitted"), "submitted"], ["Returned", count("Returned"), "negative"], ["Signed", count("Approved"), "positive"]] as const).map(([label, value, tone]) => (
-            <div key={label} className="rounded-[12px] border px-3 py-2.5" style={{ borderColor: CARD_BORDER }}><dt className="text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{label}</dt><dd className="mt-0.5 text-[20px] font-extrabold" style={{ color: value && tone === "negative" ? "#B23B3B" : INK }}>{value}</dd></div>
+            <div key={label} className="rounded-[12px] border px-3 py-2.5" style={{ borderColor: CARD_BORDER }}><dt className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{label}</dt><dd className="mt-0.5 text-[20px] font-extrabold" style={{ color: value && tone === "negative" ? "#B23B3B" : INK }}>{value}</dd></div>
           ))}
         </dl>
       </Card>
 
       {!data.weeks.length ? (
         <Empty title="No week is planned for this term yet" body="A note is written against a topic in the scheme of work. Plan the weeks first, then come back to write them." icon="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v12.5H7.5A2.5 2.5 0 0 1 5 17zM9 8.5h5M9 12h5">
-          {!data.readOnly ? <Link href={`/lesson-notes/curriculum?subject=${data.subjectId}&term=${data.term.id}` as Route} className="inline-flex rounded-[10px] px-[14px] py-[8px] text-[11.5px] font-bold text-white" style={{ background: INK }}>Open the scheme</Link> : null}
+          {!data.readOnly ? <Link href={`/lesson-notes/curriculum?subject=${data.subjectId}&term=${data.term.id}` as Route} className="inline-flex rounded-[10px] px-[14px] py-[8px] text-[12px] font-bold text-white" style={{ background: INK }}>Open the scheme</Link> : null}
         </Empty>
       ) : (
         <Card pad={false}>
@@ -99,15 +99,15 @@ export function SubjectNotes({ data }: { data: SubjectNotesData }) {
               {rows.map((entry) => (
                 <li key={entry.week} className="border-b last:border-b-0" style={{ borderColor: "#EDF3EF", background: entry.current ? "#F4FAF7" : undefined }}>
                   <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-                    <span className="w-[64px] flex-none"><span className="block text-[12px] font-extrabold" style={{ color: INK }}>Wk {entry.week}</span><span className="block text-[10px]" style={{ color: MUTED }}>{entry.dates}</span></span>
+                    <span className="w-[64px] flex-none"><span className="block text-[12px] font-extrabold" style={{ color: INK }}>Wk {entry.week}</span><span className="block text-[11px]" style={{ color: MUTED }}>{entry.dates}</span></span>
                     <span className="min-w-[180px] flex-1">
-                      <span className="block text-[12.5px] font-bold" style={{ color: INK }}>{entry.topic}{entry.version > 1 ? <span className="ml-1.5 text-[10px] font-semibold" style={{ color: MUTED }}>v{entry.version}</span> : null}</span>
-                      <span className="block text-[10.5px]" style={{ color: MUTED }}>{entry.subtopics} sub-topic{entry.subtopics === 1 ? "" : "s"} · {entry.covered} covered · {entry.done} of {entry.of} sections written</span>
+                      <span className="block text-[13px] font-bold" style={{ color: INK }}>{entry.topic}{entry.version > 1 ? <span className="ml-1.5 text-[11px] font-semibold" style={{ color: MUTED }}>v{entry.version}</span> : null}</span>
+                      <span className="block text-[11px]" style={{ color: MUTED }}>{entry.subtopics} sub-topic{entry.subtopics === 1 ? "" : "s"} · {entry.covered} covered · {entry.done} of {entry.of} sections written</span>
                       {entry.state === "Returned" && entry.reviewNote ? <span className="mt-1 block rounded-[8px] px-2 py-1 text-[11px]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>Returned: {entry.reviewNote}</span> : null}
                     </span>
                     <Chip tone={statusTone(entry.status)}>{entry.status}</Chip>
                     <Chip tone={stateTone(entry.state)}>{stateLabel(entry.state)}</Chip>
-                    <Link href={href(entry.week) as Route} className="rounded-[10px] border px-[12px] py-[6px] text-[11.5px] font-bold" style={{ borderColor: entry.state === "Not started" && !data.readOnly ? INK : "#CFDDD5", background: entry.state === "Not started" && !data.readOnly ? INK : "#fff", color: entry.state === "Not started" && !data.readOnly ? "#fff" : INK }}>
+                    <Link href={href(entry.week) as Route} className="rounded-[10px] border px-[12px] py-[6px] text-[12px] font-bold" style={{ borderColor: entry.state === "Not started" && !data.readOnly ? INK : "#CFDDD5", background: entry.state === "Not started" && !data.readOnly ? INK : "#fff", color: entry.state === "Not started" && !data.readOnly ? "#fff" : INK }}>
                       {data.readOnly ? "Read" : entry.state === "Not started" ? "Write" : entry.state === "Draft" || entry.state === "Returned" ? "Continue" : "Open"}
                     </Link>
                   </div>

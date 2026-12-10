@@ -31,12 +31,12 @@ export default async function ParentChildAttendancePage({ params }: PageProps) {
         <div className="mt-6 grid gap-4 md:grid-cols-5">
           {attendance.chart.map((item) => (
             <article key={item.label} className="rounded-[10px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">{item.label}</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">{item.label}</p>
               <p className="mt-2 text-[19px] font-bold text-(--color-text-primary)">{item.value}</p>
             </article>
           ))}
           <article className="rounded-[10px] border border-(--color-border-default) bg-(--color-accent-primary-dim) p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-accent)">Rate</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-accent)">Rate</p>
             <p className="mt-2 text-[19px] font-bold text-(--color-text-accent)">{attendance.summary.attendanceRate === null ? "—" : `${attendance.summary.attendanceRate}%`}</p>
           </article>
         </div>

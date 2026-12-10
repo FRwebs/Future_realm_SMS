@@ -20,7 +20,7 @@ import { useAuthValidationMessages } from "@/hooks/use-auth-validation";
 import { createSignInCodeSchema, createSignInSchema, type SignInCodeValues, type SignInValues } from "@/lib/validation/auth";
 
 /** The phone sign-in's button: taller and rounder than the wide screen's, with an arrow. */
-const PRIMARY = "flex h-[46px] w-full items-center justify-center gap-[9px] rounded-[11px] bg-[#0d2315] text-[14px] font-semibold text-white shadow-[0_10px_22px_-10px_rgba(13,35,21,0.55)] transition hover:bg-[#12796a] disabled:cursor-not-allowed disabled:opacity-70 max-md:h-[54px] max-md:rounded-[16px] max-md:text-[15.5px] max-md:font-extrabold max-md:shadow-[0_14px_26px_-14px_rgba(13,35,21,0.8)] max-md:active:scale-[0.98]";
+const PRIMARY = "flex h-[46px] w-full items-center justify-center gap-[9px] rounded-[11px] bg-[#0d2315] text-[14px] font-semibold text-white shadow-[0_10px_22px_-10px_rgba(13,35,21,0.55)] transition hover:bg-[#12796a] disabled:cursor-not-allowed disabled:opacity-70 max-md:h-[54px] max-md:rounded-[16px] max-md:text-[16px] max-md:font-extrabold max-md:shadow-[0_14px_26px_-14px_rgba(13,35,21,0.8)] max-md:active:scale-[0.98]";
 
 function resolveLandingPath(role: string) {
   const normalizedRole = normalizeRole(role);
@@ -142,7 +142,7 @@ export function LoginForm() {
       <form onSubmit={handleMfaSubmit} noValidate>
         <div className="mb-5 flex items-start gap-[10px] rounded-[11px] border px-[14px] py-[13px]" style={{ borderColor: "var(--color-gold-dim)", background: "var(--color-gold-dim)" }}>
           <ShieldCheck className="mt-px h-4 w-4 shrink-0" style={{ color: "#8a6410" }} strokeWidth={1.8} />
-          <p className="text-[11.5px] leading-normal text-[#435048]">
+          <p className="text-[12px] leading-normal text-[#435048]">
             {codeSentTo
               ? t("code.sentTo", { address: codeSentTo })
               : t("code.fromApp")}
@@ -196,7 +196,7 @@ export function LoginForm() {
             setCodeSentTo(null);
             notice.clear();
           }}
-          className="mt-4 w-full text-center text-[12.5px] font-semibold text-[#435048] hover:underline"
+          className="mt-4 w-full text-center text-[13px] font-semibold text-[#435048] hover:underline"
         >
           {t("code.back")}
         </button>
@@ -217,10 +217,10 @@ export function LoginForm() {
 
       {known ? (
         <div className="mb-4 flex items-center gap-3 rounded-[18px] bg-white py-3 pl-3 pr-2 md:hidden" style={{ boxShadow: "0 1px 2px rgba(13,35,21,0.05), 0 8px 22px -14px rgba(13,35,21,0.22)" }}>
-          <span className="flex h-[46px] w-[46px] flex-none items-center justify-center rounded-full bg-[#e3f1ea] text-[14.5px] font-extrabold text-[#0d2315]" aria-hidden="true">{initialsOf(known.name)}</span>
+          <span className="flex h-[46px] w-[46px] flex-none items-center justify-center rounded-full bg-[#e3f1ea] text-[15px] font-extrabold text-[#0d2315]" aria-hidden="true">{initialsOf(known.name)}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-extrabold text-[#0d2315]">{known.name}</span>
-            <span className="mt-px block truncate text-[12.5px] text-[#5c6a62]">{known.identifier}</span>
+            <span className="mt-px block truncate text-[13px] text-[#5c6a62]">{known.identifier}</span>
           </span>
           <button type="button" onClick={notYou} className="flex-none whitespace-nowrap px-2 py-[14px] text-[13px] font-extrabold text-[#12796a]">{t("signIn.notYou")}</button>
         </div>
@@ -243,7 +243,7 @@ export function LoginForm() {
         label={t("signIn.passwordLabel")}
         icon={<Lock className="h-4 w-4" strokeWidth={1.8} />}
         aside={
-          <Link href="/forgot-password" className="text-[11.5px] font-semibold text-[#12796a] hover:underline max-md:-my-3 max-md:py-3 max-md:text-[13px] max-md:font-extrabold">
+          <Link href="/forgot-password" className="text-[12px] font-semibold text-[#12796a] hover:underline max-md:-my-3 max-md:py-3 max-md:text-[13px] max-md:font-extrabold">
             {t("signIn.forgotPassword")}
           </Link>
         }
@@ -271,11 +271,11 @@ export function LoginForm() {
             <path d="m5 12 5 5 9-10" />
           </svg>
         </span>
-        <span className="text-[12.5px] text-[#435048] max-md:text-[14px] max-md:font-semibold">{t("signIn.trustDevice")}</span>
+        <span className="text-[13px] text-[#435048] max-md:text-[14px] max-md:font-semibold">{t("signIn.trustDevice")}</span>
       </label>
 
       {apiState === "waking" || apiState === "unreachable" ? (
-        <p className="mb-3 rounded-[10px] px-[13px] py-[10px] text-[11.5px] leading-normal" role="status" style={{ background: "var(--color-gold-dim)", color: "#6f510c" }}>
+        <p className="mb-3 rounded-[10px] px-[13px] py-[10px] text-[12px] leading-normal" role="status" style={{ background: "var(--color-gold-dim)", color: "#6f510c" }}>
           {apiState === "waking" ? t("signIn.serverWaking") : t("signIn.serverUnreachable")}
         </p>
       ) : null}
@@ -298,23 +298,23 @@ export function LoginForm() {
         style={{ borderColor: "var(--color-gold-dim)", background: "var(--color-gold-dim)" }}
       >
         <ShieldCheck className="mt-px h-4 w-4 shrink-0" style={{ color: "#8a6410" }} strokeWidth={1.8} />
-        <p className="text-[11.5px] leading-normal text-[#435048]">
+        <p className="text-[12px] leading-normal text-[#435048]">
           {t("signIn.mfaNotice")}
         </p>
       </div>
 
-      <p className="mt-[22px] text-center text-[12.5px] text-[#435048] max-md:text-[13.5px]">
+      <p className="mt-[22px] text-center text-[13px] text-[#435048] max-md:text-[14px]">
         {t("signIn.newHere")}{" "}
         <Link href="/onboarding" className="font-semibold text-[#12796a] hover:underline max-md:px-0.5 max-md:py-[10px] max-md:font-extrabold">
           {t("signIn.createAccount")}
         </Link>
       </p>
-      <p className="mt-[10px] text-center text-xs text-[#5c6a62] max-md:mt-1 max-md:text-[12.5px] max-md:leading-normal max-md:text-[#5c6a62] max-md:text-pretty">
+      <p className="mt-[10px] text-center text-xs text-[#5c6a62] max-md:mt-1 max-md:text-[13px] max-md:leading-normal max-md:text-[#5c6a62] max-md:text-pretty">
         {t("signIn.accountsFromSchool")}
       </p>
       <LoginQuote />
       <p className="mt-[18px] text-center max-md:mt-3">
-        <Link href="/" className="inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#12796a] hover:underline max-md:min-h-[46px] max-md:text-[13.5px] max-md:font-extrabold">
+        <Link href="/" className="inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#12796a] hover:underline max-md:min-h-[46px] max-md:text-[14px] max-md:font-extrabold">
           <ChevronLeft className="hidden h-[15px] w-[15px] max-md:block" strokeWidth={2.4} aria-hidden="true" />
           <span className="max-md:hidden">{t("signIn.backToWebsite")}</span>
           <span className="md:hidden">{t("signIn.backToWebsite").replace(/^←\s*/, "")}</span>

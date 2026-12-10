@@ -17,7 +17,7 @@ function Panel({ title, sub, children }: { title: string; sub?: string; children
     <section className="overflow-hidden rounded-[14px] border border-[#DEE8E2] bg-white">
       <div className="px-5 pb-3 pt-4">
         <h2 className="text-[14px] font-semibold text-[#0D2315]">{title}</h2>
-        {sub ? <p className="mt-1 text-[11.5px] text-[#5f6e65]">{sub}</p> : null}
+        {sub ? <p className="mt-1 text-[12px] text-[#5f6e65]">{sub}</p> : null}
       </div>
       {children}
     </section>
@@ -33,10 +33,10 @@ function Table({ head, rows, empty }: { head: string[]; rows: React.ReactNode[][
         rows={rows}
         getRowId={(_, index) => String(index)}
         caption={head.join(", ")}
-        empty={<p className="px-5 pb-5 text-[12.5px] text-[#5f6e65]">{empty}</p>}
-        headClassName="whitespace-nowrap border-b border-[#E6EEE9] bg-[#F7FAF8] px-5 py-[11px] text-[10.5px] font-semibold uppercase tracking-wider text-[#5f6e65]"
+        empty={<p className="px-5 pb-5 text-[13px] text-[#5f6e65]">{empty}</p>}
+        headClassName="whitespace-nowrap border-b border-[#E6EEE9] bg-[#F7FAF8] px-5 py-[11px] text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]"
         cellClassName="border-b border-[#F2F7F4] px-5 py-[13px]"
-        rowClassName="text-[12.5px] text-[#435048]"
+        rowClassName="text-[13px] text-[#435048]"
       />
     </div>
   );
@@ -69,11 +69,11 @@ export function PartnerDashboard() {
       <header className="relative overflow-hidden rounded-[20px] bg-[#0D2315] px-[27px] py-[24px] text-white">
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-[9.5px] font-bold uppercase tracking-[0.15em] text-white/55">Partner portal{data.partner.tier ? ` · ${data.partner.tier}` : ""}</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-white/55">Partner portal{data.partner.tier ? ` · ${data.partner.tier}` : ""}</p>
             <h1 className="mt-2 font-(--font-heading) text-[26px] font-extrabold tracking-[-0.028em]">{data.partner.name}</h1>
             <p className="mt-2 text-[12px] text-white/60">Reference code {data.partner.code ?? "not yet issued"}{data.partner.territory ? ` · ${data.partner.territory}` : ""} · signed in as {data.person.name}</p>
           </div>
-          <button type="button" onClick={signOut} className="rounded-full bg-white px-[18px] py-[11px] text-[11.5px] font-semibold text-[#0D2315]">Sign out</button>
+          <button type="button" onClick={signOut} className="rounded-full bg-white px-[18px] py-[11px] text-[12px] font-semibold text-[#0D2315]">Sign out</button>
         </div>
       </header>
 
@@ -85,9 +85,9 @@ export function PartnerDashboard() {
           ["Statements", String(data.commission.statements.length), `${data.commission.statements.filter((s) => s.status === "SETTLED").length} settled`]
         ].map(([title, value, detail]) => (
           <article key={title} className="rounded-[14px] border border-[#DEE8E2] bg-white px-[18px] py-4">
-            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#5f6e65]">{title}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]">{title}</p>
             <p className="mt-[11px] font-(--font-body) text-[23px] font-extrabold tracking-[-0.03em] text-[#0D2315]">{value}</p>
-            <p className="mt-[7px] text-[11.5px] text-[#5f6e65]">{detail}</p>
+            <p className="mt-[7px] text-[12px] text-[#5f6e65]">{detail}</p>
           </article>
         ))}
       </section>
@@ -96,7 +96,7 @@ export function PartnerDashboard() {
         <Table
           head={["School", "Tier", "Tenure", "State", "Commission earned"]}
           empty="No school has signed up through one of your registrations yet."
-          rows={data.schools.map((school) => [<div key="n"><p className="font-semibold text-[#0D2315]">{school.name}</p><p className="text-[11.5px] text-[#5f6e65]">{school.location || "—"}</p></div>, label(school.tier), `${school.tenureMonths} month${school.tenureMonths === 1 ? "" : "s"}`, label(school.state), naira(school.commission)])}
+          rows={data.schools.map((school) => [<div key="n"><p className="font-semibold text-[#0D2315]">{school.name}</p><p className="text-[12px] text-[#5f6e65]">{school.location || "—"}</p></div>, label(school.tier), `${school.tenureMonths} month${school.tenureMonths === 1 ? "" : "s"}`, label(school.state), naira(school.commission)])}
         />
       </Panel>
 
@@ -104,7 +104,7 @@ export function PartnerDashboard() {
         <Table
           head={["Prospect school", "Registered", "Valid until", "Status"]}
           empty="You have not registered a deal yet."
-          rows={data.deals.map((deal) => [<div key="p"><p className="font-semibold text-[#0D2315]">{deal.prospect}</p><p className="text-[11.5px] text-[#5f6e65]">{deal.location ?? "—"}</p></div>, day(deal.registeredAt), deal.status === "REGISTERED" ? `${day(deal.validUntil)} · ${Math.max(0, deal.daysLeft)} days left` : "—", label(deal.status)])}
+          rows={data.deals.map((deal) => [<div key="p"><p className="font-semibold text-[#0D2315]">{deal.prospect}</p><p className="text-[12px] text-[#5f6e65]">{deal.location ?? "—"}</p></div>, day(deal.registeredAt), deal.status === "REGISTERED" ? `${day(deal.validUntil)} · ${Math.max(0, deal.daysLeft)} days left` : "—", label(deal.status)])}
         />
       </Panel>
 
@@ -116,7 +116,7 @@ export function PartnerDashboard() {
         />
       </Panel>
 
-      <p className="px-1 text-[11.5px] leading-[1.6] text-[#5f6e65]">This portal never shows student, staff or guardian data, or what a school pays. Questions about a figure go to your partner manager.</p>
+      <p className="px-1 text-[12px] leading-[1.6] text-[#5f6e65]">This portal never shows student, staff or guardian data, or what a school pays. Questions about a figure go to your partner manager.</p>
     </div>
   );
 }

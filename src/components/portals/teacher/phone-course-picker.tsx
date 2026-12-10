@@ -24,7 +24,7 @@ export function PhoneCoursePicker({ title, tag, sub, items, template, openDrawer
     <section className="min-w-0">
       <div className="mb-[8px] flex items-baseline gap-[10px] px-[2px]">
         <h2 className="text-[16px] font-extrabold text-[#0D2315]">{title}</h2>
-        <span className="rounded-full bg-[#EDF3EF] px-[9px] py-[2px] text-[11.5px] font-bold text-[#435048]">{tag}</span>
+        <span className="rounded-full bg-[#EDF3EF] px-[9px] py-[2px] text-[12px] font-bold text-[#435048]">{tag}</span>
       </div>
       {sub ? <p className="mb-[10px] px-[2px] text-[13px] leading-[1.5] text-[#5C6B62]">{sub}</p> : null}
       {items.length ? (
@@ -43,17 +43,17 @@ export function PhoneCoursePicker({ title, tag, sub, items, template, openDrawer
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-pretty text-[13.5px] font-bold leading-[1.35] text-[#0D2315]">{item.title}</span>
-                  <span className="mt-[3px] block text-pretty text-[12.5px] font-medium leading-[1.45] text-[#5C6B62]">{item.sub}</span>
+                  <span className="block text-pretty text-[14px] font-bold leading-[1.35] text-[#0D2315]">{item.title}</span>
+                  <span className="mt-[3px] block text-pretty text-[13px] font-medium leading-[1.45] text-[#5C6B62]">{item.sub}</span>
                   {item.bar ? (
                     <span className="mt-[8px] flex items-center gap-[10px]">
                       <span className="h-[6px] min-w-0 flex-1 overflow-hidden rounded-full bg-[#EDF3EF]"><span className="block h-full rounded-full bg-[#2A5A96]" style={{ width: `${Math.max(2, Math.min(100, item.bar.pct))}%` }} /></span>
-                      <span className="flex-none text-[12.5px] font-semibold tabular-nums text-[#5C6B62]">{item.bar.label}</span>
+                      <span className="flex-none text-[13px] font-semibold tabular-nums text-[#5C6B62]">{item.bar.label}</span>
                     </span>
                   ) : null}
                 </span>
                 <span className="flex max-w-[40%] flex-none flex-col items-end gap-[5px] text-right">
-                  {item.price ? <span className="text-[13.5px] font-extrabold text-[#0D2315]">{item.price}</span> : null}
+                  {item.price ? <span className="text-[14px] font-extrabold text-[#0D2315]">{item.price}</span> : null}
                   <Pill label={item.pill} tone={item.tone} />
                 </span>
               </Link>

@@ -10,7 +10,7 @@ type Outcome = {
   results?: Array<{ label: string; reach: number; failed: string | null }>;
 };
 
-const button = "rounded-[10px] px-[16px] py-[10px] text-[12.5px] font-semibold disabled:opacity-50";
+const button = "rounded-[10px] px-[16px] py-[10px] text-[13px] font-semibold disabled:opacity-50";
 
 /** Write it, see exactly who it reaches and what it costs, then send. Two steps, so one tap never texts every family. */
 export function EmergencyBroadcast() {
@@ -41,7 +41,7 @@ export function EmergencyBroadcast() {
         <ul className="mt-[8px] grid gap-[4px] text-[12px] text-[#435048]">
           {sent.results?.map((row) => <li key={row.label}>{row.label}: {row.failed ? `not sent — ${row.failed}` : `${row.reach} sent or queued`}</li>)}
         </ul>
-        {sent.unreached.length ? <p className="mt-[8px] text-[11.5px] font-semibold text-[#A32B2B]">Reach these another way: {sent.unreached.join(", ")}.</p> : null}
+        {sent.unreached.length ? <p className="mt-[8px] text-[12px] font-semibold text-[#A32B2B]">Reach these another way: {sent.unreached.join(", ")}.</p> : null}
       </section>
     );
   }
@@ -58,7 +58,7 @@ export function EmergencyBroadcast() {
             className="w-full rounded-[10px] border border-[#DEE8E2] px-[11px] py-[9px] text-[13px] font-normal"
           />
         </label>
-        {error ? <p role="alert" className="mt-[8px] text-[11.5px] font-semibold text-[#A32B2B]">{error}</p> : null}
+        {error ? <p role="alert" className="mt-[8px] text-[12px] font-semibold text-[#A32B2B]">{error}</p> : null}
         <div className="mt-[10px] flex justify-end">
           <button type="button" disabled={busy || body.trim().length < 8} onClick={() => run(false)} className={`${button} bg-[#0D2315] text-white`}>
             {busy && !check ? "Counting…" : "Check who it reaches"}
@@ -78,7 +78,7 @@ export function EmergencyBroadcast() {
               </li>
             ))}
           </ul>
-          {check.unreached.length ? <p className="mt-[8px] text-[11.5px] font-semibold text-[#A32B2B]">No channel reaches: {check.unreached.join(", ")}.</p> : null}
+          {check.unreached.length ? <p className="mt-[8px] text-[12px] font-semibold text-[#A32B2B]">No channel reaches: {check.unreached.join(", ")}.</p> : null}
           <div className="mt-[12px] flex justify-end">
             <button type="button" disabled={busy || !check.reached} onClick={() => run(true)} className={`${button} bg-[#B23B3B] text-white`}>
               {busy ? "Sending…" : `Send to ${check.reached} families now`}

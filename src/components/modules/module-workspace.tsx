@@ -37,7 +37,7 @@ function MobileFab({ act, openDrawer }: { act: PanelAction; openDrawer: (spec: D
   const reason = useBlocked()(act);
   useEffect(() => { setLane(document.getElementById("phone-fab-lane")); }, []);
   const className =
-    "pointer-events-auto flex h-[56px] max-w-full items-center gap-[10px] rounded-[18px] pl-[8px] pr-[20px] text-[14.5px] font-extrabold text-white active:scale-[0.97] transition-transform";
+    "pointer-events-auto flex h-[56px] max-w-full items-center gap-[10px] rounded-[18px] pl-[8px] pr-[20px] text-[15px] font-extrabold text-white active:scale-[0.97] transition-transform";
   const style = { background: "#0D2315", boxShadow: "0 18px 32px -14px rgba(13,35,21,0.75), 0 2px 6px rgba(13,35,21,0.18)" };
   const body = (
     <>
@@ -82,7 +82,7 @@ function HeaderAction({
   const className = cn(
     "inline-flex flex-none items-center whitespace-nowrap rounded-full font-semibold transition",
     primary
-      ? "gap-[7px] bg-white px-[15px] py-[8px] text-[11.5px] text-[#0D2315] shadow-[0_9px_20px_-11px_rgba(0,0,0,0.65)] hover:-translate-y-px hover:bg-[#EAF3EE]"
+      ? "gap-[7px] bg-white px-[15px] py-[8px] text-[12px] text-[#0D2315] shadow-[0_9px_20px_-11px_rgba(0,0,0,0.65)] hover:-translate-y-px hover:bg-[#EAF3EE]"
       : "gap-[6px] border border-white/18 bg-white/10 px-[12px] py-[7px] text-[11px] text-white hover:bg-white/20",
   );
   const reason = useBlocked()(act);
@@ -209,7 +209,7 @@ function PhoneHead({ eyebrow, title, description }: { eyebrow: string; title: st
     <div className="px-[4px] pt-[6px] md:hidden">
       {eyebrow ? <p className="mb-[6px] text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#12796A]">{ui(eyebrow)}</p> : null}
       <h1 className="text-pretty text-[23px] font-extrabold leading-[1.15] tracking-[-0.02em] text-[#0D2315]">{ui(title)}</h1>
-      {desc ? <p className="mt-[6px] text-pretty text-[13.5px] leading-[1.5] text-[#5F6E65]">{desc}</p> : null}
+      {desc ? <p className="mt-[6px] text-pretty text-[14px] leading-[1.5] text-[#5F6E65]">{desc}</p> : null}
     </div>
   );
 }
@@ -281,7 +281,7 @@ function ModuleHead({
             />
             <span
               className={cn(
-                "whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.14em] text-white/50",
+                "whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.14em] text-white/50",
                 hasPhoneBar && "max-md:overflow-hidden max-md:text-ellipsis max-md:text-[11px] max-md:tracking-[0.08em] max-md:text-white/74",
               )}
             >
@@ -300,7 +300,7 @@ function ModuleHead({
             {/* The state, on the dark head: the tone carries in the dot, the word stays white, so a
                 pale chip is never dropped onto a near-black card. */}
             {tag ? (
-              <span className="inline-flex flex-none items-center gap-[5px] rounded-full border border-white/18 bg-white/10 px-[9px] py-[3px] text-[10px] font-bold uppercase tracking-[0.07em] text-white/82">
+              <span className="inline-flex flex-none items-center gap-[5px] rounded-full border border-white/18 bg-white/10 px-[9px] py-[3px] text-[11px] font-bold uppercase tracking-[0.07em] text-white/82">
                 <span aria-hidden className="h-[5px] w-[5px] flex-none rounded-full" style={{ background: toneOf(tagTone).fg }} />
                 {ui(tag)}
               </span>
@@ -354,7 +354,7 @@ function PhoneAsks({ launchers, openDrawer }: { launchers: PanelAction[]; openDr
               <span className="flex h-[40px] w-[40px] flex-none items-center justify-center rounded-full bg-[#EEF4F0] text-[#17604F]"><Icon className="h-[19px] w-[19px]" strokeWidth={2} /></span>
               <span className="min-w-0">
                 <span className="block text-pretty text-[14px] font-bold leading-[1.3] text-[#0D2315]">{act.label}</span>
-                {ASK_SUB[act.label] ? <span className="mt-[2px] block text-pretty text-[12.5px] leading-[1.4] text-[#6E7C74]">{ASK_SUB[act.label]}</span> : null}
+                {ASK_SUB[act.label] ? <span className="mt-[2px] block text-pretty text-[13px] leading-[1.4] text-[#6E7C74]">{ASK_SUB[act.label]}</span> : null}
               </span>
             </button>
           </li>
@@ -480,7 +480,7 @@ export function ModuleWorkspace({
       {back ? (
         <Link
           href={back.href as Route}
-          className="inline-flex w-fit items-center gap-[7px] rounded-full border border-[#DEE8E2] bg-white py-[7px] pl-[11px] pr-[13px] text-[11.5px] font-semibold text-[#2A3B31] transition-colors hover:border-[#C6DCD0] hover:bg-[#EAF3EE] max-md:min-h-[40px]"
+          className="inline-flex w-fit items-center gap-[7px] rounded-full border border-[#DEE8E2] bg-white py-[7px] pl-[11px] pr-[13px] text-[12px] font-semibold text-[#2A3B31] transition-colors hover:border-[#C6DCD0] hover:bg-[#EAF3EE] max-md:min-h-[40px]"
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />

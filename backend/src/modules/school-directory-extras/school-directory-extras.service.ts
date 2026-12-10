@@ -34,7 +34,7 @@ export interface SchoolDormancyRow {
   releaseDueAt: string | null;
   lifecycleNote: string | null;
   realStudents: number;
-  releaseCheck: "NOT_DUE" | "CLEAR" | "HELD_PAYING" | "HELD_DATA";
+  releaseCheck: "NOT_DUE" | "CLEAR" | "RELEASED" | "HELD_DATA";
 }
 
 @Injectable()
@@ -83,7 +83,7 @@ export class SchoolDirectoryExtrasService {
         releaseDueAt: school.addressReleaseDueAt?.toISOString() ?? null,
         lifecycleNote: school.lifecycleNote,
         realStudents: real.get(school.id) ?? 0,
-        releaseCheck: !school.dormantAt ? ("NOT_DUE" as const) : (real.get(school.id) ?? 0) > 0 ? ("HELD_DATA" as const) : school.billingStatus === "ACTIVE" ? ("HELD_PAYING" as const) : ("CLEAR" as const)
+        releaseCheck: !school.dormantAt ? ("NOT_DUE" as const) : school.lifecycleNote === "Address released" ? ("RELEASED" as const) : (real.get(school.id) ?? 0) > 0 ? ("HELD_DATA" as const) : ("CLEAR" as const)
       }))
       .sort((a, b) => {
         // Never-logged-in schools first, then oldest last-login first.

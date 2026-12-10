@@ -52,25 +52,25 @@ export default async function ParentChildOverviewPage({ params }: PageProps) {
       <section className="grid gap-4 md:grid-cols-4">
         {has("attendance") ? (
         <article className="surface-card p-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Attendance</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Attendance</p>
           <p className="mt-2 text-[22px] font-bold text-(--color-text-primary)">{child.attendanceRate === null ? "—" : formatPercentage(child.attendanceRate)}</p>
         </article>
         ) : null}
         {has("results") ? (
         <article className="surface-card p-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Average</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Average</p>
           <p className="mt-2 text-[22px] font-bold text-(--color-text-primary)">{child.averageScore.toFixed(1)}%</p>
         </article>
         ) : null}
         {has("fees") ? (
         <article className="surface-card p-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Outstanding</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Outstanding</p>
           <p className="mt-2 text-[22px] font-bold text-(--color-text-primary)">{formatCurrency(child.outstandingBalance)}</p>
         </article>
         ) : null}
         {has("timetable") ? (
         <article className="surface-card p-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Next class</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Next class</p>
           <p className="mt-2 text-[14px] font-semibold text-(--color-text-primary)">{child.nextClass ? formatNigeriaClassName(child.nextClass) : "Not set"}</p>
         </article>
         ) : null}

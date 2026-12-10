@@ -96,7 +96,7 @@ export function fieldVisible(field: FormField, values: Record<string, unknown>):
 function Hint({ text }: { text?: string }) {
   const { node, hidePhone } = useTightLine("hint", text);
   if (!node) return null;
-  return <p className={cn("mt-[5px] text-[10px] leading-[1.45] text-[#6B7A71]", hidePhone && "max-md:hidden")}>{node}</p>;
+  return <p className={cn("mt-[5px] text-[11px] leading-[1.45] text-[#6B7A71]", hidePhone && "max-md:hidden")}>{node}</p>;
 }
 
 /**
@@ -115,14 +115,14 @@ function FieldHelp({ text, id }: { text: string; id: string }) {
         aria-label={`What to put here: ${text}`}
         title={text}
         aria-describedby={id}
-        className="flex h-[13px] w-[13px] items-center justify-center rounded-full border border-[#CFE0D6] text-[8.5px] font-bold text-[#6B7A71] transition hover:border-[#12796A] hover:text-[#12796A] focus-visible:border-[#12796A] focus-visible:text-[#12796A] focus-visible:outline-hidden"
+        className="flex h-[13px] w-[13px] items-center justify-center rounded-full border border-[#CFE0D6] text-[11px] font-bold text-[#6B7A71] transition hover:border-[#12796A] hover:text-[#12796A] focus-visible:border-[#12796A] focus-visible:text-[#12796A] focus-visible:outline-hidden"
       >
         ?
       </button>
       <span
         id={id}
         role="tooltip"
-        className="pointer-events-none absolute bottom-[calc(100%+6px)] left-[-6px] z-30 w-[220px] max-w-[70vw] rounded-[8px] px-[9px] py-[7px] text-[10px] font-normal leading-[1.45] text-white opacity-0 shadow-[0_10px_24px_-12px_rgba(13,35,21,0.9)] transition-opacity duration-100 group-hover/hint:opacity-100 group-focus-within/hint:opacity-100"
+        className="pointer-events-none absolute bottom-[calc(100%+6px)] left-[-6px] z-30 w-[220px] max-w-[70vw] rounded-[8px] px-[9px] py-[7px] text-[11px] font-normal leading-[1.45] text-white opacity-0 shadow-[0_10px_24px_-12px_rgba(13,35,21,0.9)] transition-opacity duration-100 group-hover/hint:opacity-100 group-focus-within/hint:opacity-100"
         style={{ background: "#0D2315" }}
       >
         {text}
@@ -158,17 +158,17 @@ export function Field({
   const slug = field.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
   const label = (
     <div className="mb-[7px] flex flex-wrap items-baseline gap-x-[6px]">
-      <span className="text-[10.5px] font-semibold leading-[1.4] text-[#435048]">{field.label}</span>
+      <span className="text-[11px] font-semibold leading-[1.4] text-[#435048]">{field.label}</span>
       {/* Required is a mark, not a word: a column of red "Required" labels says nothing a reader
           cannot see from the one field that is blank. The word appears on the field that stopped
           them, and only once they have tried to go on. */}
       {field.required ? (
         missing
-          ? <span className="text-[10px] font-semibold text-[#B23B3B]">Required</span>
+          ? <span className="text-[11px] font-semibold text-[#B23B3B]">Required</span>
           : <span aria-label="Required" title="Required" className="text-[12px] leading-none text-[#B23B3B]">*</span>
       ) : null}
-      {field.optional ? <span className="text-[10px] text-[#8B9A91]">Optional</span> : null}
-      {field.unit ? <span className="text-[10px] text-[#8B9A91]">{field.unit}</span> : null}
+      {field.optional ? <span className="text-[11px] text-[#8B9A91]">Optional</span> : null}
+      {field.unit ? <span className="text-[11px] text-[#8B9A91]">{field.unit}</span> : null}
       {field.hint ? <FieldHelp text={field.hint} id={`hint-${slug}`} /> : null}
     </div>
   );
@@ -221,7 +221,7 @@ export function Field({
           {label}
           <ul className="grid gap-[5px] pt-[3px]">
             {sentences.map((sentence) => (
-              <li key={sentence} className="text-pretty text-[11.5px] leading-normal text-[#0D2315]">{sentence}</li>
+              <li key={sentence} className="text-pretty text-[12px] leading-normal text-[#0D2315]">{sentence}</li>
             ))}
           </ul>
         </div>
@@ -230,7 +230,7 @@ export function Field({
     return (
       <div className={wrap}>
         {label}
-        <p className="text-pretty pt-[2px] text-[11.5px] font-semibold leading-normal text-[#0D2315]">
+        <p className="text-pretty pt-[2px] text-[12px] font-semibold leading-normal text-[#0D2315]">
           {product ?? (picked?.perPart ? smsPriceLine(String(values?.[picked.perPart.field] ?? ""), picked.perPart) : picked?.value) ?? field.value}
         </p>
         {/* A value that changes with another field carries its own note; the field's general
@@ -303,7 +303,7 @@ export function Field({
               setValue({ name: chosen.name, data, size: chosen.size } satisfies FileValue);
             }}
           />
-          {file ? <span className="text-[10.5px] text-[#435048]">{file.name} · {Math.max(1, Math.round(file.size / 1024))} KB</span> : <span className="text-[10.5px] text-[#8B9A91]">Nothing chosen yet</span>}
+          {file ? <span className="text-[11px] text-[#435048]">{file.name} · {Math.max(1, Math.round(file.size / 1024))} KB</span> : <span className="text-[11px] text-[#8B9A91]">Nothing chosen yet</span>}
         </div>
         {hint}
       </div>
@@ -325,7 +325,7 @@ export function Field({
                 type="button"
                 onClick={() => setValue(option === keep ? { choice: option } : { ...asset, choice: option })}
                 aria-pressed={on}
-                className="flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-[10px] border-[1.5px] px-[13px] py-[9px] text-[11.5px] font-medium"
+                className="flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-[10px] border-[1.5px] px-[13px] py-[9px] text-[12px] font-medium"
                 style={{
                   borderColor: on ? "#0D2315" : CARD_BORDER,
                   background: on ? "#F7FAF8" : "#fff",
@@ -360,7 +360,7 @@ export function Field({
             {asset.data ? (
               <img src={asset.data} alt="" className="h-[38px] max-w-[96px] rounded-[7px] border border-[#E6EEE9] object-contain" />
             ) : (
-              <span className="text-[10.5px] text-[#8B9A91]">Nothing chosen yet</span>
+              <span className="text-[11px] text-[#8B9A91]">Nothing chosen yet</span>
             )}
           </div>
         ) : null}
@@ -390,7 +390,7 @@ export function Field({
             />
           </span>
           <span
-            className="text-[11.5px] font-semibold"
+            className="text-[12px] font-semibold"
             style={{ color: on ? "#12796A" : MUTED }}
           >
             <ToggleLabel text={on ? (field.onLabel ?? "On") : (field.offLabel ?? "Off")} />
@@ -414,7 +414,7 @@ export function Field({
                 type="button"
                 onClick={() => setValue(option)}
                 aria-pressed={on}
-                className="flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-[10px] border-[1.5px] px-[13px] py-[9px] text-[11.5px] font-medium"
+                className="flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-[10px] border-[1.5px] px-[13px] py-[9px] text-[12px] font-medium"
                 style={{
                   borderColor: on ? "#0D2315" : CARD_BORDER,
                   background: on ? "#F7FAF8" : "#fff",
@@ -476,7 +476,7 @@ export function Field({
                 }
               >
                 <span
-                  className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4.5px] border-[1.5px] text-[9.5px] font-extrabold text-white"
+                  className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-[4.5px] border-[1.5px] text-[11px] font-extrabold text-white"
                   style={{
                     background: on ? "#0D2315" : "#fff",
                     borderColor: on ? "#0D2315" : "#C2D2C8",
@@ -486,7 +486,7 @@ export function Field({
                   {on ? "\u2713" : ""}
                 </span>
                 <span
-                  className="text-[11.5px]"
+                  className="text-[12px]"
                   style={{ color: on ? "#0D2315" : "#435048", fontWeight: on ? 600 : 400 }}
                 >
                   {option}
@@ -558,7 +558,7 @@ export function Field({
         className={CONTROL}
         style={{ borderColor: problem ? "#B23B3B" : CARD_BORDER, background: field.readOnly ? "#F7FAF8" : "#fff" }}
       />
-      {problem ? <p role="alert" className="mt-[5px] text-pretty text-[10.5px] font-semibold leading-[1.4] text-[#B23B3B]">{problem}</p> : null}
+      {problem ? <p role="alert" className="mt-[5px] text-pretty text-[11px] font-semibold leading-[1.4] text-[#B23B3B]">{problem}</p> : null}
       {hint}
     </div>
   );

@@ -183,12 +183,12 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
     : null;
 
   const inputClass =
-    "w-full min-w-0 rounded-[8px] border-[1.5px] bg-white px-[9px] py-[6.5px] text-[11.5px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
+    "w-full min-w-0 rounded-[8px] border-[1.5px] bg-white px-[9px] py-[6.5px] text-[12px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
 
   function cellView(cell: GridCell, c: number, value: string, display: string, onChange: (next: string) => void, key: string) {
     if (cell.static || cell.calc) {
       return (
-        <span key={key} className={cn("block truncate px-[2px] py-[7px] text-[11.5px] tabular-nums", align(c), cell.bold && "font-semibold")} style={{ color: cell.bad ? "#B23B3B" : cell.bold ? INK : "#435048" }}>
+        <span key={key} className={cn("block truncate px-[2px] py-[7px] text-[12px] tabular-nums", align(c), cell.bold && "font-semibold")} style={{ color: cell.bad ? "#B23B3B" : cell.bold ? INK : "#435048" }}>
           {display}
         </span>
       );
@@ -225,7 +225,7 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
 
       {panel.presets?.length ? (
         <div className="mb-[10px] flex flex-wrap items-center gap-[6px]">
-          <span className="mr-[3px] text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>
+          <span className="mr-[3px] text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>
             {panel.presetLabel ?? "Start from"}
           </span>
           {panel.presets.map((preset) => (
@@ -233,7 +233,7 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
               key={preset.label}
               type="button"
               onClick={() => applyPreset(preset)}
-              className="rounded-full border px-[11px] py-[5px] text-[10.5px] font-semibold"
+              className="rounded-full border px-[11px] py-[5px] text-[11px] font-semibold"
               style={
                 activePreset === preset.label
                   ? { background: INK, color: "#fff", borderColor: INK }
@@ -250,7 +250,7 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
         <div className="grid min-w-[620px] gap-[6px]">
           <div className="grid items-end gap-[8px] border-b pb-[6px]" style={{ ...gridStyle, borderColor: "#EDF3EF" }}>
             {panel.head.map((heading, index) => (
-              <span key={heading + index} className={cn("text-[9.5px] font-semibold uppercase tracking-wider", align(index))} style={{ color: MUTED }}>
+              <span key={heading + index} className={cn("text-[11px] font-semibold uppercase tracking-wider", align(index))} style={{ color: MUTED }}>
                 {heading}
               </span>
             ))}
@@ -262,15 +262,15 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
               {row.remove ? (
                 removing === r ? (
                   <span className="flex items-center gap-[4px]">
-                    <button type="button" onClick={() => remove(r)} className="rounded-[7px] bg-[#B23B3B] px-[8px] py-[4px] text-[10px] font-semibold text-white">
+                    <button type="button" onClick={() => remove(r)} className="rounded-[7px] bg-[#B23B3B] px-[8px] py-[4px] text-[11px] font-semibold text-white">
                       Sure
                     </button>
-                    <button type="button" onClick={() => setRemoving(null)} className="text-[10px]" style={{ color: MUTED }}>
+                    <button type="button" onClick={() => setRemoving(null)} className="text-[11px]" style={{ color: MUTED }}>
                       No
                     </button>
                   </span>
                 ) : (
-                  <button type="button" onClick={() => setRemoving(r)} className="text-right text-[10.5px] font-semibold text-[#B23B3B] hover:underline" title={row.remove.warn}>
+                  <button type="button" onClick={() => setRemoving(r)} className="text-right text-[11px] font-semibold text-[#B23B3B] hover:underline" title={row.remove.warn}>
                     Remove
                   </button>
                 )
@@ -291,14 +291,14 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
       {meter && panel.meter ? (
         <div className="mt-[13px]">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[11.5px] font-semibold" style={{ color: meter.ok ? "#17714F" : meter.over ? "#B23B3B" : "#8A6410" }}>
+            <span className="text-[12px] font-semibold" style={{ color: meter.ok ? "#17714F" : meter.over ? "#B23B3B" : "#8A6410" }}>
               {panel.meter.label.replace("{total}", String(Math.round(meter.total)))}
             </span>
           </div>
           <span className="mt-[6px] block h-[5px] overflow-hidden rounded-full" style={{ background: "#EDF3EF" }} aria-hidden>
             <span className="block h-full rounded-full" style={{ width: `${meter.pct}%`, background: meter.ok ? "#17714F" : meter.over ? "#B23B3B" : "#C9972B" }} />
           </span>
-          <p className="mt-[6px] text-[10.5px] leading-normal" style={{ color: MUTED }}>
+          <p className="mt-[6px] text-[11px] leading-normal" style={{ color: MUTED }}>
             {meter.ok ? panel.meter.okNote : !meter.sound && panel.meter.each ? `Each line is a whole number from ${panel.meter.each[0]} to ${panel.meter.each[1]}.` : panel.meter.note}
           </p>
         </div>
@@ -307,7 +307,7 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
       {panel.save ? (
         <div className="mt-[14px] flex flex-wrap items-center justify-between gap-3 border-t pt-[12px]" style={{ borderColor: "#EDF3EF" }}>
           <p
-            className="min-w-0 flex-[1_1_200px] text-[10.5px] leading-normal"
+            className="min-w-0 flex-[1_1_200px] text-[11px] leading-normal"
             role={state.kind === "failed" ? "alert" : undefined}
             style={{ color: state.kind === "failed" ? "#B23B3B" : state.kind === "saved" ? "#17714F" : MUTED, fontWeight: state.kind === "idle" ? 400 : 600 }}
           >
@@ -317,18 +317,18 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
             type="button"
             onClick={save}
             disabled={!dirty || state.kind === "saving"}
-            className="rounded-[9px] bg-[#0D2315] px-[15px] py-[9px] text-[11.5px] font-semibold text-white disabled:opacity-50"
+            className="rounded-[9px] bg-[#0D2315] px-[15px] py-[9px] text-[12px] font-semibold text-white disabled:opacity-50"
           >
             {state.kind === "saving" ? "Saving…" : (panel.save.label ?? "Save")}
           </button>
         </div>
       ) : state.kind === "failed" || state.kind === "saved" ? (
-        <p className="mt-[10px] text-[10.5px] font-semibold" style={{ color: state.kind === "failed" ? "#B23B3B" : "#17714F" }}>
+        <p className="mt-[10px] text-[11px] font-semibold" style={{ color: state.kind === "failed" ? "#B23B3B" : "#17714F" }}>
           {state.text}
         </p>
       ) : null}
       {panel.foot ? (
-        <p className="mx-[-18px] mb-[-12px] mt-[12px] border-t bg-[#F7FAF8] px-[18px] py-[10px] text-[10.5px] leading-normal" style={{ borderColor: "#EDF3EF", color: MUTED }}>
+        <p className="mx-[-18px] mb-[-12px] mt-[12px] border-t bg-[#F7FAF8] px-[18px] py-[10px] text-[11px] leading-normal" style={{ borderColor: "#EDF3EF", color: MUTED }}>
           {panel.foot}
         </p>
       ) : null}
@@ -410,7 +410,7 @@ export function FlowPanelView({ panel, openDrawer }: { panel: FlowPanel; openDra
       ) : null}
       {panel.presets?.length ? (
         <div className="mb-[10px] flex flex-wrap items-center gap-[6px]">
-          <span className="mr-[3px] text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>
+          <span className="mr-[3px] text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>
             Start from
           </span>
           {panel.presets.map((preset) => (
@@ -419,7 +419,7 @@ export function FlowPanelView({ panel, openDrawer }: { panel: FlowPanel; openDra
               type="button"
               disabled={busy}
               onClick={() => call("/preset", "POST", { label: preset.label })}
-              className="rounded-full border border-[#DEE8E2] bg-white px-[11px] py-[5px] text-[10.5px] font-semibold text-[#5F6E65] hover:bg-[#F7FAF8] disabled:opacity-50"
+              className="rounded-full border border-[#DEE8E2] bg-white px-[11px] py-[5px] text-[11px] font-semibold text-[#5F6E65] hover:bg-[#F7FAF8] disabled:opacity-50"
             >
               {preset.label}
             </button>
@@ -432,7 +432,7 @@ export function FlowPanelView({ panel, openDrawer }: { panel: FlowPanel; openDra
         </p>
       ) : null}
       {count === 0 ? (
-        <p className="rounded-[12px] border border-dashed px-[14px] py-[18px] text-center text-[11.5px]" style={{ borderColor: "#DEE8E2", color: MUTED }}>
+        <p className="rounded-[12px] border border-dashed px-[14px] py-[18px] text-center text-[12px]" style={{ borderColor: "#DEE8E2", color: MUTED }}>
           No stages — nothing would ever be decided. Add one.
         </p>
       ) : (
@@ -446,7 +446,7 @@ export function FlowPanelView({ panel, openDrawer }: { panel: FlowPanel; openDra
                 className="grid gap-[10px] rounded-[12px] border px-[13px] py-[11px] sm:grid-cols-[28px_minmax(0,1fr)_auto]"
                 style={{ borderColor: now ? "#BFDCD1" : "#E4EDE8", background: now ? "#F6FBF8" : "#fff" }}
               >
-                <span className="flex h-[24px] w-[24px] items-center justify-center rounded-full text-[10.5px] font-bold text-white" style={{ background: INK }}>
+                <span className="flex h-[24px] w-[24px] items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: INK }}>
                   {index + 1}
                 </span>
                 <div className="min-w-0">
@@ -454,17 +454,17 @@ export function FlowPanelView({ panel, openDrawer }: { panel: FlowPanel; openDra
                     <p className="text-[12px] font-semibold" style={{ color: INK }}>
                       {stage.name}
                     </p>
-                    <span className="rounded-full border px-[8px] py-[2px] text-[9.5px] font-semibold" style={{ background: tone.bg, borderColor: tone.bd, color: tone.fg }}>
+                    <span className="rounded-full border px-[8px] py-[2px] text-[11px] font-semibold" style={{ background: tone.bg, borderColor: tone.bd, color: tone.fg }}>
                       {flowPill(stage)}
                     </span>
                     {now ? (
-                      <span className="rounded-full bg-[#0D2315] px-[8px] py-[2px] text-[9.5px] font-semibold text-white">Here now</span>
+                      <span className="rounded-full bg-[#0D2315] px-[8px] py-[2px] text-[11px] font-semibold text-white">Here now</span>
                     ) : null}
                   </div>
                   <p className="mt-[3px] text-[11px] leading-normal" style={{ color: "#435048" }}>
                     <strong className="font-semibold">{stage.who}</strong> · {lowerFirst(stage.does)} · {lowerFirst(stage.scope)}
                   </p>
-                  <p className="text-[10.5px] leading-normal" style={{ color: MUTED }}>
+                  <p className="text-[11px] leading-normal" style={{ color: MUTED }}>
                     {stage.win}, {SILENCE_SHORT[stage.silence] ?? lowerFirst(stage.silence)} · tells {stage.notify.map(lowerFirst).join(", ")}
                   </p>
                 </div>
@@ -475,20 +475,20 @@ export function FlowPanelView({ panel, openDrawer }: { panel: FlowPanel; openDra
                   <button type="button" aria-label="Move later" title="Move later" disabled={busy || index === count - 1} onClick={() => call("/move", "POST", { index, delta: 1 })} className={arrow} style={{ borderColor: "#DEE8E2", color: "#435048" }}>
                     {"↓"}
                   </button>
-                  <button type="button" onClick={() => openDrawer(panel.editDrawers[index])} className="rounded-[8px] border border-[#DEE8E2] bg-white px-[10px] py-[5px] text-[10.5px] font-semibold text-[#435048] hover:bg-[#F7FAF8]">
+                  <button type="button" onClick={() => openDrawer(panel.editDrawers[index])} className="rounded-[8px] border border-[#DEE8E2] bg-white px-[10px] py-[5px] text-[11px] font-semibold text-[#435048] hover:bg-[#F7FAF8]">
                     Edit
                   </button>
                   {confirm === index ? (
                     <>
-                      <button type="button" disabled={busy} onClick={() => call(`/stages/${index}`, "DELETE")} className="rounded-[8px] bg-[#B23B3B] px-[9px] py-[5px] text-[10.5px] font-semibold text-white">
+                      <button type="button" disabled={busy} onClick={() => call(`/stages/${index}`, "DELETE")} className="rounded-[8px] bg-[#B23B3B] px-[9px] py-[5px] text-[11px] font-semibold text-white">
                         Remove it
                       </button>
-                      <button type="button" onClick={() => setConfirm(null)} className="text-[10.5px]" style={{ color: MUTED }}>
+                      <button type="button" onClick={() => setConfirm(null)} className="text-[11px]" style={{ color: MUTED }}>
                         Keep
                       </button>
                     </>
                   ) : (
-                    <button type="button" onClick={() => setConfirm(index)} className="px-[6px] py-[5px] text-[10.5px] font-semibold text-[#B23B3B] hover:underline">
+                    <button type="button" onClick={() => setConfirm(index)} className="px-[6px] py-[5px] text-[11px] font-semibold text-[#B23B3B] hover:underline">
                       Remove
                     </button>
                   )}
@@ -501,7 +501,7 @@ export function FlowPanelView({ panel, openDrawer }: { panel: FlowPanel; openDra
       {panel.rules?.length ? (
         <ul className="mt-[12px] grid gap-[3px] border-t pt-[10px]" style={{ borderColor: "#EDF3EF" }}>
           {panel.rules.map((rule) => (
-            <li key={rule} className="flex gap-[8px] text-[10.5px] leading-normal" style={{ color: MUTED }}>
+            <li key={rule} className="flex gap-[8px] text-[11px] leading-normal" style={{ color: MUTED }}>
               <span aria-hidden>{"·"}</span>
               <span>{rule}</span>
             </li>
@@ -524,26 +524,26 @@ export function QuotesPanelView({ panel, openDrawer }: { panel: QuotesPanel; ope
           return (
             <article key={quote.label} className="rounded-[12px] border px-[14px] py-[12px]" style={{ borderColor: "#E4EDE8" }}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.07em]" style={{ color: MUTED }}>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.07em]" style={{ color: MUTED }}>
                   {quote.label}
                 </p>
                 {quote.pill ? (
-                  <span className="rounded-full border px-[9px] py-[2px] text-[10px] font-semibold" style={{ background: tone.bg, borderColor: tone.bd, color: tone.fg }}>
+                  <span className="rounded-full border px-[9px] py-[2px] text-[11px] font-semibold" style={{ background: tone.bg, borderColor: tone.bd, color: tone.fg }}>
                     {quote.pill}
                   </span>
                 ) : null}
               </div>
-              <p className="mt-[3px] text-[11.5px] font-semibold" style={{ color: INK }}>
+              <p className="mt-[3px] text-[12px] font-semibold" style={{ color: INK }}>
                 {quote.by}
                 {quote.role ? <span className="font-normal" style={{ color: MUTED }}> · {quote.role}</span> : null}
                 {quote.when ? <span className="font-normal" style={{ color: MUTED }}> · {quote.when}</span> : null}
               </p>
               {quote.text ? (
-                <p className="mt-[7px] text-pretty text-[11.5px] leading-[1.6]" style={{ color: "#243B2E" }}>
+                <p className="mt-[7px] text-pretty text-[12px] leading-[1.6]" style={{ color: "#243B2E" }}>
                   {quote.text}
                 </p>
               ) : (
-                <p className="mt-[7px] text-pretty text-[11.5px] italic leading-[1.6]" style={{ color: MUTED }}>
+                <p className="mt-[7px] text-pretty text-[12px] italic leading-[1.6]" style={{ color: MUTED }}>
                   {quote.emptyText}
                 </p>
               )}

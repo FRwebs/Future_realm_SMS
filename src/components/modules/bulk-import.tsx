@@ -49,7 +49,7 @@ function Section({ heading, children }: { heading: string; children: React.React
 function Rows({ head, rows }: { head: string[]; rows: Array<Array<string | number>> }) {
   return (
     <div className="mt-3 max-h-[340px] overflow-auto rounded-[10px] border" style={{ borderColor: BORDER }}>
-      <EqualTable className="w-full text-left text-[11.5px]">
+      <EqualTable className="w-full text-left text-[12px]">
         <thead><tr style={{ color: MUTED }}>{head.map((label) => <th key={label} className="px-3 py-2">{label}</th>)}</tr></thead>
         <tbody>
           {rows.map((row, index) => (
@@ -133,7 +133,7 @@ export function BulkImport({ area, list, batch: opened }: { area: "people" | "st
               </select>
             </label>
           ) : null}
-          <p className="mt-2 text-[11.5px] leading-[1.6]" style={{ color: MUTED }}>One row for each record, with the column names on the first row. Excel (.xlsx) or CSV, up to 2,000 rows. Nothing is written until the import is approved.</p>
+          <p className="mt-2 text-[12px] leading-[1.6]" style={{ color: MUTED }}>One row for each record, with the column names on the first row. Excel (.xlsx) or CSV, up to 2,000 rows. Nothing is written until the import is approved.</p>
           <a href={`${base}/template?kind=${kind}`} className={`mt-3 inline-flex items-center justify-center ${SECOND}`} style={{ borderColor: BORDER, color: INK }}>Download the template</a>
           <label className="mt-3 block text-[12px] font-semibold" style={{ color: INK }}>
             Your filled-in file
@@ -192,7 +192,7 @@ export function BulkImport({ area, list, batch: opened }: { area: "people" | "st
             <a href={`${base}/batches/${batch.id}/report.csv`} className={`inline-flex items-center justify-center ${SECOND}`} style={{ borderColor: BORDER, color: INK }}>Download the report</a>
             <button type="button" className={SECOND} style={{ borderColor: BORDER, color: INK }} disabled={busy} onClick={discard}>Discard</button>
           </div>
-          {batch.state === "AWAITING_APPROVAL" ? <p className="mt-2 text-[11.5px]" style={{ color: MUTED }}>Sent by {batch.submittedBy}. {batch.mayApprove ? "Nothing has been written yet." : "The Proprietor or the Principal approves it. Nothing has been written yet."}</p> : null}
+          {batch.state === "AWAITING_APPROVAL" ? <p className="mt-2 text-[12px]" style={{ color: MUTED }}>Sent by {batch.submittedBy}. {batch.mayApprove ? "Nothing has been written yet." : "The Proprietor or the Principal approves it. Nothing has been written yet."}</p> : null}
         </Section>
       ) : null}
 
@@ -202,7 +202,7 @@ export function BulkImport({ area, list, batch: opened }: { area: "people" | "st
             {reconciliation.fileRows} rows in the file · {reconciliation.imported} imported · {reconciliation.leftOut.length} left out
             {batch.kind !== "staff" ? ` · ${reconciliation.newGuardians} guardians created, ${reconciliation.linkedGuardians} linked to ones on record` : ""}
           </p>
-          <p className="mt-1 text-[11.5px]" style={{ color: MUTED }}>
+          <p className="mt-1 text-[12px]" style={{ color: MUTED }}>
             Approved by {batch.approvedBy}{batch.approvalNote ? ` · ${batch.approvalNote}` : ""}
             {batch.signedOffBy ? ` · signed off by ${batch.signedOffBy}` : ""}
             {batch.rolledBackBy ? ` · taken back by ${batch.rolledBackBy}: ${batch.rollbackReason}` : ""}
@@ -214,7 +214,7 @@ export function BulkImport({ area, list, batch: opened }: { area: "people" | "st
             <a href={`${base}/batches/${batch.id}/report.csv`} className={`inline-flex items-center justify-center ${SECOND}`} style={{ borderColor: BORDER, color: INK }}>Download the reconciliation</a>
           </div>
           {batch.state === "IMPORTED" ? (
-            <p className="mt-2 text-[11.5px] leading-[1.6]" style={{ color: MUTED }}>
+            <p className="mt-2 text-[12px] leading-[1.6]" style={{ color: MUTED }}>
               {batch.kind === "students" ? "Published fee structures bill these children when you sign off. No consent was recorded for their families: ask for it under Parents & Guardians." : batch.kind === "staff" ? "No password or invitation has been sent. Each person sets their own from the link you send them." : "No parent account has been opened and no message sent."}
             </p>
           ) : null}

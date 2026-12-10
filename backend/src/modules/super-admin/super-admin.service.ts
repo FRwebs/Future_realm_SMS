@@ -5,7 +5,7 @@ import { TRIGGERS } from "../../../../src/lib/domain/message-triggers";
 import { approvedToAct, supportAccess } from "../support-access/support-access.service";
 import { contrastOnWhite } from "../plans-features/branding";
 import { forgetAccess } from "../team-access/access";
-import { scopeStatesFor, teamAccess } from "../team-access/team-access.service";
+import { schoolScopeWhere, scopedSchoolIds, teamAccess } from "../team-access/team-access.service";
 import { analytics } from "../analytics-bi/analytics.service";
 import { templates } from "../config-library/templates.service";
 import { supportDesk } from "../support-desk/support-desk.service";
@@ -14,6 +14,7 @@ import { createHash, randomBytes } from "crypto";
 import { alignTierToPlan } from "../platform-sync/plan-sync";
 import { forgetAvailability } from "../platform-sync/availability";
 import { forgetReadOnly } from "../platform-policy/read-only.interceptor";
+import { PolicyService } from "../platform-policy/policy.service";
 
 import {
   BadRequestException,
@@ -26,6 +27,8 @@ import { z } from "zod";
 
 import { hashPassword } from "../../../../src/lib/auth/password";
 import { phoneProblem } from "../../../../src/lib/domain/contact";
+import { plainRecord, plainWords } from "../../../../src/lib/domain/plain-words";
+import { isStageKey, schoolStage, STAGE_KEYS, STAGE_TENANT, type SchoolStageKey } from "../../../../src/lib/domain/school-stage";
 import { createSessionToken, SessionPayload } from "../../../../src/lib/auth/session-core";
 import { platformIdentity } from "../../../../src/lib/platform-identity";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -108,7 +111,8 @@ const BACK_ON = { deletedAt: null, suspendedAt: { not: null } } as const;
 const REOPENED = { suspendedAt: null, suspendedReason: null, lifecycleNote: null } as const;
 
 const schoolStatusChangeSchema = z.object({
-  status: tenantStatusSchema,
+  /** A stored status (Trial, Active, Grace Period, Suspended, Archived, Deleted) or one of the ten stages of a school's life (see lib/domain/school-stage). */
+  status: z.enum([...Object.keys(TenantStatus), ...STAGE_KEYS].filter((key, at, all) => all.indexOf(key) === at) as [string, ...string[]]),
   reason: z.string().trim().min(3, "A reason is required for every status change."),
   /** How long a reactivation lasts: "Indefinitely" (the default), a number of days, or "Until a date" with `until`. Read only when the status is Active. */
   duration: z.string().trim().optional(),
@@ -116,6 +120,16 @@ const schoolStatusChangeSchema = z.object({
 });
 
 const DAY_MS = 86_400_000;
+
+/** The School Accounts status filter: a stored status, or one of the stages the stored statuses do not name (lib/domain/school-stage). */
+function stageFilter(value: string | undefined): Prisma.SchoolWhereInput {
+  const key = (value ?? "").toUpperCase();
+  if (!key) return {};
+  if (key === "TRIAL_ENDED") return { status: "GRACE_PERIOD", billingStatus: "TRIAL" };
+  if (key === "LOCKED") return { status: "SUSPENDED", OR: [{ lifecycleNote: { startsWith: "Locked", mode: "insensitive" } }, { lifecycleNote: { startsWith: "Trial ended: locked", mode: "insensitive" } }] };
+  if (key === "DORMANT") return { dormantAt: { not: null }, status: { notIn: ["ARCHIVED", "DELETED"] } };
+  return { status: key as TenantStatus };
+}
 
 /**
  * When a reactivation ends, as a date — or null for one that does not. A school reactivated for a period is suspended again by itself at the
@@ -485,6 +499,7 @@ const internalUserSchema = z.object({
   managerId: z.string().trim().optional(),
   level: z.string().trim().optional(),
   scopeStates: z.string().trim().optional(),
+  dataScope: z.string().trim().optional(),
   staffNumber: z.string().trim().optional(),
   isExternal: z.preprocess((v) => v === true || v === "true", z.boolean()).default(false)
 });
@@ -768,9 +783,15 @@ const OWED = ["PENDING", "SENT", "OVERDUE", "PARTIALLY_PAID"] as const;
 /** A backup older than this (26 hours: a daily run and a little slack) counts as missed. */
 const BACKUP_STALE_MS = 26 * 60 * 60 * 1000;
 
+function billedStudents(metadata: Prisma.JsonValue): number | undefined {
+  const meta = (metadata ?? {}) as { kind?: string; units?: unknown; students?: unknown };
+  const count = meta.units ?? meta.students; // the term-rollover invoice records `students`
+  return meta.kind !== "TOPUP" && typeof count === "number" ? count : undefined;
+}
+
 @Injectable()
 export class SuperAdminService {
-  constructor(private readonly backupService: BackupService) {}
+  constructor(private readonly backupService: BackupService, private readonly policy: PolicyService) {}
 
   private response<T>(data: T, message = "Request completed", paginationData?: ReturnType<typeof pagination>) {
     return {
@@ -854,12 +875,12 @@ export class SuperAdminService {
   async listSchools(session: SessionPayload, query: unknown) {
     assertSuperAdmin(session);
     const parsed = pageSchema.parse(query);
-    const scope = await scopeStatesFor(session);
+    const scope = await schoolScopeWhere(session);
     const where: Prisma.SchoolWhereInput = {
       deletedAt: null,
-      ...(scope ? { OR: scope.map((state) => ({ state: { equals: state, mode: "insensitive" as const } })) } : {}),
+      ...(scope ? { AND: [scope] } : {}),
       ...(parsed.search ? { name: { contains: parsed.search, mode: "insensitive" } } : {}),
-      ...(parsed.status ? { status: parsed.status.toUpperCase() as TenantStatus } : {}),
+      ...stageFilter(parsed.status),
       ...(parsed.plan ? tierFilter(parsed.plan) : {}),
       ...(parsed.state ? { state: { equals: parsed.state, mode: "insensitive" } } : {}),
       ...(parsed.category ? { category: parsed.category.toUpperCase() as SchoolCategory } : {}),
@@ -870,7 +891,7 @@ export class SuperAdminService {
     const [schools, total, priceMap] = await Promise.all([
       prisma.school.findMany({
         where,
-        include: { _count: { select: { users: true, students: { where: REAL_STUDENTS }, staffProfiles: true } } },
+        include: { _count: { select: { users: true, students: { where: { ...REAL_STUDENTS, status: "ACTIVE" } }, staffProfiles: true } } },
         orderBy: { createdAt: "desc" },
         skip: (parsed.page - 1) * parsed.limit,
         take: parsed.limit
@@ -917,7 +938,8 @@ export class SuperAdminService {
         trialEndsAt: school.trialEndsAt?.toISOString(),
         lastPaymentAt: school.lastPaymentAt?.toISOString(),
         nextBillingAt: school.nextBillingAt?.toISOString(),
-        lastSuccessfulLoginAt: lastLoginMap.get(school.id)?.toISOString() ?? null
+        lastSuccessfulLoginAt: lastLoginMap.get(school.id)?.toISOString() ?? null,
+        stage: schoolStage({ status: school.status, billingStatus: school.billingStatus, dormantAt: school.dormantAt, lifecycleNote: school.lifecycleNote, signedInEver: lastLoginMap.has(school.id) })
       })),
       "Schools loaded",
       pagination(parsed.page, parsed.limit, total)
@@ -926,16 +948,16 @@ export class SuperAdminService {
 
   async getSchool(session: SessionPayload, schoolId: string) {
     assertSuperAdmin(session);
-    const scope = await scopeStatesFor(session);
+    const scope = await schoolScopeWhere(session);
     const school = await prisma.school.findFirst({
-      where: { id: schoolId, deletedAt: null, ...(scope ? { OR: scope.map((state) => ({ state: { equals: state, mode: "insensitive" as const } })) } : {}) },
+      where: { id: schoolId, deletedAt: null, ...(scope ? { AND: [scope] } : {}) },
       include: {
         users: {
           where: { role: { in: schoolAdminRoles }, deletedAt: null },
           select: { id: true, firstName: true, lastName: true, email: true, role: true, isActive: true, createdAt: true }
         },
         schoolGroup: { select: { id: true, name: true } },
-        _count: { select: { users: true, students: { where: REAL_STUDENTS }, staffProfiles: true, invoices: true, payments: true, guardians: true } }
+        _count: { select: { users: true, students: { where: { ...REAL_STUDENTS, status: "ACTIVE" } }, staffProfiles: true, invoices: true, payments: true, guardians: true } }
       }
     });
     if (!school) throw new NotFoundException("School not found.");
@@ -1006,6 +1028,7 @@ export class SuperAdminService {
       acquisitionSource: partnerDeal ? `Partner referral · ${partnerDeal.partner.name}` : "Direct signup",
       plan: school.plan,
       status: school.status,
+      stage: schoolStage({ status: school.status, billingStatus: school.billingStatus, dormantAt: school.dormantAt, lifecycleNote: school.lifecycleNote, signedInEver: Boolean(lastLoginUser?.lastLoginAt) }),
       billingStatus: school.billingStatus,
       healthScore: school.healthScore,
       storageUsedGb: school.storageUsedGb,
@@ -1063,7 +1086,7 @@ export class SuperAdminService {
         supportTicketCount,
         loginCountLast30Days
       },
-      activityLog: activityLog.map((log) => this.mapAuditLog(log))
+      activityLog: await this.mapAuditLogs(activityLog)
     });
   }
 
@@ -1235,52 +1258,66 @@ export class SuperAdminService {
   async updateSchoolStatus(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
     const parsed = schoolStatusChangeSchema.parse(payload);
-    if (parsed.status === "ACTIVE") {
+    // Every choice in the form is one of the ten stages of a school's life; the database keeps six statuses and the stage marks the rest.
+    const stage: SchoolStageKey = isStageKey(parsed.status) ? parsed.status : (parsed.status as SchoolStageKey);
+    const target = STAGE_TENANT[stage];
+    if (stage === "ACTIVE") {
       await this.assertNoUnresolvedRiskFlag(schoolId);
     }
-    const closingStatuses: TenantStatus[] = ["ARCHIVED", "DELETED"];
-    if (closingStatuses.includes(parsed.status)) {
-      const existing = await prisma.school.findFirst({ where: { id: schoolId, deletedAt: null } });
-      if (!existing) throw new NotFoundException("School not found.");
-      if (!existing.dataExportedAt) {
-        throw new BadRequestException("A full data export must be completed before this school can be deactivated or closed.");
-      }
+    const existing = await prisma.school.findFirst({ where: { id: schoolId, deletedAt: null } });
+    if (!existing) throw new NotFoundException("School not found.");
+    const closingStatuses: string[] = ["ARCHIVED", "DELETED"];
+    if (closingStatuses.includes(target.status) && !existing.dataExportedAt) {
+      throw new BadRequestException("A full data export must be completed before this school can be deactivated or closed.");
+    }
+    if (stage === "DORMANT" && !["TRIAL", "ACTIVE", "GRACE_PERIOD"].includes(existing.status)) {
+      throw new BadRequestException("Only a school that is open (on a trial, Active or in Grace Period) can be marked Dormant. Reopen it first, or leave it as it is.");
     }
 
-    const billingStatusForStatus: Partial<Record<TenantStatus, Prisma.SchoolUpdateInput["billingStatus"]>> = {
-      ACTIVE: "ACTIVE",
-      TRIAL: "TRIAL",
-      GRACE_PERIOD: "OVERDUE",
-      SUSPENDED: "SUSPENDED",
-      ARCHIVED: "CANCELLED",
-      DELETED: "CANCELLED"
-    };
-    const shouldDisableUsers = parsed.status === "SUSPENDED" || parsed.status === "ARCHIVED" || parsed.status === "DELETED";
+    const now = new Date();
+    const shouldDisableUsers = target.status === "SUSPENDED" && stage !== "LOCKED" || target.status === "ARCHIVED" || target.status === "DELETED";
     // Leaving a suspension, into any status that lets the school work, switches its people back on — not only into Active, which left a
     // school moved to Trial or Grace period with nobody able to sign in.
-    const shouldReenableUsers = parsed.status === "ACTIVE" || parsed.status === "TRIAL" || parsed.status === "GRACE_PERIOD";
+    const shouldReenableUsers = ["ACTIVE", "TRIAL", "GRACE_PERIOD"].includes(target.status) && stage !== "DORMANT";
 
     // Only an Active school can carry an end date: any other status clears it.
-    const activeUntil = parsed.status === "ACTIVE" ? reactivationEnd(parsed.duration, parsed.until) : null;
+    const activeUntil = stage === "ACTIVE" ? reactivationEnd(parsed.duration, parsed.until) : null;
     const reasonText = activeUntil ? `${parsed.reason} (active until ${activeUntil.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })})` : parsed.reason;
-    const school = await prisma.school.update({
-      where: { id: schoolId },
-      data: {
-        status: parsed.status,
-        billingStatus: billingStatusForStatus[parsed.status],
-        activeUntil,
-        statusReason: reasonText,
-        statusChangedAt: new Date(),
-        deletedAt: parsed.status === "DELETED" ? new Date() : undefined,
-        ...(shouldDisableUsers
-          ? { users: { updateMany: { where: { role: { notIn: Array.from(platformRoles) } }, data: { isActive: false, suspendedAt: new Date() } } } }
-          : {}),
-        ...(shouldReenableUsers ? { ...REOPENED, users: { updateMany: { where: BACK_ON, data: { isActive: true, suspendedAt: null } } } } : {})
-      }
+
+    // What the stage leaves on the school so every screen reads it the same way (lib/domain/school-stage).
+    const policy = await this.policy.get();
+    const markers: Prisma.SchoolUpdateInput =
+      stage === "LOCKED" ? { lifecycleNote: "Locked — only support can reopen it", suspendedAt: now, suspendedReason: parsed.reason, dormantAt: null, dormancyNoticeAt: null, addressReleaseDueAt: null }
+      : stage === "DORMANT" ? { dormantAt: now, dormancyNoticeAt: now, addressReleaseDueAt: new Date(now.getTime() + (existing.billingStatus === "TRIAL" ? policy.dormancy.trialNoticeDays : policy.dormancy.noticeDays) * DAY_MS), lifecycleNote: "Dormant — marked by a person" }
+      : stage === "SUSPENDED" ? { lifecycleNote: null, dormantAt: null, dormancyNoticeAt: null, addressReleaseDueAt: null }
+      : stage === "PROVISIONED" ? { lifecycleNote: "Provisioned — waiting for the first sign-in", dormantAt: null, dormancyNoticeAt: null, addressReleaseDueAt: null }
+      : stage === "TRIAL_ENDED" ? { lifecycleNote: "Trial ended: read-only", dormantAt: null, dormancyNoticeAt: null, addressReleaseDueAt: null }
+      : { dormantAt: null, dormancyNoticeAt: null, addressReleaseDueAt: null };
+    const school = await prisma.$transaction(async (tx) => {
+      const updated = await tx.school.update({
+        where: { id: schoolId },
+        data: {
+          ...(stage === "DORMANT" ? {} : { status: target.status }),
+          ...(target.billing ? { billingStatus: target.billing } : {}),
+          activeUntil,
+          statusReason: reasonText,
+          statusChangedAt: now,
+          deletedAt: target.status === "DELETED" ? now : undefined,
+          ...(shouldDisableUsers
+            ? { users: { updateMany: { where: { role: { notIn: Array.from(platformRoles) } }, data: { isActive: false, suspendedAt: now } } } }
+            : {}),
+          ...(shouldReenableUsers ? { ...REOPENED, users: { updateMany: { where: BACK_ON, data: { isActive: true, suspendedAt: null } } } } : {}),
+          ...markers
+        }
+      });
+      // A locked school is closed to its people at once: whoever is signed in is signed out (as the lifecycle engine does when a trial runs out).
+      if (stage === "LOCKED") await tx.platformSession.updateMany({ where: { schoolId, revokedAt: null }, data: { revokedAt: now } });
+      return updated;
     });
-    const auditAction: AuditAction = parsed.status === "ACTIVE" ? "ACTIVATE" : parsed.status === "SUSPENDED" ? "SUSPEND" : parsed.status === "DELETED" ? "DELETE" : "UPDATE";
-    await this.audit(session, auditAction, "School", school.id, { status: parsed.status, reason: parsed.reason, ...(parsed.status === "ACTIVE" ? { activeUntil: activeUntil?.toISOString() ?? "Indefinitely" } : {}) }, school.id);
-    return this.response({ id: school.id, status: school.status, activeUntil: school.activeUntil?.toISOString() ?? null }, "School status updated");
+    forgetReadOnly(schoolId);
+    const auditAction: AuditAction = target.status === "ACTIVE" ? "ACTIVATE" : target.status === "SUSPENDED" ? "SUSPEND" : target.status === "DELETED" ? "DELETE" : "UPDATE";
+    await this.audit(session, auditAction, "School", school.id, { status: school.status, stage, reason: parsed.reason, ...(stage === "ACTIVE" ? { activeUntil: activeUntil?.toISOString() ?? "Indefinitely" } : {}) }, school.id);
+    return this.response({ id: school.id, status: school.status, stage, activeUntil: school.activeUntil?.toISOString() ?? null }, "School status updated");
   }
 
   async listPendingVerificationSchools(session: SessionPayload) {
@@ -1636,7 +1673,8 @@ export class SuperAdminService {
   async listUsers(session: SessionPayload, query: unknown) {
     assertSuperAdmin(session);
     const parsed = pageSchema.parse(query);
-    const where = this.userListWhere(parsed);
+    const reach = await scopedSchoolIds(session);
+    const where: Prisma.UserWhereInput = reach ? { AND: [this.userListWhere(parsed), { schoolId: { in: reach } }] } : this.userListWhere(parsed);
     const [users, total] = await Promise.all([
       prisma.user.findMany({
         where,
@@ -2079,8 +2117,10 @@ export class SuperAdminService {
   async listInvoices(session: SessionPayload, query: unknown) {
     assertAnyPlatformRole(session, new Set<UserRole>([...billingRoles, ...salesRoles]), "Invoice views are restricted to commercial and finance platform roles.");
     const parsed = pageSchema.parse(query);
+    const reach = await scopedSchoolIds(session);
     const where: Prisma.PlatformInvoiceWhereInput = {
       ...(parsed.schoolId ? { schoolId: parsed.schoolId } : {}),
+      ...(reach ? { AND: [{ schoolId: { in: reach } }] } : {}),
       ...(parsed.status ? { status: parsed.status.toUpperCase() } : {})
     };
     const [invoices, total] = await Promise.all([
@@ -2093,14 +2133,14 @@ export class SuperAdminService {
       }),
       prisma.platformInvoice.count({ where })
     ]);
-    const studentCounts = new Map((await prisma.student.groupBy({ by: ["schoolId"], where: { schoolId: { in: invoices.map((i) => i.schoolId) }, ...REAL_STUDENTS }, _count: { _all: true } })).map((row) => [row.schoolId, row._count._all]));
     return this.response(
       invoices.map((invoice) => ({
         id: invoice.id,
         invoiceNo: invoice.invoiceNo,
         schoolId: invoice.schoolId,
         schoolName: invoice.school.name,
-        students: studentCounts.get(invoice.schoolId) ?? 0,
+        // The number the invoice was raised for, not today's roll; absent on credit top-ups and hand-made invoices, which bill no children.
+        students: billedStudents(invoice.metadata),
         amount: Number(invoice.amount),
         taxAmount: Number(invoice.taxAmount),
         totalAmount: Number(invoice.amount) + Number(invoice.taxAmount),
@@ -2827,8 +2867,14 @@ export class SuperAdminService {
         : null
     ].filter(Boolean);
 
-    // Every flagged school still awaiting a decision: the very list Reviews & Cases shows, so the header and the tab can never disagree.
-    const openRiskReviews = await prisma.school.count({ where: { deletedAt: null, verifiedAt: null, verificationRejectedAt: null, flaggedForReviewReason: { not: null } } });
+    // Every open case Reviews & Cases lists — flagged schools awaiting a decision, ownership transfers not yet executed and address disputes not yet decided —
+    // counted the same way, so the header and the tab's "All open" can never disagree.
+    const [riskReviews, openTransfers, openDisputes] = await Promise.all([
+      prisma.school.count({ where: { deletedAt: null, verifiedAt: null, verificationRejectedAt: null, flaggedForReviewReason: { not: null } } }),
+      prisma.ownershipTransfer.count({ where: { status: { not: "EXECUTED" } } }),
+      prisma.addressDispute.count({ where: { status: { not: "DECIDED" } } })
+    ]);
+    const openRiskReviews = riskReviews + openTransfers + openDisputes;
     return this.response({
       schools: {
         total: Object.values(statusCounts).reduce((sum, count) => sum + count, 0),
@@ -2909,7 +2955,7 @@ export class SuperAdminService {
         geography,
         alerts
       },
-      recentActivity: auditLogs.map((log) => this.mapAuditLog(log))
+      recentActivity: await this.mapAuditLogs(auditLogs)
     });
   }
 
@@ -3095,13 +3141,14 @@ export class SuperAdminService {
       }),
       prisma.auditLog.count({ where })
     ]);
-    return this.response(logs.map((log) => this.mapAuditLog(log)), "Audit logs loaded", pagination(parsed.page, parsed.limit, total));
+    return this.response(await this.mapAuditLogs(logs), "Audit logs loaded", pagination(parsed.page, parsed.limit, total));
   }
 
   async exportUsersCsv(session: SessionPayload, query: unknown) {
     assertSuperAdmin(session);
     const parsed = pageSchema.parse(query);
-    const where = this.userListWhere(parsed);
+    const reach = await scopedSchoolIds(session);
+    const where: Prisma.UserWhereInput = reach ? { AND: [this.userListWhere(parsed), { schoolId: { in: reach } }] } : this.userListWhere(parsed);
     const users = await prisma.user.findMany({
       where,
       include: { school: { select: { name: true, status: true } } },
@@ -3158,15 +3205,8 @@ export class SuperAdminService {
    * rather than wrapped, because the full value is still on the record.
    */
   private summariseAuditValue(value: Prisma.JsonValue | null): string | undefined {
-    if (value === null || value === undefined) return undefined;
-    if (typeof value !== "object") return String(value);
-    if (Array.isArray(value)) return value.length ? `${value.length} items` : undefined;
-
-    const parts = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== null && v !== undefined && v !== "")
-      .map(([k, v]) => `${k} ${typeof v === "object" ? "…" : String(v)}`);
-    if (!parts.length) return undefined;
-    const line = parts.join(" · ");
+    const line = plainRecord(value);
+    if (!line) return undefined;
     return line.length > 90 ? `${line.slice(0, 89)}…` : line;
   }
 
@@ -3184,13 +3224,21 @@ export class SuperAdminService {
     return entityType;
   }
 
-  private mapAuditLog(log: Prisma.AuditLogGetPayload<{ include: { actor: true; school: true } }>) {
+  /** Audit rows with what they touched named: a person or a school by name, anything else by what kind of record it is. */
+  private async mapAuditLogs(logs: Array<Prisma.AuditLogGetPayload<{ include: { actor: true; school: true } }>>) {
+    const userIds = logs.filter((log) => log.entityType === "User").map((log) => log.entityId);
+    const users = userIds.length ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, firstName: true, lastName: true } }) : [];
+    const names = new Map(users.map((user) => [user.id, `${user.firstName} ${user.lastName}`]));
+    return logs.map((log) => this.mapAuditLog(log, log.entityType === "School" && log.entityId === log.schoolId ? log.school?.name : names.get(log.entityId)));
+  }
+
+  private mapAuditLog(log: Prisma.AuditLogGetPayload<{ include: { actor: true; school: true } }>, targetName?: string) {
     return {
       id: log.id,
       timestamp: log.createdAt.toISOString(),
       action: log.action,
       superAdmin: log.actor ? `${log.actor.firstName} ${log.actor.lastName}` : "System",
-      target: `${log.entityType}:${log.entityId}`,
+      target: targetName ?? plainWords(log.entityType),
       entityType: log.entityType,
       entityId: log.entityId,
       before: this.summariseAuditValue(log.oldValue),
@@ -3289,7 +3337,7 @@ export class SuperAdminService {
     const since = new Date(Date.now() - 30 * 86_400_000);
     const [schools, students] = await Promise.all([
       prisma.school.findMany({ where: { deletedAt: null, isPersonalWorkspace: false }, select: { id: true, name: true, status: true, featureFlags: true }, orderBy: { name: "asc" } }),
-      prisma.student.findMany({ where: { status: "ACTIVE", school: { deletedAt: null, isPersonalWorkspace: false } }, select: { schoolId: true, userId: true, user: { select: { lastLoginAt: true, isActive: true } } } })
+      prisma.student.findMany({ where: { ...REAL_STUDENTS, status: "ACTIVE", school: { deletedAt: null, isPersonalWorkspace: false } }, select: { schoolId: true, userId: true, user: { select: { lastLoginAt: true, isActive: true } } } })
     ]);
     const rows = schools.map((school) => {
       const mine = students.filter((student) => student.schoolId === school.id);
@@ -5118,8 +5166,8 @@ export class SuperAdminService {
     const deliveryOn = process.env.DELIVERY_ENABLED === "true";
     const integrationList = [
       { name: "Transactional email (SMTP)", checkFrequency: "Every 5 minutes", status: process.env.SMTP_HOST ? deliveryHealth.find((d) => d.channel === "EMAIL")!.status : "NOT_CONNECTED", onFailure: process.env.SMTP_HOST ? "Row marked failed with the mail server's reason; sign-in codes and alerts fall back to a log line" : "Falls back to a console log entry — nothing is actually sent" },
-      { name: "SMS (Termii)", checkFrequency: "Every queued message", status: deliveryOn && CARRIERS.SMS.configured() ? deliveryHealth.find((d) => d.channel === "SMS")!.status : "NOT_CONNECTED", onFailure: deliveryOn && CARRIERS.SMS.configured() ? "The row is marked failed with the carrier's reason; retried up to the attempt limit" : "Messages stay queued — nothing is sent until DELIVERY_ENABLED is on and Termii keys are set" },
-      { name: "WhatsApp Business API", checkFrequency: "Every queued message", status: deliveryOn && CARRIERS.WHATSAPP.configured() ? deliveryHealth.find((d) => d.channel === "WHATSAPP")?.status ?? "HEALTHY" : "NOT_CONNECTED", onFailure: deliveryOn && CARRIERS.WHATSAPP.configured() ? "The row is marked failed with Meta's reason; retried up to the attempt limit, and a template Meta rejected is never sent" : "Messages stay queued — nothing is sent until DELIVERY_ENABLED is on and the WhatsApp Business keys are set" },
+      { name: "SMS (Termii)", checkFrequency: "Every queued message", status: deliveryOn && CARRIERS.SMS.configured() ? deliveryHealth.find((d) => d.channel === "SMS")!.status : "NOT_CONNECTED", onFailure: deliveryOn && CARRIERS.SMS.configured() ? "The row is marked failed with the carrier's reason; retried up to the attempt limit" : "Messages stay queued — nothing is sent until the delivery worker is switched on and the SMS carrier is connected" },
+      { name: "WhatsApp Business API", checkFrequency: "Every queued message", status: deliveryOn && CARRIERS.WHATSAPP.configured() ? deliveryHealth.find((d) => d.channel === "WHATSAPP")?.status ?? "HEALTHY" : "NOT_CONNECTED", onFailure: deliveryOn && CARRIERS.WHATSAPP.configured() ? "The row is marked failed with Meta's reason; retried up to the attempt limit, and a template Meta rejected is never sent" : "Messages stay queued — nothing is sent until the delivery worker is switched on and WhatsApp Business is connected" },
       { name: "Paystack", checkFrequency: "Every 5 minutes", status: process.env.PAYSTACK_SECRET_KEY ? "HEALTHY" : "NOT_CONNECTED", onFailure: "Alert Finance Lead + CTO" },
       { name: "Flutterwave", checkFrequency: "Every 5 minutes", status: process.env.FLUTTERWAVE_SECRET_KEY ? "HEALTHY" : "NOT_CONNECTED", onFailure: "Alert Finance Lead + CTO" },
       { name: "Object storage (S3-compatible)", checkFrequency: "Not applicable", status: process.env.S3_BUCKET ? "PARTIAL" : "NOT_CONNECTED", onFailure: process.env.S3_BUCKET ? "Configured, but uploads are not yet sent to it; files are held in the database" : "Not needed yet: documents and photos (up to about 1.5 MB each) are kept in the platform database, which is backed up. Larger files would need this." }
@@ -5271,8 +5319,8 @@ export class SuperAdminService {
     const user = await prisma.user.create({
       data: { schoolId: actor.schoolId, email, firstName: parsed.firstName, lastName: parsed.lastName, role: parsed.role, passwordHash: hashPassword(tempPassword), passwordResetRequired: true }
     });
-    if (parsed.departmentId || parsed.managerId || parsed.level || parsed.scopeStates || parsed.staffNumber || parsed.isExternal) {
-      await teamAccess.saveProfile(session, user.id, { departmentId: parsed.departmentId, managerId: parsed.managerId, level: parsed.level, scopeStates: parsed.scopeStates, staffNumber: parsed.staffNumber, isExternal: parsed.isExternal });
+    if (parsed.departmentId || parsed.managerId || parsed.level || parsed.scopeStates || parsed.dataScope || parsed.staffNumber || parsed.isExternal) {
+      await teamAccess.saveProfile(session, user.id, { departmentId: parsed.departmentId, managerId: parsed.managerId, level: parsed.level, scopeStates: parsed.scopeStates, dataScope: parsed.dataScope, staffNumber: parsed.staffNumber, isExternal: parsed.isExternal });
     }
     // Apply the role's default permission grid, if a template exists.
     const template = await prisma.internalPermissionTemplate.findUnique({ where: { roleName: parsed.role } });

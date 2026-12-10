@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { effectiveScope, PLATFORM_SCOPE_KEYS } from "../../../../src/lib/domain/platform-scope";
 import { ACTIONS, type ActionId, actionAllowed, actionsFor, BACK_OFFICE_MODULES, RANK, forgetAccess, levelFor, levelsFor, type Level } from "./access";
 
 const DAY = 86_400_000;
@@ -28,6 +29,8 @@ const profileSchema = z.object({
   responsibilities: z.preprocess((v) => (Array.isArray(v) ? v : typeof v === "string" && v.startsWith("[") ? JSON.parse(v) : typeof v === "string" && v ? v.split(",").map((x) => x.trim()).filter(Boolean) : []), z.array(z.enum(RESPONSIBILITIES.map((r) => r.value) as [string, ...string[]]))).default([]),
   departmentId: z.string().trim().optional().transform((v) => v || null),
   level: z.string().trim().optional().transform((v) => v || null),
+  /** Left blank, the person has the default for their role. */
+  dataScope: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().toUpperCase() : null), z.enum(PLATFORM_SCOPE_KEYS as [string, ...string[]]).nullable()).default(null),
   scopeStates: z.preprocess((v) => (Array.isArray(v) ? v : typeof v === "string" && v ? v.split(/[,\n]/).map((x) => x.trim()).filter(Boolean) : []), z.array(z.string())).default([]),
   managerId: z.string().trim().optional().transform((v) => v || null),
   staffNumber: z.string().trim().optional().transform((v) => v || null),
@@ -46,17 +49,36 @@ const cleanGrid = (grid: Record<string, string>) => Object.fromEntries(Object.en
 const reviewSchema = z.object({ note: z.string().trim().min(3, "Say what you found.").max(1000), outcome: z.enum(["BENIGN", "ESCALATE"]).default("BENIGN") });
 const gridSchema = z.object({ userId: z.string().min(1), moduleId: z.string().trim().min(1), accessLevel: z.enum(["NONE", "VIEW", "EDIT", "FULL"]) });
 
-const scopeCache = new Map<string, { at: number; states: string[] | null }>();
+const scopeCache = new Map<string, { at: number; kind: ReturnType<typeof effectiveScope>; states: string[] }>();
 
-/** The states a Back Office person is limited to, or null for the whole platform. */
-export async function scopeStatesFor(session: SessionPayload): Promise<string[] | null> {
+/**
+ * The schools a Back Office person's queries may reach, as a Prisma filter — or null for the whole platform. One rule for every list that
+ * starts from schools (lib/domain/platform-scope): the filter is part of the query, so a narrowed account cannot see a wider figure by guessing a URL.
+ */
+export async function schoolScopeWhere(session: SessionPayload): Promise<Prisma.SchoolWhereInput | null> {
   if (["PLATFORM_OWNER", "SUPER_ADMIN"].includes(String(session.role))) return null;
   const hit = scopeCache.get(session.userId);
-  if (hit && Date.now() - hit.at < 10_000) return hit.states;
-  const profile = await prisma.internalProfile.findUnique({ where: { userId: session.userId }, select: { scopeStates: true } });
-  const states = profile && profile.scopeStates.length ? profile.scopeStates : null;
-  scopeCache.set(session.userId, { at: Date.now(), states });
-  return states;
+  let entry = hit && Date.now() - hit.at < 10_000 ? hit : null;
+  if (!entry) {
+    const profile = await prisma.internalProfile.findUnique({ where: { userId: session.userId }, select: { scopeStates: true, dataScope: true } });
+    entry = { at: Date.now(), kind: effectiveScope(String(session.role), profile), states: profile?.scopeStates ?? [] };
+    scopeCache.set(session.userId, entry);
+  }
+  const mine: Prisma.SchoolWhereInput = { accountManagerId: session.userId };
+  switch (entry.kind) {
+    case "GLOBAL": return null;
+    case "NONE": return { id: "__no_school__" };
+    case "PORTFOLIO": return mine;
+    case "ASSIGNED": return { OR: [mine, { supportTickets: { some: { assignedToId: session.userId } } }] };
+    case "REGION": return { OR: [mine, ...entry.states.map((state) => ({ state: { equals: state, mode: "insensitive" as const } }))] };
+  }
+}
+
+/** The ids of the schools a person may reach, or null for every school. For lists that carry a schoolId rather than start from schools. */
+export async function scopedSchoolIds(session: SessionPayload): Promise<string[] | null> {
+  const where = await schoolScopeWhere(session);
+  if (!where) return null;
+  return (await prisma.school.findMany({ where: { deletedAt: null, ...where }, select: { id: true } })).map((school) => school.id);
 }
 export const forgetScope = (userId: string) => scopeCache.delete(userId);
 
@@ -181,7 +203,7 @@ export class TeamAccessService implements OnModuleInit, OnModuleDestroy {
     return {
       modules: BACK_OFFICE_MODULES.map((m) => m.id),
       labels: Object.fromEntries(BACK_OFFICE_MODULES.map((m) => [m.id, m.label])),
-      members: members.map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}`, role: m.role, access: { ...(holderRole.has(m.id) && customGrid.has(holderRole.get(m.id) as string) ? customGrid.get(holderRole.get(m.id) as string)! : (template.get(m.role) ?? {})), ...(byUser.get(m.id) ?? {}) }, explicit: Object.keys(byUser.get(m.id) ?? {}) }))
+      members: members.map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}`, role: m.role, access: m.role === "SUPER_ADMIN" || m.role === "PLATFORM_OWNER" ? Object.fromEntries(BACK_OFFICE_MODULES.map((module) => [module.id, "FULL"])) : { ...(holderRole.has(m.id) && customGrid.has(holderRole.get(m.id) as string) ? customGrid.get(holderRole.get(m.id) as string)! : (template.get(m.role) ?? {})), ...(byUser.get(m.id) ?? {}) }, explicit: Object.keys(byUser.get(m.id) ?? {}) }))
     };
   }
 
@@ -197,7 +219,7 @@ export class TeamAccessService implements OnModuleInit, OnModuleDestroy {
     if (input.customRoleId && !(await prisma.internalRole.findFirst({ where: { id: input.customRoleId, retiredAt: null } }))) throw new BadRequestException("That role does not exist or has been retired.");
     const row = await prisma.internalProfile.upsert({ where: { userId }, create: { userId, ...input }, update: input });
     forgetScope(userId);
-    await this.audit(session, AuditAction.UPDATE, "InternalProfile", userId, { departmentId: row.departmentId, level: row.level, scopeStates: row.scopeStates, managerId: row.managerId, isExternal: row.isExternal });
+    await this.audit(session, AuditAction.UPDATE, "InternalProfile", userId, { departmentId: row.departmentId, level: row.level, scopeStates: row.scopeStates, dataScope: row.dataScope, managerId: row.managerId, isExternal: row.isExternal });
     return { userId };
   }
 
@@ -254,13 +276,13 @@ export class TeamAccessService implements OnModuleInit, OnModuleDestroy {
     const [rows, departments, users] = await Promise.all([
       prisma.internalProfile.findMany(),
       prisma.internalDepartment.findMany({ select: { id: true, name: true } }),
-      prisma.user.findMany({ where: { role: { in: PLATFORM_ROLES }, deletedAt: null }, select: { id: true, firstName: true, lastName: true, mfaEnabled: true } })
+      prisma.user.findMany({ where: { role: { in: PLATFORM_ROLES }, deletedAt: null }, select: { id: true, firstName: true, lastName: true, mfaEnabled: true, role: true } })
     ]);
     const dept = new Map(departments.map((d) => [d.id, d.name]));
     const name = new Map(users.map((u) => [u.id, `${u.firstName} ${u.lastName}`]));
     return Object.fromEntries(users.map((user) => {
       const p = rows.find((row) => row.userId === user.id);
-      return [user.id, { departmentId: p?.departmentId ?? null, department: p?.departmentId ? (dept.get(p.departmentId) ?? null) : null, level: p?.level ?? null, scopeStates: p?.scopeStates ?? [], managerId: p?.managerId ?? null, manager: p?.managerId ? (name.get(p.managerId) ?? null) : null, staffNumber: p?.staffNumber ?? null, isExternal: p?.isExternal ?? false, responsibilities: p?.responsibilities ?? [], mfaEnabled: user.mfaEnabled }];
+      return [user.id, { departmentId: p?.departmentId ?? null, department: p?.departmentId ? (dept.get(p.departmentId) ?? null) : null, level: p?.level ?? null, scopeStates: p?.scopeStates ?? [], dataScope: p?.dataScope ?? null, scope: effectiveScope(String(user.role), p), managerId: p?.managerId ?? null, manager: p?.managerId ? (name.get(p.managerId) ?? null) : null, staffNumber: p?.staffNumber ?? null, isExternal: p?.isExternal ?? false, responsibilities: p?.responsibilities ?? [], mfaEnabled: user.mfaEnabled }];
     }));
   }
 

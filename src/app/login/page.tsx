@@ -31,7 +31,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <h1 className="mt-16 max-w-[460px] font-(--font-heading) text-[38px] font-extrabold leading-[1.18] tracking-[-0.01em] text-white">
             One school, one truth — every school day accounted for.
           </h1>
-          <p className="mt-[18px] max-w-[420px] text-[14.5px] leading-[1.65] text-[rgba(255,255,255,0.62)]">
+          <p className="mt-[18px] max-w-[420px] text-[15px] leading-[1.65] text-[rgba(255,255,255,0.62)]">
             Administrators, teachers, parents and students all sign in here. Attendance, results, fees
             and messages stay in step — online or off, in any country.
           </p>
@@ -51,7 +51,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
 
         <div className="relative z-1 max-w-[440px] rounded-2xl border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.06)] px-6 py-[22px]">
-          <p className="text-[13.5px] italic leading-[1.6] text-[rgba(255,255,255,0.88)]">
+          <p className="text-[14px] italic leading-[1.6] text-[rgba(255,255,255,0.88)]">
             &ldquo;Knowledge is power. Information is liberating. Education is the premise of progress,
             in every society, in every family.&rdquo;
           </p>
@@ -87,7 +87,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <h2 className="font-(--font-heading) text-[26px] font-bold tracking-[-0.01em] text-[#0d2315] max-md:font-[inherit] max-md:text-[21px] max-md:font-extrabold max-md:leading-[1.15] max-md:tracking-[-0.02em]">
             Welcome back
           </h2>
-          <p className="mb-[30px] mt-1.5 text-[13.5px] text-[#5f6e65] max-md:mb-[22px] max-md:text-[13.5px] max-md:leading-normal">
+          <p className="mb-[30px] mt-1.5 text-[14px] text-[#5f6e65] max-md:mb-[22px] max-md:text-[14px] max-md:leading-normal">
             <span className="max-md:hidden">Sign in with your email address or User ID</span>
             <span className="md:hidden">One sign-in · online or off</span>
           </p>

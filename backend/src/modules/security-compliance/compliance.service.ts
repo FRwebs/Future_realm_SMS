@@ -7,6 +7,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 
+const RANK: Record<string, number> = { NOT_STARTED: 0, IN_PROGRESS: 1, COMPLIANT: 2 };
 const DAY = 86_400_000;
 const PLATFORM_ROLES = ["PLATFORM_OWNER", "PLATFORM_ADMIN", "SUPPORT_AGENT", "SALES_MANAGER", "FINANCE_MANAGER", "DEVELOPER", "SUPER_ADMIN"] as const;
 const OWNER_ROLES = ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] as const;
@@ -166,11 +167,16 @@ export class ComplianceService implements OnModuleInit, OnModuleDestroy {
       GRIEVANCE: `${grievanceTotal} logged · ${grievanceOpen} open`,
       DPA_SCHOOLS: `${onCurrent} of ${schools.length} schools on version ${current?.version ?? "—"}`
     };
+    // The agreement with every school is proven by the agreements themselves, so that row follows them: Compliant when every school is on the version in
+    // force, In progress when some are, and whatever a person recorded when none are. The proof is the ledger, not a typed reference.
+    const dpaState: string | null = schools.length === 0 ? null : onCurrent === schools.length ? "COMPLIANT" : onCurrent > 0 ? "IN_PROGRESS" : null;
     const obligationRows = obligations.map((row) => {
+      const derived = row.code === "DPA_SCHOOLS" && dpaState && dpaState !== row.status && RANK[dpaState] > RANK[row.status] ? dpaState : null;
+      const status = derived ?? row.status;
       const overdue = Boolean(row.dueAt && row.dueAt < now);
       return {
-        id: row.id, code: row.code, title: row.title, cadence: row.cadence, ownerRole: row.ownerRole, status: row.status, state: overdue ? "OVERDUE" : row.status,
-        dueAt: iso(row.dueAt), lastDoneAt: iso(row.lastDoneAt), reference: row.reference, notes: row.notes, evidence: evidence[row.code] ?? null,
+        id: row.id, code: row.code, title: row.title, cadence: row.cadence, ownerRole: row.ownerRole, status, state: overdue ? "OVERDUE" : status,
+        dueAt: iso(row.dueAt), lastDoneAt: iso(row.lastDoneAt), reference: row.reference ?? (derived ? "Agreement ledger (School Accounts → Profile)" : null), notes: row.notes, evidence: evidence[row.code] ?? null,
         daysToDue: row.dueAt ? Math.ceil((row.dueAt.getTime() - now.getTime()) / DAY) : null
       };
     });

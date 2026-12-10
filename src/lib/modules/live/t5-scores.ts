@@ -295,6 +295,9 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
   const named = toldApart(g.rows);
   const whoIsMissing = unfinished.slice(0, 8).map((entry) => `${named(entry)} (${entry.blank >= g.columns.length ? "nothing entered" : `${g.columns.length - entry.blank} of ${g.columns.length} entered`})`).join("; ") + (unfinished.length > 8 ? ` and ${unfinished.length - 8} more` : "");
   const ranked = g.rows.filter((entry) => isRanked(entry));
+  // One count, the one the review, the submit reply and the report cards use: a child is scored when there is a total. A child absent for every
+  // assessment has a finished row but no total, so is counted apart rather than as scored.
+  const absentAll = g.rows.filter((entry) => entry.complete && !isRanked(entry)).length;
   const credit = ranked.filter((entry) => (entry.total as number) >= 50).length;
   const maxTotal = g.columns.reduce((sum, column) => sum + column.max, 0);
   const high = ranked.slice().sort((a, b) => (b.total as number) - (a.total as number))[0];
@@ -309,7 +312,7 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
     sub: blanks ? `${plural(blanks, "child has", "children have")} an unfinished row: ${whoIsMissing}. They will have no total for this subject.` : "Every child has a mark.",
     facts: [
       ["Sheet", `${g.subject.name} · ${g.arm.name}`, `${g.term.name} ${g.term.session}`],
-      ["Complete rows", `${g.rows.length - blanks} of ${g.rows.length}`, blanks ? `${blanks} unfinished` : "Every child is complete"],
+      ["Scored", `${ranked.length} of ${g.rows.length}`, blanks ? `${blanks} unfinished${absentAll ? ` · ${absentAll} absent for every assessment` : ""}` : absentAll ? `${plural(absentAll, "child")} absent for every assessment — no total, never a zero` : "Every child has a total"],
       ["Class average", meanRanked === null ? "—" : String(meanRanked), `${ranked.length - failed} of ${ranked.length} at the pass mark or above`],
       ["Absent", plural(absMarks, "mark"), absenceWords(g.absence)],
       ["Goes to", "The review queue", "An Exam Officer, who decides it — because you entered it, you cannot approve it"],
@@ -340,7 +343,7 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
     row("1fr", [{
       type: "kpi", per: 6, title: locked ? "This sheet" : "What you are about to submit",
       cards: [
-        { label: "Complete rows", value: `${g.rows.length - blanks} of ${g.rows.length}`, tone: blanks ? "attention" : "positive" },
+        { label: "Scored", value: `${ranked.length} of ${g.rows.length}`, tone: blanks ? "attention" : "positive" },
         { label: "Class average", value: meanRanked === null ? "—" : String(meanRanked), unit: ranked.length ? `/ ${maxTotal}` : undefined, },
         { label: "Highest", value: high ? String(high.total) : "—", tone: "positive" },
         { label: "Lowest", value: low ? String(low.total) : "—", tone: low && (low.total as number) < g.passMark ? "negative" : "attention" },

@@ -13,8 +13,8 @@ import { INK, MUTED } from "@/lib/modules/tones";
 
 const CARD = "min-w-0 overflow-hidden rounded-[14px] border bg-white";
 const BORDER = { borderColor: "#DEE8E2" };
-const primaryButton = "whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[11.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
-const quietButton = "whitespace-nowrap rounded-[9px] border bg-white px-[15px] py-[9px] text-[11.5px] font-semibold";
+const primaryButton = "whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[12px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
+const quietButton = "whitespace-nowrap rounded-[9px] border bg-white px-[15px] py-[9px] text-[12px] font-semibold";
 
 /**
  * A staged form taken as a page, as the mockup takes enrolling a student and onboarding a member of
@@ -203,7 +203,7 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
           const pill = (
             <>
               <span
-                className="flex h-[17px] w-[17px] flex-none items-center justify-center rounded-full text-[9px] font-extrabold"
+                className="flex h-[17px] w-[17px] flex-none items-center justify-center rounded-full text-[11px] font-extrabold"
                 style={{ background: state === "done" ? "#fff" : state === "now" ? "#12796A" : "rgba(255,255,255,0.12)", color: state === "done" ? INK : "#fff" }}
               >
                 {state === "done" ? "✓" : i + 1}
@@ -227,7 +227,7 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
 
       {error ? (
         <div className="rounded-[12px] border px-[13px] py-[11px]" style={{ background: "#FDF2F2", borderColor: "#F3D2D2" }}>
-          <p className="text-[11.5px] font-semibold leading-normal" style={{ color: "#A32B2B" }}>{error}</p>
+          <p className="text-[12px] font-semibold leading-normal" style={{ color: "#A32B2B" }}>{error}</p>
         </div>
       ) : null}
 
@@ -236,15 +236,15 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
         ? steps.slice(0, -1).map((entry, i) => (
             <section key={entry.title} className={CARD} style={BORDER}>
               <header className="flex items-center justify-between gap-3 px-[18px] pt-[14px]">
-                <h2 className="text-[12.5px] font-semibold" style={{ color: INK }}>{entry.title}</h2>
-                <button type="button" onClick={() => setIndex(i)} className="rounded-[8px] border bg-white px-[10px] py-[5px] text-[10.5px] font-semibold" style={{ borderColor: "#CFDDD5", color: "#435048" }}>
+                <h2 className="text-[13px] font-semibold" style={{ color: INK }}>{entry.title}</h2>
+                <button type="button" onClick={() => setIndex(i)} className="rounded-[8px] border bg-white px-[10px] py-[5px] text-[11px] font-semibold" style={{ borderColor: "#CFDDD5", color: "#435048" }}>
                   Edit this step
                 </button>
               </header>
               <dl className="grid gap-x-[16px] gap-y-[10px] px-[18px] pb-[16px] pt-[10px] sm:grid-cols-2">
                 {readBack(entry.fields).map(([label, value]) => (
                   <div key={label} className="min-w-0">
-                    <dt className="text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{label}</dt>
+                    <dt className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{label}</dt>
                     <dd className="mt-[3px] text-pretty text-[12px] font-semibold leading-[1.45]" style={{ color: INK }}>{value}</dd>
                   </div>
                 ))}
@@ -257,7 +257,7 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
         <header className="px-[18px] pt-[15px]">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[13px] font-semibold" style={{ color: INK }}>{reviewing ? "Check this, then create the record" : step.title}</h2>
-            <span className="text-[10.5px] font-semibold tabular-nums" style={{ color: MUTED }}>Step {index + 1} of {steps.length}</span>
+            <span className="text-[11px] font-semibold tabular-nums" style={{ color: MUTED }}>Step {index + 1} of {steps.length}</span>
           </div>
           {step.hint ? <p className="mt-[3px] text-[11px] leading-normal" style={{ color: MUTED }}>{reviewing ? (page?.reviewDesc ?? step.hint) : step.hint}</p> : null}
         </header>
@@ -265,12 +265,12 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
           {visible(step.fields).map((field) => (
             <div key={field.label} className={field.span === 2 ? "sm:col-span-2" : undefined}>
               <Field field={field} value={values[field.label]} values={values} problem={field.kind === "text" ? amountProblem(field, values[field.label]) ?? served[field.label] ?? null : null} setValue={(next) => setValues((current) => withSeeds(allFields, current, field, next))} />
-              {missing.includes(field.label) ? <p className="mt-[4px] text-[10.5px] font-semibold" style={{ color: "#B23B3B" }}>This is required before you can go on.</p> : null}
+              {missing.includes(field.label) ? <p className="mt-[4px] text-[11px] font-semibold" style={{ color: "#B23B3B" }}>This is required before you can go on.</p> : null}
             </div>
           ))}
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-x-[14px] gap-y-[10px] px-[18px] py-[13px]" style={{ background: "#FBFDFC", borderTop: "1px solid #EDF3EF" }}>
-          <p className="min-w-[160px] flex-1 text-[10.5px] leading-[1.45]" style={{ color: missing.length ? "#B23B3B" : MUTED, fontWeight: missing.length ? 600 : 400 }}>
+          <p className="min-w-[160px] flex-1 text-[11px] leading-[1.45]" style={{ color: missing.length ? "#B23B3B" : MUTED, fontWeight: missing.length ? 600 : 400 }}>
             {tried && !missing.length && problemsIn(step.fields).length ? "An answer on this step is not right — it is marked above." : missing.length === 1 ? "One required answer is still missing on this step — it is marked above." : missing.length ? `${missing.length} required answers are still missing on this step — each one is marked above.` : last ? (page?.footNote ?? "Nothing is written until you confirm.") : "Nothing is written until the last step."}
           </p>
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -289,25 +289,25 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
         <section className={`${CARD} px-[18px] py-[14px]`} style={BORDER}>
           {index > 0 ? (
             <>
-              <h2 className="text-[12.5px] font-semibold" style={{ color: INK }}>Entered so far</h2>
-              <p className="mt-[2px] text-[10.5px]" style={{ color: MUTED }}>Go back to any step to change it.</p>
+              <h2 className="text-[13px] font-semibold" style={{ color: INK }}>Entered so far</h2>
+              <p className="mt-[2px] text-[11px]" style={{ color: MUTED }}>Go back to any step to change it.</p>
               <dl className="mt-[10px] grid gap-x-[16px] gap-y-[9px] sm:grid-cols-2">
                 {readBack(steps.slice(0, index).flatMap((entry) => entry.fields)).filter(([, value]) => value !== "—").map(([label, value]) => (
                   <div key={label} className="min-w-0">
-                    <dt className="text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{label}</dt>
-                    <dd className="mt-[2px] text-pretty text-[11.5px] font-semibold leading-[1.4]" style={{ color: INK }}>{value}</dd>
+                    <dt className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{label}</dt>
+                    <dd className="mt-[2px] text-pretty text-[12px] font-semibold leading-[1.4]" style={{ color: INK }}>{value}</dd>
                   </div>
                 ))}
               </dl>
             </>
           ) : page ? (
             <>
-              <h2 className="text-[12.5px] font-semibold" style={{ color: INK }}>{page.railTitle}</h2>
+              <h2 className="text-[13px] font-semibold" style={{ color: INK }}>{page.railTitle}</h2>
               <dl className="mt-[10px] grid gap-x-[16px] gap-y-[10px] sm:grid-cols-3">
                 {page.rail.map(([title, body]) => (
                   <div key={title} className="min-w-0">
-                    <dt className="text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{title}</dt>
-                    <dd className="mt-[3px] text-pretty text-[11.5px] font-semibold leading-[1.45]" style={{ color: INK }}>{body}</dd>
+                    <dt className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{title}</dt>
+                    <dd className="mt-[3px] text-pretty text-[12px] font-semibold leading-[1.45]" style={{ color: INK }}>{body}</dd>
                   </div>
                 ))}
               </dl>

@@ -113,7 +113,7 @@ export function PortalTabBar({
       </span>
       {count ? (
         <span
-          className="absolute top-[2px] flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-[4px] text-[10px] font-black"
+          className="absolute top-[2px] flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-[4px] text-[11px] font-black"
           style={{ left: "calc(50% + 6px)", background: isUrgent ? "#C93F3F" : "#E0A526", color: isUrgent ? "#fff" : "#0D2315", border: "2px solid #fff" }}
         >
           {cap(count)}
@@ -152,7 +152,7 @@ export function PortalTabBar({
             style={{ boxShadow: "0 -12px 30px -18px rgba(13,35,21,0.55)" }}
           >
             <span className="mx-auto mb-[12px] block h-[4px] w-[38px] rounded-full" style={{ background: "#DEE8E2" }} />
-            <p className="mb-[8px] text-[9.5px] font-bold uppercase tracking-[0.1em]" style={{ color: "#67766D" }}>Everything else</p>
+            <p className="mb-[8px] text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: "#67766D" }}>Everything else</p>
             <div className="grid grid-cols-3 gap-[8px]">
               {rest.map((item) => {
                 const count = counts[item.id] ?? 0;
@@ -166,10 +166,10 @@ export function PortalTabBar({
                     <svg viewBox="0 0 24 24" fill="none" stroke="#435048" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" width={21} height={21} aria-hidden>
                       <path d={item.icon} />
                     </svg>
-                    <span className="text-[10.5px] font-semibold leading-[1.25]" style={{ color: "#0D2315" }}>{item.short ?? item.label}</span>
+                    <span className="text-[11px] font-semibold leading-[1.25]" style={{ color: "#0D2315" }}>{item.short ?? item.label}</span>
                     {count ? (
                       <span
-                        className="absolute right-[7px] top-[7px] flex h-[17px] min-w-[17px] items-center justify-center rounded-full px-[4px] text-[9.5px] font-black"
+                        className="absolute right-[7px] top-[7px] flex h-[17px] min-w-[17px] items-center justify-center rounded-full px-[4px] text-[11px] font-black"
                         style={{ background: urgent[item.id] ? "#C93F3F" : "#E0A526", color: urgent[item.id] ? "#fff" : "#0D2315" }}
                       >
                         {cap(count)}

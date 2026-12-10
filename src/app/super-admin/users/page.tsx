@@ -56,7 +56,7 @@ function DecisionAction({ action, note }: { action: ReactNode; note: string }) {
   return (
     <div className="grid gap-1.5">
       {action}
-      <p className="text-[10px] leading-relaxed text-(--color-text-muted)">{note}</p>
+      <p className="text-[11px] leading-relaxed text-(--color-text-muted)">{note}</p>
     </div>
   );
 }
@@ -242,8 +242,8 @@ async function DirectoryTab({ params }: { params: Record<string, string | undefi
             header: "User",
             render: (item) => (
               <Link href={`/super-admin/users/${item.id}`} className="group block min-w-0">
-                <p className="truncate text-[11.5px] font-semibold text-[#0D2315] group-hover:text-[#12796A]">{item.name}</p>
-                <p className="mt-0.5 truncate text-[10.5px] text-[#5f6e65]">{item.email || item.phone || "—"}</p>
+                <p className="truncate text-[12px] font-semibold text-[#0D2315] group-hover:text-[#12796A]">{item.name}</p>
+                <p className="mt-0.5 truncate text-[11px] text-[#5f6e65]">{item.email || item.phone || "—"}</p>
               </Link>
             )
           },
@@ -255,7 +255,7 @@ async function DirectoryTab({ params }: { params: Record<string, string | undefi
             header: "Status",
             render: (item) => {
               const pill = item.status === "SUSPENDED" ? { label: "Suspended", bg: "#FDF3F3", fg: "#B23B3B" } : item.pendingActivation ? { label: "Pending activation", bg: "#FDF6E7", fg: "#8A6410" } : { label: "Active", bg: "#EAF6F0", fg: "#17714F" };
-              return <span className="inline-block whitespace-nowrap rounded-full px-2 py-[2.5px] text-[10px] font-bold" style={{ background: pill.bg, color: pill.fg }}>{pill.label}</span>;
+              return <span className="inline-block whitespace-nowrap rounded-full px-2 py-[2.5px] text-[11px] font-bold" style={{ background: pill.bg, color: pill.fg }}>{pill.label}</span>;
             }
           },
           { key: "lastDevice", header: "Device (last used)", render: (item) => <span className="text-[#5f6e65]">{deviceLabel(item.lastDevice)}</span> },
@@ -776,7 +776,7 @@ async function RepairQueue() {
         columns={[
           { key: "school", header: "School", render: (row) => <span className="font-bold text-(--color-text-primary)">{row.school}</span> },
           { key: "unreachable", header: "Unreachable", render: (row) => `${row.unreachable} guardian${row.unreachable === 1 ? "" : "s"}${row.problems > row.unreachable ? ` · ${row.problems - row.unreachable} failed sends` : ""}` },
-          { key: "share", header: "Share of guardians", render: (row) => <div className="flex items-center gap-2"><div className="h-1.5 w-20 rounded-full bg-[#EDF3EF]"><div className="h-1.5 rounded-full" style={{ width: `${Math.min(100, row.sharePct * 4)}%`, background: row.sharePct >= 15 ? "var(--color-danger)" : "var(--color-success)" }} /></div><span className="text-[11.5px] font-semibold">{row.sharePct}%</span></div> },
+          { key: "share", header: "Share of guardians", render: (row) => <div className="flex items-center gap-2"><div className="h-1.5 w-20 rounded-full bg-[#EDF3EF]"><div className="h-1.5 rounded-full" style={{ width: `${Math.min(100, row.sharePct * 4)}%`, background: row.sharePct >= 15 ? "var(--color-danger)" : "var(--color-success)" }} /></div><span className="text-[12px] font-semibold">{row.sharePct}%</span></div> },
           { key: "channel", header: "Channel", render: (row) => (row.channels.length ? row.channels.join(" + ") : "—") },
           { key: "first", header: "First failed", render: (row) => (row.firstFailed ? formatDate(row.firstFailed) : "—") },
           { key: "state", header: "State", render: (row) => <StatusPill bg={REPAIR_STATE[row.state].bg} fg={REPAIR_STATE[row.state].fg} label={REPAIR_STATE[row.state].label} /> },
@@ -895,18 +895,18 @@ function ControlSpecTable({ rows }: { rows: Array<{ control: string; spec: strin
   return (
     <section className="surface-card overflow-hidden">
       <div className="border-b border-(--color-border-default) px-5 py-4">
-        <p className="text-[12.5px] font-bold text-(--color-text-primary)">Support access controls</p>
-        <p className="mt-1 text-[10.5px] text-(--color-text-muted)">The portal being entered holds a school&apos;s own records — this states plainly what actually stops or logs a session, not what would be nice to claim.</p>
+        <p className="text-[13px] font-bold text-(--color-text-primary)">Support access controls</p>
+        <p className="mt-1 text-[11px] text-(--color-text-muted)">The portal being entered holds a school&apos;s own records — this states plainly what actually stops or logs a session, not what would be nice to claim.</p>
       </div>
       <div className="grid gap-0 p-5">
-        <div className="grid grid-cols-[1fr_2fr_auto] gap-4 border-b border-[#E6EEE9] pb-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#5f6e65]">
+        <div className="grid grid-cols-[1fr_2fr_auto] gap-4 border-b border-[#E6EEE9] pb-2 text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]">
           <span>Control</span>
           <span>Specification</span>
           <span>State</span>
         </div>
         {rows.map((row) => (
           <div key={row.control} className="grid grid-cols-[1fr_2fr_auto] items-start gap-4 border-b border-(--color-border-muted) py-3 last:border-b-0">
-            <p className="text-[11.5px] font-bold text-(--color-text-primary)">{row.control}</p>
+            <p className="text-[12px] font-bold text-(--color-text-primary)">{row.control}</p>
             <p className="text-[11px] leading-relaxed text-(--color-text-secondary)">{row.spec}</p>
             <span className="inline-flex shrink-0 items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: stateStyle[row.state].bg, color: stateStyle[row.state].fg }}>
               {stateStyle[row.state].label}

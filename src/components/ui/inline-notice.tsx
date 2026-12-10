@@ -43,7 +43,7 @@ export function InlineNotice({ notice, onDismiss, className, compact = false, br
       <Icon className={cn("mt-px h-[15px] w-[15px] shrink-0", tone.icon_)} strokeWidth={2} aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className={cn("text-[12px] font-bold leading-[1.4]", tone.text)}>{notice.title}</p>
-        {notice.description ? <p className={cn("mt-[2px] text-pretty text-[11.5px] leading-normal", tone.text)}>{notice.description}</p> : null}
+        {notice.description ? <p className={cn("mt-[2px] text-pretty text-[12px] leading-normal", tone.text)}>{notice.description}</p> : null}
       </div>
       <button type="button" onClick={() => (onDismiss ? onDismiss() : setShut(notice))} aria-label="Dismiss this message" title="Dismiss" className={cn("mr-[-3px] mt-[-2px] shrink-0 rounded-[6px] p-[3px] opacity-60 transition hover:opacity-100", tone.text)}>
         <X className="h-[13px] w-[13px]" aria-hidden="true" />
@@ -55,7 +55,7 @@ export function InlineNotice({ notice, onDismiss, className, compact = false, br
 /** What a field says when what was typed (or not typed) cannot be used. Sits under the field, tied to it for assistive technology. */
 export function FieldMessage({ id, children }: { id: string; children?: React.ReactNode }) {
   if (!children) return null;
-  return <p id={id} role="alert" className="mt-[5px] flex items-center gap-[5px] text-[11.5px] font-medium text-[#a13d3d]"><AlertCircle className="h-[12px] w-[12px] shrink-0" aria-hidden="true" />{children}</p>;
+  return <p id={id} role="alert" className="mt-[5px] flex items-center gap-[5px] text-[12px] font-medium text-[#a13d3d]"><AlertCircle className="h-[12px] w-[12px] shrink-0" aria-hidden="true" />{children}</p>;
 }
 
 /** The state behind one notice. `show` replaces whatever was said before, so the message always matches the last thing that happened. */

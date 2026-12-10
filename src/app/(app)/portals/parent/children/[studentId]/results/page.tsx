@@ -34,7 +34,7 @@ export default async function ParentChildResultsPage({ params }: PageProps) {
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div>
               <h2 className="font-(--font-heading) text-[18px] font-bold text-(--color-text-primary)">{result.session} · {result.term}</h2>
-              <p className="mt-1 text-[12.5px] text-(--color-text-muted)">Published {formatDate(result.publishedAt)}</p>
+              <p className="mt-1 text-[13px] text-(--color-text-muted)">Published {formatDate(result.publishedAt)}</p>
             </div>
             <div className="flex flex-wrap gap-2 text-[13px]">
               <span className="rounded-full bg-(--color-bg-subtle) px-4 py-2 font-semibold text-(--color-text-primary)">Average {result.average.toFixed(1)}%</span>

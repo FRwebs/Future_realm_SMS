@@ -66,7 +66,7 @@ export function TrainingCheckout({ basket, totalLabel, email, base, back, openDr
   const choose = (value: "SCHOOL" | "SELF", label: string, hint: string) => (
     <button key={value} type="button" role="radio" aria-checked={payer === value} onClick={() => { setPayer(value); setMessage(null); }} className="flex min-w-0 flex-col gap-[3px] rounded-[11px] px-[13px] py-[11px] text-left" style={{ background: payer === value ? "#F1F8F4" : "#fff", border: payer === value ? "1.5px solid #12796A" : "1px solid #DEE8E2" }}>
       <span className="text-[12px] font-bold" style={{ color: INK }}>{label}</span>
-      <span className="text-[10.5px] leading-[1.4]" style={{ color: MUTED }}>{hint}</span>
+      <span className="text-[11px] leading-[1.4]" style={{ color: MUTED }}>{hint}</span>
     </button>
   );
   const ready = basket.length > 0 && (payer === "SCHOOL" ? reason.trim().length > 0 : reference.trim().length > 0);
@@ -86,18 +86,18 @@ export function TrainingCheckout({ basket, totalLabel, email, base, back, openDr
     <section className="min-w-0 overflow-hidden rounded-[14px]" style={{ background: INK, border: `1px solid ${INK}`, boxShadow: "0 18px 40px -26px rgba(13,35,21,0.7)" }}>
       <div className="flex flex-col gap-[14px] p-[18px] text-white sm:px-[20px]">
         <div>
-          <p className="text-[9.5px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.62)" }}>{requested ? "Requested from the school" : "Total paid to the provider"}</p>
+          <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.62)" }}>{requested ? "Requested from the school" : "Total paid to the provider"}</p>
           <p className="mt-[7px] text-[38px] font-extrabold leading-[1.05] tracking-[-0.035em] tabular-nums">{basket.length ? totalLabel : "₦0"}</p>
           <p className="mt-[6px] text-[11px] leading-[1.45]" style={{ color: "rgba(255,255,255,0.7)" }}>{basket.length} {basket.length === 1 ? "course" : "courses"} · prices held as they were when added · in naira</p>
         </div>
         <div className="flex flex-col border-t" style={{ borderColor: "rgba(255,255,255,0.14)" }}>
           {basket.map((entry) => (
-            <div key={entry.courseId} className="flex justify-between gap-[12px] border-b py-[8px] text-[11.5px]" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
+            <div key={entry.courseId} className="flex justify-between gap-[12px] border-b py-[8px] text-[12px]" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
               <span className="min-w-0 truncate" style={{ color: "rgba(255,255,255,0.72)" }}>{entry.title}</span>
               <span className="flex-none font-semibold tabular-nums">{entry.priceLabel}</span>
             </div>
           ))}
-          <div className="flex justify-between gap-[12px] border-b py-[8px] text-[11.5px]" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
+          <div className="flex justify-between gap-[12px] border-b py-[8px] text-[12px]" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
             <span style={{ color: "rgba(255,255,255,0.72)" }}>{requested ? "Paid by" : "Paying"}</span>
             <span className="text-right font-semibold">{requested ? "The school, if approved" : "You, direct to the provider"}</span>
           </div>
@@ -105,7 +105,7 @@ export function TrainingCheckout({ basket, totalLabel, email, base, back, openDr
         <button type="button" disabled={!ready || busy} onClick={settle} className="flex items-center justify-center gap-[7px] rounded-[10px] bg-white px-[14px] py-[11px] text-[12px] font-bold disabled:cursor-not-allowed disabled:opacity-60" style={{ color: INK }}>
           {busy ? "Sending…" : requested ? `Send the request · ${totalLabel}` : `Record the payment · ${totalLabel}`}
         </button>
-        <p className="text-pretty text-[10px] leading-normal" style={{ color: "rgba(255,255,255,0.62)" }}>
+        <p className="text-pretty text-[11px] leading-normal" style={{ color: "rgba(255,255,255,0.62)" }}>
           {requested ? "Nothing is charged to you. The courses open when whoever manages staff development approves." : `The courses open once the office has the reference. The receipt goes to ${email || "your account email"}.`}
         </p>
       </div>
@@ -128,7 +128,7 @@ export function TrainingCheckout({ basket, totalLabel, email, base, back, openDr
               <Field field={{ kind: "text", label: "The provider’s payment reference", placeholder: "From the receipt the provider sent you" }} value={reference} setValue={(next) => setReference(String(next))} />
             )}
             <Field field={{ kind: "static", label: "Receipt to", value: email || "Your account email" }} value="" setValue={() => undefined} />
-            {message ? <p className="rounded-[9px] px-[11px] py-[9px] text-[11.5px]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>{message}</p> : null}
+            {message ? <p className="rounded-[9px] px-[11px] py-[9px] text-[12px]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>{message}</p> : null}
           </div>
         </section>
         {basket.length ? total : null}

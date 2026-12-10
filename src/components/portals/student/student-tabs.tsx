@@ -31,7 +31,7 @@ export function StudentTabs({ tabs, active, ariaLabel, laptopOnly }: { tabs: Arr
             return (
               <Link key={tab.label} href={hrefFor(tab.label) as Route} aria-current={on ? "page" : undefined} className={cn("flex min-h-[44px] flex-1 basis-0 items-center justify-center gap-[6px] whitespace-nowrap rounded-[11px] px-[10px] text-[13px] font-extrabold transition-colors", on ? "bg-[#0D2315] text-white" : "text-[#435048]")}>
                 <span>{tab.label}</span>
-                {tab.count ? <span className={cn("rounded-full px-[6px] py-[1px] text-[10.5px] font-black", on ? "bg-white/20 text-white" : "bg-[#EDF3EF] text-[#435048]")}>{tab.count}</span> : null}
+                {tab.count ? <span className={cn("rounded-full px-[6px] py-[1px] text-[11px] font-black", on ? "bg-white/20 text-white" : "bg-[#EDF3EF] text-[#435048]")}>{tab.count}</span> : null}
               </Link>
             );
           })}
@@ -47,12 +47,12 @@ export function StudentTabs({ tabs, active, ariaLabel, laptopOnly }: { tabs: Arr
             href={hrefFor(tab.label) as Route}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "group -mb-px flex flex-none items-center gap-[7px] whitespace-nowrap border-b-2 px-[13px] py-[9px] text-[11.5px] transition-[color,border-color] duration-150 hover:border-b-[#BFDCD1] hover:text-[#0D2315]",
+              "group -mb-px flex flex-none items-center gap-[7px] whitespace-nowrap border-b-2 px-[13px] py-[9px] text-[12px] transition-[color,border-color] duration-150 hover:border-b-[#BFDCD1] hover:text-[#0D2315]",
               on ? "border-b-[#12796A] font-semibold text-[#0D2315]" : "border-b-transparent font-medium text-[#5E6D64]",
             )}
           >
             <span>{tab.label}</span>
-            {tab.count ? <span className={cn("rounded-full px-[6px] py-[1.5px] text-[9.5px] font-bold leading-[1.2]", on ? "bg-[#E4F1EC] text-[#17604F]" : "bg-[#F1F4F2] text-[#5C6A62]")}>{tab.count}</span> : null}
+            {tab.count ? <span className={cn("rounded-full px-[6px] py-[1.5px] text-[11px] font-bold leading-[1.2]", on ? "bg-[#E4F1EC] text-[#17604F]" : "bg-[#F1F4F2] text-[#5C6A62]")}>{tab.count}</span> : null}
           </Link>
         );
       })}

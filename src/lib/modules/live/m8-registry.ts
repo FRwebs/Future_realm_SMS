@@ -3,7 +3,7 @@ import { localContracts } from "@/lib/api/local-contracts.zod";
 import { plural } from "@/lib/modules/live/m7-format";
 import { listDrawer, moveDrawer, resendDrawer, SR } from "@/lib/modules/live/m8-forms";
 import type { EnrolOptions, FeeState, Registry, RegistryRow, StudentState } from "@/lib/modules/live/m8-types";
-import { name as nameCell, pill, text, type KpiCard, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
+import { name as nameCell, pill, text, type DrawerSpec, type KpiCard, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
 
 /**
  * Registry: the authoritative record of every student. The same list the class rosters are cut
@@ -21,12 +21,12 @@ export const STATE_TONE: Record<StudentState, PanelTone> = { Enrolled: "positive
 export const attTone = (value: number | null): PanelTone | undefined => (value === null ? undefined : value < 75 ? "negative" : value < 92 ? "attention" : "positive");
 export const gradeTone = (avg: number | null): PanelTone => (avg === null ? "neutral" : avg >= 65 ? "positive" : avg >= 45 ? "attention" : "negative");
 
-export function registryTab(data: Registry, rooms: Array<{ id: string; name: string; level: string; seats: number }>): TabContent {
+export function registryTab(data: Registry, rooms: Array<{ id: string; name: string; level: string; seats: number }>, enrol: DrawerSpec): TabContent {
   const { totals, rows } = data;
   const unplaced = rows.filter((row) => row.state === "Enrolled" && row.arm === "No arm");
   const noPortal = data.totals.noGuardianPortal;
   const unreachableChildren = rows.filter((row) => row.guardian && row.portal !== "Active").length;
-  const enrolAction = { label: "Add student", primary: true, href: "/student-records/registry/new" };
+  const enrolAction = { label: "Add student", primary: true, drawer: enrol };
   const resend = { label: `Resend ${plural(noPortal, "portal invite")}`, drawer: resendDrawer(noPortal, unreachableChildren) };
 
   const cards: KpiCard[] = [
@@ -66,7 +66,7 @@ export function registryTab(data: Registry, rooms: Array<{ id: string; name: str
   return {
     title: "Registry",
     desc: "The authoritative record of every student.",
-    primary: { label: "Add student", icon: "M12 5.5v13M5.5 12h13", href: "/student-records/registry/new" },
+    primary: { label: "Add student", icon: "M12 5.5v13M5.5 12h13", drawer: enrol },
     launchers: [
       { label: "Import from a file", href: "/student-records/registry/import" },
       {

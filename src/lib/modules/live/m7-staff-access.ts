@@ -149,7 +149,7 @@ export const STATUS_FILTERS = ["Active", "Needs attention", "Invite pending", "D
  * "Needs attention · Review" both narrow this very list, so each is a link back to the tab carrying the
  * status it counts, which the Status filter then starts on.
  */
-export function peopleTab(directory: Directory, overview: AccessOverview | null, chosen?: string): TabContent {
+export function peopleTab(directory: Directory, overview: AccessOverview | null, addStaff: DrawerSpec, chosen?: string): TabContent {
   const status = STATUS_FILTERS.find((option) => option === chosen);
   const keepFilter = status ? `&status=${encodeURIComponent(status)}` : "";
   const showing = (value: (typeof STATUS_FILTERS)[number]) => `/staff-access/directory?status=${encodeURIComponent(value)}`;
@@ -220,7 +220,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
   return {
     title: "People",
     desc: "Your people, their roles and what each can open.",
-    primary: { label: "Add staff", href: "/staff-access/directory/new" },
+    primary: { label: "Add staff", drawer: addStaff },
     launchers: [{ label: "Offboard someone", href: "/staff-access/directory/offboard" }],
     rows: [
       { cols: "1fr", panels: [{ type: "kpi", per: 4, flat: true, cards }] },
@@ -361,8 +361,8 @@ export function activityTab(activity: Activity): TabContent {
 
 export async function staffAccessLiveTab(tabSlug: string, query?: Record<string, string | undefined>): Promise<TabContent | undefined> {
   if (tabSlug === "directory") {
-    const [directory, overview] = await Promise.all([loadDirectory(), loadOverview().catch(() => null)]);
-    const tab = peopleTab(directory, overview, query?.status);
+    const [directory, overview, context] = await Promise.all([loadDirectory(), loadOverview().catch(() => null), loadDirectoryContext()]);
+    const tab = peopleTab(directory, overview, addStaffFor(directory, context), query?.status);
     // A person opens beside the list rather than in place of it: the address names them, so the list is where it was.
     const panel = query?.person ? await personPanel(query.person) : null;
     if (!panel) return tab;

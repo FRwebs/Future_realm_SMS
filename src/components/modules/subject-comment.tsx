@@ -29,7 +29,7 @@ export type StudentWorkingProps = {
 };
 
 const act = (primary?: boolean) =>
-  `inline-flex items-center whitespace-nowrap rounded-[8px] text-[10.5px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${primary ? "bg-[#0D2315] px-[11px] py-[6.5px] text-white hover:bg-[#1B3A28]" : "border border-[#DEE8E2] bg-white px-[10px] py-[5.5px] text-[#435048] hover:border-[#BFDCD1] hover:bg-[#F1F8F4]"}`;
+  `inline-flex items-center whitespace-nowrap rounded-[8px] text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${primary ? "bg-[#0D2315] px-[11px] py-[6.5px] text-white hover:bg-[#1B3A28]" : "border border-[#DEE8E2] bg-white px-[10px] py-[5.5px] text-[#435048] hover:border-[#BFDCD1] hover:bg-[#F1F8F4]"}`;
 
 export function StudentWorking(props: StudentWorkingProps) {
   const router = useRouter();
@@ -70,8 +70,8 @@ export function StudentWorking(props: StudentWorkingProps) {
             value={text}
             setValue={(next) => { setText(String(next)); setMessage(null); }}
           />
-          {props.own ? null : <p className="mt-[8px] text-[10.5px]" style={{ color: MUTED }}>You hold this on cover, so its comments are the subject teacher’s to write.</p>}
-          <p className="mt-[9px] text-[10.5px]" style={{ color: message?.tone === "error" ? "#B23B3B" : MUTED }}>
+          {props.own ? null : <p className="mt-[8px] text-[11px]" style={{ color: MUTED }}>You hold this on cover, so its comments are the subject teacher’s to write.</p>}
+          <p className="mt-[9px] text-[11px]" style={{ color: message?.tone === "error" ? "#B23B3B" : MUTED }}>
             {message ? message.text : text !== saved ? "Not saved yet." : "Saved comments print on the report card."}
           </p>
           {props.own ? (
@@ -91,10 +91,10 @@ export function StudentWorking(props: StudentWorkingProps) {
               <li key={suggestion.text} className="flex items-start gap-[10px] border-b py-[10px]" style={{ borderColor: "#F2F7F4" }}>
                 <span className="mt-[4.5px] h-[7px] w-[7px] flex-none rounded-full" style={{ background: toneOf("neutral").dot }} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-pretty text-[11.5px] font-semibold leading-[1.4]" style={{ color: INK }}>{suggestion.text}</span>
-                  <span className="mt-[2.5px] block text-pretty text-[10.5px] leading-normal" style={{ color: MUTED }}>{suggestion.sub}</span>
+                  <span className="block text-pretty text-[12px] font-semibold leading-[1.4]" style={{ color: INK }}>{suggestion.text}</span>
+                  <span className="mt-[2.5px] block text-pretty text-[11px] leading-normal" style={{ color: MUTED }}>{suggestion.sub}</span>
                 </span>
-                <button type="button" onClick={() => { setText(suggestion.text); setMessage(null); }} className="flex flex-none items-center gap-[4px] whitespace-nowrap rounded-full border px-[9px] py-[3.5px] text-[10.5px] font-semibold transition hover:border-[#BFDCD1]" style={{ color: "#12796A", background: "#F2F7F4", borderColor: "#E1EBE5" }}>Use</button>
+                <button type="button" onClick={() => { setText(suggestion.text); setMessage(null); }} className="flex flex-none items-center gap-[4px] whitespace-nowrap rounded-full border px-[9px] py-[3.5px] text-[11px] font-semibold transition hover:border-[#BFDCD1]" style={{ color: "#12796A", background: "#F2F7F4", borderColor: "#E1EBE5" }}>Use</button>
               </li>
             ))}
           </ul>

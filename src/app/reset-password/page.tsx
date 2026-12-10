@@ -27,12 +27,12 @@ export default async function ResetPasswordPage({
           <h1 className="mt-16 max-w-[460px] font-(--font-heading) text-[38px] font-extrabold leading-[1.18] text-white">
             Create a new password for your workspace.
           </h1>
-          <p className="mt-[18px] max-w-[420px] text-[14.5px] leading-[1.65] text-[rgba(255,255,255,0.62)]">
+          <p className="mt-[18px] max-w-[420px] text-[15px] leading-[1.65] text-[rgba(255,255,255,0.62)]">
             Once your password changes, existing sessions for this account are revoked so the next sign-in starts clean.
           </p>
         </div>
         <div className="relative z-1 max-w-[440px] rounded-2xl border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.06)] px-6 py-[22px]">
-          <p className="text-[13.5px] leading-[1.6] text-[rgba(255,255,255,0.88)]">
+          <p className="text-[14px] leading-[1.6] text-[rgba(255,255,255,0.88)]">
             Use a password that is unique to FutureRealm SMS and avoid sharing it across school systems.
           </p>
         </div>
@@ -48,7 +48,7 @@ export default async function ResetPasswordPage({
             <Link href="/login" className="font-(--font-heading) text-lg font-extrabold text-[#0d2315]">FutureRealm SMS</Link>
           </div>
           <h2 className="font-(--font-heading) text-[26px] font-bold tracking-[-0.01em] text-[#0d2315]">Set new password</h2>
-          <p className="mb-[30px] mt-1.5 text-[13.5px] text-[#5f6e65]">Choose a strong password to restore account access.</p>
+          <p className="mb-[30px] mt-1.5 text-[14px] text-[#5f6e65]">Choose a strong password to restore account access.</p>
           <ResetPasswordForm token={token} />
         </div>
       </div>

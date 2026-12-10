@@ -18,11 +18,11 @@ export function PhoneChips({ chips }: { chips: Chip[] }) {
           href={chip.href as Route}
           role="tab"
           aria-selected={Boolean(chip.on)}
-          className="flex min-h-[42px] flex-none items-center whitespace-nowrap rounded-full border px-[18px] text-[13.5px] font-bold"
+          className="flex min-h-[42px] flex-none items-center whitespace-nowrap rounded-full border px-[18px] text-[14px] font-bold"
           style={chip.on ? { background: "#E3F1EA", borderColor: "#5FBF9F", color: "#0D2315" } : { background: "#fff", borderColor: "#E4EDE8", color: "#435048" }}
         >
           {chip.label}
-          {chip.count ? <span className="ml-[8px] rounded-full px-[7px] py-[1px] text-[11.5px] font-black" style={chip.on ? { background: "#0D2315", color: "#fff" } : { background: "#EDF3EF", color: "#435048" }}>{chip.count}</span> : null}
+          {chip.count ? <span className="ml-[8px] rounded-full px-[7px] py-[1px] text-[12px] font-black" style={chip.on ? { background: "#0D2315", color: "#fff" } : { background: "#EDF3EF", color: "#435048" }}>{chip.count}</span> : null}
         </Link>
       ))}
     </div>

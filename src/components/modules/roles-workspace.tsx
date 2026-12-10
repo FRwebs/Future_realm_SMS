@@ -107,14 +107,14 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
   return (
     <div className="grid items-start gap-[18px] md:grid-cols-[250px_minmax(0,1fr)]">
       <nav aria-label="Roles" className={cn("flex flex-col gap-[6px] md:sticky md:top-[12px]", props.chosen && "max-md:hidden")}>
-        <div className="flex items-center justify-between px-[8px] text-[10px] font-bold uppercase tracking-[0.08em] max-md:hidden" style={{ color: MUTED }}>
+        <div className="flex items-center justify-between px-[8px] text-[11px] font-bold uppercase tracking-[0.08em] max-md:hidden" style={{ color: MUTED }}>
           <span>Roles</span>
           <span>People</span>
         </div>
         {groups.map((group, groupIndex) => (
           <div key={group.name} className="flex flex-col gap-[2px] max-md:gap-[8px]">
             <div className="flex items-center justify-between">
-              <p className="px-[8px] pb-[2px] pt-[10px] text-[10px] font-bold uppercase tracking-[0.08em] max-md:px-[6px] max-md:pt-[14px] max-md:text-[13px] max-md:normal-case max-md:tracking-normal max-md:text-(--color-text-primary)" style={{ color: MUTED }}>
+              <p className="px-[8px] pb-[2px] pt-[10px] text-[11px] font-bold uppercase tracking-[0.08em] max-md:px-[6px] max-md:pt-[14px] max-md:text-[13px] max-md:normal-case max-md:tracking-normal max-md:text-(--color-text-primary)" style={{ color: MUTED }}>
                 {group.name}
               </p>
               {groupIndex === 0 ? (
@@ -133,7 +133,7 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
                   scroll={false}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center justify-between gap-2 rounded-[9px] border px-[10px] py-[8px] text-[12.5px] no-underline max-md:rounded-none max-md:border-0 max-md:border-b max-md:px-[16px] max-md:py-[16px] max-md:text-[14px] max-md:font-semibold max-md:last:border-b-0",
+                    "flex items-center justify-between gap-2 rounded-[9px] border px-[10px] py-[8px] text-[13px] no-underline max-md:rounded-none max-md:border-0 max-md:border-b max-md:px-[16px] max-md:py-[16px] max-md:text-[14px] max-md:font-semibold max-md:last:border-b-0",
                     active ? "bg-white font-semibold" : "border-transparent hover:bg-white/70",
                   )}
                   style={{ color: INK, borderColor: active ? CARD_BORDER : "#EDF3EF" }}
@@ -141,7 +141,7 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
                   <span className="min-w-0 truncate">{role.name}</span>
                   <span className="flex flex-none items-center gap-[10px]">
                     <span className="flex flex-col items-end leading-tight">
-                      <span className="text-[11.5px] tabular-nums max-md:text-[16px] max-md:font-extrabold max-md:text-(--color-text-primary)" style={{ color: MUTED }}>
+                      <span className="text-[12px] tabular-nums max-md:text-[16px] max-md:font-extrabold max-md:text-(--color-text-primary)" style={{ color: MUTED }}>
                         {role.people}
                       </span>
                       <span className="text-[11px] font-medium md:hidden" style={{ color: MUTED }}>
@@ -156,30 +156,30 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
             </div>
           </div>
         ))}
-        <button type="button" onClick={() => open(props.newRole)} className="mt-[6px] flex items-center gap-[7px] max-md:hidden rounded-[9px] px-[10px] py-[8px] text-left text-[12.5px] font-semibold text-[#17714F]">
+        <button type="button" onClick={() => open(props.newRole)} className="mt-[6px] flex items-center gap-[7px] max-md:hidden rounded-[9px] px-[10px] py-[8px] text-left text-[13px] font-semibold text-[#17714F]">
           <Plus size={13} aria-hidden="true" /> New role
         </button>
 
-        <div className="mt-[14px] flex items-center justify-between border-t px-[8px] pt-[14px] text-[10px] font-bold uppercase tracking-[0.08em] max-md:border-0 max-md:text-[12px] max-md:normal-case max-md:tracking-normal max-md:text-(--color-text-primary)" style={{ color: MUTED, borderColor: CARD_BORDER }}>
+        <div className="mt-[14px] flex items-center justify-between border-t px-[8px] pt-[14px] text-[11px] font-bold uppercase tracking-[0.08em] max-md:border-0 max-md:text-[12px] max-md:normal-case max-md:tracking-normal max-md:text-(--color-text-primary)" style={{ color: MUTED, borderColor: CARD_BORDER }}>
           <span>Protected records</span>
           <span>Holders</span>
         </div>
         <div className="flex flex-col gap-[2px]">
           {protectedGroups.map((group) => (
-            <button key={group.name} type="button" onClick={() => open(group.drawer)} className="flex items-center justify-between gap-2 rounded-[9px] px-[10px] py-[8px] text-left text-[12.5px] hover:bg-white/70" style={{ color: INK }}>
+            <button key={group.name} type="button" onClick={() => open(group.drawer)} className="flex items-center justify-between gap-2 rounded-[9px] px-[10px] py-[8px] text-left text-[13px] hover:bg-white/70" style={{ color: INK }}>
               <span className="flex min-w-0 items-center gap-[8px]">
                 <Lock size={12} aria-hidden="true" className="flex-none" style={{ color: "#B23B3B" }} />
                 <span className="truncate">{group.name}</span>
               </span>
-              <span className="flex-none text-[11.5px] tabular-nums" style={{ color: MUTED }}>
+              <span className="flex-none text-[12px] tabular-nums" style={{ color: MUTED }}>
                 {group.holders}
               </span>
             </button>
           ))}
-          <button type="button" onClick={() => open(props.newProtected)} className="flex items-center gap-[7px] rounded-[9px] px-[10px] py-[8px] text-left text-[12.5px] font-semibold text-[#17714F]">
+          <button type="button" onClick={() => open(props.newProtected)} className="flex items-center gap-[7px] rounded-[9px] px-[10px] py-[8px] text-left text-[13px] font-semibold text-[#17714F]">
             <Plus size={13} aria-hidden="true" /> New protected group
           </button>
-          <button type="button" onClick={() => open(props.recertify)} className="px-[10px] py-[6px] text-left text-[11.5px] font-semibold text-[#17714F] underline-offset-2 hover:underline">
+          <button type="button" onClick={() => open(props.recertify)} className="px-[10px] py-[6px] text-left text-[12px] font-semibold text-[#17714F] underline-offset-2 hover:underline">
             Review everyone’s access
           </button>
         </div>
@@ -187,7 +187,7 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
 
       {detail ? (
         <section key={detail.name} className={cn("min-w-0 rounded-[14px] border bg-white", !props.chosen && "max-md:hidden")} style={{ borderColor: CARD_BORDER }} aria-label={`${detail.name} role`}>
-          <Link href={"/staff-access/permissions?all=1" as Route} scroll={false} className="flex items-center gap-[4px] px-[16px] pt-[14px] text-[12.5px] font-semibold text-[#17714F] no-underline md:hidden">
+          <Link href={"/staff-access/permissions?all=1" as Route} scroll={false} className="flex items-center gap-[4px] px-[16px] pt-[14px] text-[13px] font-semibold text-[#17714F] no-underline md:hidden">
             <ChevronLeft size={14} aria-hidden="true" /> All roles
           </Link>
           <header className="flex flex-wrap items-start justify-between gap-3 px-[20px] pb-[14px] pt-[18px]">
@@ -195,7 +195,7 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
               <h2 className="text-[18px] font-bold leading-tight" style={{ color: INK }}>
                 {detail.name}
               </h2>
-              <p className="mt-[4px] text-[11.5px]" style={{ color: MUTED }}>
+              <p className="mt-[4px] text-[12px]" style={{ color: MUTED }}>
                 {detail.summary}
               </p>
             </div>
@@ -219,7 +219,7 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
           <div className="flex flex-wrap items-center gap-[8px] px-[20px] pb-[16px]">
             {detail.people.map((person) => (
               <Link key={person.href} href={person.href as Route} className="flex items-center gap-[7px] rounded-full border bg-white py-[4px] pl-[5px] pr-[11px] text-[12px] no-underline" style={{ borderColor: CARD_BORDER, color: INK }}>
-                <span aria-hidden="true" className="flex h-[20px] w-[20px] items-center justify-center rounded-full bg-[#EAF6F0] text-[8.5px] font-bold text-[#17714F]">
+                <span aria-hidden="true" className="flex h-[20px] w-[20px] items-center justify-center rounded-full bg-[#EAF6F0] text-[11px] font-bold text-[#17714F]">
                   {initialsOf(person.name)}
                 </span>
                 {person.name}
@@ -246,7 +246,7 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
                   <select
                     value={rule.value}
                     onChange={(event) => open(detail.ruleDrawers[rule.key]?.[event.target.value])}
-                    className="h-[38px] rounded-[10px] border bg-white px-[12px] text-[12.5px] font-medium"
+                    className="h-[38px] rounded-[10px] border bg-white px-[12px] text-[13px] font-medium"
                     style={{ borderColor: CARD_BORDER, color: INK }}
                   >
                     {rule.options.map((option) => (
@@ -254,7 +254,7 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
                     ))}
                   </select>
                 ) : (
-                  <span className="flex h-[38px] items-center rounded-[10px] border bg-[#F7FAF8] px-[12px] text-[12.5px] font-medium" style={{ borderColor: CARD_BORDER, color: INK }}>
+                  <span className="flex h-[38px] items-center rounded-[10px] border bg-[#F7FAF8] px-[12px] text-[13px] font-medium" style={{ borderColor: CARD_BORDER, color: INK }}>
                     {rule.value}
                   </span>
                 )}
@@ -262,7 +262,7 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
             ))}
           </div>
 
-          <div className="flex items-center justify-between border-y bg-[#F7FAF8] px-[20px] py-[9px] text-[10px] font-bold uppercase tracking-[0.08em]" style={{ borderColor: CARD_BORDER, color: MUTED }}>
+          <div className="flex items-center justify-between border-y bg-[#F7FAF8] px-[20px] py-[9px] text-[11px] font-bold uppercase tracking-[0.08em]" style={{ borderColor: CARD_BORDER, color: MUTED }}>
             <span>
               Areas · {onCount} of {detail.areaCount} open
             </span>
@@ -281,11 +281,11 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
                   </span>
                   <span className="flex flex-none items-center gap-[22px]">
                     {on && area.tabsOf > 0 && area.tabs && !flipped[area.slug] && area.on ? (
-                      <button type="button" onClick={() => open(area.tabs)} className="text-[11.5px] font-semibold text-[#17714F]">
+                      <button type="button" onClick={() => open(area.tabs)} className="text-[12px] font-semibold text-[#17714F]">
                         {area.tabsOpen} of {area.tabsOf} tabs ›
                       </button>
                     ) : (
-                      <span className="text-[11.5px]" style={{ color: MUTED }}>
+                      <span className="text-[12px]" style={{ color: MUTED }}>
                         {on && area.tabsOf > 0 ? `${area.tabsOf} of ${area.tabsOf} tabs` : ""}
                       </span>
                     )}
@@ -303,7 +303,7 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
 
           {dirty.length ? (
             <div role="status" className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 rounded-b-[14px] bg-[#0D2315] px-[20px] py-[12px] text-white">
-              <span className="text-[12.5px]">
+              <span className="text-[13px]">
                 <strong>{dirty.length} unsaved {dirty.length === 1 ? "change" : "changes"}</strong>
                 <span className="opacity-70"> · Applies to {detail.appliesTo} {detail.appliesTo === 1 ? "person" : "people"}</span>
               </span>

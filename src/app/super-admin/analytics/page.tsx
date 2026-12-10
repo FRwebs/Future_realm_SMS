@@ -56,7 +56,7 @@ const barToneColors: Record<"good" | "warn" | "bad", string> = { good: "#22A06B"
 
 function BarCell({ value }: { value: number | null }) {
   if (value === null) {
-    return <span className="text-[11.5px] text-(--color-text-muted)">—</span>;
+    return <span className="text-[12px] text-(--color-text-muted)">—</span>;
   }
   const tone: "good" | "warn" | "bad" = value >= 80 ? "good" : value >= 60 ? "warn" : "bad";
   const color = barToneColors[tone];
@@ -75,10 +75,10 @@ function SectionHeader({ eyebrow, title, description, aside }: { eyebrow?: strin
     <div className="flex flex-col gap-3 border-b border-(--color-border-default) px-5 py-4 lg:flex-row lg:items-end lg:justify-between">
       <div>
         {eyebrow ? <p className="section-eyebrow">{eyebrow}</p> : null}
-        <p className="mt-1 text-[14.5px] font-bold text-(--color-text-primary)">{title}</p>
-        {description ? <p className="mt-1 max-w-4xl text-[11.5px] leading-5 text-(--color-text-secondary)">{description}</p> : null}
+        <p className="mt-1 text-[15px] font-bold text-(--color-text-primary)">{title}</p>
+        {description ? <p className="mt-1 max-w-4xl text-[12px] leading-5 text-(--color-text-secondary)">{description}</p> : null}
       </div>
-      {aside ? <p className="text-[10.5px] font-bold text-(--color-text-muted)">{aside}</p> : null}
+      {aside ? <p className="text-[11px] font-bold text-(--color-text-muted)">{aside}</p> : null}
     </div>
   );
 }
@@ -186,9 +186,9 @@ async function GrowthTab() {
                     style={{ height: `${barPct}%`, background: isLast ? "#0d2315" : `rgba(18,121,106,${0.28 + index * 0.1})` }}
                   />
                 </div>
-                <p className="mt-[10px] font-(--font-display) text-[13.5px] font-bold text-(--color-text-primary)">{stage.count.toLocaleString()}</p>
-                <p className="mt-[3.5px] text-pretty text-[10px] leading-[1.35] text-[#5f6e65]">{stage.stage}</p>
-                <p className="mt-[4.5px] text-[10px] font-semibold" style={{ color: stage.changePct === null ? "#5E6D64" : stage.changePct < 0 ? "#B23B3B" : "#22A06B" }}>
+                <p className="mt-[10px] font-(--font-display) text-[14px] font-bold text-(--color-text-primary)">{stage.count.toLocaleString()}</p>
+                <p className="mt-[3.5px] text-pretty text-[11px] leading-[1.35] text-[#5f6e65]">{stage.stage}</p>
+                <p className="mt-[4.5px] text-[11px] font-semibold" style={{ color: stage.changePct === null ? "#5E6D64" : stage.changePct < 0 ? "#B23B3B" : "#22A06B" }}>
                   {stage.changePct === null ? "—" : stage.changePct < 0 ? `−${Math.abs(stage.changePct)}% drop` : `+${stage.changePct}%`}
                 </p>
               </div>
@@ -224,7 +224,7 @@ async function GrowthTab() {
               const current = ownerOf.get(item.stage);
               return (
                 <div className="flex items-center gap-2">
-                  <span className="text-[11.5px]">{current ? current.owner : <span className="text-(--color-text-muted)">Nobody yet</span>}</span>
+                  <span className="text-[12px]">{current ? current.owner : <span className="text-(--color-text-muted)">Nobody yet</span>}</span>
                   <ResourceActionDialog
                     triggerLabel={current ? "Change" : "Assign"}
                     title={`Owner of “${item.stage}”`}
@@ -579,8 +579,8 @@ async function ProductTab() {
         />
         <section className="surface-card overflow-hidden">
           <div className="border-b border-(--color-border-default) px-5 py-4">
-            <p className="text-[12.5px] font-bold text-(--color-text-primary)">How this grid is read</p>
-            <p className="mt-1 text-[10.5px] text-(--color-text-muted)">Four rules keep the comparison honest</p>
+            <p className="text-[13px] font-bold text-(--color-text-primary)">How this grid is read</p>
+            <p className="mt-1 text-[11px] text-(--color-text-muted)">Four rules keep the comparison honest</p>
           </div>
           <div className="grid gap-3 p-5">
             {[
@@ -590,8 +590,8 @@ async function ProductTab() {
               { title: "Below 40% for two tiers running is worth a product conversation", detail: "The floor is a prompt to ask why, not an automatic verdict." }
             ].map((row) => (
               <div key={row.title} className="border-b border-(--color-border-muted) pb-3 last:border-b-0 last:pb-0">
-                <p className="text-[11.5px] font-semibold text-(--color-text-primary)">{row.title}</p>
-                <p className="mt-0.5 text-[10.5px] text-(--color-text-muted)">{row.detail}</p>
+                <p className="text-[12px] font-semibold text-(--color-text-primary)">{row.title}</p>
+                <p className="mt-0.5 text-[11px] text-(--color-text-muted)">{row.detail}</p>
               </div>
             ))}
           </div>
@@ -634,7 +634,7 @@ async function ProductTab() {
           />
         }
       />
-      <p className="-mt-2 flex items-center gap-2 text-[10.5px] text-(--color-text-muted)">
+      <p className="-mt-2 flex items-center gap-2 text-[11px] text-(--color-text-muted)">
         <Lightbulb className="h-3.5 w-3.5" /> Priority score weights mention count, distinct schools, and distinct tiers requesting. Requests come from support-ticket keywords and from asks logged by hand.
       </p>
     </section>

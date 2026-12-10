@@ -1,6 +1,7 @@
 import { consentTab, loadConsent } from "@/lib/modules/live/m9-consent";
 import { familyFormsTab, loadForms } from "@/lib/modules/live/m9-family-forms";
-import { guardiansTab, loadFamilies } from "@/lib/modules/live/m9-guardians";
+import { addGuardianDrawer } from "@/lib/modules/live/m9-forms";
+import { guardiansTab, loadFamilies, loadGuardianOptions } from "@/lib/modules/live/m9-guardians";
 import { loadSubmissionOptions, loadSubmissions, submissionsTab } from "@/lib/modules/live/m9-submissions";
 import type { TabContent } from "@/lib/modules/panels";
 
@@ -12,7 +13,8 @@ import type { TabContent } from "@/lib/modules/panels";
  */
 export async function parentsGuardiansLiveTab(tabSlug: string): Promise<TabContent | undefined> {
   if (tabSlug === "guardians") {
-    return guardiansTab(await loadFamilies());
+    const [families, options] = await Promise.all([loadFamilies(), loadGuardianOptions()]);
+    return guardiansTab(families, addGuardianDrawer(options));
   }
   if (tabSlug === "submissions") {
     const [data, options] = await Promise.all([loadSubmissions(), loadSubmissionOptions()]);

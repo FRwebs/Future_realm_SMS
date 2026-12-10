@@ -41,8 +41,8 @@ function Card({ title, sub, children, aside }: { title: string; sub?: string; ch
     <section className="overflow-hidden rounded-[14px] border border-[#DEE8E2] bg-white">
       <div className="flex items-start justify-between gap-3 border-b border-[#EDF3EF] px-[18px] pb-[12.5px] pt-[14.5px]">
         <div className="min-w-0">
-          <h2 className="text-[12.5px] font-semibold text-[#0D2315]">{title}</h2>
-          {sub ? <p className="mt-[3.5px] text-pretty text-[10.5px] leading-normal text-[#5f6e65]">{sub}</p> : null}
+          <h2 className="text-[13px] font-semibold text-[#0D2315]">{title}</h2>
+          {sub ? <p className="mt-[3.5px] text-pretty text-[11px] leading-normal text-[#5f6e65]">{sub}</p> : null}
         </div>
         {aside}
       </div>
@@ -55,7 +55,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-[#F2F7F4] px-[18px] py-[9.5px] last:border-b-0">
       <dt className="shrink-0 text-[11px] text-[#5f6e65]">{label}</dt>
-      <dd className="min-w-0 text-right text-[11.5px] font-semibold text-[#0D2315]">{children}</dd>
+      <dd className="min-w-0 text-right text-[12px] font-semibold text-[#0D2315]">{children}</dd>
     </div>
   );
 }
@@ -97,19 +97,19 @@ export default async function SuperAdminUserProfilePage({ params }: { params: Pr
               <div className="min-w-0">
                 <div className="mb-[7px] flex items-center gap-2">
                   <span className="h-[4.5px] w-[4.5px] shrink-0 rounded-full bg-[#5FD6B4]" />
-                  <span className="whitespace-nowrap text-[9.5px] font-bold uppercase tracking-[0.15em] text-white/55">User profile · {user.profileType.toLowerCase()}</span>
+                  <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.15em] text-white/55">User profile · {user.profileType.toLowerCase()}</span>
                 </div>
                 <h1 className="truncate font-(--font-heading) text-[26px] font-extrabold leading-[1.08] tracking-[-0.028em] text-white">{user.name}</h1>
                 <p className="mt-[7px] truncate text-[12px] text-white/62">
                   {[user.email, user.phone].filter(Boolean).join(" · ")}
                 </p>
                 <div className="mt-[11px] flex flex-wrap items-center gap-[6.5px]">
-                  <span className="inline-block whitespace-nowrap rounded-full px-[9px] py-[3.5px] text-[10px] font-bold" style={{ background: state.bg, color: state.fg }}>{state.label}</span>
-                  <span className="inline-block whitespace-nowrap rounded-full bg-white/[0.14] px-[9px] py-[3.5px] text-[10px] font-bold text-white">{roleName(user.role)}</span>
-                  <Link href={`/super-admin/schools/${user.school.id}`} className="inline-block whitespace-nowrap rounded-full bg-[#E4F1EC] px-[9px] py-[3.5px] text-[10px] font-bold text-[#17604F] transition hover:bg-white">
+                  <span className="inline-block whitespace-nowrap rounded-full px-[9px] py-[3.5px] text-[11px] font-bold" style={{ background: state.bg, color: state.fg }}>{state.label}</span>
+                  <span className="inline-block whitespace-nowrap rounded-full bg-white/[0.14] px-[9px] py-[3.5px] text-[11px] font-bold text-white">{roleName(user.role)}</span>
+                  <Link href={`/super-admin/schools/${user.school.id}`} className="inline-block whitespace-nowrap rounded-full bg-[#E4F1EC] px-[9px] py-[3.5px] text-[11px] font-bold text-[#17604F] transition hover:bg-white">
                     {user.school.name}
                   </Link>
-                  {live > 0 ? <span className="inline-block whitespace-nowrap rounded-full bg-[#E4F1EC] px-[9px] py-[3.5px] text-[10px] font-bold text-[#17604F]">{live} live session{live === 1 ? "" : "s"}</span> : null}
+                  {live > 0 ? <span className="inline-block whitespace-nowrap rounded-full bg-[#E4F1EC] px-[9px] py-[3.5px] text-[11px] font-bold text-[#17604F]">{live} live session{live === 1 ? "" : "s"}</span> : null}
                 </div>
               </div>
             </div>
@@ -117,7 +117,7 @@ export default async function SuperAdminUserProfilePage({ params }: { params: Pr
             <div className="flex flex-none flex-wrap items-center gap-2">
               <Link
                 href={`/super-admin/schools/${user.school.id}`}
-                className="inline-flex items-center gap-[7px] whitespace-nowrap rounded-full border border-white/25 px-[16px] py-[10px] text-[11.5px] font-semibold text-white transition hover:bg-white/10"
+                className="inline-flex items-center gap-[7px] whitespace-nowrap rounded-full border border-white/25 px-[16px] py-[10px] text-[12px] font-semibold text-white transition hover:bg-white/10"
               >
                 <Building2 className="h-3.5 w-3.5" />
                 Open school
@@ -158,7 +158,7 @@ export default async function SuperAdminUserProfilePage({ params }: { params: Pr
                 <Link href={`/super-admin/schools/${user.school.id}`} className="text-[#12796A] hover:underline">{user.school.name}</Link>
               </Fact>
               <Fact label="Status">
-                <span className="inline-block whitespace-nowrap rounded-full px-2 py-[2.5px] text-[10px] font-bold" style={{ background: state.bg, color: state.fg }}>{state.label}</span>
+                <span className="inline-block whitespace-nowrap rounded-full px-2 py-[2.5px] text-[11px] font-bold" style={{ background: state.bg, color: state.fg }}>{state.label}</span>
               </Fact>
               <Fact label="Joined">{formatDate(user.createdAt)}</Fact>
             </dl>
@@ -168,9 +168,9 @@ export default async function SuperAdminUserProfilePage({ params }: { params: Pr
             <div className="grid gap-2.5 p-[18px] sm:grid-cols-2">
               {activityRows(user.activitySummary).map((item) => (
                 <div key={item.label} className="rounded-[11px] border border-[#EDF3EF] bg-[#FBFDFC] px-[14px] py-[12px]">
-                  <p className="text-[9.5px] font-semibold uppercase tracking-wider text-[#5f6e65]">{item.label}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]">{item.label}</p>
                   <p className="mt-[7px] text-[20.5px] font-extrabold leading-none tracking-[-0.03em] text-[#0D2315] tabular-nums">{item.value.toLocaleString()}</p>
-                  <p className="mt-[6.5px] text-[10.5px] leading-[1.4] text-[#5f6e65]">{item.note}</p>
+                  <p className="mt-[6.5px] text-[11px] leading-[1.4] text-[#5f6e65]">{item.note}</p>
                 </div>
               ))}
             </div>
@@ -181,8 +181,8 @@ export default async function SuperAdminUserProfilePage({ params }: { params: Pr
           <Card title="Account actions" sub="Every one is logged to the audit trail against your name">
             <div className="grid gap-3 p-[18px]">
               <div>
-                <p className="text-[11.5px] font-semibold text-[#0D2315]">{suspended ? "Reinstate access" : "Suspend access"}</p>
-                <p className="mb-2 mt-[3px] text-[10.5px] leading-normal text-[#5f6e65]">
+                <p className="text-[12px] font-semibold text-[#0D2315]">{suspended ? "Reinstate access" : "Suspend access"}</p>
+                <p className="mb-2 mt-[3px] text-[11px] leading-normal text-[#5f6e65]">
                   {suspended ? "Restores sign-in for this account after the suspension is resolved." : "Stops this account signing in. School records are kept untouched."}
                 </p>
                 {suspended ? (
@@ -192,8 +192,8 @@ export default async function SuperAdminUserProfilePage({ params }: { params: Pr
                 )}
               </div>
               <div className="border-t border-[#F2F7F4] pt-3">
-                <p className="text-[11.5px] font-semibold text-[#0D2315]">Account recovery</p>
-                <p className="mb-2 mt-[3px] text-[10.5px] leading-normal text-[#5f6e65]">For someone locked out with no email access. Verify their identity first — how you verified is logged.</p>
+                <p className="text-[12px] font-semibold text-[#0D2315]">Account recovery</p>
+                <p className="mb-2 mt-[3px] text-[11px] leading-normal text-[#5f6e65]">For someone locked out with no email access. Verify their identity first — how you verified is logged.</p>
                 <ResourceActionDialog
                   triggerLabel="Recover account"
                   title={`Recover account — ${user.name}`}
@@ -211,8 +211,8 @@ export default async function SuperAdminUserProfilePage({ params }: { params: Pr
                 />
               </div>
               <div className="border-t border-[#F2F7F4] pt-3">
-                <p className="text-[11.5px] font-semibold text-[#0D2315]">Support access</p>
-                <p className="mb-2 mt-[3px] text-[10.5px] leading-normal text-[#5f6e65]">See the platform as this person does. Read-only unless the school approves more, and the school is told.</p>
+                <p className="text-[12px] font-semibold text-[#0D2315]">Support access</p>
+                <p className="mb-2 mt-[3px] text-[11px] leading-normal text-[#5f6e65]">See the platform as this person does. Read-only unless the school approves more, and the school is told.</p>
                 <ImpersonateUserDialog userId={user.id} userName={user.name} />
               </div>
             </div>
@@ -222,13 +222,13 @@ export default async function SuperAdminUserProfilePage({ params }: { params: Pr
             <Card title="Linked students" sub="Student records tied to this guardian account">
               <div className="p-[18px]">
                 {user.linkedAccounts.length === 0 ? (
-                  <p className="rounded-[9px] bg-[#F7FAF8] px-4 py-5 text-center text-[11.5px] text-[#5f6e65]">No linked student accounts.</p>
+                  <p className="rounded-[9px] bg-[#F7FAF8] px-4 py-5 text-center text-[12px] text-[#5f6e65]">No linked student accounts.</p>
                 ) : (
                   <ul className="grid gap-2">
                     {user.linkedAccounts.map((child) => (
                       <li key={child.studentId} className="flex items-center justify-between gap-3 rounded-[9px] bg-[#F7FAF8] px-[13px] py-[10px]">
-                        <span className="truncate text-[11.5px] font-semibold text-[#0D2315]">{child.studentName}</span>
-                        {child.isPrimary ? <span className="rounded-full bg-[#EAF6F0] px-2 py-[2.5px] text-[10px] font-bold text-[#17714F]">Primary</span> : null}
+                        <span className="truncate text-[12px] font-semibold text-[#0D2315]">{child.studentName}</span>
+                        {child.isPrimary ? <span className="rounded-full bg-[#EAF6F0] px-2 py-[2.5px] text-[11px] font-bold text-[#17714F]">Primary</span> : null}
                       </li>
                     ))}
                   </ul>
@@ -250,7 +250,7 @@ export default async function SuperAdminUserProfilePage({ params }: { params: Pr
           { key: "activity", header: "Last activity", render: (item) => <span className="text-[#5f6e65]">{ago(item.lastActivityAt)}</span> },
           { key: "device", header: "Device", render: (item) => <span className="inline-flex items-center gap-[7px]"><Monitor className="h-3 w-3 text-[#5E6D64]" />{deviceLabel(item.device)}</span> },
           { key: "ip", header: "IP address", render: (item) => <span className="text-[#5f6e65]">{item.ipAddress ?? "Unknown"}</span> },
-          { key: "status", header: "Status", render: (item) => <span className="inline-block whitespace-nowrap rounded-full px-2 py-[2.5px] text-[10px] font-bold" style={item.active ? { background: "#EAF6F0", color: "#17714F" } : { background: "#F1F4F2", color: "#5C6A62" }}>{item.active ? "Live" : "Ended"}</span> }
+          { key: "status", header: "Status", render: (item) => <span className="inline-block whitespace-nowrap rounded-full px-2 py-[2.5px] text-[11px] font-bold" style={item.active ? { background: "#EAF6F0", color: "#17714F" } : { background: "#F1F4F2", color: "#5C6A62" }}>{item.active ? "Live" : "Ended"}</span> }
         ]}
         emptyState="No login sessions recorded yet."
         footnote="Sessions are kept for as long as the retention schedule says, and are visible to Support Agents and above."

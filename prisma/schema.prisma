@@ -6875,6 +6875,8 @@ model InternalProfile {
   level            String?
   /// Empty means the whole platform. Otherwise this person sees only schools in these states.
   scopeStates      String[] @default([])
+  /// GLOBAL, REGION, PORTFOLIO, ASSIGNED or NONE (lib/domain/platform-scope). Empty means the default for the person's role.
+  dataScope        String?
   managerId        String?
   staffNumber      String?
   isExternal       Boolean  @default(false)

@@ -31,7 +31,7 @@ function Wordmark({ eyebrow, school }: { eyebrow: string; school: string }) {
       <span className="flex min-w-0 items-center gap-[10px]">
         <span className="flex h-[34px] flex-none items-center rounded-[10px] bg-[#0D2315] px-[10px] text-[15px] font-black tracking-[-0.02em] text-white">Nooria</span>
         <span aria-hidden className="h-[18px] w-px flex-none" style={{ background: "#CFDDD5" }} />
-        <span className="truncate text-[10.5px] font-extrabold uppercase tracking-[0.1em] text-[#12796A]">{eyebrow}</span>
+        <span className="truncate text-[11px] font-extrabold uppercase tracking-[0.1em] text-[#12796A]">{eyebrow}</span>
       </span>
       {school ? <span className="truncate text-[11px] font-bold leading-[1.2] text-[#5F6E65]">{school}</span> : null}
     </span>
@@ -112,7 +112,7 @@ export function PhonePortalBar({
           <p className="text-[21px] font-extrabold leading-[1.15] tracking-[-0.02em] text-[#0D2315]">{greeting()}, {greetingName}</p>
           <div className="mt-[9px] flex flex-wrap items-center justify-between gap-[8px_10px]">
             <span className="text-[13px] font-semibold text-[#6E7C74]">{dateLine}</span>
-            <Link href={syncHref as Route} className="inline-flex min-h-[36px] items-center gap-[7px] whitespace-nowrap rounded-full px-[13px] text-[12.5px] font-extrabold" style={{ background: tone.bg, color: tone.fg }}>
+            <Link href={syncHref as Route} className="inline-flex min-h-[36px] items-center gap-[7px] whitespace-nowrap rounded-full px-[13px] text-[13px] font-extrabold" style={{ background: tone.bg, color: tone.fg }}>
               <span className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: tone.dot, boxShadow: "0 0 0 3px rgba(255,255,255,0.7)" }} />
               {short}
             </Link>
@@ -142,7 +142,7 @@ export function PhonePortalBar({
             </div>
             <div className="min-w-0 text-center">
               <div className="truncate text-[min(16.5px,4.8vw)] font-extrabold leading-[1.25] text-white">{title}</div>
-              <div className="truncate text-[12.5px] font-medium leading-[1.2]" style={{ color: "rgba(255,255,255,0.7)" }}>{subtitle}</div>
+              <div className="truncate text-[13px] font-medium leading-[1.2]" style={{ color: "rgba(255,255,255,0.7)" }}>{subtitle}</div>
             </div>
             <div className="flex justify-center">
               <NotificationBell session={session} portalType={portalType} phone="dark" />

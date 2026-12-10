@@ -564,7 +564,7 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
       const failed = logs.filter((l) => l.schoolId === school.id && l.status === "FAILED").length;
       return { schoolId: school.id, school: school.name, day, last: lastKey ? schedule.find((s) => s.key === lastKey)?.message ?? null : null, next: next ? `Day ${next.day} — ${next.message}` : null, failed, wizardDone: items.filter((c) => c.completedAt).length, wizardTotal: items.length || 6, started: Boolean(school.trialStartedAt) };
     }).sort((a, b) => (a.day ?? 999) - (b.day ?? 999));
-    return { trialDays: policy.trial.days, running: schools.filter((s) => s.trialStartedAt).length, schedule, pipeline };
+    return { trialDays: policy.trial.days, running: schools.filter((s) => s.trialStartedAt).length, trials: schools.length, schedule, pipeline };
   }
 }
 

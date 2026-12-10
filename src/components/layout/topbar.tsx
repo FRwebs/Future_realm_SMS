@@ -389,7 +389,7 @@ export function NotificationBell({
           <Bell className="h-[22px] w-[22px]" strokeWidth={1.8} style={{ color: phone === "dark" ? "#fff" : "#0D2315" }} />
           {count ? (
             <span
-              className="absolute right-[4px] top-[5px] flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-[4px] text-[10px] font-extrabold text-white"
+              className="absolute right-[4px] top-[5px] flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-[4px] text-[11px] font-extrabold text-white"
               style={{ background: "#C93F3F", border: `2px solid ${phone === "dark" ? "#0D2315" : "#F4F7F5"}` }}
             >
               {count > 99 ? "99+" : count}
@@ -536,8 +536,8 @@ function ParentSwitcher({ chrome }: { chrome: ParentChrome }) {
   if (PARENT_ACCOUNT_PAGES.includes(page)) {
     return (
       <div className="min-w-0">
-        <p className="truncate font-[family-name:var(--font-heading)] text-[12.5px] font-bold leading-[1.25] text-(--color-text-primary)">{chrome.account.title}</p>
-        <p className="truncate text-[9.5px] leading-[1.3]" style={{ color: "#67766D" }}>{chrome.account.sub}</p>
+        <p className="truncate font-[family-name:var(--font-heading)] text-[13px] font-bold leading-[1.25] text-(--color-text-primary)">{chrome.account.title}</p>
+        <p className="truncate text-[11px] leading-[1.3]" style={{ color: "#67766D" }}>{chrome.account.sub}</p>
       </div>
     );
   }
@@ -574,14 +574,14 @@ function ParentSwitcher({ chrome }: { chrome: ParentChrome }) {
       >
         <span className="relative flex-none">
           <span
-            className="flex h-[28px] w-[28px] items-center justify-center overflow-hidden rounded-full border font-[family-name:var(--font-heading)] text-[10px] font-extrabold"
+            className="flex h-[28px] w-[28px] items-center justify-center overflow-hidden rounded-full border font-[family-name:var(--font-heading)] text-[11px] font-extrabold"
             style={{ background: swatch[0], color: swatch[1], borderColor: swatch[2] }}
           >
             {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : initials}
           </span>
           {needs ? (
             <span
-              className="absolute -right-[5px] -top-[4px] flex h-[15px] min-w-[15px] items-center justify-center rounded-full px-[4px] text-[9px] font-extrabold leading-none"
+              className="absolute -right-[5px] -top-[4px] flex h-[15px] min-w-[15px] items-center justify-center rounded-full px-[4px] text-[11px] font-extrabold leading-none"
               style={{ background: urgent ? "#C93F3F" : "#E0A526", color: urgent ? "#fff" : "#0D2315", border: `1.5px solid ${on ? "#0D2315" : "#F2F7F4"}` }}
             >
               {needs}
@@ -589,10 +589,10 @@ function ParentSwitcher({ chrome }: { chrome: ParentChrome }) {
           ) : null}
         </span>
         <span className="hidden min-w-0 sm:block">
-          <span className="block truncate text-[11.5px] font-bold leading-[1.25]" style={{ color: on ? "#fff" : "#0D2315" }}>{name}</span>
+          <span className="block truncate text-[12px] font-bold leading-[1.25]" style={{ color: on ? "#fff" : "#0D2315" }}>{name}</span>
           {line ? (
             <span
-              className="block truncate text-[9.5px] leading-[1.3]"
+              className="block truncate text-[11px] leading-[1.3]"
               style={{ color: on ? "rgba(255,255,255,0.76)" : ink(tone), fontWeight: on ? 500 : 600 }}
             >
               {line}
@@ -614,7 +614,7 @@ function ParentSwitcher({ chrome }: { chrome: ParentChrome }) {
       </div>
       <span
         title="Switch child from the keyboard: 0 for the whole family, 1 onwards for each child, [ and ] to step through. You stay on the same page."
-        className="hidden flex-none cursor-help rounded-[6px] border border-b-2 bg-white px-[6px] py-[2px] text-[9.5px] font-bold whitespace-nowrap lg:inline-block"
+        className="hidden flex-none cursor-help rounded-[6px] border border-b-2 bg-white px-[6px] py-[2px] text-[11px] font-bold whitespace-nowrap lg:inline-block"
         style={{ borderColor: "#DEE8E2", color: "#6B7A71" }}
       >
         0–{chrome.children.length}
@@ -657,10 +657,10 @@ function NowPill({ chrome }: { chrome: StudentChrome }) {
           className="h-[7px] w-[7px] flex-none rounded-full"
           style={{ background: swatch.dot, boxShadow: running ? "0 0 0 3px rgba(34,160,107,0.18)" : undefined }}
         />
-        <span className="flex-none text-[10px] font-extrabold uppercase tracking-[0.08em]" style={{ color: tagInk }}>
+        <span className="flex-none text-[11px] font-extrabold uppercase tracking-[0.08em]" style={{ color: tagInk }}>
           {live.tag}
         </span>
-        <span className="min-w-0 truncate text-[11.5px] font-semibold" style={{ color: "#0D2315" }}>
+        <span className="min-w-0 truncate text-[12px] font-semibold" style={{ color: "#0D2315" }}>
           {live.text}
         </span>
       </Link>
@@ -781,10 +781,10 @@ export function ProfileDropdown({
             {initials(session.name)}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11.5px] font-semibold text-[#0D2315]">
+            <p className="truncate text-[12px] font-semibold text-[#0D2315]">
               {session.name}
             </p>
-            <p className="truncate text-[9.5px] text-[#5E6D64]">
+            <p className="truncate text-[11px] text-[#5E6D64]">
               {roleLabels[session.role]}
               {schoolName ? ` · ${schoolName}` : ""}
             </p>
@@ -797,11 +797,11 @@ export function ProfileDropdown({
         ) : null}
         {schools.length > 1 ? (
           <div className="border-b border-[#EDF3EF] p-[6px]">
-            <p className="px-[11px] pb-[3px] pt-[4px] text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#5f6e65]">{t("switchSchool")}</p>
+            <p className="px-[11px] pb-[3px] pt-[4px] text-[11px] font-bold uppercase tracking-[0.06em] text-[#5f6e65]">{t("switchSchool")}</p>
             {schools.map((entry) => (
-              <button key={entry.schoolId} type="button" disabled={entry.current} onClick={() => void switchSchool(entry.schoolId)} className="flex w-full items-center justify-between gap-2 rounded-[9px] px-[11px] py-[7px] text-left text-[11.5px] font-medium text-[#2A3B31] transition hover:bg-[#F1F8F4] disabled:cursor-default disabled:bg-[#F7FAF8]">
+              <button key={entry.schoolId} type="button" disabled={entry.current} onClick={() => void switchSchool(entry.schoolId)} className="flex w-full items-center justify-between gap-2 rounded-[9px] px-[11px] py-[7px] text-left text-[12px] font-medium text-[#2A3B31] transition hover:bg-[#F1F8F4] disabled:cursor-default disabled:bg-[#F7FAF8]">
                 <span className="min-w-0 truncate">{entry.schoolName}</span>
-                <span className="flex-none text-[9.5px] text-[#5E6D64]">{entry.current ? t("hereNow") : entry.role.replaceAll("_", " ").toLowerCase()}</span>
+                <span className="flex-none text-[11px] text-[#5E6D64]">{entry.current ? t("hereNow") : entry.role.replaceAll("_", " ").toLowerCase()}</span>
               </button>
             ))}
           </div>
@@ -812,7 +812,7 @@ export function ProfileDropdown({
               key={`${item.label}-${item.path ?? item.action}`}
               type="button"
               onClick={() => handleAction(item)}
-              className="flex w-full items-center gap-[9px] rounded-[9px] px-[11px] py-[8px] text-left text-[11.5px] font-medium text-[#2A3B31] transition hover:bg-[#F1F8F4]"
+              className="flex w-full items-center gap-[9px] rounded-[9px] px-[11px] py-[8px] text-left text-[12px] font-medium text-[#2A3B31] transition hover:bg-[#F1F8F4]"
             >
               <Icon
                 name={item.icon}
@@ -828,7 +828,7 @@ export function ProfileDropdown({
                 onToggleTheme();
                 onClose();
               }}
-              className="flex w-full items-center gap-[9px] rounded-[9px] px-[11px] py-[8px] text-left text-[11.5px] font-medium text-[#2A3B31] transition hover:bg-[#F1F8F4]"
+              className="flex w-full items-center gap-[9px] rounded-[9px] px-[11px] py-[8px] text-left text-[12px] font-medium text-[#2A3B31] transition hover:bg-[#F1F8F4]"
             >
               {currentThemeMode === "dark" ? (
                 <Sun className="h-[14px] w-[14px] flex-none text-[#5F6E65]" />
@@ -852,12 +852,12 @@ export function ProfileDropdown({
                 danger: true,
               })
             }
-            className="flex w-full items-center gap-[9px] rounded-[9px] px-[11px] py-[8px] text-left text-[11.5px] font-semibold text-[#B23B3B] transition hover:bg-[#FDF3F3]"
+            className="flex w-full items-center gap-[9px] rounded-[9px] px-[11px] py-[8px] text-left text-[12px] font-semibold text-[#B23B3B] transition hover:bg-[#FDF3F3]"
           >
             <LogOut className="h-[14px] w-[14px] flex-none" strokeWidth={1.9} />
             <span>{t("signOut")}</span>
           </button>
-          <p className="px-[11px] pb-[5px] pt-[2px] text-[9.5px] leading-[1.45] text-[#6B7A71]">
+          <p className="px-[11px] pb-[5px] pt-[2px] text-[11px] leading-[1.45] text-[#6B7A71]">
             {t("unsyncedSaved")}
           </p>
         </div>
@@ -901,7 +901,7 @@ export function ProfileDropdown({
           </div>
         ) : null}
         {session.impersonation ? (
-          <div className="mt-3 rounded-[12px] border border-(--color-warning) bg-(--color-warning-dim) px-3 py-2 text-[11.5px] font-semibold text-(--color-warning)">
+          <div className="mt-3 rounded-[12px] border border-(--color-warning) bg-(--color-warning-dim) px-3 py-2 text-[12px] font-semibold text-(--color-warning)">
             {t("impersonating")}
           </div>
         ) : null}
@@ -1013,7 +1013,7 @@ export function Topbar({
     portalType === "super_admin"
       ? [
           `${formatCount(platformStats?.totalSchools, "All")} schools`,
-          `${formatCount(platformStats?.reviewQueueCount, "0")} in review queue`,
+          `${formatCount(platformStats?.reviewQueueCount, "0")} open review cases`,
           timeZone,
         ]
       : [schoolAddress, academicContextLabel].filter(Boolean);
@@ -1082,13 +1082,13 @@ export function Topbar({
                 // Drawn as the heading it used to be (the page's own title is the h1): same face, same tightening.
                 "truncate font-(family-name:--font-heading) tracking-[-0.02em] text-(--color-text-primary)",
                 portalType === "super_admin"
-                  ? "text-[13.5px] font-semibold leading-[1.22]"
-                  : "font-(family-name:--font-heading) text-[12.5px] font-bold leading-tight",
+                  ? "text-[14px] font-semibold leading-[1.22]"
+                  : "font-(family-name:--font-heading) text-[13px] font-bold leading-tight",
               )}
             >
               {contextTitle}
             </p>
-            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9.5px] font-medium leading-[1.3] text-(--color-text-muted)">
+            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium leading-[1.3] text-(--color-text-muted)">
               {contextMeta
                 .filter(
                   (item) =>
@@ -1124,7 +1124,7 @@ export function Topbar({
                   strokeWidth={1.9}
                 />
                 <span
-                  className="whitespace-nowrap text-[10.5px] font-semibold"
+                  className="whitespace-nowrap text-[11px] font-semibold"
                   style={{ color: "#8A6410" }}
                 >
                   {termChipLabel}
@@ -1143,7 +1143,7 @@ export function Topbar({
               </span>
               <Link
                 href="/super-admin/schools?tab=approval-queue"
-                className="relative inline-flex items-center gap-1.5 rounded-[9px] border border-(--color-border-default) px-[11px] py-[7px] text-[12.5px] font-semibold leading-[1.2] text-(--color-text-secondary) transition hover:border-(--color-border-strong) hover:text-(--color-text-primary)"
+                className="relative inline-flex items-center gap-1.5 rounded-[9px] border border-(--color-border-default) px-[11px] py-[7px] text-[13px] font-semibold leading-[1.2] text-(--color-text-secondary) transition hover:border-(--color-border-strong) hover:text-(--color-text-primary)"
               >
                 <BellRing className="h-3.5 w-3.5" />
                 Alerts
@@ -1240,7 +1240,7 @@ export function Topbar({
                 className="flex items-center gap-2 rounded-full border border-[#DEE8E2] py-[3.5px] pl-1 pr-[10px] transition-[background,border-color] duration-150 hover:border-[#BFDCD1] hover:bg-[#F7FAF8]"
               >
                 <span
-                  className="flex h-[27px] w-[27px] flex-none items-center justify-center rounded-full font-(family-name:--font-heading) text-[10px] font-extrabold"
+                  className="flex h-[27px] w-[27px] flex-none items-center justify-center rounded-full font-(family-name:--font-heading) text-[11px] font-extrabold"
                   style={studentChrome || parentChrome ? { background: "#EBF1FA", color: "#2A5A96", border: "1px solid #C9DAF0" } : { background: "#0D2315", color: "#fff" }}
                 >
                   {initials(session.name)}
@@ -1251,7 +1251,7 @@ export function Topbar({
                   </span>
                   {/* A student's class is the half of "who they are" that
                       actually varies between two people with the same role. */}
-                  <span className="block whitespace-nowrap text-[9.5px] leading-tight text-[#5E6D64]">
+                  <span className="block whitespace-nowrap text-[11px] leading-tight text-[#5E6D64]">
                     {studentChrome ? studentChrome.who.line : roleLabels[session.role]}
                   </span>
                 </span>

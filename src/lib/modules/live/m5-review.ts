@@ -190,7 +190,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
     panels: [{
       type: "kpi", title: "This sheet", per: 6,
       cards: [
-        { label: "Entered", value: `${st.scored} of ${st.roll}`, tone: st.scored === st.roll ? "positive" : "attention" },
+        { label: "Scored", value: `${st.scored} of ${st.roll}`, tone: st.scored === st.roll ? "positive" : "attention" },
         { label: "Subject average", value: num(st.mean), unit: `/ ${maxTotal}`, tone: st.mean !== null && st.armMean !== null && st.mean >= st.armMean ? "positive" : "attention" },
         { label: "Highest", value: st.high ? String(st.high.total) : "—", tone: "positive" },
         { label: "Lowest", value: st.low ? String(st.low.total) : "—", tone: st.low && st.low.total < s.subject.passMark ? "negative" : "attention" },

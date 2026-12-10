@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { schoolDay, schoolDayProblem } from "../../common/school-day";
 import {
   buildPeriods,
   cellKey,
@@ -117,7 +118,6 @@ function fullName(user: { firstName: string; lastName: string } | null | undefin
 }
 
 /** The latest a school day may run to. Evening classes are not timetabled here. */
-const LATEST_END = "18:00";
 
 function armsIn(grid: Grid): string[] {
   return Object.entries(grid)
@@ -423,7 +423,8 @@ export class TimetableVersionsService {
     };
     // A school day does not run into the evening: caught here, before a grid is built on times nobody will be at school for.
     const ends = buildPeriods(settings).at(-1)?.end ?? settings.firstStarts;
-    if (ends > LATEST_END || ends < settings.firstStarts) throw new BadRequestException(`With ${settings.periodsPerDay} periods of ${settings.periodMinutes} minutes from ${settings.firstStarts}, the last one ends at ${ends}. A school day here ends by ${LATEST_END}: use fewer or shorter periods.`);
+    const problem = schoolDayProblem(await schoolDay(schoolId), settings, ends);
+    if (problem) throw new BadRequestException(problem);
 
     let grid: Grid = {};
     if (parsed.startFrom.startsWith("A copy of the running")) {
@@ -511,6 +512,12 @@ export class TimetableVersionsService {
       if (next.appliesTo !== undefined) data.appliesTo = next.appliesTo;
       if (next.checkClashes !== undefined) data.checkClashes = next.checkClashes;
       if (next.termId) data.term = { connect: { id: next.termId } };
+      // Changing the periods is held to the school's day too, not only making a new timetable.
+      const plan = { periodsPerDay: next.periodsPerDay ?? version.periodsPerDay, periodMinutes: next.periodMinutes ?? version.periodMinutes, firstStarts: next.firstStarts ?? version.firstStarts, breakAfter: next.breakAfter !== undefined ? parseBreak(next.breakAfter) : version.breakAfter, schoolDays: version.schoolDays };
+      if (next.periodsPerDay !== undefined || next.periodMinutes !== undefined || next.firstStarts !== undefined || next.breakAfter !== undefined) {
+        const problem = schoolDayProblem(await schoolDay(schoolId), plan, buildPeriods(plan).at(-1)?.end ?? plan.firstStarts);
+        if (problem) throw new BadRequestException(problem);
+      }
     }
 
     let skipped = 0;

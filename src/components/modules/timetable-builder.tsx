@@ -15,11 +15,11 @@ import { cn } from "@/lib/utils/cn";
 const API = "/api/v1/class-structure/timetables";
 const CARD = "min-w-0 rounded-[14px] border border-[#DEE8E2] bg-(--color-bg-surface) p-[18px]";
 const INPUT =
-  "w-full min-w-0 rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[11.5px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
+  "w-full min-w-0 rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[12px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
 const GHOST =
-  "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] border border-[#CFDDD5] bg-white px-[14px] py-[9px] text-[11.5px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8] disabled:opacity-60";
+  "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] border border-[#CFDDD5] bg-white px-[14px] py-[9px] text-[12px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8] disabled:opacity-60";
 const SOLID =
-  "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] bg-[#0D2315] px-[16px] py-[9.5px] text-[11.5px] font-semibold text-white transition hover:bg-[#143a22] disabled:opacity-60";
+  "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] bg-[#0D2315] px-[16px] py-[9.5px] text-[12px] font-semibold text-white transition hover:bg-[#143a22] disabled:opacity-60";
 
 type Scope = "One arm" | "A whole class" | "Every arm in the school";
 const SCOPES: Scope[] = ["One arm", "A whole class", "Every arm in the school"];
@@ -231,7 +231,7 @@ export function TimetableBuilder({
 
   return (
     <div className="grid min-w-0 gap-[14px]">
-      <Link href={"/class-timetable/timetable" as Route} className="inline-flex w-fit items-center gap-[6px] text-[11.5px] font-semibold text-[#12796A] hover:underline">
+      <Link href={"/class-timetable/timetable" as Route} className="inline-flex w-fit items-center gap-[6px] text-[12px] font-semibold text-[#12796A] hover:underline">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M19 12H6M11 6.5 5.5 12l5.5 5.5" />
         </svg>
@@ -243,7 +243,7 @@ export function TimetableBuilder({
           <div className="min-w-0 max-w-[620px]">
             <div className="mb-[5px] flex items-center gap-[7px]">
               <span className="h-[4.5px] w-[4.5px] rounded-full bg-[#5FD6B4]" />
-              <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/50">Class &amp; Timetable · Builder</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Class &amp; Timetable · Builder</span>
             </div>
             <h1 className="font-(family-name:--font-heading) text-[19px] font-extrabold leading-[1.15] tracking-[-0.024em] text-white">Edit {version.name}</h1>
             <p className="mt-1 text-[11px] text-white/60">Pick a subject, then tap the periods it runs in.</p>
@@ -253,7 +253,7 @@ export function TimetableBuilder({
               Preview the full week
             </Link>
             {editable ? (
-              <button type="button" disabled={pending} onClick={save} className="inline-flex items-center rounded-full bg-white px-[15px] py-[8px] text-[11.5px] font-semibold text-[#0D2315] shadow-[0_9px_20px_-11px_rgba(0,0,0,0.65)] hover:bg-[#EAF3EE] disabled:opacity-70">
+              <button type="button" disabled={pending} onClick={save} className="inline-flex items-center rounded-full bg-white px-[15px] py-[8px] text-[12px] font-semibold text-[#0D2315] shadow-[0_9px_20px_-11px_rgba(0,0,0,0.65)] hover:bg-[#EAF3EE] disabled:opacity-70">
                 {pending ? "Saving…" : "Save draft"}
               </button>
             ) : null}
@@ -262,12 +262,12 @@ export function TimetableBuilder({
       </section>
 
       {!editable ? (
-        <p className="rounded-[11px] border border-[#CFE4DB] bg-[#F1F8F4] px-[14px] py-[10px] text-[11.5px] text-[#17714F]">
+        <p className="rounded-[11px] border border-[#CFE4DB] bg-[#F1F8F4] px-[14px] py-[10px] text-[12px] text-[#17714F]">
           This is the running timetable, so it is shown but cannot be edited in place. Open the preview and choose “Make an editable draft”.
         </p>
       ) : null}
       {message ? (
-        <p className={cn("rounded-[11px] border px-[14px] py-[10px] text-[11.5px] font-medium", message.tone === "ok" ? "border-[#CFE4DB] bg-[#F1F8F4] text-[#17714F]" : "border-[#E4B9B9] bg-[#FBF2F2] text-[#B23B3B]")}>
+        <p className={cn("rounded-[11px] border px-[14px] py-[10px] text-[12px] font-medium", message.tone === "ok" ? "border-[#CFE4DB] bg-[#F1F8F4] text-[#17714F]" : "border-[#E4B9B9] bg-[#FBF2F2] text-[#B23B3B]")}>
           {message.text}
         </p>
       ) : null}
@@ -312,10 +312,10 @@ export function TimetableBuilder({
                 );
               })}
             </div>
-            {days.includes("SAT") ? <span className="mt-[5px] block text-[10px] text-[#8A6410]">Saturday is saved in the draft, but only Monday to Friday are written to the live week when it is published.</span> : null}
+            {days.includes("SAT") ? <span className="mt-[5px] block text-[11px] text-[#8A6410]">Saturday is saved in the draft, but only Monday to Friday are written to the live week when it is published.</span> : null}
           </Labelled>
           <Labelled label="Check clashes as I build">
-            <label className="flex items-center gap-[8px] text-[11.5px] text-[#243B2E]">
+            <label className="flex items-center gap-[8px] text-[12px] text-[#243B2E]">
               <input type="checkbox" checked={checkClashes} disabled={!editable} onChange={(event) => setCheckClashes(event.target.checked)} />
               {checkClashes ? "Checked on every tap" : "Only checked when I save"}
             </label>
@@ -333,14 +333,14 @@ export function TimetableBuilder({
         </div>
 
         <div className="mb-[12px] flex flex-wrap items-center gap-[6px]">
-          <span className="mr-[4px] text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]">Apply to</span>
+          <span className="mr-[4px] text-[11px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]">Apply to</span>
           {SCOPES.map((item) => (
-            <button key={item} type="button" onClick={() => setScope(item)} className={cn("rounded-full border px-[11px] py-[5.5px] text-[10.5px] font-semibold", item === scope ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65]")}>
+            <button key={item} type="button" onClick={() => setScope(item)} className={cn("rounded-full border px-[11px] py-[5.5px] text-[11px] font-semibold", item === scope ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65]")}>
               {item}
             </button>
           ))}
         </div>
-        <p className="mb-[12px] text-[10.5px] text-[#5E6D64]">
+        <p className="mb-[12px] text-[11px] text-[#5E6D64]">
           {scope === "One arm"
             ? `Applies to ${primary?.name ?? "—"} only.`
             : scope === "A whole class"
@@ -350,14 +350,14 @@ export function TimetableBuilder({
 
         {scope !== "Every arm in the school" ? (
           <div className="mb-[12px] flex flex-wrap items-center gap-[6px]">
-            <span className="mr-[4px] text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]">{scope === "A whole class" ? "Class" : "Arm"}</span>
+            <span className="mr-[4px] text-[11px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]">{scope === "A whole class" ? "Class" : "Arm"}</span>
             {(scope === "A whole class"
               ? Array.from(new Map(arms.map((arm) => [arm.levelId, arm])).values())
               : arms
             ).map((arm) => {
               const on = scope === "A whole class" ? arm.levelId === primary?.levelId : arm.id === armId;
               return (
-                <button key={arm.id} type="button" onClick={() => { setArmId(arm.id); setSelected(""); }} className={cn("rounded-full border px-[11px] py-[5.5px] text-[10.5px] font-semibold", on ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65]")}>
+                <button key={arm.id} type="button" onClick={() => { setArmId(arm.id); setSelected(""); }} className={cn("rounded-full border px-[11px] py-[5.5px] text-[11px] font-semibold", on ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65]")}>
                   {scope === "A whole class" ? arm.level : arm.name}
                 </button>
               );
@@ -365,9 +365,9 @@ export function TimetableBuilder({
           </div>
         ) : (
           <div className="mb-[12px] flex flex-wrap items-center gap-[6px]">
-            <span className="mr-[4px] text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]">Counting in</span>
+            <span className="mr-[4px] text-[11px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]">Counting in</span>
             {arms.slice(0, 40).map((arm) => (
-              <button key={arm.id} type="button" onClick={() => setArmId(arm.id)} className={cn("rounded-full border px-[11px] py-[5.5px] text-[10.5px] font-semibold", arm.id === armId ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65]")}>
+              <button key={arm.id} type="button" onClick={() => setArmId(arm.id)} className={cn("rounded-full border px-[11px] py-[5.5px] text-[11px] font-semibold", arm.id === armId ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65]")}>
                 {arm.name}
               </button>
             ))}
@@ -396,7 +396,7 @@ export function TimetableBuilder({
                   title={chip.teacher}
                 >
                   {chip.name}
-                  <span className={cn("rounded-full px-[6px] py-[1.5px] text-[9.5px] font-bold tabular-nums", on ? "bg-white/15 text-white" : over ? "bg-[#F6E3E3] text-[#B23B3B]" : full ? "bg-[#DCEDE4] text-[#17714F]" : "bg-[#F2F7F4] text-[#5E6D64]")}>
+                  <span className={cn("rounded-full px-[6px] py-[1.5px] text-[11px] font-bold tabular-nums", on ? "bg-white/15 text-white" : over ? "bg-[#F6E3E3] text-[#B23B3B]" : full ? "bg-[#DCEDE4] text-[#17714F]" : "bg-[#F2F7F4] text-[#5E6D64]")}>
                     {chip.used}/{chip.quota}
                   </span>
                 </button>
@@ -411,21 +411,21 @@ export function TimetableBuilder({
           <div className="min-w-[680px] overflow-hidden rounded-[11px] border border-[#E6EEE9]">
             <div className="grid gap-px bg-[#E6EEE9]" style={{ gridTemplateColumns: `62px 92px repeat(${Math.max(dayNumbers.length, 1)}, minmax(0, 1fr))` }}>
               {["Period", "Time", ...dayNumbers.map((day) => DAY_NAMES[day - 1])].map((label, index) => (
-                <div key={label} className={cn("bg-[#F7FAF8] px-[10px] py-[9px] text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]", index > 1 && "text-center")}>
+                <div key={label} className={cn("bg-[#F7FAF8] px-[10px] py-[9px] text-[11px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]", index > 1 && "text-center")}>
                   {label}
                 </div>
               ))}
               {periods.map((period) =>
                 period.n === "break" ? (
                   <div key={`b-${period.start}`} className="contents">
-                    <div className="bg-[#F7FAF8] px-[10px] py-[8px] text-[10.5px] font-semibold text-[#5E6D64]">—</div>
-                    <div className="bg-[#F7FAF8] px-[10px] py-[8px] text-[10px] tabular-nums text-[#5E6D64]">{period.start}–{period.end}</div>
-                    <div className="bg-[#F7FAF8] px-[10px] py-[8px] text-center text-[10px] text-[#5E6D64]" style={{ gridColumn: `span ${Math.max(dayNumbers.length, 1)}` }}>Break</div>
+                    <div className="bg-[#F7FAF8] px-[10px] py-[8px] text-[11px] font-semibold text-[#5E6D64]">—</div>
+                    <div className="bg-[#F7FAF8] px-[10px] py-[8px] text-[11px] tabular-nums text-[#5E6D64]">{period.start}–{period.end}</div>
+                    <div className="bg-[#F7FAF8] px-[10px] py-[8px] text-center text-[11px] text-[#5E6D64]" style={{ gridColumn: `span ${Math.max(dayNumbers.length, 1)}` }}>Break</div>
                   </div>
                 ) : (
                   <div key={`p-${period.n}`} className="contents">
-                    <div className="bg-white px-[10px] py-[9px] text-[10.5px] font-semibold tabular-nums text-[#0D2315]">{period.n}</div>
-                    <div className="bg-white px-[10px] py-[9px] text-[10px] tabular-nums text-[#5E6D64]">{period.start}–{period.end}</div>
+                    <div className="bg-white px-[10px] py-[9px] text-[11px] font-semibold tabular-nums text-[#0D2315]">{period.n}</div>
+                    <div className="bg-white px-[10px] py-[9px] text-[11px] tabular-nums text-[#5E6D64]">{period.start}–{period.end}</div>
                     {dayNumbers.map((day) => {
                       const cell = grid[armId]?.[cellId(day, period.n as number)];
                       const subject = cell ? offered(armId, cell.subjectId) : undefined;
@@ -444,7 +444,7 @@ export function TimetableBuilder({
                           <span className={cn("max-w-full truncate text-[11px] font-bold leading-[1.1]", clash ? "text-[#B23B3B]" : cell ? "text-[#17714F]" : "text-[#B4C4BB]")}>
                             {cell ? subject?.name ?? subject?.code ?? "?" : selected ? "+" : ""}
                           </span>
-                          {cell ? <span className="max-w-full truncate text-[8.5px] leading-[1.1] text-[#5E6D64]">{(subject?.teacher ?? "No teacher").replace(/^(Mrs|Mr|Miss|Dr)\s/, "")}</span> : null}
+                          {cell ? <span className="max-w-full truncate text-[11px] leading-[1.1] text-[#5E6D64]">{(subject?.teacher ?? "No teacher").replace(/^(Mrs|Mr|Miss|Dr)\s/, "")}</span> : null}
                         </button>
                       );
                     })}
@@ -482,7 +482,7 @@ export function TimetableBuilder({
 function Labelled({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <div className={cn("min-w-0", wide && "col-[span_2]")}>
-      <span className="mb-[5px] block text-[10px] font-semibold text-[#435048]">{label}</span>
+      <span className="mb-[5px] block text-[11px] font-semibold text-[#435048]">{label}</span>
       {children}
     </div>
   );
@@ -492,7 +492,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone: "ok"
   const color = tone === "ok" ? "#17714F" : tone === "bad" ? "#B23B3B" : tone === "warn" ? "#8A6410" : "#243B2E";
   return (
     <div className="flex min-w-0 flex-col gap-[3px]">
-      <dt className="text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]">{label}</dt>
+      <dt className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#5E6D64]">{label}</dt>
       <dd className="truncate text-[13px] font-bold tabular-nums" style={{ color }}>{value}</dd>
     </div>
   );

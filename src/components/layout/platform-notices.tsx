@@ -33,7 +33,7 @@ function Notice({ tone, icon: Icon, title, children, onClose }: { tone: Tone; ic
       role={tone === "critical" ? "alert" : "status"}
       data-notice=""
       data-quiet={soft && tone === "info" && !home ? "" : undefined}
-      className={cn("flex items-start gap-3 border px-3.5 py-2.5 text-[12.5px] leading-5 rounded-[10px]", TONE[tone], soft && tone === "info" && !home && "max-md:hidden", soft && "max-md:rounded-[18px] max-md:border-transparent max-md:px-4 max-md:py-3 max-md:font-medium", soft && tone === "info" && "max-md:bg-[#E9F3EE] max-md:text-[#2F5A49]")}
+      className={cn("flex items-start gap-3 border px-3.5 py-2.5 text-[13px] leading-5 rounded-[10px]", TONE[tone], soft && tone === "info" && !home && "max-md:hidden", soft && "max-md:rounded-[18px] max-md:border-transparent max-md:px-4 max-md:py-3 max-md:font-medium", soft && tone === "info" && "max-md:bg-[#E9F3EE] max-md:text-[#2F5A49]")}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">

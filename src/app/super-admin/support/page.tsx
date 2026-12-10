@@ -16,7 +16,7 @@ import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { SuperAdminCannedResponse, SuperAdminDataCorrectionRow, SuperAdminInternalMember, SuperAdminSchoolRow, SuperAdminTicketRow } from "@/lib/domain/types";
 import { formatDate } from "@/lib/utils/formatters";
 
-const categoryOptions = ["BILLING", "TECHNICAL_BUG", "FEATURE_REQUEST", "ACCOUNT_ACCESS", "DATA_ISSUE", "RESULT_COMPUTATION", "NOTIFICATION_DELIVERY", "SYNC_OFFLINE_ISSUE", "DATA_CORRECTION_REQUEST", "FEE_MANAGEMENT", "DATA_MIGRATION", "ONBOARDING_SETUP", "OTHER"].map((value) => ({ label: value.replaceAll("_", " "), value }));
+const categoryOptions = ["BILLING", "TECHNICAL_BUG", "FEATURE_REQUEST", "ACCOUNT_ACCESS", "DATA_ISSUE", "RESULT_COMPUTATION", "NOTIFICATION_DELIVERY", "SYNC_OFFLINE_ISSUE", "DATA_CORRECTION_REQUEST", "FEE_MANAGEMENT", "DATA_MIGRATION", "ONBOARDING_SETUP", "OTHER"].map((value) => ({ label: value.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()), value }));
 const priorityOptions = [
   { label: "Low", value: "LOW" },
   { label: "Standard", value: "MEDIUM" },
@@ -189,26 +189,26 @@ async function TicketBoardTab({ board }: { board: Board }) {
             return (
               <section key={column.label} className="surface-card flex max-h-[70vh] flex-col p-3">
                 <div className="flex items-center justify-between px-1 pb-2">
-                  <p className="text-[11.5px] font-bold text-(--color-text-primary)">{column.label}</p>
-                  <span className="rounded-full bg-(--color-bg-subtle) px-2 py-0.5 text-[10px] font-bold text-(--color-text-muted)">{columnTickets.length}</span>
+                  <p className="text-[12px] font-bold text-(--color-text-primary)">{column.label}</p>
+                  <span className="rounded-full bg-(--color-bg-subtle) px-2 py-0.5 text-[11px] font-bold text-(--color-text-muted)">{columnTickets.length}</span>
                 </div>
                 <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
                   {columnTickets.length === 0 ? (
-                    <p className="rounded-[9px] border border-dashed border-(--color-border-default) px-3 py-4 text-center text-[10px] text-(--color-text-muted)">No tickets</p>
+                    <p className="rounded-[9px] border border-dashed border-(--color-border-default) px-3 py-4 text-center text-[11px] text-(--color-text-muted)">No tickets</p>
                   ) : (
                     columnTickets.map((ticket) => {
                       const tone = priorityTone[ticket.priority] ?? priorityTone.LOW;
                       return (
                         <Link key={ticket.id} href={`/super-admin/support/${ticket.id}`} className="rounded-[9px] border border-(--color-border-default) bg-(--color-bg-surface) p-3 transition hover:border-(--color-accent-primary)">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-(--font-mono) text-[10px] font-bold text-(--color-text-muted)">{ticket.ticketNo}</span>
+                            <span className="font-(--font-mono) text-[11px] font-bold text-(--color-text-muted)">{ticket.ticketNo}</span>
                             <StatusPill bg={tone.bg} fg={tone.fg} label={priorityLabel[ticket.priority] ?? ticket.priority} />
                           </div>
-                          <p className="mt-2 line-clamp-2 text-[11.5px] font-semibold text-(--color-text-primary)">{ticket.subject}</p>
-                          <p className="mt-2 text-[10px] text-(--color-text-muted)">{ticket.schoolName} · {ticket.assignedTo || "Unassigned"}</p>
-                          {ticket.status === "ESCALATED" ? <p className="mt-1 text-[10px] font-bold text-danger">Escalated</p> : null}
+                          <p className="mt-2 line-clamp-2 text-[12px] font-semibold text-(--color-text-primary)">{ticket.subject}</p>
+                          <p className="mt-2 text-[11px] text-(--color-text-muted)">{ticket.schoolName} · {ticket.assignedTo || "Unassigned"}</p>
+                          {ticket.status === "ESCALATED" ? <p className="mt-1 text-[11px] font-bold text-danger">Escalated</p> : null}
                           {ticket.slaDueAt && !["RESOLVED", "CLOSED"].includes(ticket.status) ? (
-                            <p className="mt-1 text-[10px] font-semibold" style={{ color: ticket.slaBreached ? "var(--color-danger)" : "var(--color-text-muted)" }}>{ticket.slaBreached ? "SLA breached" : `Due ${formatDate(ticket.slaDueAt)}`}</p>
+                            <p className="mt-1 text-[11px] font-semibold" style={{ color: ticket.slaBreached ? "var(--color-danger)" : "var(--color-text-muted)" }}>{ticket.slaBreached ? "SLA breached" : `Due ${formatDate(ticket.slaDueAt)}`}</p>
                           ) : null}
                         </Link>
                       );
@@ -340,7 +340,7 @@ async function TicketQueueTab({ params, schoolOptions, agents, board }: { params
           />
         }
         columns={[
-          { key: "ticket", header: "Ticket", render: (item) => <Link href={`/super-admin/support/${item.id}`} className="block"><span className="font-(--font-mono) font-bold text-(--color-text-accent)">{item.ticketNo}</span><span className="block max-w-[260px] truncate text-[10px] text-(--color-text-muted)">{item.subject}</span></Link> },
+          { key: "ticket", header: "Ticket", render: (item) => <Link href={`/super-admin/support/${item.id}`} className="block"><span className="font-(--font-mono) font-bold text-(--color-text-accent)">{item.ticketNo}</span><span className="block max-w-[260px] truncate text-[11px] text-(--color-text-muted)">{item.subject}</span></Link> },
           { key: "school", header: "School", render: (item) => item.schoolName },
           { key: "category", header: "Category", render: (item) => categoryOptions.find((option) => option.value === item.category)?.label.toLowerCase().replace(/^./, (c) => c.toUpperCase()) ?? formatLabel(item.category) },
           { key: "priority", header: "Priority", render: (item) => { const tone = priorityTone[item.priority] ?? priorityTone.LOW; return <StatusPill bg={tone.bg} fg={tone.fg} label={priorityLabel[item.priority] ?? item.priority} />; } },
@@ -546,7 +546,7 @@ async function KnowledgeTab() {
           columns={[
             { key: "category", header: "Category", render: (item) => lead(item.category) },
             { key: "title", header: "Title", render: (item) => item.title },
-            { key: "body", header: "Body", render: (item) => <span className="line-clamp-2 text-[11.5px] text-(--color-text-secondary)">{item.body}</span> },
+            { key: "body", header: "Body", render: (item) => <span className="line-clamp-2 text-[12px] text-(--color-text-secondary)">{item.body}</span> },
             { key: "updated", header: "Updated", render: (item) => formatDate(item.updatedAt) },
             {
               key: "actions",

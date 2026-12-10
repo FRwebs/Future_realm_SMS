@@ -51,10 +51,10 @@ export function ImpersonationBanner({ session }: { session: SessionUser }) {
             <AlertTriangle className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <p className="text-[12.5px] font-black">
+            <p className="text-[13px] font-black">
               Impersonation active: viewing {session.name} ({session.email})
             </p>
-            <p className="mt-0.5 text-[11.5px] font-medium text-amber-900/80">
+            <p className="mt-0.5 text-[12px] font-medium text-amber-900/80">
               Started by {impersonation.impersonatorName}
               {expiresAt ? ` · Expires ${expiresAt}` : ""}. Actions are performed inside this user account.
             </p>

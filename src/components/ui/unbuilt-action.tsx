@@ -11,7 +11,7 @@ export function UnbuiltAction({ label, note, className }: { label: string; note:
   const notice = useNotice();
   return (
     <span className="inline-flex max-w-full flex-col items-start gap-[8px]">
-      <button type="button" onClick={() => notice.info("Not built yet", note)} className={cn("btn-secondary px-4 text-[11.5px]", className)}>
+      <button type="button" onClick={() => notice.info("Not built yet", note)} className={cn("btn-secondary px-4 text-[12px]", className)}>
         {label}
       </button>
       <InlineNotice notice={notice.notice} onDismiss={notice.clear} compact className="max-w-[360px]" />

@@ -38,12 +38,12 @@ function Kpi({ label, value, unit, sub, tone }: { label: string; value: string; 
   const swatch = toneOf(tone ?? "neutral");
   return (
     <div className="min-w-0 rounded-[12px] border bg-white px-[14px] py-[12px]" style={{ borderColor: "#E4EDE8" }}>
-      <p className="text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{label}</p>
       <p className="mt-[5px] text-[22px] font-bold leading-none tabular-nums" style={{ color: tone && tone !== "neutral" ? swatch.fg : INK }}>
         {value}
         {unit ? <span className="ml-[5px] text-[11px] font-semibold" style={{ color: MUTED }}>{unit}</span> : null}
       </p>
-      <p className="mt-[5px] text-[10.5px] leading-[1.4]" style={{ color: MUTED }}>{sub}</p>
+      <p className="mt-[5px] text-[11px] leading-[1.4]" style={{ color: MUTED }}>{sub}</p>
     </div>
   );
 }
@@ -261,7 +261,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
 
       {note ? (
         <div className="rounded-[12px] border px-[14px] py-[10px]" style={note.tone === "ok" ? { background: "#EAF6F0", borderColor: "#CFE4DB" } : { background: "#FDF2F2", borderColor: "#F3D2D2" }}>
-          <p className="text-[11.5px] font-semibold" style={{ color: note.tone === "ok" ? "#17714F" : "#A32B2B" }}>{note.text}</p>
+          <p className="text-[12px] font-semibold" style={{ color: note.tone === "ok" ? "#17714F" : "#A32B2B" }}>{note.text}</p>
         </div>
       ) : null}
 
@@ -269,14 +269,14 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
         <div className="mx-[-18px] flex flex-wrap items-start justify-between gap-[14px] border-b px-[18px] pb-[12px] pt-[14px] max-md:hidden" style={{ borderColor: "#EDF3EF" }}>
           <div className="min-w-0 flex-[1_1_260px]">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[12.5px] font-semibold" style={{ color: INK }}>Roster · {panel.arm}</h2>
-              <span className="rounded-full border px-[8px] py-[2px] text-[10px] font-semibold" style={{ background: toneOf(submitted ? "positive" : done ? "submitted" : "attention").bg, color: toneOf(submitted ? "positive" : done ? "submitted" : "attention").fg, borderColor: toneOf(submitted ? "positive" : done ? "submitted" : "attention").bd }}>
+              <h2 className="text-[13px] font-semibold" style={{ color: INK }}>Roster · {panel.arm}</h2>
+              <span className="rounded-full border px-[8px] py-[2px] text-[11px] font-semibold" style={{ background: toneOf(submitted ? "positive" : done ? "submitted" : "attention").bg, color: toneOf(submitted ? "positive" : done ? "submitted" : "attention").fg, borderColor: toneOf(submitted ? "positive" : done ? "submitted" : "attention").bd }}>
                 {submitted ? "Submitted" : done ? "Ready" : `${counts.unmarked} unmarked`}
               </span>
             </div>
-            <p className="mt-[3.5px] text-[10.5px] leading-normal" style={{ color: MUTED }}>Tap P, A, L or E on a row. A reason on an absence travels to that child&rsquo;s register.</p>
+            <p className="mt-[3.5px] text-[11px] leading-normal" style={{ color: MUTED }}>Tap P, A, L or E on a row. A reason on an absence travels to that child&rsquo;s register.</p>
           </div>
-          <p className="text-right text-[10.5px] leading-[1.45]" style={{ color: MUTED }}>
+          <p className="text-right text-[11px] leading-[1.45]" style={{ color: MUTED }}>
             {total} children · {total - counts.unmarked} marked · cutoff {panel.cutoff}
             {panel.startedAt ? ` · started ${panel.startedAt}` : ""}
           </p>
@@ -290,7 +290,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
           <div className="-mx-[18px] flex gap-[8px] overflow-x-auto px-[18px] pb-[2px]" style={{ scrollbarWidth: "none" }} role="tablist" aria-label="Show">
             {([["All", total], ["Unmarked", counts.unmarked], ["Present", counts.PRESENT], ["Absent", counts.ABSENT], ["Late", counts.LATE], ["Excused", counts.EXCUSED]] as const).map(([name, n]) => (
               <button key={name} type="button" role="tab" aria-selected={filter === name} onClick={() => { setFilter(name); setPage(0); }} className="flex min-h-[40px] flex-none items-center gap-[7px] rounded-full border px-[15px] text-[14px] font-bold" style={filter === name ? { background: "#E3F1EA", borderColor: "#5FBF9F", color: INK } : { background: "#fff", borderColor: "#E4EDE8", color: "#435048" }}>
-                {name}<span className="rounded-full px-[7px] text-[11.5px] font-black" style={{ background: filter === name ? INK : "#EDF3EF", color: filter === name ? "#fff" : "#435048" }}>{n}</span>
+                {name}<span className="rounded-full px-[7px] text-[12px] font-black" style={{ background: filter === name ? INK : "#EDF3EF", color: filter === name ? "#fff" : "#435048" }}>{n}</span>
               </button>
             ))}
           </div>
@@ -305,7 +305,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
             }}
             placeholder="Find a child by name or admission number"
             aria-label="Find a child"
-            className="min-w-[200px] flex-1 rounded-[9px] border bg-white px-[11px] py-[7px] text-[11.5px]"
+            className="min-w-[200px] flex-1 rounded-[9px] border bg-white px-[11px] py-[7px] text-[12px]"
             style={{ borderColor: "#DEE8E2" }}
           />
           <select
@@ -315,19 +315,19 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
               setPage(0);
             }}
             aria-label="Status"
-            className="rounded-[9px] border bg-white px-[10px] py-[7px] text-[11.5px]"
+            className="rounded-[9px] border bg-white px-[10px] py-[7px] text-[12px]"
             style={{ borderColor: "#DEE8E2" }}
           >
             {["All", "Unmarked", "Present", "Absent", "Late", "Excused"].map((option) => (
               <option key={option} value={option}>{option === "All" ? "Status · All" : option}</option>
             ))}
           </select>
-          <button type="button" disabled={locked} onClick={clearAll} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[10.5px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Clear the register</button>
-          <button type="button" disabled={locked} onClick={restPresent} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[10.5px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Mark the rest present</button>
+          <button type="button" disabled={locked} onClick={clearAll} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Clear the register</button>
+          <button type="button" disabled={locked} onClick={restPresent} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Mark the rest present</button>
           {!submitted ? (
-            <button type="button" disabled={locked || saving || !entries().length} onClick={saveDraft} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[10.5px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>{saving ? "Saving…" : "Save as a draft"}</button>
+            <button type="button" disabled={locked || saving || !entries().length} onClick={saveDraft} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>{saving ? "Saving…" : "Save as a draft"}</button>
           ) : null}
-          <button type="button" disabled={locked} onClick={review} className="rounded-[8px] px-[11px] py-[6.5px] text-[10.5px] font-semibold text-white disabled:opacity-50" style={{ background: INK }}>
+          <button type="button" disabled={locked} onClick={review} className="rounded-[8px] px-[11px] py-[6.5px] text-[11px] font-semibold text-white disabled:opacity-50" style={{ background: INK }}>
             {done ? (submitted ? "Review and save the corrections" : "Review and submit") : `${counts.unmarked} still unmarked`}
           </button>
         </div>
@@ -423,7 +423,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
         </ul>
 
         <div className="sticky bottom-0 z-[30] mx-[-18px] -mb-[12px] mt-[12px] rounded-t-[22px] bg-white px-[14px] pb-[12px] pt-[10px] md:hidden" style={{ boxShadow: "0 -12px 30px -22px rgba(13,35,21,0.45)" }}>
-          <div className="mb-[8px] flex items-center justify-between px-[4px] text-[12.5px] font-bold">
+          <div className="mb-[8px] flex items-center justify-between px-[4px] text-[13px] font-bold">
             <span style={{ color: counts.unmarked ? "#8A6410" : "#17714F" }}>{counts.unmarked ? `${counts.unmarked} still unmarked` : "Every child is marked"}</span>
             <span style={{ color: MUTED }}>{total - counts.unmarked} / {total}</span>
           </div>
@@ -440,7 +440,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
             <thead>
               <tr style={{ background: "#F7FAF8" }}>
                 {["Roll", "Child", "Admission no", "Mark", "Status", "Reason", "Term %"].map((head) => (
-                  <th key={head} className="px-[18px] py-[8px] text-[9.5px] font-bold uppercase tracking-[0.06em] first:pl-[18px]" style={{ color: MUTED }}>{head}</th>
+                  <th key={head} className="px-[18px] py-[8px] text-[11px] font-bold uppercase tracking-[0.06em] first:pl-[18px]" style={{ color: MUTED }}>{head}</th>
                 ))}
               </tr>
             </thead>
@@ -454,9 +454,9 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                   <tr key={student.id} className="border-t" style={{ borderColor: "#F0F5F2" }}>
                     <td className="px-[18px] py-[8px] font-mono text-[11px]" style={{ color: MUTED }}>{String(student.roll).padStart(2, "0")}</td>
                     <td className="px-[18px] py-[8px]">
-                      <p className="text-[11.5px] font-semibold" style={{ color: INK }}>{student.name}</p>
-                      <p className="text-[10px]" style={{ color: MUTED }}>{panel.arm}</p>
-                      {student.noticed ? <p className="text-[10px] font-bold" style={{ color: "#12796A" }}>Notice given by the family</p> : null}
+                      <p className="text-[12px] font-semibold" style={{ color: INK }}>{student.name}</p>
+                      <p className="text-[11px]" style={{ color: MUTED }}>{panel.arm}</p>
+                      {student.noticed ? <p className="text-[11px] font-bold" style={{ color: "#12796A" }}>Notice given by the family</p> : null}
                     </td>
                     <td className="px-[18px] py-[8px] font-mono text-[11px]" style={{ color: "#435048" }}>{student.adm}</td>
                     <td className="px-[18px] py-[8px]">
@@ -473,7 +473,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                               aria-label={`${choice.label} — ${student.name}`}
                               title={choice.label}
                               onClick={() => set(student.id, choice.value)}
-                              className="flex min-w-[28px] items-center justify-center rounded-[7px] border px-[8px] py-[5px] text-[10.5px] font-bold disabled:cursor-not-allowed"
+                              className="flex min-w-[28px] items-center justify-center rounded-[7px] border px-[8px] py-[5px] text-[11px] font-bold disabled:cursor-not-allowed"
                               style={{ borderColor: on ? swatch.dot : "#DEE8E2", background: on ? swatch.dot : "#fff", color: on ? "#fff" : "#5E6D64" }}
                             >
                               {choice.short}
@@ -483,7 +483,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                       </div>
                     </td>
                     <td className="px-[18px] py-[8px]">
-                      <span className="inline-flex items-center gap-[5px] rounded-full border px-[8px] py-[2px] text-[10px] font-semibold" style={{ background: pill.bg, color: pill.fg, borderColor: pill.bd }}>
+                      <span className="inline-flex items-center gap-[5px] rounded-full border px-[8px] py-[2px] text-[11px] font-semibold" style={{ background: pill.bg, color: pill.fg, borderColor: pill.bd }}>
                         <span className="h-[5px] w-[5px] rounded-full" style={{ background: pill.dot }} />
                         {status ? LABEL[status] : "Unmarked"}
                       </span>
@@ -527,26 +527,26 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                 );
               })}
               {!shown.length ? (
-                <tr><td colSpan={7} className="px-[18px] py-[24px] text-center text-[11.5px]" style={{ color: MUTED }}>{total ? "Nobody matches that." : "Nobody is on this arm's roll, so there is no register to take."}</td></tr>
+                <tr><td colSpan={7} className="px-[18px] py-[24px] text-center text-[12px]" style={{ color: MUTED }}>{total ? "Nobody matches that." : "Nobody is on this arm's roll, so there is no register to take."}</td></tr>
               ) : null}
             </tbody>
           </table>
         </div>
 
         <div className="mx-[-18px] mb-[-12px] flex flex-wrap items-center justify-between gap-[10px] border-t px-[18px] py-[10px] max-md:hidden" style={{ borderColor: "#EDF3EF", background: "#F7FAF8" }}>
-          <p className="text-[10.5px] leading-normal" style={{ color: MUTED }}>
+          <p className="text-[11px] leading-normal" style={{ color: MUTED }}>
             P present · A absent · L late · E excused. An unmarked child is not present — the register will not submit until every one is set, on every page.
           </p>
           <div className="flex items-center gap-[6px]">
             {pages > 1 ? (
               <>
-                <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[10.5px] font-semibold disabled:opacity-40" style={{ borderColor: "#DEE8E2" }}>Previous</button>
-                <span className="text-[10.5px]" style={{ color: MUTED }}>Page {current + 1} of {pages}</span>
-                <button type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[10.5px] font-semibold disabled:opacity-40" style={{ borderColor: "#DEE8E2" }}>Next</button>
+                <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[11px] font-semibold disabled:opacity-40" style={{ borderColor: "#DEE8E2" }}>Previous</button>
+                <span className="text-[11px]" style={{ color: MUTED }}>Page {current + 1} of {pages}</span>
+                <button type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[11px] font-semibold disabled:opacity-40" style={{ borderColor: "#DEE8E2" }}>Next</button>
               </>
             ) : null}
-            <button type="button" disabled={locked} onClick={restPresent} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[10.5px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Mark the rest present</button>
-            <button type="button" disabled={locked} onClick={review} className="rounded-[8px] px-[11px] py-[6.5px] text-[10.5px] font-semibold text-white disabled:opacity-50" style={{ background: INK }}>
+            <button type="button" disabled={locked} onClick={restPresent} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Mark the rest present</button>
+            <button type="button" disabled={locked} onClick={review} className="rounded-[8px] px-[11px] py-[6.5px] text-[11px] font-semibold text-white disabled:opacity-50" style={{ background: INK }}>
               {done ? (submitted ? "Review and save the corrections" : "Review and submit the register") : `Review and submit · ${counts.unmarked} unmarked`}
             </button>
           </div>

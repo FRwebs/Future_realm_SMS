@@ -54,9 +54,9 @@ export function ReportRun({ id, name }: { id: string; name: string }) {
 
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); void run("", ""); }} className="text-[11.5px] font-semibold text-(--color-text-accent) hover:underline">Run</button>
+      <button type="button" onClick={() => { setOpen(true); void run("", ""); }} className="text-[12px] font-semibold text-(--color-text-accent) hover:underline">Run</button>
       <Modal open={open} onClose={() => setOpen(false)} title={name} subtitle={result?.question ?? "Run live against the platform's current records."} size="report">
-        {error ? <p className="text-[12.5px] text-danger">{error}</p> : null}
+        {error ? <p className="text-[13px] text-danger">{error}</p> : null}
         {result ? (
           <div className="grid gap-4">
             <div className="flex flex-wrap items-center gap-3 text-[12px]">
@@ -78,15 +78,15 @@ export function ReportRun({ id, name }: { id: string; name: string }) {
               rows={result.rows}
               getRowId={(row) => row.label}
               caption={`${result.name}, by ${result.dimension}`}
-              empty={<p className="py-4 text-[12.5px] text-(--color-text-muted)">Nothing matches.</p>}
+              empty={<p className="py-4 text-[13px] text-(--color-text-muted)">Nothing matches.</p>}
               headClassName="py-2 text-left text-[11px] font-normal uppercase text-(--color-text-muted)"
-              cellClassName="py-2 text-[12.5px]"
+              cellClassName="py-2 text-[13px]"
               rowClassName="border-b border-(--color-border-muted)"
-              after={(row) => (openRow === row.label ? <tr className="border-b border-(--color-border-muted) bg-(--color-bg-subtle)"><td colSpan={columns.length} className="px-2 py-2 text-[11.5px] text-(--color-text-secondary)">{row.schoolNames.join(" · ")}</td></tr> : null)}
+              after={(row) => (openRow === row.label ? <tr className="border-b border-(--color-border-muted) bg-(--color-bg-subtle)"><td colSpan={columns.length} className="px-2 py-2 text-[12px] text-(--color-text-secondary)">{row.schoolNames.join(" · ")}</td></tr> : null)}
             />
             <a href={`/api/super-admin/analytics-bi/reports/${id}/export`} className="text-[12px] font-semibold text-(--color-text-accent) underline">Download as CSV</a>
           </div>
-        ) : !error ? <p className="text-[12.5px] text-(--color-text-muted)">Running…</p> : null}
+        ) : !error ? <p className="text-[13px] text-(--color-text-muted)">Running…</p> : null}
       </Modal>
     </>
   );

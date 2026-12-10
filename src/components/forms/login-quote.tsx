@@ -9,8 +9,8 @@ export function LoginQuote() {
       <figcaption className="mt-3 flex items-center gap-[10px]">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0d2315] text-[11px] font-extrabold text-white">KA</span>
         <span className="min-w-0">
-          <span className="block text-[12.5px] font-extrabold text-[#0d2315]">Kofi Annan</span>
-          <span className="block text-[11.5px] text-[#5c6a62]">Secretary-General of the United Nations, 1997–2006</span>
+          <span className="block text-[13px] font-extrabold text-[#0d2315]">Kofi Annan</span>
+          <span className="block text-[12px] text-[#5c6a62]">Secretary-General of the United Nations, 1997–2006</span>
         </span>
       </figcaption>
     </figure>

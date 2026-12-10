@@ -91,7 +91,7 @@ export default async function SuperAdminCommunicationsPage({ searchParams }: { s
         title="Communications"
         description="Reach every school reliably, and never contact someone who said no."
         action={
-          <Link href="/super-admin/communications?tab=campaigns&compose=1" className="whitespace-nowrap rounded-full bg-white px-5 py-3 text-[11.5px] font-semibold text-[#0d2315] shadow-[0_10px_24px_-12px_rgba(0,0,0,0.65)] transition hover:bg-[#eaf3ee]">
+          <Link href="/super-admin/communications?tab=campaigns&compose=1" className="whitespace-nowrap rounded-full bg-white px-5 py-3 text-[12px] font-semibold text-[#0d2315] shadow-[0_10px_24px_-12px_rgba(0,0,0,0.65)] transition hover:bg-[#eaf3ee]">
             New campaign
           </Link>
         }
@@ -149,7 +149,7 @@ async function CampaignsTab({ campaigns }: { campaigns: SuperAdminCampaignRow[] 
         pageSize={false}
         emptyState="No campaigns yet — use New campaign above to draft one."
         columns={[
-          { key: "name", header: "Campaign", render: (item) => <div><p className="text-[11.5px] font-semibold text-(--color-text-primary)">{item.name}</p><p className="text-[10.5px] text-[#5f6e65]">{item.scheduledAt ? `${item.status === "SENT" || item.status === "SENDING" ? "Sent" : "Scheduled"} ${formatDate(item.scheduledAt)}` : item.sentAt ? `Sent ${formatDate(item.sentAt)}` : "Draft"}</p></div> },
+          { key: "name", header: "Campaign", render: (item) => <div><p className="text-[12px] font-semibold text-(--color-text-primary)">{item.name}</p><p className="text-[11px] text-[#5f6e65]">{item.scheduledAt ? `${item.status === "SENT" || item.status === "SENDING" ? "Sent" : "Scheduled"} ${formatDate(item.scheduledAt)}` : item.sentAt ? `Sent ${formatDate(item.sentAt)}` : "Draft"}</p></div> },
           { key: "type", header: "Type", render: (item) => <StatusPill bg={item.type === "PROMOTIONAL" ? "#FDF6E7" : "#E4F1EC"} fg={item.type === "PROMOTIONAL" ? "#8A6410" : "#17604F"} label={item.type === "PROMOTIONAL" ? "Promotional" : "Operational"} /> },
           { key: "channel", header: "Channel", render: (item) => CHANNEL_LABEL[item.channel] ?? item.channel },
           { key: "audience", header: "Audience", render: (item) => item.recipientCount.toLocaleString() },
@@ -194,7 +194,7 @@ async function CampaignsTab({ campaigns }: { campaigns: SuperAdminCampaignRow[] 
       <div className="grid gap-[12.5px]">
         <section className="rounded-[14px] border border-[#DEE8E2] bg-white p-[18px]">
           <div className="mb-[11px] flex items-center justify-between gap-3">
-            <p className="text-[12.5px] font-semibold text-[#0D2315]">Recurring rules</p>
+            <p className="text-[13px] font-semibold text-[#0D2315]">Recurring rules</p>
             <Link href="/super-admin/communications?tab=triggers" className="text-[11px] font-semibold text-[#12796A] hover:underline">Manage</Link>
           </div>
           {shown.length ? shown.map((rule) => (
@@ -203,17 +203,17 @@ async function CampaignsTab({ campaigns }: { campaigns: SuperAdminCampaignRow[] 
                 <span className="block h-[13.5px] w-[13.5px] rounded-full bg-white" style={{ marginLeft: rule.on ? 13.5 : 0 }} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[11.5px] font-semibold text-[#0D2315]">{rule.name}</p>
-                <p className="text-[10.5px] text-[#5f6e65]">{rule.rule}</p>
+                <p className="text-[12px] font-semibold text-[#0D2315]">{rule.name}</p>
+                <p className="text-[11px] text-[#5f6e65]">{rule.rule}</p>
               </div>
             </div>
           )) : <p className="text-[11px] text-[#5f6e65]">Nothing recurs yet.</p>}
-          {rules.length > shown.length ? <p className="mt-2 text-[10.5px] text-[#5f6e65]">{rules.length - shown.length} more under Triggers</p> : null}
+          {rules.length > shown.length ? <p className="mt-2 text-[11px] text-[#5f6e65]">{rules.length - shown.length} more under Triggers</p> : null}
         </section>
 
         <section className="rounded-[14px] border border-[#E6EEE9] bg-[#F7FAF8] p-[18px]">
-          <h2 className="mb-[7px] text-[11.5px] font-semibold text-[#0D2315]">Approval path</h2>
-          <p className="text-pretty text-[11.5px] leading-[1.6] text-[#435048]">
+          <h2 className="mb-[7px] text-[12px] font-semibold text-[#0D2315]">Approval path</h2>
+          <p className="text-pretty text-[12px] leading-[1.6] text-[#435048]">
             Operational campaigns require Department Lead approval. Promotional campaigns to school staff require Marketing Lead sign-off, from someone other than the person who wrote them. Third-party commercial campaigns to parents cannot be scheduled at all in version 1.0 — the audience builder returns zero recipients for them.
           </p>
         </section>
@@ -280,7 +280,7 @@ async function TemplatesTab({ group, channel, status }: { group?: string; channe
       }
       emptyState="No message templates yet."
       columns={[
-        { key: "name", header: "Template", render: (item) => <div><p className="font-semibold text-(--color-text-primary)">{item.name}</p><p className="text-[11.5px] text-[#5f6e65]">{item.triggerKey ? `${TRIGGERS.find((t) => t.key === item.triggerKey)?.label ?? item.triggerKey} · ` : ""}v{item.version ?? 1}</p></div> },
+        { key: "name", header: "Template", render: (item) => <div><p className="font-semibold text-(--color-text-primary)">{item.name}</p><p className="text-[12px] text-[#5f6e65]">{item.triggerKey ? `${TRIGGERS.find((t) => t.key === item.triggerKey)?.label ?? item.triggerKey} · ` : ""}v{item.version ?? 1}</p></div> },
         { key: "category", header: "Group", render: (item) => item.category },
         { key: "channel", header: "Channels", render: (item) => item.channel },
         { key: "approval", header: "Status", render: (item) => <StatusBadge status={item.approvalStatus} tone={item.approvalStatus === "APPROVED" ? "success" : item.approvalStatus === "REJECTED" ? "danger" : "warning"} /> },
@@ -490,7 +490,7 @@ async function TriggersTab({ templates }: { templates: SuperAdminMessageTemplate
               { key: "recipient", header: "Recipient", render: (row) => row.recipient },
               { key: "channel", header: "Channel", render: (row) => row.channel },
               { key: "tier", header: "Tier", render: (row) => row.tier },
-              { key: "template", header: "Template", render: (row) => (row.template ? <span className="text-[11.5px]">{row.template}</span> : <span className="text-(--color-text-muted)">Built-in wording</span>) },
+              { key: "template", header: "Template", render: (row) => (row.template ? <span className="text-[12px]">{row.template}</span> : <span className="text-(--color-text-muted)">Built-in wording</span>) },
               { key: "when", header: "When it sends", render: (row) => <span className="text-(--color-text-secondary)">{row.when}</span> },
               { key: "state", header: "", sortable: false, render: (row) => <StatusPill bg={row.enabled ? "var(--color-success-dim)" : "var(--color-warning-dim)"} fg={row.enabled ? "var(--color-success)" : "var(--color-warning)"} label={row.enabled ? "Enabled" : "Disabled"} /> },
               {
@@ -547,7 +547,7 @@ async function TriggersTab({ templates }: { templates: SuperAdminMessageTemplate
         items={withheld}
         getRowKey={(row) => row.event}
         pageSize={false}
-        actions={<span className="text-[11.5px] text-[#5f6e65]">No controls — withheld by policy</span>}
+        actions={<span className="text-[12px] text-[#5f6e65]">No controls — withheld by policy</span>}
         columns={[
           { key: "event", header: "Event", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.event}</span> },
           { key: "recipient", header: "Recipient", render: (row) => row.recipient },
@@ -594,7 +594,7 @@ async function DeliveryTab({ sent, focus, status }: { sent: SuperAdminCampaignRo
           items={sent}
           emptyState="No campaigns have been sent yet."
           columns={[
-            { key: "name", header: "Campaign", render: (item) => <div><Link href={`/super-admin/communications?tab=delivery&campaign=${item.id}`} className="font-semibold text-(--color-text-primary) hover:text-(--color-text-accent)">{item.name}</Link><p className="text-[10px] text-(--color-text-muted)">{item.sentAt ? formatDate(item.sentAt) : "—"}</p></div> },
+            { key: "name", header: "Campaign", render: (item) => <div><Link href={`/super-admin/communications?tab=delivery&campaign=${item.id}`} className="font-semibold text-(--color-text-primary) hover:text-(--color-text-accent)">{item.name}</Link><p className="text-[11px] text-(--color-text-muted)">{item.sentAt ? formatDate(item.sentAt) : "—"}</p></div> },
             { key: "channel", header: "Channel", render: (item) => item.channel },
             { key: "sent", header: "Recipients", render: (item) => item.recipientCount.toLocaleString() },
             { key: "delivered", header: "Delivered", render: (item) => item.deliveredCount.toLocaleString() },
@@ -626,7 +626,7 @@ async function DeliveryTab({ sent, focus, status }: { sent: SuperAdminCampaignRo
           </div>
         }
         columns={[
-          { key: "recipient", header: "Recipient", render: (line) => <div><p className="font-semibold text-(--color-text-primary)">{line.recipient}</p><p className="text-[10px] text-(--color-text-muted)">{line.school}</p></div> },
+          { key: "recipient", header: "Recipient", render: (line) => <div><p className="font-semibold text-(--color-text-primary)">{line.recipient}</p><p className="text-[11px] text-(--color-text-muted)">{line.school}</p></div> },
           { key: "address", header: "Sent to", render: (line) => <span className="font-(--font-mono) text-[11px]">{line.address ?? "—"}</span> },
           { key: "status", header: "State", render: (line) => <span className="inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={line.status === "SENT" ? { background: "var(--color-success-dim)", color: "var(--color-success)" } : line.status === "FAILED" ? { background: "var(--color-danger-dim)", color: "var(--color-danger)" } : { background: "var(--color-warning-dim)", color: "var(--color-warning)" }}>{line.status === "SENT" ? "Delivered" : line.status === "FAILED" ? "Failed" : line.status === "HELD" ? "Held" : "Waiting"}</span> },
           { key: "detail", header: "Detail", render: (line) => <span className="text-[11px] text-(--color-text-muted)">{line.error ?? (line.deliveredAt ? `${line.provider ?? "Carrier"} · ${new Date(line.deliveredAt).toLocaleString("en-GB")}` : line.attempts ? `${line.attempts} attempt${line.attempts === 1 ? "" : "s"} so far` : "—")}</span> }
@@ -770,8 +770,8 @@ async function NoticesTab({ announcementTypes }: { announcementTypes: Array<{ la
     <div className="grid gap-[14px]">
       <section className="surface-card p-6">
         <p className="section-eyebrow">In-app notices</p>
-        <h2 className="mt-2 text-[12.5px] font-semibold text-(--color-text-primary)">Platform announcements & maintenance</h2>
-        <p className="mt-2 max-w-2xl text-[11.5px] leading-6 text-(--color-text-secondary)">
+        <h2 className="mt-2 text-[13px] font-semibold text-(--color-text-primary)">Platform announcements & maintenance</h2>
+        <p className="mt-2 max-w-2xl text-[12px] leading-6 text-(--color-text-secondary)">
           Lightweight in-app notices shown inside every school portal — separate from full campaigns. Use these for
           platform-wide notices and scheduled maintenance windows.
         </p>

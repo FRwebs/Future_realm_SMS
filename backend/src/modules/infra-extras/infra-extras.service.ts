@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 
 import { prisma } from "../../../../src/lib/db/prisma";
+import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { runGolden } from "./golden";
 import type { SuperAdminComputationMonitoring } from "../../../../src/lib/domain/types";
 
@@ -31,12 +32,34 @@ function hoursBetween(from: Date, to: Date): number {
   return Math.round(((to.getTime() - from.getTime()) / (60 * 60 * 1000)) * 10) / 10;
 }
 
+/** Too few requests say nothing about the service: one failure out of three would read as an outage. */
+const MIN_SAMPLES = 20;
+
+export interface ApiBreach { metric: "uptime" | "response"; level: "WARNING" | "CRITICAL"; text: string }
+
+/** The two thresholds Infrastructure → Health prints, applied to the last day of requests. */
+export function apiBreaches(requests: Array<{ status: number; durationMs: number | null }>): ApiBreach[] {
+  if (requests.length < MIN_SAMPLES) return [];
+  const out: ApiBreach[] = [];
+  const uptime = Math.round((requests.filter((item) => item.status < 500).length / requests.length) * 1000) / 10;
+  if (uptime < 99.5) out.push({ metric: "uptime", level: uptime < 99 ? "CRITICAL" : "WARNING", text: `${uptime}% of requests succeeded in the last 24 hours (target 99.5%).` });
+  const timed = requests.filter((item) => typeof item.durationMs === "number");
+  const average = timed.length ? Math.round(timed.reduce((sum, item) => sum + (item.durationMs ?? 0), 0) / timed.length) : 0;
+  if (average > 1500) out.push({ metric: "response", level: average > 3000 ? "CRITICAL" : "WARNING", text: `Requests took ${average}ms on average in the last 24 hours (warning above 1,500ms).` });
+  return out;
+}
+
 @Injectable()
 export class InfraExtrasService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger("Regression");
   private timer: NodeJS.Timeout | null = null;
+  private watch: NodeJS.Timeout | null = null;
 
   onModuleInit() {
+    if (process.env.MONITOR_ALERTS !== "off") {
+      this.watch = setInterval(() => void this.alertOnBreach().catch((error) => this.log.error(error)), 15 * 60_000);
+      this.watch.unref();
+    }
     if (process.env.REGRESSION_SCHEDULER === "off") return;
     setTimeout(() => void this.runRegression("STARTUP", null).catch((error) => this.log.error(error)), 20_000).unref();
     this.timer = setInterval(() => void this.runRegression("DAILY", null).catch((error) => this.log.error(error)), 24 * 3_600_000);
@@ -45,6 +68,28 @@ export class InfraExtrasService implements OnModuleInit, OnModuleDestroy {
 
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    if (this.watch) clearInterval(this.watch);
+  }
+
+  /** Tells the Platform Owner and Super Admins about a breached threshold, once a day for each metric and level. */
+  async alertOnBreach(now = new Date()): Promise<number> {
+    const since = new Date(now.getTime() - 24 * 3_600_000);
+    const breaches = apiBreaches(await prisma.apiUsageLog.findMany({ where: { createdAt: { gte: since } }, select: { status: true, durationMs: true } }));
+    if (!breaches.length) return 0;
+    const people = await prisma.user.findMany({ where: { role: { in: ["PLATFORM_OWNER", "SUPER_ADMIN"] }, isActive: true, deletedAt: null }, select: { id: true, email: true, schoolId: true } });
+    let sent = 0;
+    for (const breach of breaches) {
+      const key = `${breach.metric}:${breach.level}`;
+      if (await prisma.auditLog.findFirst({ where: { entityType: "InfraAlert", entityId: key, createdAt: { gte: since } }, select: { id: true } })) continue;
+      const title = `${breach.level === "CRITICAL" ? "Critical" : "Warning"}: ${breach.metric === "uptime" ? "API uptime" : "API response time"}`;
+      for (const person of people) {
+        await prisma.notificationLog.create({ data: { schoolId: person.schoolId, userId: person.id, channel: "IN_APP", title, body: breach.text, status: "SENT", metadata: { kind: "INFRA_ALERT", metric: breach.metric } } });
+        if (person.email) await sendEmail({ to: person.email, subject: title, text: `${breach.text}\n\nSee Infrastructure → Health in the Back Office.` }).catch(() => undefined);
+      }
+      await prisma.auditLog.create({ data: { action: AuditAction.UPDATE, entityType: "InfraAlert", entityId: key, metadata: { summary: breach.text, told: people.length } } });
+      sent += 1;
+    }
+    return sent;
   }
 
   /** The golden-dataset checks, run through the real calculation code and kept so the page can say when they last passed. */

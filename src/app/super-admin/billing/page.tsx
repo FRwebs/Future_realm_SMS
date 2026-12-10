@@ -272,10 +272,10 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
               empty="No active paid subscriptions yet."
               footer={
                 <>
-                  <p className="text-[12.5px] font-semibold text-(--color-text-primary)">Additional billing rules</p>
+                  <p className="text-[13px] font-semibold text-(--color-text-primary)">Additional billing rules</p>
                   <ul className="mt-2 grid gap-2">
                     {billingRules(trialPolicy.days).map((rule) => (
-                      <li key={rule} className="flex gap-2 text-[11.5px] leading-normal text-[#435048]">
+                      <li key={rule} className="flex gap-2 text-[12px] leading-normal text-[#435048]">
                         <span className="mt-[7px] h-1 w-1 flex-none rounded-full bg-[#435048]" />
                         {rule}
                       </li>
@@ -314,7 +314,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
                 render: (row) => (
                   <div>
                     <p className="font-bold text-(--color-text-primary)">{row.school.name}</p>
-                    <p className="text-[11.5px] text-[#5f6e65]">{[row.school.city, row.school.state].filter(Boolean).join(", ") || "—"}</p>
+                    <p className="text-[12px] text-[#5f6e65]">{[row.school.city, row.school.state].filter(Boolean).join(", ") || "—"}</p>
                   </div>
                 )
               },
@@ -344,7 +344,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
                 render: (row) => {
                   const dismissed = dismissals[row.school.id];
                   if (dismissed && dismissed.plan === row.recommendedPlan.plan) {
-                    return <span className="text-[11.5px] text-[#5f6e65]" title={dismissed.reason}>Dismissed by {dismissed.by} · {dismissed.reason}</span>;
+                    return <span className="text-[12px] text-[#5f6e65]" title={dismissed.reason}>Dismissed by {dismissed.by} · {dismissed.reason}</span>;
                   }
                   return (
                     <div className="flex items-center gap-3">
@@ -437,11 +437,11 @@ async function InvoicesTab({
             name="invoiceSearch"
             defaultValue={params.invoiceSearch}
             placeholder="Search by invoice no. or school"
-            className="field-control h-10 w-72 rounded-[9px] text-[11.5px]"
+            className="field-control h-10 w-72 rounded-[9px] text-[12px]"
           />
-          <button type="submit" className="btn-secondary h-10 text-[11.5px]">Search</button>
+          <button type="submit" className="btn-secondary h-10 text-[12px]">Search</button>
           {search ? (
-            <Link href="/super-admin/billing?tab=invoices" className="text-[11.5px] font-semibold text-(--color-text-accent) hover:underline">
+            <Link href="/super-admin/billing?tab=invoices" className="text-[12px] font-semibold text-(--color-text-accent) hover:underline">
               Clear
             </Link>
           ) : null}
@@ -469,8 +469,8 @@ async function InvoicesTab({
       columns={[
         { key: "invoiceNo", header: "Invoice", render: (item) => item.invoiceNo },
         { key: "school", header: "School", render: (item) => item.schoolName },
-        { key: "students", header: "Students", render: (item) => (item.students ?? 0).toLocaleString() },
-        { key: "amount", header: "Amount", render: (item) => <div><p className="font-semibold text-(--color-text-primary)">{formatCurrency(item.totalAmount)}</p>{item.amountPaid > 0 && item.amountPaid < item.totalAmount ? <p className="text-[10.5px] text-(--color-text-muted)">{formatCurrency(item.amountPaid)} paid</p> : null}</div> },
+        { key: "students", header: "Students billed", render: (item) => (item.students == null ? <span className="text-(--color-text-muted)">—</span> : item.students.toLocaleString()) },
+        { key: "amount", header: "Amount", render: (item) => <div><p className="font-semibold text-(--color-text-primary)">{formatCurrency(item.totalAmount)}</p>{item.amountPaid > 0 && item.amountPaid < item.totalAmount ? <p className="text-[11px] text-(--color-text-muted)">{formatCurrency(item.amountPaid)} paid</p> : null}</div> },
         { key: "status", header: "Status", render: (item) => <InvoiceStatusPill status={item.status} /> },
         { key: "due", header: "Due", render: (item) => formatDate(item.dueAt) },
         {
@@ -706,11 +706,11 @@ async function InvoicesTab({
             />
           }
           columns={[
-            { key: "school", header: "School", render: (item) => <div><p className="font-bold text-(--color-text-primary)">{item.school}</p><p className="text-[10px] text-(--color-text-muted)">{item.kind === "NGO" ? "NGO" : "Mission"}{item.state ? ` · ${item.state}` : ""}</p><p className="text-[10px] text-(--color-text-muted)">{item.evidence ?? "No evidence recorded"}{item.evidenceRef ? ` · ${item.evidenceRef}` : ""}{item.verifiedAt ? ` · verified ${formatDay(new Date(item.verifiedAt), { day: "2-digit", month: "2-digit", year: "numeric" })} by ${item.verifiedBy ?? "—"}` : ""}</p></div> },
+            { key: "school", header: "School", render: (item) => <div><p className="font-bold text-(--color-text-primary)">{item.school}</p><p className="text-[11px] text-(--color-text-muted)">{item.kind === "NGO" ? "NGO" : "Mission"}{item.state ? ` · ${item.state}` : ""}</p><p className="text-[11px] text-(--color-text-muted)">{item.evidence ?? "No evidence recorded"}{item.evidenceRef ? ` · ${item.evidenceRef}` : ""}{item.verifiedAt ? ` · verified ${formatDay(new Date(item.verifiedAt), { day: "2-digit", month: "2-digit", year: "numeric" })} by ${item.verifiedBy ?? "—"}` : ""}</p></div> },
             { key: "students", header: "Students", render: (item) => (studentsBySchool.get(item.schoolId) ?? 0).toLocaleString() },
             { key: "discount", header: "Discount", render: () => <span className="text-[11px] font-semibold">Concession tier</span> },
             { key: "expires", header: "Verified until", render: (item) => item.expiresAt ? <span className="text-[11px]" style={{ color: item.status === "VERIFIED" && (item.daysLeft ?? 99) <= 30 ? "var(--color-warning)" : "var(--color-text-secondary)" }}>{formatDay(new Date(item.expiresAt), { day: "2-digit", month: "2-digit", year: "numeric" })}{item.status === "VERIFIED" && item.daysLeft !== null ? ` · ${item.daysLeft} days` : ""}</span> : "—" },
-            { key: "status", header: "State", render: (item) => <span className="text-[10px] font-bold" style={{ color: item.status === "VERIFIED" ? "var(--color-success)" : item.status === "EXPIRED" ? "var(--color-warning)" : "var(--color-text-muted)" }}>{item.status === "VERIFIED" ? "Verified" : item.status === "EXPIRED" ? "Expired — moved to Standard" : item.status === "REVOKED" ? "Revoked" : "Pending"}</span> },
+            { key: "status", header: "State", render: (item) => <span className="text-[11px] font-bold" style={{ color: item.status === "VERIFIED" ? "var(--color-success)" : item.status === "EXPIRED" ? "var(--color-warning)" : "var(--color-text-muted)" }}>{item.status === "VERIFIED" ? "Verified" : item.status === "EXPIRED" ? "Expired — moved to Standard" : item.status === "REVOKED" ? "Revoked" : "Pending"}</span> },
             {
               key: "actions", header: "Action", render: (item) => item.status === "REVOKED" ? null : (
                 <ActionMenu>
@@ -729,6 +729,7 @@ async function InvoicesTab({
 type TrialJourney = {
   trialDays: number;
   running: number;
+  trials?: number;
   schedule: Array<{ key: string; day: number; message: string; channel: string; source: string; sent: number; suppressed: number }>;
   pipeline: Array<{ schoolId: string; school: string; day: number | null; last: string | null; next: string | null; failed: number; wizardDone: number; wizardTotal: number; started: boolean }>;
 };
@@ -826,8 +827,8 @@ async function TrialsTab({ trialBilling, trialPolicy }: { trialBilling: SuperAdm
       />
 
       <section className="rounded-[14px] border border-(--color-border-default) bg-(--color-bg-subtle) px-5 py-4">
-        <h2 className="text-[12.5px] font-semibold text-(--color-text-primary)">Post-trial behaviour</h2>
-        <p className="mt-1 text-pretty text-[12.5px] leading-[1.6] text-[#435048]">
+        <h2 className="text-[13px] font-semibold text-(--color-text-primary)">Post-trial behaviour</h2>
+        <p className="mt-1 text-pretty text-[13px] leading-[1.6] text-[#435048]">
           At day {trialPolicy.days} the school moves to Trial Ended — read-only for {trialPolicy.readOnlyDays} days, then locked at day {trialPolicy.days + trialPolicy.readOnlyDays}. Data is retained in full, never deleted, and restored instantly on conversion.
         </p>
       </section>
@@ -850,7 +851,7 @@ async function TrialsTab({ trialBilling, trialPolicy }: { trialBilling: SuperAdm
           { key: "sent", header: "Sent", render: (row) => row.sent },
           { key: "suppressed", header: "Suppressed", render: (row) => row.suppressed }
         ]}
-        footnote={`${journey?.running ?? 0} trials running against this schedule. Messages are suppressed where they would be absurd — the day 3 import prompt does not fire at a school that has already imported 50 or more students.`}
+        footnote={`${journey?.running ?? 0} of ${journey?.trials ?? 0} trial schools have started their trial and are running against this schedule. Messages are suppressed where they would be absurd — the day 3 import prompt does not fire at a school that has already imported 50 or more students.`}
       />
 
       <TableCard
@@ -970,7 +971,7 @@ async function WalletsTab({ billing }: { billing: SuperAdminBillingRow[] }) {
                   submitLabel="Add the credit"
                   fields={byHandFields(item)}
                 />
-                <Link href={`/super-admin/schools/${item.schoolId}` as Route} className="text-[11.5px] font-semibold text-(--color-text-accent) hover:underline">Open</Link>
+                <Link href={`/super-admin/schools/${item.schoolId}` as Route} className="text-[12px] font-semibold text-(--color-text-accent) hover:underline">Open</Link>
               </div>
             )
           }
@@ -1058,9 +1059,9 @@ async function PricingPromotionsTab({ billing }: { billing: SuperAdminBillingRow
   const campaignCount = new Set(activeCodes.map((code) => code.campaignName ?? code.code)).size;
   const stat = (label: string, value: string, sub: string) => (
     <div key={label}>
-      <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#5f6e65]">{label}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]">{label}</p>
       <p className="mt-1 text-[18px] font-extrabold tracking-[-0.02em] text-(--color-text-primary)">{value}</p>
-      <p className="mt-0.5 text-[11.5px] text-[#5f6e65]">{sub}</p>
+      <p className="mt-0.5 text-[12px] text-[#5f6e65]">{sub}</p>
     </div>
   );
 

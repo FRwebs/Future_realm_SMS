@@ -17,7 +17,7 @@ export function PrintControls({ backHref, label }: { backHref: string; label: st
         Back
       </Link>
       <div className="flex items-center gap-3">
-        <span className="text-[11.5px] text-[#6B7A71]">{label}</span>
+        <span className="text-[12px] text-[#6B7A71]">{label}</span>
         <button
           type="button"
           onClick={() => window.print()}

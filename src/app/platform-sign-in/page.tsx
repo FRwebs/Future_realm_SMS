@@ -94,7 +94,7 @@ export default async function PlatformSignInPage() {
               style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.18)" }}
             >
               <span className="h-[5.5px] w-[5.5px] rounded-full" style={{ background: "#3EE08A" }} />
-              <span className="text-[9px] font-bold tracking-[0.07em] text-white">PLATFORM ADMIN</span>
+              <span className="text-[11px] font-bold tracking-[0.07em] text-white">PLATFORM ADMIN</span>
             </span>
           </div>
 
@@ -121,7 +121,7 @@ export default async function PlatformSignInPage() {
                 <div className="font-(family-name:--font-heading) text-[20px] font-bold leading-none text-white">
                   {stat.value}
                 </div>
-                <div className="mt-[5.5px] text-[10px]" style={{ color: "rgba(255,255,255,0.6)" }}>
+                <div className="mt-[5.5px] text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>
                   {stat.label}
                 </div>
               </div>
@@ -135,12 +135,12 @@ export default async function PlatformSignInPage() {
         >
           <ShieldIcon />
           <div>
-            <p className="mb-[4.5px] text-[11.5px] font-semibold text-white">
+            <p className="mb-[4.5px] text-[12px] font-semibold text-white">
               Internal use only — not visible to any school
             </p>
             <p className="text-[11px] leading-[1.6]" style={{ color: "rgba(255,255,255,0.6)" }}>
-              This panel is served from a separate, non-public URL and is never linked from any
-              school-facing page. Every action you take is written to the immutable audit log.
+              This panel is never linked from a school-facing page, and a school account that finds it is
+              refused. Every action you take is written to the immutable audit log.
             </p>
           </div>
         </div>

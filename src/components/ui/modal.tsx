@@ -64,7 +64,7 @@ export function Modal({
                       <Dialog.Title className="text-pretty font-(--font-heading) text-[19px] font-extrabold tracking-[-0.018em] text-white">{title}</Dialog.Title>
                     ) : null}
                     {subtitle ? (
-                      <Dialog.Description className="mt-[6.5px] max-w-[468px] text-pretty text-[11.5px] leading-[1.55] text-white/62">
+                      <Dialog.Description className="mt-[6.5px] max-w-[468px] text-pretty text-[12px] leading-[1.55] text-white/62">
                         {subtitle}
                       </Dialog.Description>
                     ) : null}

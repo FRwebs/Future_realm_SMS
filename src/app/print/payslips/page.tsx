@@ -59,7 +59,7 @@ export default async function PrintPayslipsPage() {
               </tbody>
             </table>
             {slip.unpaidDays ? <p className="mt-2 text-[11px] text-[#8A6410]">Prorated for {slip.unpaidDays} unpaid {slip.unpaidDays === 1 ? "day" : "days"}.</p> : null}
-            <p className="mt-4 text-[10.5px] text-[#6B7A71]">Status: {row.state}{row.reference ? ` · reference ${row.reference}` : ""}. A payslip is a record of a payment and cannot be edited.</p>
+            <p className="mt-4 text-[11px] text-[#6B7A71]">Status: {row.state}{row.reference ? ` · reference ${row.reference}` : ""}. A payslip is a record of a payment and cannot be edited.</p>
           </section>
         );
       })}

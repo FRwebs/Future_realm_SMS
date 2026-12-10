@@ -70,7 +70,7 @@ export function DayStrip({ panel }: { panel: DayStripPanel }) {
         style={{ background: colours.bg, color: colours.fg, borderColor: colours.bd }}
       >
         <span className={`text-[11px] font-semibold ${wraps ? "truncate" : "whitespace-nowrap"}`}>{day.label}</span>
-        {day.sub ? <span className={`mt-[2px] text-[9.5px] font-semibold ${wraps ? "truncate" : "whitespace-nowrap"}`} style={{ color: colours.sub }}>{day.sub}</span> : null}
+        {day.sub ? <span className={`mt-[2px] text-[11px] font-semibold ${wraps ? "truncate" : "whitespace-nowrap"}`} style={{ color: colours.sub }}>{day.sub}</span> : null}
       </Link>
     );
   });
@@ -78,8 +78,8 @@ export function DayStrip({ panel }: { panel: DayStripPanel }) {
   return (
     <section className="min-w-0 overflow-hidden rounded-[14px] border bg-(--color-bg-surface) px-[18px] py-[12px]" style={{ borderColor: "#DEE8E2" }} aria-label={panel.title}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[12.5px] font-semibold" style={{ color: INK }}>{panel.title}</h2>
-        {panel.sub ? <p className="text-[10.5px]" style={{ color: MUTED }}>{panel.sub}</p> : null}
+        <h2 className="text-[13px] font-semibold" style={{ color: INK }}>{panel.title}</h2>
+        {panel.sub ? <p className="text-[11px]" style={{ color: MUTED }}>{panel.sub}</p> : null}
       </div>
 
       {wraps ? (

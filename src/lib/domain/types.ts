@@ -1,3 +1,5 @@
+import type { SchoolStageKey } from "./school-stage";
+
 export type Role =
   | "PLATFORM_OWNER"
   | "PLATFORM_ADMIN"
@@ -372,6 +374,8 @@ export interface SuperAdminSchoolRow {
   /** The plan as the school bills on it (Standard, Premium or Elite) — the same name on every screen. */
   tier?: string;
   status: TenantStatus;
+  /** Where the school is in its life on the platform: one of the ten stages (see lib/domain/school-stage). */
+  stage?: SchoolStageKey;
   billingStatus: PlatformBillingStatus;
   category?: string;
   country?: string;
@@ -535,6 +539,7 @@ export interface SuperAdminSchoolDetail {
   acquisitionSource?: string;
   plan: SubscriptionPlan;
   status: TenantStatus;
+  stage?: SchoolStageKey;
   billingStatus: PlatformBillingStatus;
   healthScore: number;
   featureFlags: Record<string, boolean>;

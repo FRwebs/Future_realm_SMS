@@ -144,9 +144,9 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
 
   const kpi = (label: string, value: string, sub: string, tone?: "positive" | "attention" | "negative" | "withheld" | "neutral") => (
     <div className="min-w-0 rounded-[12px] border bg-white px-[14px] py-[12px]" style={{ borderColor: "#E4EDE8" }}>
-      <p className="text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>{label}</p>
       <p className="mt-[5px] text-[22px] font-bold leading-none tabular-nums" style={{ color: tone && tone !== "neutral" ? toneOf(tone).fg : INK }}>{value}</p>
-      <p className="mt-[5px] text-[10.5px] leading-[1.4]" style={{ color: MUTED }}>{sub}</p>
+      <p className="mt-[5px] text-[11px] leading-[1.4]" style={{ color: MUTED }}>{sub}</p>
     </div>
   );
 
@@ -174,38 +174,38 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
 
       {note ? (
         <div className="rounded-[12px] border px-[14px] py-[10px]" style={note.tone === "ok" ? { background: "#EAF6F0", borderColor: "#CFE4DB" } : { background: "#FDF2F2", borderColor: "#F3D2D2" }}>
-          <p className="text-[11.5px] font-semibold" style={{ color: note.tone === "ok" ? "#17714F" : "#A32B2B" }}>{note.text}</p>
+          <p className="text-[12px] font-semibold" style={{ color: note.tone === "ok" ? "#17714F" : "#A32B2B" }}>{note.text}</p>
         </div>
       ) : null}
 
       <section className={SHELL} style={{ borderColor: "#DEE8E2" }} aria-label={`Score grid · ${panel.subject}, ${panel.arm}`}>
         <div className="mx-[-18px] flex flex-wrap items-start justify-between gap-[14px] border-b px-[18px] pb-[12px] pt-[14px]" style={{ borderColor: "#EDF3EF" }}>
           <div className="min-w-0 flex-[1_1_260px]">
-            <h2 className="text-[12.5px] font-semibold" style={{ color: INK }}>Score grid · {panel.subject}, {panel.arm}</h2>
-            <p className="mt-[3.5px] text-[10.5px] leading-normal" style={{ color: MUTED }}>Every column head carries its maximum. Type a mark, or A for absent.</p>
+            <h2 className="text-[13px] font-semibold" style={{ color: INK }}>Score grid · {panel.subject}, {panel.arm}</h2>
+            <p className="mt-[3.5px] text-[11px] leading-normal" style={{ color: MUTED }}>Every column head carries its maximum. Type a mark, or A for absent.</p>
           </div>
-          <p className="text-right text-[10.5px] leading-[1.45]" style={{ color: MUTED }}>{panel.rows.length} children · {panel.status}</p>
+          <p className="text-right text-[11px] leading-[1.45]" style={{ color: MUTED }}>{panel.rows.length} children · {panel.status}</p>
         </div>
         <div className="mx-[-18px] flex flex-wrap items-center gap-[8px] border-b px-[18px] py-[10px]" style={{ borderColor: "#EDF3EF", background: "#FAFCFB" }}>
-          <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Find a child by name or admission number" aria-label="Find a child" className="min-w-[200px] flex-1 rounded-[9px] border bg-white px-[11px] py-[7px] text-[11.5px]" style={{ borderColor: "#DEE8E2" }} />
-          <select value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }} aria-label="State" className="rounded-[9px] border bg-white px-[10px] py-[7px] text-[11.5px]" style={{ borderColor: "#DEE8E2" }}>
+          <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Find a child by name or admission number" aria-label="Find a child" className="min-w-[200px] flex-1 rounded-[9px] border bg-white px-[11px] py-[7px] text-[12px]" style={{ borderColor: "#DEE8E2" }} />
+          <select value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }} aria-label="State" className="rounded-[9px] border bg-white px-[10px] py-[7px] text-[12px]" style={{ borderColor: "#DEE8E2" }}>
             {["All", "Scored", "Blank", "Out of range"].map((option) => <option key={option} value={option}>{option === "All" ? "State · All" : option}</option>)}
           </select>
-          <button type="button" disabled={locked || busy} onClick={() => save()} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[10.5px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>{busy ? "Saving…" : "Save as a draft"}</button>
-          <button type="button" disabled={locked || busy} onClick={preview} className="rounded-[8px] px-[11px] py-[6.5px] text-[10.5px] font-semibold text-white disabled:opacity-50" style={{ background: INK }}>Preview the whole sheet</button>
+          <button type="button" disabled={locked || busy} onClick={() => save()} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>{busy ? "Saving…" : "Save as a draft"}</button>
+          <button type="button" disabled={locked || busy} onClick={preview} className="rounded-[8px] px-[11px] py-[6.5px] text-[11px] font-semibold text-white disabled:opacity-50" style={{ background: INK }}>Preview the whole sheet</button>
         </div>
 
         <div className="mx-[-18px] overflow-x-auto">
           <table ref={tableRef} className="w-full border-collapse text-left" style={{ minWidth: 520 + panel.columns.length * 74 }}>
             <thead>
               <tr style={{ background: "#F7FAF8" }}>
-                <th className="px-[18px] py-[8px] text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Child</th>
+                <th className="px-[18px] py-[8px] text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: MUTED }}>Child</th>
                 {panel.columns.map((column) => (
-                  <th key={column.key} title={`${column.name} · out of ${column.max} · weight ${column.weight}`} className="px-[6px] py-[8px] text-center text-[9.5px] font-bold uppercase tracking-[0.04em]" style={{ color: MUTED }}>{column.short} /{column.max}</th>
+                  <th key={column.key} title={`${column.name} · out of ${column.max} · weight ${column.weight}`} className="px-[6px] py-[8px] text-center text-[11px] font-bold uppercase tracking-[0.04em]" style={{ color: MUTED }}>{column.short} /{column.max}</th>
                 ))}
-                <th className="px-[8px] py-[8px] text-center text-[9.5px] font-bold uppercase tracking-[0.04em]" style={{ color: MUTED }}>Total /{maxTotal}</th>
-                <th className="px-[8px] py-[8px] text-center text-[9.5px] font-bold uppercase tracking-[0.04em]" style={{ color: MUTED }}>Grade</th>
-                <th className="px-[8px] py-[8px] text-[9.5px] font-bold uppercase tracking-[0.04em]" style={{ color: MUTED }}>State</th>
+                <th className="px-[8px] py-[8px] text-center text-[11px] font-bold uppercase tracking-[0.04em]" style={{ color: MUTED }}>Total /{maxTotal}</th>
+                <th className="px-[8px] py-[8px] text-center text-[11px] font-bold uppercase tracking-[0.04em]" style={{ color: MUTED }}>Grade</th>
+                <th className="px-[8px] py-[8px] text-[11px] font-bold uppercase tracking-[0.04em]" style={{ color: MUTED }}>State</th>
               </tr>
             </thead>
             <tbody>
@@ -216,8 +216,8 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
                 return (
                   <tr key={entry.row.id} className="border-t" style={{ borderColor: "#F0F5F2" }}>
                     <td className="px-[18px] py-[7px]">
-                      <p className="text-[11.5px] font-semibold" style={{ color: INK }}>{entry.row.name}</p>
-                      <p className="font-mono text-[10px]" style={{ color: MUTED }}>{entry.row.adm}{isNamesake(twins, entry.row.name) ? <span className="ml-[6px] rounded-full px-[6px] py-[1px] font-sans text-[9.5px] font-semibold" style={{ background: "#FDF6E7", color: "#8A6410" }}>Same name as another child</span> : null}</p>
+                      <p className="text-[12px] font-semibold" style={{ color: INK }}>{entry.row.name}</p>
+                      <p className="font-mono text-[11px]" style={{ color: MUTED }}>{entry.row.adm}{isNamesake(twins, entry.row.name) ? <span className="ml-[6px] rounded-full px-[6px] py-[1px] font-sans text-[11px] font-semibold" style={{ background: "#FDF6E7", color: "#8A6410" }}>Same name as another child</span> : null}</p>
                     </td>
                     {panel.columns.map((column) => {
                       const value = cells[entry.row.id]?.[column.key] ?? "";
@@ -232,16 +232,16 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
                             placeholder="–"
                             aria-label={`${column.name} out of ${column.max} — ${entry.row.name}`}
                             onChange={(event) => type(entry.row.id, column.key, event.target.value, isErasure(event))}
-                            className="w-[60px] rounded-[8px] border px-[6px] py-[6px] text-center text-[11.5px] font-semibold tabular-nums disabled:bg-[#F4F6F5]"
-                            style={absent ? { background: "#F5F0FA", borderColor: "#E7DDF2", color: "#6B4E9E", fontSize: 10, letterSpacing: "0.04em" } : bad ? { background: "#FDF3F3", borderColor: "#E8B4B4", color: "#B23B3B" } : { borderColor: "#DEE8E2", color: INK }}
+                            className="w-[60px] rounded-[8px] border px-[6px] py-[6px] text-center text-[12px] font-semibold tabular-nums disabled:bg-[#F4F6F5]"
+                            style={absent ? { background: "#F5F0FA", borderColor: "#E7DDF2", color: "#6B4E9E", fontSize: 11, letterSpacing: "0.04em" } : bad ? { background: "#FDF3F3", borderColor: "#E8B4B4", color: "#B23B3B" } : { borderColor: "#DEE8E2", color: INK }}
                           />
                         </td>
                       );
                     })}
-                    <td className="px-[8px] py-[7px] text-center font-mono text-[11.5px] font-bold" style={{ color: entry.done ? INK : "#C2D2C8" }}>{entry.done && entry.total !== null ? entry.total : "—"}</td>
-                    <td className="px-[8px] py-[7px] text-center text-[11.5px] font-bold" style={{ color: gradeColour }}>{entry.grade ?? "—"}</td>
+                    <td className="px-[8px] py-[7px] text-center font-mono text-[12px] font-bold" style={{ color: entry.done ? INK : "#C2D2C8" }}>{entry.done && entry.total !== null ? entry.total : "—"}</td>
+                    <td className="px-[8px] py-[7px] text-center text-[12px] font-bold" style={{ color: gradeColour }}>{entry.grade ?? "—"}</td>
                     <td className="px-[8px] py-[7px]">
-                      <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[8px] py-[2px] text-[10px] font-semibold" style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}>
+                      <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[8px] py-[2px] text-[11px] font-semibold" style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}>
                         <span className="h-[5px] w-[5px] rounded-full" style={{ background: swatch.dot }} />
                         {entry.state}
                       </span>
@@ -249,30 +249,30 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
                   </tr>
                 );
               })}
-              {!shown.length ? <tr><td colSpan={panel.columns.length + 4} className="px-[18px] py-[24px] text-center text-[11.5px]" style={{ color: MUTED }}>{panel.rows.length ? "Nobody matches that." : "Nobody is on this arm's roll."}</td></tr> : null}
+              {!shown.length ? <tr><td colSpan={panel.columns.length + 4} className="px-[18px] py-[24px] text-center text-[12px]" style={{ color: MUTED }}>{panel.rows.length ? "Nobody matches that." : "Nobody is on this arm's roll."}</td></tr> : null}
             </tbody>
           </table>
         </div>
 
         <div className="mx-[-18px] mb-[-12px] flex flex-wrap items-center justify-between gap-[10px] border-t px-[18px] py-[10px]" style={{ borderColor: "#EDF3EF", background: "#F7FAF8" }}>
-          <p className="max-w-[560px] text-[10.5px] leading-normal" style={{ color: MUTED }}>A = absent. {absenceWords(panel.absence)}. A blank cell is not a zero — it is a score that has not been entered.</p>
+          <p className="max-w-[560px] text-[11px] leading-normal" style={{ color: MUTED }}>A = absent. {absenceWords(panel.absence)}. A blank cell is not a zero — it is a score that has not been entered.</p>
           <div className="flex flex-wrap items-center gap-[6px]">
             {pages > 1 ? (
               <>
-                <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[10.5px] font-semibold disabled:opacity-40" style={{ borderColor: "#DEE8E2" }}>Previous</button>
-                <span className="text-[10.5px]" style={{ color: MUTED }}>Page {current + 1} of {pages}</span>
-                <button type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[10.5px] font-semibold disabled:opacity-40" style={{ borderColor: "#DEE8E2" }}>Next</button>
+                <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[11px] font-semibold disabled:opacity-40" style={{ borderColor: "#DEE8E2" }}>Previous</button>
+                <span className="text-[11px]" style={{ color: MUTED }}>Page {current + 1} of {pages}</span>
+                <button type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[11px] font-semibold disabled:opacity-40" style={{ borderColor: "#DEE8E2" }}>Next</button>
               </>
             ) : null}
-            <button type="button" disabled={locked || busy} onClick={() => save()} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[10.5px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Save as a draft</button>
+            <button type="button" disabled={locked || busy} onClick={() => save()} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Save as a draft</button>
             {panel.remove && panel.status !== "Not started" ? (
-              <button type="button" disabled={locked} onClick={() => openDrawer(panel.remove as DrawerSpec)} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[10.5px] font-semibold disabled:opacity-50" style={{ borderColor: "#E8B4B4", color: "#B23B3B" }}>Delete this entry</button>
+              <button type="button" disabled={locked} onClick={() => openDrawer(panel.remove as DrawerSpec)} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: "#E8B4B4", color: "#B23B3B" }}>Delete this entry</button>
             ) : null}
-            <button type="button" disabled={locked || busy} onClick={preview} className="rounded-[8px] px-[11px] py-[6.5px] text-[10.5px] font-semibold text-white disabled:opacity-50" style={{ background: INK }}>Preview, then submit for approval</button>
+            <button type="button" disabled={locked || busy} onClick={preview} className="rounded-[8px] px-[11px] py-[6.5px] text-[11px] font-semibold text-white disabled:opacity-50" style={{ background: INK }}>Preview, then submit for approval</button>
           </div>
         </div>
       </section>
-      <p className="text-[10.5px]" style={{ color: MUTED }}>
+      <p className="text-[11px]" style={{ color: MUTED }}>
         <Link href={panel.backHref as Route} className="font-semibold underline">Back to choosing a sheet</Link>
       </p>
     </div>

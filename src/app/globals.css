@@ -170,7 +170,7 @@
 }
 
 @utility section-eyebrow {
-  @apply text-[10.5px] font-semibold uppercase tracking-[0.14em];
+  @apply text-[11px] font-semibold uppercase tracking-[0.14em];
   color: var(--color-text-muted);
 }
 
@@ -192,7 +192,7 @@
 }
 
 @utility portal-copy {
-  @apply max-w-3xl text-[13px] leading-6 md:text-[13.5px];
+  @apply max-w-3xl text-[13px] leading-6 md:text-[14px];
   color: var(--color-text-secondary);
 }
 
@@ -209,7 +209,7 @@
 }
 
 @utility portal-stat-label {
-  @apply text-[10.5px] font-semibold uppercase tracking-[0.14em];
+  @apply text-[11px] font-semibold uppercase tracking-[0.14em];
   color: var(--color-text-muted);
 }
 

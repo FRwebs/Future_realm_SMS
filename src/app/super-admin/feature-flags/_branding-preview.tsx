@@ -64,7 +64,7 @@ export function BrandingPreview({ branding }: { branding: Branding }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-[11.5px] font-semibold text-(--color-text-accent) hover:underline"
+        className="text-[12px] font-semibold text-(--color-text-accent) hover:underline"
       >
         Preview
       </button>
@@ -77,14 +77,14 @@ export function BrandingPreview({ branding }: { branding: Branding }) {
         size="report"
         footer={
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-[14.5px]">
-            <p className="max-w-[378px] text-pretty text-[10.5px] leading-normal text-[#5f6e65]">
+            <p className="max-w-[378px] text-pretty text-[11px] leading-normal text-[#5f6e65]">
               A preview is a drawing, not a check. It cannot tell you whether the logo file loads for a parent on a slow
               connection, or whether the school owns the mark.
             </p>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="whitespace-nowrap rounded-[10px] bg-[#0D2315] px-[16px] py-[10px] text-[11.5px] font-semibold text-white shadow-[0_7px_16px_-7px_rgba(13,35,21,0.5)] transition hover:bg-[#17402A]"
+              className="whitespace-nowrap rounded-[10px] bg-[#0D2315] px-[16px] py-[10px] text-[12px] font-semibold text-white shadow-[0_7px_16px_-7px_rgba(13,35,21,0.5)] transition hover:bg-[#17402A]"
             >
               Done
             </button>
@@ -94,7 +94,7 @@ export function BrandingPreview({ branding }: { branding: Branding }) {
         <div className="grid gap-[18px]">
           <section>
             <div className="mb-[10px] flex items-center gap-2">
-              <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.12em] text-[#5f6e65]">
+              <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.12em] text-[#5f6e65]">
                 Report card header
               </span>
               <span className="h-px flex-1 bg-[#EDF3EF]" />
@@ -111,22 +111,22 @@ export function BrandingPreview({ branding }: { branding: Branding }) {
                 )}
                 <div className="min-w-0">
                   <p className="truncate font-(--font-heading) text-[14px] font-extrabold text-white">{branding.schoolName}</p>
-                  <p className="text-[10px] text-white/70">Report Card · {SAMPLE.term}</p>
+                  <p className="text-[11px] text-white/70">Report Card · {SAMPLE.term}</p>
                 </div>
-                <span className="ml-auto flex-none rounded-full px-[9px] py-[3px] text-[9.5px] font-bold text-white" style={{ background: secondary }}>
+                <span className="ml-auto flex-none rounded-full px-[9px] py-[3px] text-[11px] font-bold text-white" style={{ background: secondary }}>
                   {SAMPLE.className}
                 </span>
               </div>
               <div className="px-[16px] py-[12px]">
-                <p className="text-[11.5px] font-bold text-[#0D2315]">{SAMPLE.student}</p>
-                <p className="text-[10px] text-[#5f6e65]">{SAMPLE.admission}</p>
+                <p className="text-[12px] font-bold text-[#0D2315]">{SAMPLE.student}</p>
+                <p className="text-[11px] text-[#5f6e65]">{SAMPLE.admission}</p>
                 <table className="mt-[10px] w-full border-separate border-spacing-0 text-[11px]">
                   <thead>
                     <tr>
                       {["Subject", "CA", "Exam", "Total", "Grade"].map((head) => (
                         <th
                           key={head}
-                          className="border-b border-[#EDF3EF] px-[7px] py-[6px] text-left text-[9px] font-bold uppercase tracking-wider"
+                          className="border-b border-[#EDF3EF] px-[7px] py-[6px] text-left text-[11px] font-bold uppercase tracking-wider"
                           style={{ color: primary }}
                         >
                           {head}
@@ -142,7 +142,7 @@ export function BrandingPreview({ branding }: { branding: Branding }) {
                         <td className="border-b border-[#F2F7F4] px-[7px] py-[6px] text-[#5D6B63]">{subject.exam}</td>
                         <td className="border-b border-[#F2F7F4] px-[7px] py-[6px] font-bold text-[#0D2315]">{subject.total}</td>
                         <td className="border-b border-[#F2F7F4] px-[7px] py-[6px]">
-                          <span className="rounded-full px-[7px] py-[2px] text-[9.5px] font-bold text-white" style={{ background: secondary }}>
+                          <span className="rounded-full px-[7px] py-[2px] text-[11px] font-bold text-white" style={{ background: secondary }}>
                             {subject.grade}
                           </span>
                         </td>
@@ -156,7 +156,7 @@ export function BrandingPreview({ branding }: { branding: Branding }) {
 
           <section>
             <div className="mb-[10px] flex items-center gap-2">
-              <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.12em] text-[#5f6e65]">
+              <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.12em] text-[#5f6e65]">
                 Parent portal header
               </span>
               <span className="h-px flex-1 bg-[#EDF3EF]" />
@@ -170,7 +170,7 @@ export function BrandingPreview({ branding }: { branding: Branding }) {
                   <div className="h-[22px] w-[22px] flex-none rounded-[5px] bg-white/20" />
                 )}
                 <span className="truncate text-[12px] font-bold text-white">{branding.schoolName}</span>
-                <span className="ml-auto text-[10.5px] text-white/70">Signed in as a parent</span>
+                <span className="ml-auto text-[11px] text-white/70">Signed in as a parent</span>
               </div>
               <div className="flex flex-wrap gap-[7px] px-[16px] py-[12px]">
                 {["Pay fees", "Report cards", "Attendance"].map((label, index) => (
@@ -187,7 +187,7 @@ export function BrandingPreview({ branding }: { branding: Branding }) {
           </section>
 
           <section className="rounded-[13px] border border-[#E6EEE9] bg-[#F7FAF8] px-[15.5px] py-[13.5px]">
-            <p className="mb-[10px] text-[9px] font-bold uppercase tracking-[0.12em] text-[#5f6e65]">What to look at</p>
+            <p className="mb-[10px] text-[11px] font-bold uppercase tracking-[0.12em] text-[#5f6e65]">What to look at</p>
             {[
               ["Primary against white", `${ratio.toFixed(2)}:1 — ${ratio >= 3 ? "passes the 3:1 the save-time check enforces" : "below 3:1, which the save-time check refuses"}`],
               ["The logo", branding.logoUrl ? "Loaded from the school's own link. A blank square above means it did not load, which is what a parent would get too." : "No logo set — the school's initials are drawn instead."],
@@ -195,7 +195,7 @@ export function BrandingPreview({ branding }: { branding: Branding }) {
               ["Status", branding.status]
             ].map(([label, value]) => (
               <div key={label} className="flex items-start gap-[11px] py-[6.5px]">
-                <div className="min-w-[171px] flex-none text-pretty text-[11.5px] font-semibold text-[#0D2315]">{label}</div>
+                <div className="min-w-[171px] flex-none text-pretty text-[12px] font-semibold text-[#0D2315]">{label}</div>
                 <div className="text-pretty text-[11px] leading-normal text-[#5D6B63]">{value}</div>
               </div>
             ))}

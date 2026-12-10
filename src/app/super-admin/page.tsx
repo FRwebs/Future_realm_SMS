@@ -141,10 +141,10 @@ function CardHeader({ title, meta, sub }: { title: string; meta?: string; sub?: 
   return (
     <div>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[12.5px] font-semibold text-(--color-text-primary)">{title}</h2>
-        {meta ? <p className="shrink-0 text-[10.5px] text-[#5E6D64]">{meta}</p> : null}
+        <h2 className="text-[13px] font-semibold text-(--color-text-primary)">{title}</h2>
+        {meta ? <p className="shrink-0 text-[11px] text-[#5E6D64]">{meta}</p> : null}
       </div>
-      {sub ? <p className="mt-1.5 text-[10.5px] leading-5 text-[#5f6e65]">{sub}</p> : null}
+      {sub ? <p className="mt-1.5 text-[11px] leading-5 text-[#5f6e65]">{sub}</p> : null}
     </div>
   );
 }
@@ -438,7 +438,7 @@ export default async function SuperAdminDashboardPage() {
   ];
 
   const pipelineStages = [
-    { label: "Risk reviews open", value: commandCenter.onboardingPipeline.pendingVerification },
+    { label: "Open cases (Reviews & Cases)", value: commandCenter.onboardingPipeline.pendingVerification },
     { label: "In trial", value: commandCenter.onboardingPipeline.schoolsInTrial },
     { label: "Stuck mid-onboarding", value: commandCenter.onboardingPipeline.stuckMidOnboarding },
     { label: "Converted this week", value: commandCenter.onboardingPipeline.convertedThisWeek }
@@ -485,7 +485,7 @@ export default async function SuperAdminDashboardPage() {
           <div className="min-w-0 flex-1">
             <div className="mb-[15.5px] inline-flex items-center gap-2 rounded-full border border-[rgba(255,255,255,0.16)] bg-white/9 px-[12.5px] py-[5.5px]">
               <Sparkles className="h-[11.5px] w-[11.5px] shrink-0 text-[#5FD6B4]" />
-              <span className="whitespace-nowrap text-[9.5px] font-bold uppercase tracking-[0.13em] text-white/84">{profile.eyebrow}</span>
+              <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.13em] text-white/84">{profile.eyebrow}</span>
             </div>
             <h1 className="max-w-[600px] text-pretty font-(--font-heading) text-[23.5px] font-extrabold leading-[1.1] tracking-[-0.032em] text-white md:text-[29.5px]">
               {platformGreeting(session?.role ?? "SUPER_ADMIN", session?.name)}
@@ -499,7 +499,7 @@ export default async function SuperAdminDashboardPage() {
               <Link
                 key={action.href}
                 href={action.href as Route}
-                className="whitespace-nowrap rounded-full border border-[rgba(255,255,255,0.18)] bg-white/10 px-4 py-2.5 text-[11.5px] font-semibold text-white transition hover:bg-white/20"
+                className="whitespace-nowrap rounded-full border border-[rgba(255,255,255,0.18)] bg-white/10 px-4 py-2.5 text-[12px] font-semibold text-white transition hover:bg-white/20"
               >
                 {action.label}
               </Link>
@@ -517,7 +517,7 @@ export default async function SuperAdminDashboardPage() {
             <div key={cell.label} className="border-white/9 px-[16px] py-4 lg:border-r lg:last:border-r-0">
               <div className="flex items-center gap-[6.5px]">
                 <span className="h-[6.5px] w-[6.5px] shrink-0 rounded-full" style={{ background: dotColor }} />
-                <p className="truncate text-[9px] font-bold uppercase tracking-[0.09em] text-white/50">{cell.label}</p>
+                <p className="truncate text-[11px] font-bold uppercase tracking-[0.09em] text-white/50">{cell.label}</p>
               </div>
               <p className="mt-[8px] truncate font-(--font-mono) text-[20.5px] font-extrabold leading-none tracking-tight" style={{ color: valueColor }}>{cell.value}</p>
             </div>
@@ -529,10 +529,10 @@ export default async function SuperAdminDashboardPage() {
         <article className="flex flex-col justify-between rounded-[14px] bg-[#0d2315] px-6 pb-5 pt-[20px]">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.07em] text-white/50">Collected against invoiced · Term 1</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-white/50">Collected against invoiced · Term 1</p>
               <div className="mt-3 flex flex-wrap items-baseline gap-2.5">
                 <p className="font-(--font-heading) text-[38px] font-extrabold tracking-tight text-white">{formatCurrency(commandCenter.revenueSnapshot.currentTermCollected)}</p>
-                <p className="text-[11.5px] text-white/55">of {formatCurrency(commandCenter.revenueSnapshot.currentTermInvoiced)} invoiced</p>
+                <p className="text-[12px] text-white/55">of {formatCurrency(commandCenter.revenueSnapshot.currentTermInvoiced)} invoiced</p>
               </div>
             </div>
             <div className="w-[200px] shrink-0 opacity-90">
@@ -545,14 +545,14 @@ export default async function SuperAdminDashboardPage() {
             </div>
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-baseline gap-1.5">
-                <span className="font-(--font-heading) text-[11.5px] font-bold text-[#5FD6B4]">{formatPercent(collectedPct)}</span>
+                <span className="font-(--font-heading) text-[12px] font-bold text-[#5FD6B4]">{formatPercent(collectedPct)}</span>
                 <span className="text-[11px] text-white/55">collected · {formatCurrency(collectionGap)} still to collect</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] font-bold" style={{ color: commandCenter.revenueSnapshot.monthOverMonthGrowth >= 0 ? "#5FD6B4" : "#F0A0A0" }}>
                   {commandCenter.revenueSnapshot.monthOverMonthGrowth >= 0 ? "+" : ""}{formatPercent(commandCenter.revenueSnapshot.monthOverMonthGrowth)}
                 </span>
-                <span className="text-[10.5px] text-white/60">vs last month</span>
+                <span className="text-[11px] text-white/60">vs last month</span>
               </div>
             </div>
           </div>
@@ -561,7 +561,7 @@ export default async function SuperAdminDashboardPage() {
         <article className="flex flex-col rounded-[14px] border px-[20px] py-5" style={{ borderColor: "#f0dfdf", background: "var(--color-bg-surface)" }}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.07em]" style={{ color: "#8C4F4B" }}>Overdue balances</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.07em]" style={{ color: "#8C4F4B" }}>Overdue balances</p>
               <div className="mt-[10px] flex items-baseline gap-2">
                 <p className="font-(--font-heading) text-[29px] font-extrabold text-(--color-text-primary)">{formatCurrency(commandCenter.revenueSnapshot.overdueBalances)}</p>
                 <p className="text-[11px] text-[#5E6D64]">{commandCenter.revenueSnapshot.overdueSchoolCount} school{commandCenter.revenueSnapshot.overdueSchoolCount === 1 ? "" : "s"}</p>
@@ -569,19 +569,19 @@ export default async function SuperAdminDashboardPage() {
             </div>
             {commandCenter.revenueSnapshot.newlyOverdueLast30Days > 0 ? (
               <div className="flex shrink-0 flex-col items-end gap-0.5">
-                <span className="font-(--font-heading) text-[11.5px] font-bold" style={{ color: "#B23B3B" }}>+{formatCurrency(commandCenter.revenueSnapshot.newlyOverdueLast30Days)}</span>
-                <span className="text-right text-[9.5px] text-[#a9b6ae]">new overdue (30d)</span>
+                <span className="font-(--font-heading) text-[12px] font-bold" style={{ color: "#B23B3B" }}>+{formatCurrency(commandCenter.revenueSnapshot.newlyOverdueLast30Days)}</span>
+                <span className="text-right text-[11px] text-[#a9b6ae]">new overdue (30d)</span>
               </div>
             ) : null}
           </div>
           <div className="mt-4 flex flex-col gap-[8px]">
             {commandCenter.revenueSnapshot.overdueAging.map((band) => (
               <div key={band.band}>
-                <div className="mb-[4.5px] flex items-baseline justify-between gap-2 text-[10.5px]">
+                <div className="mb-[4.5px] flex items-baseline justify-between gap-2 text-[11px]">
                   <span className="text-(--color-text-muted)">{band.band}</span>
                   <span className="flex items-baseline gap-1.5">
                     <span className="font-(--font-mono) font-bold text-(--color-text-primary)">{formatCurrency(band.amount)}</span>
-                    <span className="text-[9.5px] text-(--color-text-muted)">{band.count} school{band.count === 1 ? "" : "s"}</span>
+                    <span className="text-[11px] text-(--color-text-muted)">{band.count} school{band.count === 1 ? "" : "s"}</span>
                   </span>
                 </div>
                 <div className="h-[4.5px] overflow-hidden rounded-full bg-(--color-bg-subtle)">
@@ -601,15 +601,15 @@ export default async function SuperAdminDashboardPage() {
           const color = tile.positive ? "#12796A" : "#B23B3B";
           return (
             <article key={tile.label} className="rounded-[14px] border px-[16px] pb-[12.5px] pt-4" style={{ borderColor: "#DEE8E2", background: "#fff" }}>
-              <p className="min-h-[28px] text-[10.5px] leading-[1.35] text-[#5f6e65]">{tile.label}</p>
+              <p className="min-h-[28px] text-[11px] leading-[1.35] text-[#5f6e65]">{tile.label}</p>
               <div className="mt-[8px] flex items-baseline gap-[6.5px]">
                 <p className="font-(--font-heading) text-[21.5px] font-extrabold tracking-tight text-[#0D2315]">{tile.value}</p>
-                <p className="min-w-0 truncate text-[10.5px] text-[#5E6D64]">{tile.secondary}</p>
+                <p className="min-w-0 truncate text-[11px] text-[#5E6D64]">{tile.secondary}</p>
               </div>
               <div className="mt-3 flex min-w-0 items-end justify-between gap-2.5">
                 <div className="flex shrink-0 flex-col gap-0.5">
                   <span className="font-(--font-heading) text-[11px] font-bold" style={{ color }}>{tile.delta}</span>
-                  <span className="whitespace-nowrap text-[9.5px] text-[#a9b6ae]">{tile.since}</span>
+                  <span className="whitespace-nowrap text-[11px] text-[#a9b6ae]">{tile.since}</span>
                 </div>
                 <Sparkline values={tile.bars} stroke={color} fill={tile.positive ? "rgba(18,121,106,0.10)" : "rgba(178,59,59,0.09)"} dot={color} />
               </div>
@@ -628,7 +628,7 @@ export default async function SuperAdminDashboardPage() {
               : "Registration, the DPO and the impact assessment, counted down against each one's own window. Requests and incidents are not open to your role, so they are not counted here. Nothing shown is dismissible."}
           />
           {nextFiling ? (
-            <p className="mt-2.5 rounded-[9px] px-[11px] py-[7px] text-[10.5px] font-semibold" style={{ background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)" }}>
+            <p className="mt-2.5 rounded-[9px] px-[11px] py-[7px] text-[11px] font-semibold" style={{ background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)" }}>
               Next filing: {nextFiling.title}
               {typeof nextFiling.days === "number" ? ` · ${nextFiling.days < 0 ? `${Math.abs(nextFiling.days)}d overdue` : `${nextFiling.days}d left`}` : ""}
             </p>
@@ -640,11 +640,11 @@ export default async function SuperAdminDashboardPage() {
                 <div key={item.id} className="flex items-start gap-2.5 border-b border-(--color-border-muted) py-[8px] last:border-b-0">
                   <span className="mt-1.5 h-[6.5px] w-[6.5px] shrink-0 rounded-full" style={{ background: colors.fg }} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11.5px] leading-5 text-(--color-text-primary)">{item.label}</p>
-                    <p className="mt-0.5 text-[10px] text-(--color-text-muted)">{item.detail}</p>
+                    <p className="text-[12px] leading-5 text-(--color-text-primary)">{item.label}</p>
+                    <p className="mt-0.5 text-[11px] text-(--color-text-muted)">{item.detail}</p>
                   </div>
                   {item.fixed ? (
-                    <span className="shrink-0 self-center rounded-full border px-[7px] py-[2px] text-[9px] font-bold uppercase tracking-[0.04em]" style={{ borderColor: toneColors.danger.fg, color: toneColors.danger.fg }}>
+                    <span className="shrink-0 self-center rounded-full border px-[7px] py-[2px] text-[11px] font-bold uppercase tracking-[0.04em]" style={{ borderColor: toneColors.danger.fg, color: toneColors.danger.fg }}>
                       Cannot be set aside
                     </span>
                   ) : null}
@@ -662,18 +662,18 @@ export default async function SuperAdminDashboardPage() {
 
         <section className="rounded-[14px] border border-[#0d2315] bg-[#0d2315] p-5">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[12.5px] font-semibold text-white">Channel &amp; commission</h2>
-            <p className="text-[10.5px] text-white/50">Module 13</p>
+            <h2 className="text-[13px] font-semibold text-white">Channel &amp; commission</h2>
+            <p className="text-[11px] text-white/50">Module 13</p>
           </div>
-          <p className="mt-2.5 text-[10.5px] leading-5 text-white/60">Accrued on reconciled revenue only — never on an invoice.</p>
+          <p className="mt-2.5 text-[11px] leading-5 text-white/60">Accrued on reconciled revenue only — never on an invoice.</p>
           <div className="mt-3.5 grid gap-0">
             {commissionWatchItems.map((partner) => (
               <div key={partner.partnerId} className="flex items-start justify-between gap-3 border-b border-white/10 py-2.5 last:border-b-0">
                 <div className="min-w-0">
-                  <p className="text-[11.5px] leading-5 text-white/86">{partner.partnerName}</p>
-                  <p className="mt-0.5 truncate text-[10px] text-white/50">{partner.convertedDealCount} converted deal{partner.convertedDealCount === 1 ? "" : "s"}{partner.territory ? ` · ${partner.territory}` : ""}</p>
+                  <p className="text-[12px] leading-5 text-white/86">{partner.partnerName}</p>
+                  <p className="mt-0.5 truncate text-[11px] text-white/50">{partner.convertedDealCount} converted deal{partner.convertedDealCount === 1 ? "" : "s"}{partner.territory ? ` · ${partner.territory}` : ""}</p>
                 </div>
-                <p className="shrink-0 font-(--font-heading) text-[14.5px] font-bold text-[#5FD6B4]">{formatCurrency(partner.totalCommissionOwed)}</p>
+                <p className="shrink-0 font-(--font-heading) text-[15px] font-bold text-[#5FD6B4]">{formatCurrency(partner.totalCommissionOwed)}</p>
               </div>
             ))}
             {commissionWatchItems.length === 0 ? (
@@ -699,9 +699,9 @@ export default async function SuperAdminDashboardPage() {
                 {revenue.schoolsByPlan.map((item, index) => (
                   <div key={item.plan} className="flex items-center gap-[8px] py-1.5">
                     <span className="h-[8px] w-[8px] shrink-0 rounded-[2.5px]" style={{ background: tierColors[index % tierColors.length] }} />
-                    <span className="flex-1 text-[11.5px] text-(--color-text-secondary)">{item.plan}</span>
-                    <span className="text-[11.5px] font-semibold text-(--color-text-primary)">{item.count}</span>
-                    <span className="w-[34px] text-right text-[10.5px] text-[#5E6D64]">{Math.round((item.count / tierTotal) * 100)}%</span>
+                    <span className="flex-1 text-[12px] text-(--color-text-secondary)">{item.plan}</span>
+                    <span className="text-[12px] font-semibold text-(--color-text-primary)">{item.count}</span>
+                    <span className="w-[34px] text-right text-[11px] text-[#5E6D64]">{Math.round((item.count / tierTotal) * 100)}%</span>
                   </div>
                 ))}
               </div>
@@ -714,8 +714,8 @@ export default async function SuperAdminDashboardPage() {
               const colors = toneColors[flag.tone];
               return (
                 <div key={flag.label} className="flex-1 rounded-[9px] px-3 py-[10px]" style={{ background: colors.bg }}>
-                  <p className="font-(--font-heading) text-[15.5px] font-bold leading-none" style={{ color: colors.fg }}>{flag.value}</p>
-                  <p className="mt-0.5 text-[10px]" style={{ color: colors.fg }}>{flag.label}</p>
+                  <p className="font-(--font-heading) text-[16px] font-bold leading-none" style={{ color: colors.fg }}>{flag.value}</p>
+                  <p className="mt-0.5 text-[11px]" style={{ color: colors.fg }}>{flag.label}</p>
                 </div>
               );
             })}
@@ -727,9 +727,9 @@ export default async function SuperAdminDashboardPage() {
           <div className="mt-3.5 grid gap-3.5">
             {pipelineStages.map((stage) => (
               <div key={stage.label}>
-                <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
+                <div className="mb-1.5 flex items-center justify-between text-[12px]">
                   <span className="text-(--color-text-secondary)">{stage.label}</span>
-                  <span className="font-(--font-heading) text-[11.5px] font-bold text-(--color-text-primary)">{stage.value}</span>
+                  <span className="font-(--font-heading) text-[12px] font-bold text-(--color-text-primary)">{stage.value}</span>
                 </div>
                 <div className="h-[5.5px] overflow-hidden rounded-full bg-(--color-border-muted)">
                   <div className="h-full rounded-full bg-(--color-accent-primary)" style={{ width: `${(stage.value / pipelineMax) * 100}%` }} />
@@ -745,30 +745,30 @@ export default async function SuperAdminDashboardPage() {
             <div className="flex items-center justify-between border-b border-(--color-border-muted) py-2.5">
               <div className="flex items-center gap-2.5">
                 <span className="h-[6.5px] w-[6.5px] shrink-0 rounded-full" style={{ background: "var(--color-text-muted)" }} />
-                <span className="text-[11.5px] text-(--color-text-secondary)">Open tickets</span>
+                <span className="text-[12px] text-(--color-text-secondary)">Open tickets</span>
               </div>
-              <span className="font-(--font-heading) text-[13.5px] font-bold text-(--color-text-primary)">{commandCenter.supportQueue.totalOpenTickets}</span>
+              <span className="font-(--font-heading) text-[14px] font-bold text-(--color-text-primary)">{commandCenter.supportQueue.totalOpenTickets}</span>
             </div>
             <div className="flex items-center justify-between border-b border-(--color-border-muted) py-2.5">
               <div className="flex items-center gap-2.5">
                 <span className="h-[6.5px] w-[6.5px] shrink-0 rounded-full" style={{ background: "var(--color-danger)" }} />
-                <span className="text-[11.5px] text-(--color-text-secondary)">Critical open</span>
+                <span className="text-[12px] text-(--color-text-secondary)">Critical open</span>
               </div>
-              <span className="font-(--font-heading) text-[13.5px] font-bold" style={{ color: commandCenter.supportQueue.criticalOpenTickets > 0 ? "var(--color-danger)" : "var(--color-text-primary)" }}>{commandCenter.supportQueue.criticalOpenTickets}</span>
+              <span className="font-(--font-heading) text-[14px] font-bold" style={{ color: commandCenter.supportQueue.criticalOpenTickets > 0 ? "var(--color-danger)" : "var(--color-text-primary)" }}>{commandCenter.supportQueue.criticalOpenTickets}</span>
             </div>
             <div className="flex items-center justify-between border-b border-(--color-border-muted) py-2.5 last:border-b-0">
               <div className="flex items-center gap-2.5">
                 <span className="h-[6.5px] w-[6.5px] shrink-0 rounded-full" style={{ background: "var(--color-danger)" }} />
-                <span className="text-[11.5px] text-(--color-text-secondary)">Breaching target now</span>
+                <span className="text-[12px] text-(--color-text-secondary)">Breaching target now</span>
               </div>
-              <span className="font-(--font-heading) text-[13.5px] font-bold" style={{ color: "var(--color-danger)" }}>{commandCenter.supportQueue.ticketsBreachingSla}</span>
+              <span className="font-(--font-heading) text-[14px] font-bold" style={{ color: "var(--color-danger)" }}>{commandCenter.supportQueue.ticketsBreachingSla}</span>
             </div>
             <div className="flex items-center justify-between py-2.5 last:border-b-0">
               <div className="flex items-center gap-2.5">
                 <span className="h-[6.5px] w-[6.5px] shrink-0 rounded-full" style={{ background: "var(--color-success)" }} />
-                <span className="text-[11.5px] text-(--color-text-secondary)">Avg resolution this week</span>
+                <span className="text-[12px] text-(--color-text-secondary)">Avg resolution this week</span>
               </div>
-              <span className="font-(--font-heading) text-[13.5px] font-bold text-(--color-text-primary)">{formatHours(commandCenter.supportQueue.averageResolutionHoursThisWeek)}</span>
+              <span className="font-(--font-heading) text-[14px] font-bold text-(--color-text-primary)">{formatHours(commandCenter.supportQueue.averageResolutionHoursThisWeek)}</span>
             </div>
           </div>
           {commandCenter.supportQueue.ticketsBreachingSla > 0 ? (
@@ -784,8 +784,8 @@ export default async function SuperAdminDashboardPage() {
       <section className="grid items-start gap-[14px] xl:grid-cols-[1.3fr_1fr]">
         <section className="surface-card overflow-hidden p-0">
           <div className="flex items-center justify-between border-b border-(--color-border-muted) px-5 py-4">
-            <h2 className="text-[12.5px] font-semibold text-(--color-text-primary)">Alert centre</h2>
-            <p className="text-[10.5px] font-semibold" style={{ color: "var(--color-accent-primary)" }}>Every alert carries a one-click action</p>
+            <h2 className="text-[13px] font-semibold text-(--color-text-primary)">Alert centre</h2>
+            <p className="text-[11px] font-semibold" style={{ color: "var(--color-accent-primary)" }}>Every alert carries a one-click action</p>
           </div>
           <div className="grid gap-0">
             {commandCenter.alerts.map((alert) => {
@@ -794,12 +794,12 @@ export default async function SuperAdminDashboardPage() {
                 <div key={alert.id} className="flex items-center gap-3 border-b border-(--color-border-muted) px-5 py-3.5 last:border-b-0">
                   <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: alertColor }} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11.5px] leading-5 text-(--color-text-primary)">{alert.title}</p>
-                    <p className="mt-0.5 text-[10px] text-(--color-text-muted)">{alert.detail}</p>
+                    <p className="text-[12px] leading-5 text-(--color-text-primary)">{alert.title}</p>
+                    <p className="mt-0.5 text-[11px] text-(--color-text-muted)">{alert.detail}</p>
                   </div>
                   <Link
                     href={alert.actionHref as Route}
-                    className="shrink-0 text-[10.5px] font-bold transition hover:underline"
+                    className="shrink-0 text-[11px] font-bold transition hover:underline"
                     style={{ color: "var(--color-accent-primary)" }}
                   >
                     Review
@@ -817,8 +817,8 @@ export default async function SuperAdminDashboardPage() {
 
         <section className="surface-card p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-[12.5px] font-semibold text-(--color-text-primary)">Activity feed</h2>
-            <span className="flex items-center gap-[4.5px] text-[10px] font-semibold" style={{ color: "var(--color-success)" }}>
+            <h2 className="text-[13px] font-semibold text-(--color-text-primary)">Activity feed</h2>
+            <span className="flex items-center gap-[4.5px] text-[11px] font-semibold" style={{ color: "var(--color-success)" }}>
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--color-success)" }} />
               Live
             </span>
@@ -831,10 +831,10 @@ export default async function SuperAdminDashboardPage() {
                   {index < activityFeed.length - 1 ? <span className="mt-[2.5px] w-px flex-1 bg-(--color-border-muted)" /> : null}
                 </div>
                 <div className="pb-2">
-                  <p className="text-[11.5px] leading-5 text-(--color-text-primary)">
-                    {item.superAdmin} <span className="text-(--color-text-secondary)">{item.action.replaceAll("_", " ").toLowerCase()}</span> {item.target}
+                  <p className="text-[12px] leading-5 text-(--color-text-primary)">
+                    {item.superAdmin} <span className="text-(--color-text-secondary)">{item.action.replaceAll("_", " ").toLowerCase()}</span> {item.target === item.superAdmin ? "" : item.target}
                   </p>
-                  <p className="mt-0.5 text-[10px] text-(--color-text-muted)">{item.schoolName ?? "Platform"} · {formatDate(item.timestamp)}</p>
+                  <p className="mt-0.5 text-[11px] text-(--color-text-muted)">{item.schoolName ?? "Platform"} · {formatDate(item.timestamp)}</p>
                 </div>
               </div>
             ))}
@@ -851,10 +851,10 @@ export default async function SuperAdminDashboardPage() {
               const { tone, label } = systemHealthTone(item.key, typeof item.value === "string" ? Number.parseFloat(item.value) : item.value);
               return (
                 <div key={item.label} className="grid grid-cols-[1.4fr_0.8fr_1fr] items-center gap-3 border-b border-(--color-border-muted) py-2.5 last:border-b-0">
-                  <span className="text-[11.5px] text-(--color-text-secondary)">{item.label}</span>
-                  <span className="font-(--font-heading) text-[12.5px] font-bold text-(--color-text-primary)">{item.value}</span>
+                  <span className="text-[12px] text-(--color-text-secondary)">{item.label}</span>
+                  <span className="font-(--font-heading) text-[13px] font-bold text-(--color-text-primary)">{item.value}</span>
                   <div className="flex items-center justify-end gap-2">
-                    <span className="text-[10px] text-(--color-text-muted)">{systemHealthThreshold[item.key]}</span>
+                    <span className="text-[11px] text-(--color-text-muted)">{systemHealthThreshold[item.key]}</span>
                     <StatusPill tone={tone} label={label} />
                   </div>
                 </div>
@@ -865,10 +865,10 @@ export default async function SuperAdminDashboardPage() {
 
         <section className="surface-card p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-[12.5px] font-semibold text-(--color-text-primary)">Geographic distribution</h2>
-            <span className="text-[10.5px] font-semibold" style={{ color: "var(--color-accent-primary)" }}>State density view</span>
+            <h2 className="text-[13px] font-semibold text-(--color-text-primary)">Geographic distribution</h2>
+            <span className="text-[11px] font-semibold" style={{ color: "var(--color-accent-primary)" }}>State density view</span>
           </div>
-          <div className="mt-3.5 grid grid-cols-[1.1fr_2.4fr_0.7fr_0.9fr] gap-3 border-b border-(--color-border-muted) pb-2.5 text-[9.5px] font-semibold uppercase tracking-wider text-(--color-text-muted)">
+          <div className="mt-3.5 grid grid-cols-[1.1fr_2.4fr_0.7fr_0.9fr] gap-3 border-b border-(--color-border-muted) pb-2.5 text-[11px] font-semibold uppercase tracking-wider text-(--color-text-muted)">
             <span>State</span>
             <span>Share</span>
             <span>Schools</span>
@@ -878,12 +878,12 @@ export default async function SuperAdminDashboardPage() {
             const stateMrr = geoRevenueByState.get(item.state) ?? 0;
             return (
               <div key={item.state} className="grid grid-cols-[1.1fr_2.4fr_0.7fr_0.9fr] items-center gap-3 border-b border-(--color-border-muted) py-2.5 last:border-b-0">
-                <span className="truncate text-[11.5px] text-(--color-text-secondary)">{item.state}</span>
+                <span className="truncate text-[12px] text-(--color-text-secondary)">{item.state}</span>
                 <div className="h-[6.5px] overflow-hidden rounded-full bg-(--color-border-muted)">
                   <div className="h-full rounded-full bg-(--color-accent-primary)" style={{ width: `${(item.schoolCount / geographyMax) * 100}%` }} />
                 </div>
-                <span className="text-[11.5px] text-(--color-text-secondary)">{item.schoolCount}</span>
-                <span className="text-right text-[11.5px] font-semibold text-(--color-text-primary)">{formatCurrency(stateMrr)}</span>
+                <span className="text-[12px] text-(--color-text-secondary)">{item.schoolCount}</span>
+                <span className="text-right text-[12px] font-semibold text-(--color-text-primary)">{formatCurrency(stateMrr)}</span>
               </div>
             );
           })}

@@ -44,7 +44,7 @@ export function LoginPhoneHero() {
           <span className="text-[21px] font-black tracking-[-0.02em] text-white">Nooria</span>
           <span role="status" className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-[7px]">
             <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: link.dot }} />
-            <span className="whitespace-nowrap text-[11.5px] font-bold text-white">{link.label}</span>
+            <span className="whitespace-nowrap text-[12px] font-bold text-white">{link.label}</span>
           </span>
         </div>
         {/* One line, whatever the width: the type shrinks with the header instead of wrapping. */}
@@ -57,7 +57,7 @@ export function LoginPhoneHero() {
               <span aria-hidden className="flex h-4 w-4 flex-none items-center justify-center rounded-full bg-[#5FD6B4]">
                 <Check className="h-[9px] w-[9px] text-[#0D2315]" strokeWidth={3.6} />
               </span>
-              <span className="whitespace-nowrap text-[11.5px] font-bold text-white">{point}</span>
+              <span className="whitespace-nowrap text-[12px] font-bold text-white">{point}</span>
             </li>
           ))}
         </ul>

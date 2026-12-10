@@ -6,12 +6,16 @@ import { ViewTracker } from "@/components/super-admin/view-tracker";
 
 import { DetailTabs } from "@/components/data-display/detail-tabs";
 import { StatusBadge } from "@/components/data-display/status-badge";
+import { plainWords } from "@/lib/domain/plain-words";
+import { SCHOOL_STAGES, STAGE_KEYS, type SchoolStageKey } from "@/lib/domain/school-stage";
 import { TableCard } from "@/components/data-display/table-card";
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
 import { apiGet, apiGetEnvelope, observe } from "@/lib/api/server";
 import { SuperAdminSchoolDetailSchema } from "@/lib/domain/types.zod";
 import type { SuperAdminSchoolDetail, SuperAdminSchoolGroup } from "@/lib/domain/types";
 import { formatDate } from "@/lib/utils/formatters";
+
+const COUNT_LABELS: Record<string, string> = { users: "User accounts", students: "Active students", staffProfiles: "Staff", guardians: "Guardians", invoices: "Fee invoices", payments: "Fee payments" };
 
 const moduleLabels: Record<string, string> = {
   transport: "Transport",
@@ -24,14 +28,10 @@ const moduleLabels: Record<string, string> = {
   student_portal: "Student portal"
 };
 
-const statusOptions = [
-  { label: "Trial Active", value: "TRIAL" },
-  { label: "Active", value: "ACTIVE" },
-  { label: "Grace Period", value: "GRACE_PERIOD" },
-  { label: "Suspended", value: "SUSPENDED" },
-  { label: "Deactivated / Closed", value: "ARCHIVED" },
-  { label: "Deleted", value: "DELETED" }
-];
+const statusOptions = STAGE_KEYS.map((key) => ({ label: SCHOOL_STAGES[key].label, value: key }));
+
+/** How each stage reads on a badge. */
+const STAGE_TONE: Record<SchoolStageKey, "success" | "warning" | "danger" | "neutral"> = { PROVISIONED: "neutral", TRIAL: "warning", TRIAL_ENDED: "warning", ACTIVE: "success", GRACE_PERIOD: "warning", SUSPENDED: "danger", LOCKED: "danger", DORMANT: "neutral", ARCHIVED: "neutral", DELETED: "danger" };
 
 const planTierOptions = [{ label: "Standard", value: "STANDARD" }, { label: "Premium", value: "PROFESSIONAL" }, { label: "Elite", value: "ENTERPRISE" }];
 
@@ -51,6 +51,16 @@ const actionLabels: Record<string, string> = {
   SETTINGS_UPDATE: "Settings updated",
   BILLING_UPDATE: "Billing updated"
 };
+
+/** One row per module: some schools carry two spellings of the same key ("e-learning" and "e_learning"). The stored underscore key wins. */
+function moduleRows(flags: SuperAdminSchoolDetail["featureFlags"]): Array<[string, boolean]> {
+  const rows = new Map<string, boolean>();
+  for (const [key, enabled] of Object.entries(flags)) {
+    const label = moduleLabels[key.replaceAll("_", "-")] ?? moduleLabels[key] ?? plainWords(key);
+    if (!rows.has(label) || key.includes("_")) rows.set(label, Boolean(enabled));
+  }
+  return [...rows];
+}
 
 function actionLabel(action: string) {
   return actionLabels[action] ?? action.charAt(0) + action.slice(1).toLowerCase().replaceAll("_", " ");
@@ -143,8 +153,8 @@ function FieldList({ fields }: { fields: Array<{ label: string; value: ReactNode
           key={field.label}
           className={`flex items-center justify-between gap-4 px-4 py-3 ${index % 2 === 1 ? "bg-(--color-bg-subtle)" : "bg-(--color-bg-surface)"}`}
         >
-          <dt className="text-[11.5px] font-medium text-(--color-text-secondary)">{field.label}</dt>
-          <dd className="text-right text-[11.5px] font-semibold text-(--color-text-primary)">{field.value}</dd>
+          <dt className="text-[12px] font-medium text-(--color-text-secondary)">{field.label}</dt>
+          <dd className="text-right text-[12px] font-semibold text-(--color-text-primary)">{field.value}</dd>
         </div>
       ))}
     </dl>
@@ -194,35 +204,35 @@ export default async function SuperAdminSchoolDetailPage({
     <div className="grid gap-[14px]">
       <ViewTracker kind="SCHOOL" entityId={schoolId} label={school.name} href={`/super-admin/schools/${schoolId}`} />
       <section className="rounded-[14px] border border-(--color-border-default) bg-white p-[20px]">
-        <Link href="/super-admin/schools" className="mb-4 inline-flex text-[11.5px] font-semibold text-[#12796A] underline">
+        <Link href="/super-admin/schools" className="mb-4 inline-flex text-[12px] font-semibold text-[#12796A] underline">
           ← Back to schools
         </Link>
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 items-center gap-3.5">
-            <div className="flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-[14px] bg-[#0D2315] font-(--font-heading) text-[15.5px] font-bold text-white">
+            <div className="flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-[14px] bg-[#0D2315] font-(--font-heading) text-[16px] font-bold text-white">
               {initials(school.name)}
             </div>
             <div className="min-w-0">
               <div className="mb-[4.5px] flex flex-wrap items-center gap-2.5">
                 <h1 className="truncate font-(--font-heading) text-[17px] font-bold text-[#0D2315]">{school.name}</h1>
-                <StatusBadge status={school.status} />
-                <span className="inline-flex rounded-full bg-[#0D2315] px-[8px] py-[2.5px] text-[10px] font-bold text-white">
+                <StatusBadge status={SCHOOL_STAGES[school.stage ?? (school.status as SchoolStageKey)].label} tone={STAGE_TONE[school.stage ?? (school.status as SchoolStageKey)]} />
+                <span className="inline-flex rounded-full bg-[#0D2315] px-[8px] py-[2.5px] text-[11px] font-bold text-white">
                   {school.tier ?? school.plan} tier
                 </span>
                 <StatusBadge status={verification.label} tone={verification.tone} />
               </div>
-              <p className="text-[11.5px] text-[#5f6e65]">
+              <p className="text-[12px] text-[#5f6e65]">
                 {[school.city, school.state].filter(Boolean).join(", ") || "Location not recorded"} · {school.subdomain ? school.subdomain : "No web address"} · Joined {formatDate(school.createdAt)}
               </p>
               {school.accountManager ? (
-                <p className="mt-1 text-[10.5px] text-[#5f6e65]">Account manager: {school.accountManager.name}</p>
+                <p className="mt-1 text-[11px] text-[#5f6e65]">Account manager: {school.accountManager.name}</p>
               ) : null}
-              {school.statusReason ? <p className="mt-1 text-[10.5px] text-[#5f6e65]">Last status reason: {school.statusReason}</p> : null}
-              {school.status === "ACTIVE" && school.activeUntil ? <p className="mt-1 text-[10.5px] font-semibold text-[#8A5A10]">Reactivated until {formatDate(school.activeUntil)} · suspended again automatically after that</p> : null}
+              {school.statusReason ? <p className="mt-1 text-[11px] text-[#5f6e65]">Last status reason: {school.statusReason}</p> : null}
+              {school.status === "ACTIVE" && school.activeUntil ? <p className="mt-1 text-[11px] font-semibold text-[#8A5A10]">Reactivated until {formatDate(school.activeUntil)} · suspended again automatically after that</p> : null}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/super-admin/users" className="btn-secondary px-4 py-2 text-[11.5px] font-semibold">
+            <Link href="/super-admin/users" className="btn-secondary px-4 py-2 text-[12px] font-semibold">
               Support access
             </Link>
             <ResourceActionDialog
@@ -236,7 +246,7 @@ export default async function SuperAdminSchoolDetailPage({
               confirmLabel="Confirm"
               confirmMessage="This changes tenant access for all school users and is fully audited."
               fields={[
-                { name: "status", label: "New status", type: "select", defaultValue: school.status, options: statusOptions },
+                { name: "status", label: "New status", type: "select", defaultValue: school.stage ?? school.status, options: statusOptions },
                 ...REACTIVATION_FIELDS,
                 { name: "reason", label: "Reason", type: "textarea", required: true }
               ]}
@@ -252,7 +262,7 @@ export default async function SuperAdminSchoolDetailPage({
           <section className="grid gap-3 md:grid-cols-4">
             {Object.entries(school.counts).map(([label, value]) => (
               <article key={label} className="surface-card p-4">
-                <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">{label}</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">{COUNT_LABELS[label] ?? plainWords(label)}</p>
                 <p className="mt-2 font-(--font-heading) text-[20px] font-bold text-(--color-text-primary)">{value}</p>
               </article>
             ))}
@@ -266,7 +276,7 @@ export default async function SuperAdminSchoolDetailPage({
                 {
                   label: "Web address",
                   value: school.subdomain ? (
-                    <span className="rounded-[5.5px] bg-(--color-bg-subtle) px-1.5 py-0.5 font-(--font-mono) text-[10px]">{school.subdomain}</span>
+                    <span className="rounded-[5.5px] bg-(--color-bg-subtle) px-1.5 py-0.5 font-(--font-mono) text-[11px]">{school.subdomain}</span>
                   ) : (
                     <span className="text-(--color-warning)">Not assigned</span>
                   )
@@ -292,7 +302,7 @@ export default async function SuperAdminSchoolDetailPage({
               title="Commercial"
               fields={[
                 { label: "Tier", value: `${school.tier ?? school.plan} tier` },
-                { label: "Status", value: school.status.replaceAll("_", " ") },
+                { label: "Status", value: SCHOOL_STAGES[school.stage ?? (school.status as SchoolStageKey)].label },
                 { label: "Renewal", value: renewalText(school) },
                 { label: "Notification credits", value: school.credits ? `${school.credits.sms.toLocaleString()} SMS · ${school.credits.whatsapp.toLocaleString()} WhatsApp${school.credits.low ? " · low" : ""}` : "No wallet yet" },
                 { label: "Trial", value: school.billingStatus === "TRIAL" ? (school.trialStartedAt ? `Started ${formatDate(school.trialStartedAt)}` : "Not started — begins when the school starts it") : "Not on a trial" },
@@ -314,14 +324,14 @@ export default async function SuperAdminSchoolDetailPage({
 
           <section className="grid items-start gap-[14px] lg:grid-cols-2">
             <section className="surface-card p-6">
-              <h2 className="text-[12.5px] font-semibold text-(--color-text-primary)">Contact & ownership</h2>
-              <p className="mt-2 text-[11.5px] text-(--color-text-secondary)">Account manager, school group and status actions for this tenant.</p>
+              <h2 className="text-[13px] font-semibold text-(--color-text-primary)">Contact & ownership</h2>
+              <p className="mt-2 text-[12px] text-(--color-text-secondary)">Account manager, school group and status actions for this tenant.</p>
 
               <div className="mt-5 rounded-[9px] bg-(--color-bg-subtle) p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Account manager</p>
-                    <p className="mt-1 text-[11.5px] font-semibold text-(--color-text-primary)">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Account manager</p>
+                    <p className="mt-1 text-[12px] font-semibold text-(--color-text-primary)">
                       {school.accountManager ? `${school.accountManager.name} · ${school.accountManager.email}` : "Unassigned"}
                     </p>
                   </div>
@@ -341,8 +351,8 @@ export default async function SuperAdminSchoolDetailPage({
               <div className="mt-3 rounded-[9px] bg-(--color-bg-subtle) p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">School group</p>
-                    <p className="mt-1 text-[11.5px] font-semibold text-(--color-text-primary)">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">School group</p>
+                    <p className="mt-1 text-[12px] font-semibold text-(--color-text-primary)">
                       {school.schoolGroup ? school.schoolGroup.name : "Not linked to a group"}
                     </p>
                   </div>
@@ -373,7 +383,7 @@ export default async function SuperAdminSchoolDetailPage({
                       ]}
                     />
                   ) : (
-                    <Link href="/super-admin/schools?tab=groups" className="btn-link text-[11.5px]">
+                    <Link href="/super-admin/schools?tab=groups" className="btn-link text-[12px]">
                       Create a group first
                     </Link>
                   )}
@@ -402,7 +412,7 @@ export default async function SuperAdminSchoolDetailPage({
                   confirmLabel="Confirm"
                   confirmMessage="This changes tenant access for all school users and is fully audited."
                   fields={[
-                    { name: "status", label: "New status", type: "select", defaultValue: school.status, options: statusOptions },
+                    { name: "status", label: "New status", type: "select", defaultValue: school.stage ?? school.status, options: statusOptions },
                     ...REACTIVATION_FIELDS,
                     { name: "reason", label: "Reason", type: "textarea", required: true }
                   ]}
@@ -414,8 +424,8 @@ export default async function SuperAdminSchoolDetailPage({
             <section className="surface-card p-6">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-[12.5px] font-semibold text-(--color-text-primary)">School contacts</h2>
-                  <p className="mt-2 text-[11.5px] text-(--color-text-secondary)">Secondary contacts beyond the primary owner.</p>
+                  <h2 className="text-[13px] font-semibold text-(--color-text-primary)">School contacts</h2>
+                  <p className="mt-2 text-[12px] text-(--color-text-secondary)">Secondary contacts beyond the primary owner.</p>
                 </div>
                 <ResourceActionDialog
                   triggerLabel="Add contact"
@@ -436,15 +446,15 @@ export default async function SuperAdminSchoolDetailPage({
               </div>
               <div className="mt-4 grid gap-2">
                 {school.contacts.length === 0 ? (
-                  <p className="rounded-[9px] bg-(--color-bg-subtle) px-4 py-6 text-center text-[11.5px] text-(--color-text-muted)">No additional contacts recorded.</p>
+                  <p className="rounded-[9px] bg-(--color-bg-subtle) px-4 py-6 text-center text-[12px] text-(--color-text-muted)">No additional contacts recorded.</p>
                 ) : null}
                 {school.contacts.map((contact) => (
                   <div key={contact.id} className="flex items-center justify-between rounded-[9px] bg-(--color-bg-subtle) px-4 py-3">
                     <div>
-                      <p className="flex items-center gap-2 text-[11.5px] font-semibold text-(--color-text-primary)">
+                      <p className="flex items-center gap-2 text-[12px] font-semibold text-(--color-text-primary)">
                         {contact.name}
                         {contact.isPrimary ? (
-                          <span className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase" style={{ background: "var(--color-success-dim)", color: "var(--color-success)" }}>
+                          <span className="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase" style={{ background: "var(--color-success-dim)", color: "var(--color-success)" }}>
                             Primary
                           </span>
                         ) : null}
@@ -487,8 +497,8 @@ export default async function SuperAdminSchoolDetailPage({
       {tab === "configuration" ? (
         <section className="surface-card p-6">
           <p className="section-eyebrow">Read-only — owned by the school</p>
-          <h2 className="mt-2 text-[12.5px] font-semibold text-(--color-text-primary)">Academic configuration</h2>
-          <p className="mt-2 text-[11.5px] text-(--color-text-secondary)">Configuration belongs to the school; Future Realm admins can view but not edit it here.</p>
+          <h2 className="mt-2 text-[13px] font-semibold text-(--color-text-primary)">Academic configuration</h2>
+          <p className="mt-2 text-[12px] text-(--color-text-secondary)">Configuration belongs to the school; Future Realm admins can view but not edit it here.</p>
           <div className="mt-5">
             <FieldList
               fields={[
@@ -508,8 +518,8 @@ export default async function SuperAdminSchoolDetailPage({
       {tab === "usage" ? (
         <section className="surface-card p-6">
           <p className="section-eyebrow">Usage — module adoption and activity</p>
-          <h2 className="mt-2 text-[12.5px] font-semibold text-(--color-text-primary)">Usage & engagement</h2>
-          <p className="mt-2 text-[11.5px] text-(--color-text-secondary)">Module adoption and recent activity for this tenant.</p>
+          <h2 className="mt-2 text-[13px] font-semibold text-(--color-text-primary)">Usage & engagement</h2>
+          <p className="mt-2 text-[12px] text-(--color-text-secondary)">Module adoption and recent activity for this tenant.</p>
           <div className="mt-5">
             <FieldList
               fields={[
@@ -523,11 +533,11 @@ export default async function SuperAdminSchoolDetailPage({
             />
           </div>
 
-          <p className="mt-6 text-[9px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Feature modules</p>
+          <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Feature modules</p>
           <div className="mt-3 grid gap-2">
-            {Object.entries(school.featureFlags).map(([key, enabled]) => (
-              <div key={key} className="flex items-center justify-between rounded-[9px] bg-(--color-bg-subtle) px-4 py-3">
-                <span className="text-[11.5px] font-semibold text-(--color-text-primary)">{moduleLabels[key] ?? key}</span>
+            {moduleRows(school.featureFlags).map(([label, enabled]) => (
+              <div key={label} className="flex items-center justify-between rounded-[9px] bg-(--color-bg-subtle) px-4 py-3">
+                <span className="text-[12px] font-semibold text-(--color-text-primary)">{label}</span>
                 <TogglePill enabled={enabled} />
               </div>
             ))}
@@ -541,7 +551,7 @@ export default async function SuperAdminSchoolDetailPage({
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
                 <p className="section-eyebrow">Subscription & billing</p>
-                <h2 className="mt-2 text-[12.5px] font-semibold text-(--color-text-primary)">Plan and billing status</h2>
+                <h2 className="mt-2 text-[13px] font-semibold text-(--color-text-primary)">Plan and billing status</h2>
               </div>
               <div className="flex flex-wrap gap-2">
                 <ResourceActionDialog
@@ -585,8 +595,8 @@ export default async function SuperAdminSchoolDetailPage({
           </section>
 
           <section className="surface-card p-6">
-            <h2 className="text-[12.5px] font-semibold text-(--color-text-primary)">Data export & closure</h2>
-            <p className="mt-2 text-[11.5px] text-(--color-text-secondary)">
+            <h2 className="text-[13px] font-semibold text-(--color-text-primary)">Data export & closure</h2>
+            <p className="mt-2 text-[12px] text-(--color-text-secondary)">
               {school.dataExportedAt
                 ? `Full data export completed ${formatDate(school.dataExportedAt)}. This school can now be deactivated or closed.`
                 : "A full export of students, staff, and finance records is required before this school can be deactivated or closed."}
@@ -615,14 +625,14 @@ export default async function SuperAdminSchoolDetailPage({
       {tab === "activity" ? (
         <section className="overflow-hidden rounded-[14px] border border-(--color-border-default) bg-(--color-bg-surface)">
           <div className="border-b border-(--color-border-muted) px-[20px] py-[15.5px]">
-            <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">History</p>
-            <h2 className="mt-1 text-[12.5px] font-semibold text-(--color-text-primary)">{school.name}</h2>
-            <p className="mt-2 text-[10.5px] leading-normal text-(--color-text-secondary)">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">History</p>
+            <h2 className="mt-1 text-[13px] font-semibold text-(--color-text-primary)">{school.name}</h2>
+            <p className="mt-2 text-[11px] leading-normal text-(--color-text-secondary)">
               Every entry on this record: who, what, when and why. Immutable — no user at any level can alter them.
             </p>
           </div>
           {school.activityLog.length === 0 ? (
-            <p className="px-[20px] py-10 text-center text-[11.5px] text-(--color-text-muted)">No audit activity recorded for this school yet.</p>
+            <p className="px-[20px] py-10 text-center text-[12px] text-(--color-text-muted)">No audit activity recorded for this school yet.</p>
           ) : (
             school.activityLog.map((entry) => {
               const isSystem = entry.superAdmin === "System";
@@ -636,26 +646,26 @@ export default async function SuperAdminSchoolDetailPage({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
-                      <p className="text-[11.5px] font-semibold text-(--color-text-primary)">
-                        {actionLabel(entry.action)} · {entry.target.split(":")[0]}
+                      <p className="text-[12px] font-semibold text-(--color-text-primary)">
+                        {actionLabel(entry.action)} · {entry.target}
                       </p>
-                      <p className="whitespace-nowrap text-[10px] text-(--color-text-muted)">{formatDate(entry.timestamp)}</p>
+                      <p className="whitespace-nowrap text-[11px] text-(--color-text-muted)">{formatDate(entry.timestamp)}</p>
                     </div>
-                    {reason ? <p className="mt-1.5 text-[10.5px] leading-normal text-(--color-text-secondary)">{reason}</p> : null}
+                    {reason ? <p className="mt-1.5 text-[11px] leading-normal text-(--color-text-secondary)">{reason}</p> : null}
                     {!reason && detailLine ? (
-                      <span className="mt-1.5 inline-block rounded-[6.5px] border border-(--color-border-muted) bg-(--color-bg-subtle) px-2 py-0.5 text-[10px] text-(--color-text-muted)">
+                      <span className="mt-1.5 inline-block rounded-[6.5px] border border-(--color-border-muted) bg-(--color-bg-subtle) px-2 py-0.5 text-[11px] text-(--color-text-muted)">
                         {detailLine}
                       </span>
                     ) : null}
-                    <p className="mt-1.5 text-[10px] text-(--color-text-muted)">{entry.superAdmin}</p>
+                    <p className="mt-1.5 text-[11px] text-(--color-text-muted)">{entry.superAdmin}</p>
                   </div>
                 </div>
               );
             })
           )}
           <div className="flex items-center justify-between px-[20px] py-4">
-            <p className="text-[10.5px] text-(--color-text-muted)">This trail is permanent — entries are never edited or deleted.</p>
-            <Link href={`/super-admin/audit-logs?schoolId=${school.id}`} className="text-[10.5px] font-semibold text-(--color-text-accent) underline">
+            <p className="text-[11px] text-(--color-text-muted)">This trail is permanent — entries are never edited or deleted.</p>
+            <Link href={`/super-admin/audit-logs?schoolId=${school.id}`} className="text-[11px] font-semibold text-(--color-text-accent) underline">
               View in the full audit log & export
             </Link>
           </div>

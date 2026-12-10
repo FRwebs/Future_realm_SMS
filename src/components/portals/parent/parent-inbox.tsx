@@ -27,7 +27,7 @@ const API = "/api/v1/parent-portal/messages";
 
 function Pill({ category }: { category: InboxMessage["category"] }) {
   const [bg, fg, bd] = TONE[category];
-  return <span className="rounded-full border px-[7px] py-[1.5px] text-[9.5px] font-bold" style={{ background: bg, color: fg, borderColor: bd }}>{category}</span>;
+  return <span className="rounded-full border px-[7px] py-[1.5px] text-[11px] font-bold" style={{ background: bg, color: fg, borderColor: bd }}>{category}</span>;
 }
 
 /** The school's messages as a list beside the one being read: opening one marks it read, a request to acknowledge is one tap, a reply goes to the office. */
@@ -104,9 +104,9 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
   return (
     <section className="min-w-0 overflow-hidden rounded-[14px] border bg-(--color-bg-surface) max-md:overflow-visible max-md:rounded-none max-md:border-0 max-md:bg-transparent" style={{ borderColor: "#DEE8E2" }}>
       <div className={`flex flex-wrap items-center gap-[10px] border-b px-[16px] py-[10px] max-md:border-0 max-md:px-0 max-md:pt-0${readingOnPhone ? " max-md:hidden" : ""}`} style={{ borderColor: "#EDF3EF" }}>
-        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages" aria-label="Search messages" className="min-w-[160px] flex-1 rounded-[9px] border px-[11px] py-[7px] text-[12px] max-md:h-[48px] max-md:rounded-[16px] max-md:border-0 max-md:bg-white max-md:px-[16px] max-md:text-[13.5px] max-md:shadow-[0_1px_2px_rgba(13,35,21,0.05),0_8px_22px_-16px_rgba(13,35,21,0.22)]" style={{ borderColor: "#CFDDD5" }} />
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages" aria-label="Search messages" className="min-w-[160px] flex-1 rounded-[9px] border px-[11px] py-[7px] text-[12px] max-md:h-[48px] max-md:rounded-[16px] max-md:border-0 max-md:bg-white max-md:px-[16px] max-md:text-[14px] max-md:shadow-[0_1px_2px_rgba(13,35,21,0.05),0_8px_22px_-16px_rgba(13,35,21,0.22)]" style={{ borderColor: "#CFDDD5" }} />
         <span className="text-[11px] max-md:hidden" style={{ color: "#5E6D64" }}>{list.length} {list.length === 1 ? "message" : "messages"}</span>
-        <button type="button" disabled={busy || !unread} onClick={() => void readAll()} className="rounded-[9px] border bg-white px-[12px] py-[6px] text-[11.5px] font-semibold disabled:opacity-50 max-md:hidden" style={{ borderColor: "#CFDDD5", color: "#435048" }}>Mark all as read</button>
+        <button type="button" disabled={busy || !unread} onClick={() => void readAll()} className="rounded-[9px] border bg-white px-[12px] py-[6px] text-[12px] font-semibold disabled:opacity-50 max-md:hidden" style={{ borderColor: "#CFDDD5", color: "#435048" }}>Mark all as read</button>
       </div>
       <div className={`-mx-4 mb-[14px] flex gap-[8px] overflow-x-auto px-4 pb-[2px] md:hidden${readingOnPhone ? " max-md:hidden" : ""}`} style={{ scrollbarWidth: "none" }} role="tablist" aria-label="Kind of message">
         {["All", "Unread", "Academic", "Financial", "Events", "General", "Safety"].map((name) => (
@@ -136,19 +136,19 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[14px] leading-[1.35]" style={{ color: "#0D2315", fontWeight: message.read ? 600 : 800 }}>{message.title}</span>
-                        <span className="mt-[3px] block text-[12.5px] font-medium leading-[1.45]" style={{ color: "#5C6B62" }}>{school} · {when(message.at)}{showChildren && message.children.length ? ` · ${message.children.map((child) => child.first).join(" and ")}` : ""}</span>
+                        <span className="mt-[3px] block text-[13px] font-medium leading-[1.45]" style={{ color: "#5C6B62" }}>{school} · {when(message.at)}{showChildren && message.children.length ? ` · ${message.children.map((child) => child.first).join(" and ")}` : ""}</span>
                       </span>
-                      {!message.read ? <span className="flex-none rounded-full px-[10px] py-[3px] text-[11.5px] font-extrabold" style={{ background: "#E8EFFB", color: "#2A5A96" }}>New</span> : null}
+                      {!message.read ? <span className="flex-none rounded-full px-[10px] py-[3px] text-[12px] font-extrabold" style={{ background: "#E8EFFB", color: "#2A5A96" }}>New</span> : null}
                     </span>
                     <span className="flex items-center gap-[8px] max-md:hidden">
                       <span aria-label={message.read ? "Read" : "Unread"} className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: message.read ? "transparent" : "#12796A" }} />
                       <span className="min-w-0 flex-1 truncate text-[12px]" style={{ color: "#0D2315", fontWeight: message.read ? 500 : 700 }}>{message.title}</span>
-                      <span className="flex-none text-[10px] tabular-nums" style={{ color: "#5E6D64" }}>{when(message.at)}</span>
+                      <span className="flex-none text-[11px] tabular-nums" style={{ color: "#5E6D64" }}>{when(message.at)}</span>
                     </span>
                     {message.preview ? <span className="mt-[3px] line-clamp-1 block pl-[15px] text-[11px] max-md:hidden" style={{ color: "#5E6D64" }}>{message.preview}</span> : null}
                     <span className="mt-[6px] flex flex-wrap items-center gap-[5px] pl-[15px] max-md:hidden">
                       <Pill category={message.category} />
-                      {showChildren ? message.children.map((child) => <span key={child.id} className="rounded-full bg-[#F2F5F3] px-[7px] py-[1.5px] text-[9.5px] font-semibold" style={{ color: "#435048" }}>{child.first}</span>) : null}
+                      {showChildren ? message.children.map((child) => <span key={child.id} className="rounded-full bg-[#F2F5F3] px-[7px] py-[1.5px] text-[11px] font-semibold" style={{ color: "#435048" }}>{child.first}</span>) : null}
                     </span>
                   </button>
                 </li>
@@ -165,7 +165,7 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
                     <h2 className="relative mt-[8px] text-pretty text-[22px] font-extrabold leading-[1.2] tracking-[-0.015em] text-white">{open.title}</h2>
                     <p className="relative mt-[6px] text-[13px] font-medium" style={{ color: "rgba(255,255,255,0.76)" }}>{when(open.at)} · to {you}</p>
                     <div className="relative mt-[12px] flex flex-wrap gap-[8px]">
-                      {[...open.children.map((child) => child.first), open.category].map((chip) => <span key={chip} className="rounded-full px-[13px] py-[6px] text-[12.5px] font-bold text-white" style={{ background: "rgba(255,255,255,0.12)" }}>{chip}</span>)}
+                      {[...open.children.map((child) => child.first), open.category].map((chip) => <span key={chip} className="rounded-full px-[13px] py-[6px] text-[13px] font-bold text-white" style={{ background: "rgba(255,255,255,0.12)" }}>{chip}</span>)}
                     </div>
                   </div>
                   <div className="grid gap-[10px] rounded-[20px] bg-white px-[18px] py-[16px] text-[14px] leading-[1.65]" style={{ color: "#1E2D24", boxShadow: "0 1px 2px rgba(13,35,21,0.05), 0 8px 22px -16px rgba(13,35,21,0.22)" }}>
@@ -201,27 +201,27 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
                 </div>
               ) : null}
               <div className={phone ? "max-md:hidden" : undefined}>
-              <button type="button" onClick={() => setReading(false)} className="mb-[8px] text-[11.5px] font-semibold md:hidden" style={{ color: "#12796A" }}>← All messages</button>
+              <button type="button" onClick={() => setReading(false)} className="mb-[8px] text-[12px] font-semibold md:hidden" style={{ color: "#12796A" }}>← All messages</button>
               <div className="flex flex-wrap items-center gap-[6px]">
                 <Pill category={open.category} />
-                {open.children.map((child) => <span key={child.id} className="rounded-full bg-[#F2F5F3] px-[7px] py-[1.5px] text-[9.5px] font-semibold" style={{ color: "#435048" }}>{child.first}</span>)}
+                {open.children.map((child) => <span key={child.id} className="rounded-full bg-[#F2F5F3] px-[7px] py-[1.5px] text-[11px] font-semibold" style={{ color: "#435048" }}>{child.first}</span>)}
               </div>
               <h2 className="mt-[8px] text-[16px] font-bold leading-snug" style={{ color: "#0D2315" }}>{open.title}</h2>
               <p className="mt-[4px] text-[11px]" style={{ color: "#5E6D64" }}>From {school} · to {you} · {when(open.at)} · {channelName(open.channel)}</p>
-              <div className="mt-[14px] grid gap-[10px] text-[12.5px] leading-[1.65]" style={{ color: "#1E2D24" }}>
+              <div className="mt-[14px] grid gap-[10px] text-[13px] leading-[1.65]" style={{ color: "#1E2D24" }}>
                 {open.body.map((line, index) => <p key={index} className="wrap-anywhere">{line}</p>)}
               </div>
               {open.category === "Safety" ? <p className="mt-[12px] rounded-[9px] px-[11px] py-[8px] text-[11px]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>Safety message — it reaches you on every channel, whatever your settings and quiet hours.</p> : null}
               <div className="mt-[14px] flex flex-wrap items-center gap-[8px]">
                 {open.acknowledgeAsked && !open.acknowledgedAt ? <button type="button" disabled={busy} onClick={() => void call(open.id, "acknowledge")} className="rounded-[9px] px-[14px] py-[8px] text-[12px] font-semibold text-white disabled:opacity-50" style={{ background: "#0D2315" }}>I have read this</button> : null}
-                {open.acknowledgedAt ? <span className="rounded-full px-[9px] py-[3px] text-[10.5px] font-bold" style={{ background: "#EAF6F0", color: "#17714F" }}>You acknowledged it · {when(open.acknowledgedAt)}</span> : null}
+                {open.acknowledgedAt ? <span className="rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: "#EAF6F0", color: "#17714F" }}>You acknowledged it · {when(open.acknowledgedAt)}</span> : null}
                 <Link href={"/portals/parent/requests" as Route} className="rounded-[9px] border bg-white px-[14px] py-[8px] text-[12px] font-semibold" style={{ borderColor: "#CFDDD5", color: "#435048" }}>Ask about this</Link>
               </div>
               {open.replies.length ? (
                 <ul className="mt-[14px] grid gap-[8px]">
                   {open.replies.map((reply) => (
                     <li key={reply.id} className="rounded-[10px] p-[10px] text-[12px]" style={{ background: "#F5F8F6" }}>
-                      <span className="block text-[10.5px]" style={{ color: "#5E6D64" }}>You wrote · {when(reply.at)} · {reply.state}</span>
+                      <span className="block text-[11px]" style={{ color: "#5E6D64" }}>You wrote · {when(reply.at)} · {reply.state}</span>
                       <span className="mt-[3px] block" style={{ color: "#0D2315" }}>{reply.text}</span>
                       {reply.outcome ? <span className="mt-[3px] block text-[11px]" style={{ color: "#17714F" }}>The school: {reply.outcome}</span> : null}
                     </li>
@@ -229,13 +229,13 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
                 </ul>
               ) : null}
               <div className="mt-[14px] grid gap-[6px]">
-                <label htmlFor="parent-reply" className="text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: "#5E6D64" }}>Reply to the school</label>
-                <textarea id="parent-reply" rows={3} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Your reply goes to the school office." className="rounded-[9px] border px-[11px] py-[8px] text-[12.5px]" style={{ borderColor: "#CFDDD5" }} />
+                <label htmlFor="parent-reply" className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: "#5E6D64" }}>Reply to the school</label>
+                <textarea id="parent-reply" rows={3} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Your reply goes to the school office." className="rounded-[9px] border px-[11px] py-[8px] text-[13px]" style={{ borderColor: "#CFDDD5" }} />
                 <div className="flex items-center justify-between gap-[10px]">
-                  <span className="text-[10.5px]" style={{ color: "#5E6D64" }}>Replies reach the office, not a teacher’s phone.</span>
+                  <span className="text-[11px]" style={{ color: "#5E6D64" }}>Replies reach the office, not a teacher’s phone.</span>
                   <button type="button" disabled={busy || draft.trim().length < 2} onClick={() => void call(open.id, "reply")} className="rounded-[9px] border bg-white px-[14px] py-[7px] text-[12px] font-semibold disabled:opacity-50" style={{ borderColor: "#CFDDD5", color: "#0D2315" }}>Send reply</button>
                 </div>
-                {note ? <p className="rounded-[9px] px-[10px] py-[7px] text-[11.5px]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>{note}</p> : null}
+                {note ? <p className="rounded-[9px] px-[10px] py-[7px] text-[12px]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>{note}</p> : null}
               </div>
               </div>
             </article>
@@ -246,7 +246,7 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
         <span className="mt-[1px] flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full" style={{ background: "#EEF4F0", color: "#17604F" }} aria-hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.2 19 6v6c0 4-3 7.4-7 8.3-4-.9-7-4.3-7-8.3V6z" /></svg>
         </span>
-        <span><span className="block text-[14.5px] font-extrabold" style={{ color: "#0D2315" }}>Safety messages always reach you</span><span className="mt-[2px] block text-[12.5px] font-medium" style={{ color: "#5C6B62" }}>Closures and safeguarding, on every channel.</span></span>
+        <span><span className="block text-[15px] font-extrabold" style={{ color: "#0D2315" }}>Safety messages always reach you</span><span className="mt-[2px] block text-[13px] font-medium" style={{ color: "#5C6B62" }}>Closures and safeguarding, on every channel.</span></span>
       </p>
     </section>
   );

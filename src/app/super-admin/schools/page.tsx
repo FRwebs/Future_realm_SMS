@@ -46,7 +46,7 @@ interface SchoolDormancyRow {
   releaseDueAt?: string | null;
   lifecycleNote?: string | null;
   realStudents?: number;
-  releaseCheck?: "NOT_DUE" | "CLEAR" | "HELD_PAYING" | "HELD_DATA";
+  releaseCheck?: "NOT_DUE" | "CLEAR" | "RELEASED" | "HELD_DATA";
 }
 
 interface WebAddressRecordRow {
@@ -147,8 +147,11 @@ const statusFilterOptions = [
   { label: "All statuses", value: "" },
   { label: "Active", value: "ACTIVE" },
   { label: "Trial", value: "TRIAL" },
+  { label: "Trial ended", value: "TRIAL_ENDED" },
   { label: "Grace period", value: "GRACE_PERIOD" },
   { label: "Suspended", value: "SUSPENDED" },
+  { label: "Locked", value: "LOCKED" },
+  { label: "Dormant", value: "DORMANT" },
   { label: "Archived", value: "ARCHIVED" }
 ];
 
@@ -162,7 +165,11 @@ const statusTone: Record<string, { bg: string; fg: string; label: string }> = {
   GRACE_PERIOD: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)", label: "Grace Period" },
   SUSPENDED: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: "Suspended" },
   ARCHIVED: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Deactivated" },
-  DELETED: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: "Deleted" }
+  DELETED: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: "Deleted" },
+  PROVISIONED: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Provisioned" },
+  TRIAL_ENDED: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)", label: "Trial Ended" },
+  LOCKED: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: "Locked" },
+  DORMANT: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Dormant" }
 };
 
 const lifecycleFlow = [
@@ -170,8 +177,11 @@ const lifecycleFlow = [
   { label: "Trial Active", trigger: "Granted immediately · 30-day trial" },
   { label: "Verified", trigger: "Reviewed in Reviews & Cases · does not block access" },
   { label: "Active", trigger: "Payment confirmed", emphasize: true },
-  { label: "Grace Period", trigger: "Payment overdue" },
-  { label: "Suspended", trigger: "Grace period expired / policy violation — set by a person under Change status" },
+  { label: "Trial Ended", trigger: "Trial date passes · read-only for the window in Settings" },
+  { label: "Locked", trigger: "Read-only window over, no plan chosen · only support can reopen" },
+  { label: "Grace Period", trigger: "A subscription invoice unpaid past its due date · read-only" },
+  { label: "Suspended", trigger: "Policy violation — set by a person under Change status" },
+  { label: "Dormant", trigger: "Nobody has signed in for the days in Settings · address released after the notice" },
   { label: "Deactivated", trigger: "Data export completed · closure confirmed" }
 ];
 
@@ -185,48 +195,16 @@ const disputeFlow = [
 ];
 
 const statusReference = [
-  {
-    status: "TRIAL",
-    label: "Trial Active",
-    meaning: "30-day free trial, granted automatically at signup.",
-    trigger: "System — automatic on signup",
-    who: "System (self-service)"
-  },
-  {
-    status: "ACTIVE",
-    label: "Active",
-    meaning: "Paying subscription in good standing.",
-    trigger: "Payment confirmed, or reactivated after suspension.",
-    who: "System / Super Admin"
-  },
-  {
-    status: "GRACE_PERIOD",
-    label: "Grace Period",
-    meaning: "Subscription lapsed — access continues on a short countdown.",
-    trigger: "System — on payment overdue.",
-    who: "System"
-  },
-  {
-    status: "SUSPENDED",
-    label: "Suspended",
-    meaning: "Full access blocked.",
-    trigger: "Grace period expired, or a logged policy violation.",
-    who: "Super Admin — reason required"
-  },
-  {
-    status: "ARCHIVED",
-    label: "Deactivated",
-    meaning: "School has formally left the platform.",
-    trigger: "Closure requested — after a full data export.",
-    who: "Super Admin only"
-  },
-  {
-    status: "DELETED",
-    label: "Deleted",
-    meaning: "Soft-deleted — hidden from active views, retained for audit recovery.",
-    trigger: "Explicit deletion action.",
-    who: "Super Admin only"
-  }
+  { status: "PROVISIONED", label: "Provisioned", meaning: "Set up and waiting for somebody to sign in for the first time.", trigger: "System — a school is created and nobody has signed in yet.", who: "System / Super Admin" },
+  { status: "TRIAL", label: "Trial Active", meaning: "On its free trial; full access.", trigger: "System — automatic on signup, from the first sign-in.", who: "System (self-service)" },
+  { status: "TRIAL_ENDED", label: "Trial Ended", meaning: "The trial is over and no plan has been chosen: read-only (read and export) for the read-only window in Settings.", trigger: "System — the trial end date passes.", who: "System / Super Admin" },
+  { status: "ACTIVE", label: "Active", meaning: "Paying subscription in good standing.", trigger: "Payment confirmed, or reactivated after suspension.", who: "System / Super Admin" },
+  { status: "GRACE_PERIOD", label: "Grace Period", meaning: "A subscription invoice is unpaid past its due date: read-only until it is paid.", trigger: "System — an invoice falls due unpaid (the days are set in Settings).", who: "System / Super Admin" },
+  { status: "SUSPENDED", label: "Suspended", meaning: "Everybody at the school is switched off.", trigger: "A logged policy violation or a decision by a person.", who: "Super Admin — reason required" },
+  { status: "LOCKED", label: "Locked", meaning: "Closed to the school until a plan is agreed; only support can reopen it. Nothing is deleted.", trigger: "System — the read-only window after the trial ends; or a person.", who: "System / Super Admin" },
+  { status: "DORMANT", label: "Dormant", meaning: "Nobody has signed in for the number of days in Settings; the web address is released after the notice unless somebody signs in (never while real student records exist).", trigger: "System — inactivity.", who: "System / Super Admin" },
+  { status: "ARCHIVED", label: "Deactivated / Closed", meaning: "School has formally left the platform.", trigger: "Closure requested — after a full data export.", who: "Super Admin only" },
+  { status: "DELETED", label: "Deleted", meaning: "Soft-deleted — hidden from active views, retained for audit recovery.", trigger: "Explicit deletion action.", who: "Super Admin only" }
 ] as const;
 
 function initials(name: string) {
@@ -285,7 +263,7 @@ function DecisionBlock({ children, note }: { children: ReactNode; note: string }
   return (
     <div className="grid gap-1.5">
       {children}
-      <p className="text-[10px] leading-4 text-(--color-text-muted)">{note}</p>
+      <p className="text-[11px] leading-4 text-(--color-text-muted)">{note}</p>
     </div>
   );
 }
@@ -515,7 +493,7 @@ function buildTransferCase(transfer: OwnershipTransferRow): CaseRecord {
         : "This transfer has already been executed.";
     decisions = (
       <DecisionBlock note={reason}>
-        <Link href={`/super-admin/schools/${transfer.schoolId}`} className="btn-secondary w-fit px-4 text-[11.5px] font-semibold">
+        <Link href={`/super-admin/schools/${transfer.schoolId}`} className="btn-secondary w-fit px-4 text-[12px] font-semibold">
           Open school profile
         </Link>
       </DecisionBlock>
@@ -691,15 +669,6 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
   const schools = envelope.data ?? [];
   const total = envelope.pagination?.total ?? schools.length;
 
-  // Provisioning: every school still on a trial plan is, by definition, mid-setup — not yet
-  // converted to a paid, fully-configured tenant. We surface the whole trial cohort (not just a
-  // recency window) and separately flag which of those are brand new for visibility.
-  const trialEnvelope = await apiGetEnvelope<SuperAdminSchoolRow[]>("/api/super-admin/schools?status=TRIAL&limit=100");
-  const provisioningSchools = (trialEnvelope.data ?? [])
-    .slice()
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  const provisioningTotal = trialEnvelope.pagination?.total ?? provisioningSchools.length;
-
   const pendingVerificationEnvelope = await apiGetEnvelope<SuperAdminPendingVerificationSchool[]>("/api/super-admin/schools-pending-verification");
   const pendingVerification = pendingVerificationEnvelope.data ?? [];
 
@@ -792,6 +761,8 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
     registryRecords = [];
     addressDisputes = [];
   }
+  // The tab's badge and its headline figure are one number: schools provisioned in the last seven days.
+  const provisionedLast7 = provisioningLast7.signups || signupsLast7Days;
   const openDisputeCount = addressDisputes.filter((dispute) => dispute.status !== "DECIDED").length;
   const liveAddressCount = registryRecords.filter((record) => record.state === "LIVE").length;
   const heldAddressCount = registryRecords.filter((record) => record.state === "HELD").length;
@@ -829,7 +800,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
 
   const tabs = [
     { label: "Directory", href: tabHref("directory"), active: activeTab === "directory", badge: total },
-    { label: "Provisioning", href: tabHref("provisioning"), active: activeTab === "provisioning", badge: provisioningTotal },
+    { label: "Provisioning", href: tabHref("provisioning"), active: activeTab === "provisioning", badge: provisionedLast7 },
     { label: "Reviews & Cases", href: tabHref("approval-queue"), active: activeTab === "approval-queue", badge: pendingVerification.length },
     { label: "Web Addresses", href: tabHref("web-addresses"), active: activeTab === "web-addresses", badge: webAddressTotal },
     { label: "Dormancy", href: tabHref("dormancy"), active: activeTab === "dormancy", badge: neverLoggedInCount }
@@ -849,9 +820,9 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
       {activeTab === "directory" ? (
         <>
           {params.state ? (
-            <div className="flex items-center gap-2 rounded-[9px] bg-(--color-accent-primary-dim) px-4 py-2.5 text-[11.5px] font-semibold text-(--color-text-accent)">
+            <div className="flex items-center gap-2 rounded-[9px] bg-(--color-accent-primary-dim) px-4 py-2.5 text-[12px] font-semibold text-(--color-text-accent)">
               Filtered to schools in {params.state}
-              <Link href="/super-admin/schools" className="ml-auto text-[10.5px] font-bold underline">
+              <Link href="/super-admin/schools" className="ml-auto text-[11px] font-bold underline">
                 Clear
               </Link>
             </div>
@@ -901,7 +872,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
           <section className="grid gap-3 md:grid-cols-3 lg:grid-cols-5">
             <StatCard
               label="Provisioned last 7 days"
-              value={provisioningLast7.signups || signupsLast7Days}
+              value={provisionedLast7}
               detail="Automatic signups."
               icon={Building2}
               tone="dark"
@@ -929,8 +900,8 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
             getRowKey={(item) => item.step}
             columns={[
               { key: "step", header: "Step", render: (item) => <span className="font-bold text-(--color-text-primary)">{item.step}</span> },
-              { key: "owner", header: "Owner", render: (item) => <span className="text-[11.5px] text-(--color-text-secondary)">{item.owner}</span> },
-              { key: "handling", header: "Failure handling", render: (item) => <span className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">{item.handling}</span> },
+              { key: "owner", header: "Owner", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.owner}</span> },
+              { key: "handling", header: "Failure handling", render: (item) => <span className="text-[12px] leading-relaxed text-(--color-text-secondary)">{item.handling}</span> },
               {
                 key: "last7",
                 header: "Last 7 days",
@@ -952,7 +923,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
             columns={[
               { key: "school", header: "School", render: (school) => <Link href={`/super-admin/schools/${school.id}`} className="font-bold text-(--color-text-primary) hover:text-(--color-text-accent)">{school.name}</Link> },
               { key: "signedUp", header: "Completed", render: (school) => timeAgo(school.createdAt) },
-              { key: "elapsed", header: "Elapsed", render: (school) => (<div><span className="font-(--font-mono)">{seconds(school.elapsedMs)}</span>{school.elapsedMs !== null && school.elapsedMs > 60_000 ? <p className="mt-0.5 text-[10.5px] font-semibold text-(--color-danger)">Over the 60 s target</p> : null}</div>) },
+              { key: "elapsed", header: "Elapsed", render: (school) => (<div><span className="font-(--font-mono)">{seconds(school.elapsedMs)}</span>{school.elapsedMs !== null && school.elapsedMs > 60_000 ? <p className="mt-0.5 text-[11px] font-semibold text-(--color-danger)">Over the 60 s target</p> : null}</div>) },
               { key: "outcomes", header: "Step outcomes", render: (school) => <span className="font-(--font-mono)">{school.steps.length ? `${school.steps.filter((step) => !/could not/i.test(step.label)).length} of ${school.steps.length} clean` : "Before the log existed"}</span> },
               {
                 key: "status",
@@ -983,7 +954,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
               getRowKey={(item) => item.contents}
               columns={[
                 { key: "contents", header: "Contents", render: (item) => <span className="font-bold text-(--color-text-primary)">{item.contents}</span> },
-                { key: "detail", header: "Detail", render: (item) => <span className="text-[11.5px] leading-relaxed text-(--color-text-muted)">{item.detail}</span> }
+                { key: "detail", header: "Detail", render: (item) => <span className="text-[12px] leading-relaxed text-(--color-text-muted)">{item.detail}</span> }
               ]}
             />
             <ReferenceList
@@ -1009,9 +980,9 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
             columns={[
               { key: "school", header: "School", render: (school) => <span className="font-bold text-(--color-text-primary)">{school.name}</span> },
               { key: "provisioned", header: "Provisioned", render: (school) => timeAgo(school.createdAt) },
-              { key: "sample", header: "Sample data", render: (school) => <span className="text-[10.5px] text-(--color-text-secondary)">{sampleLabel(school)}</span> },
+              { key: "sample", header: "Sample data", render: (school) => <span className="text-[11px] text-(--color-text-secondary)">{sampleLabel(school)}</span> },
               { key: "realStudents", header: "Real students", render: (school) => school.realStudents.toLocaleString() },
-              { key: "state", header: "State", render: (school) => <span className="text-[10.5px] text-(--color-text-muted)">{school.sample === "LOADED" ? (school.realStudents > 0 ? "Mixed with real data" : "Sample only") : school.sample === "REMOVED" ? "Clean" : "No sample"}</span> }
+              { key: "state", header: "State", render: (school) => <span className="text-[11px] text-(--color-text-muted)">{school.sample === "LOADED" ? (school.realStudents > 0 ? "Mixed with real data" : "Sample only") : school.sample === "REMOVED" ? "Clean" : "No sample"}</span> }
             ]}
           />
         </section>
@@ -1155,15 +1126,15 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
             items={[
               { stage: "Inactivity watch", trigger: `${dormancyPolicy.watchDays} days without a successful sign-in (${dormancyPolicy.trialWatchDays} while on trial)`, effect: "The account manager is told, once, and the school is marked as on watch." },
               { stage: "Dormant", trigger: `${dormancyPolicy.dormantDays} days without a sign-in (${dormancyPolicy.trialDormantDays} while on trial)`, effect: `The school is marked dormant, its owner is emailed and told the date its web address will be released (${dormancyPolicy.noticeDays} days on).` },
-              { stage: "Address released", trigger: `${dormancyPolicy.noticeDays} days after the notice, if nobody has signed in`, effect: "The address returns to the pool and the school is archived — but only when the school has no real student records. While any are on the roll the address is held and a person is told." },
+              { stage: "Address released", trigger: `${dormancyPolicy.noticeDays} days after the notice, if nobody has signed in`, effect: "The address returns to the pool and the school stays Dormant — but only when the school has no real student records. While any are on the roll the address is held and a person is told." },
               { stage: "Restored", trigger: "Any successful sign-in", effect: "Dormancy is cleared at the next lifecycle run and the school comes off the register." }
             ]}
             pageSize={false}
             getRowKey={(row) => row.stage}
             columns={[
               { key: "stage", header: "Stage", render: (row) => <span className="font-bold text-(--color-text-primary)">{row.stage}</span> },
-              { key: "trigger", header: "Trigger", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.trigger}</span> },
-              { key: "effect", header: "Effect", render: (row) => <span className="text-[11.5px] leading-relaxed text-(--color-text-secondary)">{row.effect}</span> }
+              { key: "trigger", header: "Trigger", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.trigger}</span> },
+              { key: "effect", header: "Effect", render: (row) => <span className="text-[12px] leading-relaxed text-(--color-text-secondary)">{row.effect}</span> }
             ]}
           />
 
@@ -1188,16 +1159,16 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
                 header: "Release check",
                 render: (school) => {
                   const check = school.releaseCheck ?? "NOT_DUE";
-                  const tone = check === "CLEAR" ? { bg: "var(--color-success-dim)", fg: "var(--color-success)", label: "Clear — releases on the date" } : check === "HELD_DATA" ? { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: `Held — ${school.realStudents} real students` } : check === "HELD_PAYING" ? { bg: "var(--color-warning-dim)", fg: "var(--color-warning)", label: "Held — paying, a person decides" } : { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Not dormant yet" };
+                  const tone = check === "CLEAR" ? { bg: "var(--color-success-dim)", fg: "var(--color-success)", label: "Clear — releases on the date" } : check === "HELD_DATA" ? { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: `Held — ${school.realStudents} real students` } : check === "RELEASED" ? { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Released — school kept" } : { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Not dormant yet" };
                   return <span className="inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: tone.bg, color: tone.fg }}>{tone.label}</span>;
                 }
               },
-              { key: "open", header: "", sortable: false, render: (school) => <Link href={`/super-admin/schools/${school.id}`} className="text-[11.5px] font-semibold text-(--color-text-accent) hover:underline">Open</Link> }
+              { key: "open", header: "", sortable: false, render: (school) => <Link href={`/super-admin/schools/${school.id}`} className="text-[12px] font-semibold text-(--color-text-accent) hover:underline">Open</Link> }
             ]}
           />
 
           <section className="rounded-[14px] border border-(--color-border-default) bg-white p-6">
-            <h2 className="text-[12.5px] font-semibold text-[#0D2315]">School account lifecycle — every fork condition labelled</h2>
+            <h2 className="text-[13px] font-semibold text-[#0D2315]">School account lifecycle — every fork condition labelled</h2>
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
               {lifecycleFlow.map((stage, index) => (
                 <div key={stage.label} className="flex items-center gap-2.5">
@@ -1209,8 +1180,8 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
                         : { background: "var(--color-bg-surface)", borderColor: "var(--color-border-default)", color: "var(--color-text-primary)" }
                     }
                   >
-                    <p className="text-[11.5px] font-semibold">{stage.label}</p>
-                    <p className={`mt-[2.5px] text-[9.5px] ${stage.emphasize ? "opacity-75" : "text-(--color-text-muted)"}`}>{stage.trigger}</p>
+                    <p className="text-[12px] font-semibold">{stage.label}</p>
+                    <p className={`mt-[2.5px] text-[11px] ${stage.emphasize ? "opacity-75" : "text-(--color-text-muted)"}`}>{stage.trigger}</p>
                   </div>
                   {index < lifecycleFlow.length - 1 ? (
                     <ArrowRight className="h-4 w-4 shrink-0 text-(--color-text-muted)" />
@@ -1222,8 +1193,8 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
 
           <section className="rounded-[14px] border border-(--color-border-default) bg-white p-5">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[12.5px] font-semibold text-[#0D2315]">Account status reference</h2>
-              <p className="text-[10.5px] text-[#5f6e65]">Status changes always require a logged reason</p>
+              <h2 className="text-[13px] font-semibold text-[#0D2315]">Account status reference</h2>
+              <p className="text-[11px] text-[#5f6e65]">Status changes always require a logged reason</p>
             </div>
             <div className="mt-4 overflow-hidden rounded-[11px] border border-[#DEE8E2]">
               {statusReference.map((row, index) => {
@@ -1239,7 +1210,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
                     >
                       {row.label}
                     </span>
-                    <p className="text-[11.5px] text-(--color-text-primary)">{row.meaning}</p>
+                    <p className="text-[12px] text-(--color-text-primary)">{row.meaning}</p>
                     <p className="text-[11px] text-(--color-text-secondary)">{row.trigger}</p>
                     <p className="text-[11px] font-semibold text-(--color-text-muted)">{row.who}</p>
                   </div>

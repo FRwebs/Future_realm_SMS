@@ -51,7 +51,7 @@ export function SchemeOfWorkTopicList({
           ),
           summary: (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-(--color-border-default) bg-(--color-bg-subtle) px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-(--color-text-muted)">
+              <span className="rounded-full border border-(--color-border-default) bg-(--color-bg-subtle) px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-(--color-text-muted)">
                 {topic.weekType.toLowerCase()}
               </span>
               {topic.coveredDate ? (

@@ -673,7 +673,7 @@ describe("service flows", () => {
     const { prisma } = await import("../../src/lib/db/prisma");
     const owner = await prisma.user.findFirstOrThrow({ where: { role: "SUPER_ADMIN", deletedAt: null } });
     const session = sessionFor({ userId: owner.id, email: owner.email }, fx.schoolId, "SUPER_ADMIN");
-    const service = new SuperAdminService({} as never);
+    const service = new SuperAdminService({} as never, {} as never);
     await expect(service.verifySchool(session, fx.schoolId, {})).rejects.toThrow();
     await expect(service.verifySchool(session, fx.schoolId, { method: "CALLED_OWNER", evidence: "ok" })).rejects.toThrow();
     await expect(service.exportSchoolData(session, fx.schoolId, {})).rejects.toThrow();
@@ -686,7 +686,7 @@ describe("service flows", () => {
     const { prisma } = await import("../../src/lib/db/prisma");
     const owner = await prisma.user.findFirstOrThrow({ where: { role: "SUPER_ADMIN", deletedAt: null } });
     const session = sessionFor({ userId: owner.id, email: owner.email }, fx.schoolId, "SUPER_ADMIN");
-    const service = new SuperAdminService({} as never);
+    const service = new SuperAdminService({} as never, {} as never);
     await expect(service.createInvoice(session, { schoolId: fx.schoolId, amount: 0 })).rejects.toThrow();
     const school = await prisma.school.findUniqueOrThrow({ where: { id: fx.schoolId }, include: { schoolSubscription: true } });
     const before = await prisma.platformInvoice.count({ where: { schoolId: fx.schoolId } });
@@ -709,7 +709,7 @@ describe("service flows", () => {
     const { prisma } = await import("../../src/lib/db/prisma");
     const owner = await prisma.user.findFirstOrThrow({ where: { role: "SUPER_ADMIN", deletedAt: null } });
     const session = sessionFor({ userId: owner.id, email: owner.email }, fx.schoolId, "SUPER_ADMIN");
-    const service = new SuperAdminService({} as never);
+    const service = new SuperAdminService({} as never, {} as never);
     const bi = await service.biOverview(session);
     const counts = bi.data.funnel.map((stage: { count: number }) => stage.count);
     for (let i = 1; i < counts.length; i += 1) expect(counts[i]).toBeLessThanOrEqual(counts[i - 1]);

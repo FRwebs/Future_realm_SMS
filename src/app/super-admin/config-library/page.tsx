@@ -411,7 +411,7 @@ export default async function SuperAdminConfigLibraryPage({ searchParams }: { se
               />
             }
             columns={[
-              { key: "name", header: "Framework", render: (row) => <span className="font-bold text-(--color-text-primary)">{row.name}{row.isActive ? null : <span className="ml-2 text-[10.5px] font-normal text-(--color-text-muted)">switched off</span>}</span> },
+              { key: "name", header: "Framework", render: (row) => <span className="font-bold text-(--color-text-primary)">{row.name}{row.isActive ? null : <span className="ml-2 text-[11px] font-normal text-(--color-text-muted)">switched off</span>}</span> },
               { key: "components", header: "Components", render: (row) => (row.isCustom ? "Any components the school defines" : row.components.map((c) => c.name).join(", ")) },
               { key: "weights", header: "Weights", render: (row) => (row.isCustom ? "Must total 100" : row.components.map((c) => c.weight).join(" / ")) },
               { key: "typical", header: "Typical user", render: (row) => <span className="text-(--color-text-secondary)">{row.typicalUser ?? "—"}</span> },
@@ -524,7 +524,7 @@ export default async function SuperAdminConfigLibraryPage({ searchParams }: { se
           ) : (
             <section className="overflow-hidden rounded-[14px] border border-(--color-border-default) bg-white px-5 py-4">
               <p className="text-[14px] font-semibold text-(--color-text-primary)">No Nigerian default template is on file</p>
-              <p className="mt-1 text-[10.5px] text-(--color-text-muted)">Run the library seed, or publish a Nigerian template with its layers, and the level structure and subject framework appear here.</p>
+              <p className="mt-1 text-[11px] text-(--color-text-muted)">Run the library seed, or publish a Nigerian template with its layers, and the level structure and subject framework appear here.</p>
             </section>
           )}
           <TableCard

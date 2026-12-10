@@ -27,7 +27,7 @@ export function ModuleHero({ eyebrow, title, description, action }: ModuleHeroPr
         <div className="min-w-0 md:max-w-[594px]">
           <div className="mb-[10px] flex items-center gap-[8px]">
             <span className="h-[4.5px] w-[4.5px] shrink-0 rounded-full bg-[#5FD6B4]" />
-            <span className="whitespace-nowrap text-[9.5px] font-bold uppercase tracking-[0.15em] text-white/55">{eyebrow}</span>
+            <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.15em] text-white/55">{eyebrow}</span>
           </div>
           <h1 className="text-pretty font-(--font-heading) text-[26px] font-extrabold leading-[1.08] tracking-[-0.028em] text-white">
             {title}
@@ -57,7 +57,7 @@ export function ModuleHeroAction({
     <button
       type={type}
       onClick={onClick}
-      className="inline-flex flex-none items-center gap-[7px] whitespace-nowrap rounded-full bg-white px-[18px] py-[11px] text-[11.5px] font-semibold text-[#0d2315] shadow-[0_9px_21.5px_-11px_rgba(0,0,0,0.65)] transition hover:bg-[#eaf3ee]"
+      className="inline-flex flex-none items-center gap-[7px] whitespace-nowrap rounded-full bg-white px-[18px] py-[11px] text-[12px] font-semibold text-[#0d2315] shadow-[0_9px_21.5px_-11px_rgba(0,0,0,0.65)] transition hover:bg-[#eaf3ee]"
     >
       {children}
     </button>

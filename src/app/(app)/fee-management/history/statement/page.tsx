@@ -26,7 +26,7 @@ const SCOPES = ["The whole school", "A section", "A class", "An arm", "One famil
 const PERIODS = ["This term", "This session", "Every session", "A date range"];
 const INCLUDE = ["Every payment received", "Outstanding balances"];
 const field = "w-full rounded-[10px] border border-[#DEE8E2] bg-white px-[11px] py-[8px] text-[12px] text-[#0D2315]";
-const label = "grid gap-[5px] text-[10.5px] font-semibold text-[#0D2315]";
+const label = "grid gap-[5px] text-[11px] font-semibold text-[#0D2315]";
 
 /**
  * A financial statement, read off the payments themselves — nothing re-keyed. Choose a scope and a
@@ -48,18 +48,18 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="grid min-w-0 gap-[14px]">
-      <Link href={"/fee-management/history" as Route} className="inline-flex w-fit items-center gap-[6px] text-[11.5px] font-semibold text-[#12796A] hover:underline">
+      <Link href={"/fee-management/history" as Route} className="inline-flex w-fit items-center gap-[6px] text-[12px] font-semibold text-[#12796A] hover:underline">
         ← Back to History
       </Link>
       <section className="rounded-[15px] bg-[#0D2315] px-[19px] py-[15px] text-white">
-        <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/50">Fee Management</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Fee Management</p>
         <h1 className="mt-1 font-(family-name:--font-heading) text-[19px] font-extrabold">Spool a statement</h1>
         <p className="mt-1 text-[11px] text-white/60">Every payment in the period, as one document — read off the payments themselves.</p>
       </section>
 
       <form method="get" className="grid gap-[12px] rounded-[14px] border border-[#DEE8E2] bg-white p-[18px] sm:grid-cols-2">
         <label className={label}>Scope<select name="scope" defaultValue={scope} className={field}>{SCOPES.map((item) => <option key={item}>{item}</option>)}</select></label>
-        <label className={label}>Which one<input name="which" list={data?.families ? "families" : undefined} defaultValue={query.which ?? ""} placeholder={scope === "One family" ? "A guardian or child's name" : "A section, class, arm or family"} className={field} /><span className="text-[10px] font-normal text-[#6B7A71]">{scope === "One family" ? "Type a guardian, a child or an admission number." : "Not needed for the whole school."}</span></label>
+        <label className={label}>Which one<input name="which" list={data?.families ? "families" : undefined} defaultValue={query.which ?? ""} placeholder={scope === "One family" ? "A guardian or child's name" : "A section, class, arm or family"} className={field} /><span className="text-[11px] font-normal text-[#6B7A71]">{scope === "One family" ? "Type a guardian, a child or an admission number." : "Not needed for the whole school."}</span></label>
         {data?.families ? <datalist id="families">{data.families.map((item) => <option key={item.id} value={item.name}>{item.children}</option>)}</datalist> : null}
         <label className={label}>Period<select name="period" defaultValue={period} className={field}>{PERIODS.map((item) => <option key={item}>{item}</option>)}</select></label>
         <div className="grid grid-cols-2 gap-[10px]">
@@ -74,12 +74,12 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
 
       {data?.matches?.length ? (
         <section className="rounded-[14px] border border-[#DEE8E2] bg-white px-[18px] py-[14px]">
-          <h2 className="text-[12.5px] font-semibold">More than one family fits — pick one</h2>
+          <h2 className="text-[13px] font-semibold">More than one family fits — pick one</h2>
           <ul className="mt-[8px] grid gap-[6px]">
             {data.matches.map((item) => {
               const next = new URLSearchParams(params);
               next.set("which", item.id);
-              return <li key={item.id}><Link href={`/fee-management/history/statement?${next.toString()}` as Route} className="text-[11.5px] font-semibold text-[#12796A] hover:underline">{item.name}</Link><span className="ml-2 text-[10.5px] text-[#6B7A71]">{item.children}</span></li>;
+              return <li key={item.id}><Link href={`/fee-management/history/statement?${next.toString()}` as Route} className="text-[12px] font-semibold text-[#12796A] hover:underline">{item.name}</Link><span className="ml-2 text-[11px] text-[#6B7A71]">{item.children}</span></li>;
             })}
           </ul>
         </section>
@@ -89,15 +89,15 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
         <section className="rounded-[14px] border border-[#DEE8E2] bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDF3EF] px-[18px] py-[14px]">
             <div>
-              <h2 className="text-[12.5px] font-semibold">{scope}{data.family ? ` · ${data.family}` : query.which ? ` · ${query.which}` : ""} · {period.toLowerCase()}</h2>
-              <p className="mt-[3px] text-[10.5px] text-[#6B7A71]">{plural(data.rows.length, "payment")} · {naira(total)} received{data.outstanding.length ? scope === "One family" ? ` · still owed: ${data.outstanding.map((row) => `${row.family} ${naira(row.owing)}`).join(", ")}` : ` · ${data.outstanding.length === 1 ? "1 family still owes" : `${data.outstanding.length} families still owe`} ${naira(data.outstanding.reduce((sum, row) => sum + row.owing, 0))}` : ""}</p>
+              <h2 className="text-[13px] font-semibold">{scope}{data.family ? ` · ${data.family}` : query.which ? ` · ${query.which}` : ""} · {period.toLowerCase()}</h2>
+              <p className="mt-[3px] text-[11px] text-[#6B7A71]">{plural(data.rows.length, "payment")} · {naira(total)} received{data.outstanding.length ? scope === "One family" ? ` · still owed: ${data.outstanding.map((row) => `${row.family} ${naira(row.owing)}`).join(", ")}` : ` · ${data.outstanding.length === 1 ? "1 family still owes" : `${data.outstanding.length} families still owe`} ${naira(data.outstanding.reduce((sum, row) => sum + row.owing, 0))}` : ""}</p>
             </div>
-            <a href={csv} className="rounded-[9px] bg-[#0D2315] px-[14px] py-[8px] text-[11.5px] font-semibold text-white">Download as a spreadsheet</a>
+            <a href={csv} className="rounded-[9px] bg-[#0D2315] px-[14px] py-[8px] text-[12px] font-semibold text-white">Download as a spreadsheet</a>
           </div>
           {data.rows.length ? (
             <div className="overflow-x-auto">
               <EqualTable className="w-full min-w-[720px] text-[11px]">
-                <thead className="bg-[#F7FAF8] text-[9.5px] uppercase tracking-wider text-[#5E6D64]">
+                <thead className="bg-[#F7FAF8] text-[11px] uppercase tracking-wider text-[#5E6D64]">
                   <tr>{["Date", "Receipt", "Student", "Class and arm", "Amount", "Method", "Reference", "Recorded by"].map((head) => <th key={head} className="px-[14px] py-[9px] text-left">{head}</th>)}</tr>
                 </thead>
                 <tbody>
@@ -105,7 +105,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
                     <tr key={`${row.receipt}-${row.reference}`} className="border-t border-[#F2F7F4]">
                       <td className="px-[14px] py-[9px]">{row.date}</td>
                       <td className="px-[14px] py-[9px] font-mono font-semibold">{row.receipt}</td>
-                      <td className="px-[14px] py-[9px]">{row.student}<span className="block text-[10px] text-[#6B7A71]">{row.adm}</span></td>
+                      <td className="px-[14px] py-[9px]">{row.student}<span className="block text-[11px] text-[#6B7A71]">{row.adm}</span></td>
                       <td className="px-[14px] py-[9px]">{row.arm}</td>
                       <td className="px-[14px] py-[9px] font-mono font-semibold">{naira(row.amount)}</td>
                       <td className="px-[14px] py-[9px]">{row.mode}</td>
@@ -115,14 +115,14 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
                   ))}
                 </tbody>
               </EqualTable>
-              {data.rows.length > 200 ? <p className="border-t border-[#F2F7F4] px-[18px] py-[10px] text-[10.5px] text-[#6B7A71]">Showing the first 200 of {data.rows.length}. The spreadsheet carries all of them.</p> : null}
+              {data.rows.length > 200 ? <p className="border-t border-[#F2F7F4] px-[18px] py-[10px] text-[11px] text-[#6B7A71]">Showing the first 200 of {data.rows.length}. The spreadsheet carries all of them.</p> : null}
             </div>
           ) : (
-            <p className="px-[18px] py-[28px] text-center text-[11.5px] text-[#6B7A71]">No payment falls inside that scope and period.</p>
+            <p className="px-[18px] py-[28px] text-center text-[12px] text-[#6B7A71]">No payment falls inside that scope and period.</p>
           )}
         </section>
       ) : data ? null : (
-        <p className="rounded-[14px] border border-[#F3D2D2] bg-[#FDF2F2] px-[18px] py-[14px] text-[11.5px] font-semibold text-[#A32B2B]">That statement could not be read. Check the scope and the dates.</p>
+        <p className="rounded-[14px] border border-[#F3D2D2] bg-[#FDF2F2] px-[18px] py-[14px] text-[12px] font-semibold text-[#A32B2B]">That statement could not be read. Check the scope and the dates.</p>
       )}
     </div>
   );

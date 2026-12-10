@@ -51,7 +51,7 @@ export default async function ParentChildSubjectsPage({ params, searchParams }: 
       <div className="portal-page">
         <section className="surface-hero p-6 md:p-7">
           <Link href={`/my-children/${childId}/subjects` as Route} className="text-[13px] font-semibold text-(--color-text-accent)">Back to subjects</Link>
-          <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.18em] text-(--color-text-muted)">Parent portal</p>
+          <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.18em] text-(--color-text-muted)">Parent portal</p>
           <h1 className="mt-2 font-(--font-heading) text-[26px] font-black text-(--color-text-primary)">{child.studentName}&apos;s {selectedSow.subjectName}</h1>
           <p className="mt-2 text-[13px] leading-6 text-(--color-text-secondary)">
             {child.className}
@@ -61,19 +61,19 @@ export default async function ParentChildSubjectsPage({ params, searchParams }: 
 
         <section className="grid gap-4 md:grid-cols-4">
           <article className="rounded-[10px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Coverage</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Coverage</p>
             <p className="mt-2 text-[22px] font-bold" style={{ color: progressTone(selectedSow.stats.coveragePercent) }}>{selectedSow.stats.coveragePercent}%</p>
           </article>
           <article className="rounded-[10px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Covered weeks</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Covered weeks</p>
             <p className="mt-2 text-[22px] font-bold text-(--color-text-primary)">{selectedSow.stats.coveredWeeks}</p>
           </article>
           <article className="rounded-[10px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Teaching weeks</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Teaching weeks</p>
             <p className="mt-2 text-[22px] font-bold text-(--color-text-primary)">{selectedSow.stats.teachingWeeks}</p>
           </article>
           <article className="rounded-[10px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Teacher</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Teacher</p>
             <p className="mt-2 text-[15px] font-bold text-(--color-text-primary)">{selectedSow.teacherName ?? "To be assigned"}</p>
           </article>
         </section>
@@ -94,7 +94,7 @@ export default async function ParentChildSubjectsPage({ params, searchParams }: 
     <div className="portal-page">
       <section className="surface-hero p-6 md:p-7">
         <Link href={`/portals/parent/children/${childId}` as Route} className="text-[13px] font-semibold text-(--color-text-accent)">Back to child profile</Link>
-        <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.18em] text-(--color-text-muted)">Parent portal</p>
+        <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.18em] text-(--color-text-muted)">Parent portal</p>
         <h1 className="mt-2 font-(--font-heading) text-[26px] font-black text-(--color-text-primary)">{child.studentName}&apos;s Subjects</h1>
         <p className="mt-2 text-[13px] leading-6 text-(--color-text-secondary)">
           {child.className}
@@ -105,19 +105,19 @@ export default async function ParentChildSubjectsPage({ params, searchParams }: 
 
       <section className="grid gap-4 md:grid-cols-4">
         <article className="rounded-[10px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Subjects</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Subjects</p>
           <p className="mt-2 text-[22px] font-bold text-(--color-text-primary)">{subjects.length}</p>
         </article>
         <article className="rounded-[10px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Track</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Track</p>
           <p className="mt-2 text-[15px] font-bold text-(--color-text-primary)">{child.departmentTrack ?? "General"}</p>
         </article>
         <article className="rounded-[10px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Outstanding balance</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Outstanding balance</p>
           <p className="mt-2 text-[15px] font-bold text-(--color-text-primary)">{formatCurrency(child.outstandingBalance)}</p>
         </article>
         <article className="rounded-[10px] border border-(--color-border-default) bg-(--color-bg-subtle) p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Latest result</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-(--color-text-muted)">Latest result</p>
           <p className="mt-2 text-[15px] font-bold text-(--color-text-primary)">{child.latestResult ? `${child.latestResult.average.toFixed(1)}%` : "Not published"}</p>
         </article>
       </section>

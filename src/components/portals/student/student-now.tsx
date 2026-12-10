@@ -14,7 +14,7 @@ export type StudentNowProps = {
   openDrawer?: (spec: DrawerSpec) => void;
 };
 
-const ACT = "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] px-[13px] py-[8px] text-[11.5px] font-semibold transition";
+const ACT = "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] px-[13px] py-[8px] text-[12px] font-semibold transition";
 
 /** The lesson running now, and what is left of the day. It looks again each minute, so "now" stays true. */
 export function StudentNow({ live, label, when, subject, who, topic, acts, later, laterEmpty, laterTitle, openDrawer }: StudentNowProps) {
@@ -28,7 +28,7 @@ export function StudentNow({ live, label, when, subject, who, topic, acts, later
     <section className="relative min-w-0 overflow-hidden rounded-[16px] text-white" style={{ background: "#0D2315", boxShadow: "0 18px 40px -28px rgba(13,35,21,0.75)" }}>
       <div className="grid gap-[18px] p-[18px] sm:p-[22px] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-[7px] rounded-full px-[10px] py-[4px] text-[10px] font-extrabold uppercase tracking-[0.08em]" style={{ background: live ? "#3EE08A" : "rgba(255,255,255,0.14)", color: live ? "#0D2315" : "#fff" }}>
+          <span className="inline-flex items-center gap-[7px] rounded-full px-[10px] py-[4px] text-[11px] font-extrabold uppercase tracking-[0.08em]" style={{ background: live ? "#3EE08A" : "rgba(255,255,255,0.14)", color: live ? "#0D2315" : "#fff" }}>
             <span className="h-[6px] w-[6px] flex-none rounded-full" style={{ background: live ? "#0D2315" : "#5E6D64" }} />
             {label}
           </span>
@@ -37,8 +37,8 @@ export function StudentNow({ live, label, when, subject, who, topic, acts, later
           {who ? <p className="mt-[5px] text-[12px]" style={{ color: "rgba(255,255,255,0.78)" }}>{who}</p> : null}
           {topic ? (
             <div className="mt-[12px] max-w-[520px] rounded-[11px] px-[12px] py-[9px]" style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.14)" }}>
-              <p className="text-[9.5px] font-bold uppercase tracking-[0.08em]" style={{ color: "rgba(255,255,255,0.6)" }}>This week’s topic</p>
-              <p className="mt-[2px] text-pretty text-[12.5px] font-semibold leading-[1.4]">{topic}</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: "rgba(255,255,255,0.6)" }}>This week’s topic</p>
+              <p className="mt-[2px] text-pretty text-[13px] font-semibold leading-[1.4]">{topic}</p>
             </div>
           ) : null}
           {acts.length ? (
@@ -55,7 +55,7 @@ export function StudentNow({ live, label, when, subject, who, topic, acts, later
           ) : null}
         </div>
         <div className="min-w-0 border-t pt-[14px] lg:border-l lg:border-t-0 lg:pl-[18px] lg:pt-0" style={{ borderColor: "rgba(255,255,255,0.14)" }}>
-          <p className="text-[9.5px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.6)" }}>{laterTitle}</p>
+          <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.6)" }}>{laterTitle}</p>
           {later.length ? (
             <ul className="mt-[8px] grid max-h-[210px] gap-px overflow-y-auto pr-[2px]">
               {later.map((item) => (
@@ -63,9 +63,9 @@ export function StudentNow({ live, label, when, subject, who, topic, acts, later
                   <span className="w-[42px] flex-none text-[11px] font-semibold tabular-nums" style={{ color: "rgba(255,255,255,0.7)" }}>{item.time}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[12px]" style={{ fontWeight: item.brk ? 500 : 600, color: item.brk ? "rgba(255,255,255,0.6)" : "#fff" }}>{item.subject}</span>
-                    {item.who ? <span className="block truncate text-[10.5px]" style={{ color: "rgba(255,255,255,0.6)" }}>{item.who}</span> : null}
+                    {item.who ? <span className="block truncate text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>{item.who}</span> : null}
                   </span>
-                  {item.tag ? <span className="flex-none rounded-full px-[7px] py-[2px] text-[9px] font-extrabold uppercase tracking-[0.06em]" style={{ background: "#9EE7CF", color: "#0D2315" }}>{item.tag}</span> : null}
+                  {item.tag ? <span className="flex-none rounded-full px-[7px] py-[2px] text-[11px] font-extrabold uppercase tracking-[0.06em]" style={{ background: "#9EE7CF", color: "#0D2315" }}>{item.tag}</span> : null}
                 </li>
               ))}
             </ul>

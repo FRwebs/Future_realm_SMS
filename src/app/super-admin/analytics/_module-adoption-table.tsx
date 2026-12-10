@@ -15,7 +15,7 @@ interface ModuleAdoptionTableProps {
 
 function Spark({ points }: { points: Array<number | null> }) {
   const values = points.filter((p): p is number => p !== null);
-  if (values.length < 2) return <span className="text-[10px] text-[#5E6D64]">{values.length === 1 ? `${values[0]}% · first reading` : "No readings yet"}</span>;
+  if (values.length < 2) return <span className="text-[11px] text-[#5E6D64]">{values.length === 1 ? `${values[0]}% · first reading` : "No readings yet"}</span>;
   const max = Math.max(...values, 1);
   const path = values.map((v, i) => `${i === 0 ? "M" : "L"}${(i / (values.length - 1)) * 60} ${18 - (v / max) * 16}`).join(" ");
   return <svg width="60" height="20" viewBox="0 0 60 20" aria-label={`${values.length}-week trend`}><path d={path} fill="none" stroke="#12796A" strokeWidth="1.5" /></svg>;
@@ -36,8 +36,8 @@ export function ModuleAdoptionTable({ trends = [], heatmapByTier, tierColumns, s
   return (
     <section className="surface-card overflow-hidden">
       <div className="border-b border-(--color-border-default) px-5 py-4">
-        <p className="text-[12.5px] font-bold text-(--color-text-primary)">Module adoption by tier</p>
-        <p className="mt-1 text-[10.5px] text-(--color-text-muted)">
+        <p className="text-[13px] font-bold text-(--color-text-primary)">Module adoption by tier</p>
+        <p className="mt-1 text-[11px] text-(--color-text-muted)">
           Share of schools on each tier that did something in the module in the last 60 days — counted from their records, not from a switch. The last column is the weekly reading over the past twelve weeks; it fills in as weeks pass.
         </p>
       </div>
@@ -59,20 +59,20 @@ export function ModuleAdoptionTable({ trends = [], heatmapByTier, tierColumns, s
 
       <div className="px-5 py-3.5">
         <div className="grid items-end gap-1.5 border-b border-[#EDF3EF] pb-2.5" style={{ gridTemplateColumns: cols }}>
-          <div className="min-w-0 text-[9.5px] font-semibold uppercase tracking-wider text-[#5f6e65]">Module</div>
+          <div className="min-w-0 text-[11px] font-semibold uppercase tracking-wider text-[#5f6e65]">Module</div>
           {visibleTierIndexes.map((index) => (
-            <div key={tierColumns[index].plan} className="min-w-0 text-center text-[9.5px] font-semibold uppercase tracking-[0.04em] text-[#5f6e65]">
+            <div key={tierColumns[index].plan} className="min-w-0 text-center text-[11px] font-semibold uppercase tracking-[0.04em] text-[#5f6e65]">
               <div>{tierColumns[index].plan}</div>
-              <div className="mt-[2.5px] overflow-hidden text-ellipsis whitespace-nowrap text-[9px] font-medium normal-case tracking-normal text-[#B4C4BB]">
+              <div className="mt-[2.5px] overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-medium normal-case tracking-normal text-[#B4C4BB]">
                 {tierColumns[index].schoolCount} school{tierColumns[index].schoolCount === 1 ? "" : "s"}
               </div>
             </div>
           ))}
-          <div className="text-right text-[9.5px] font-semibold uppercase tracking-[0.04em] text-[#5f6e65]">12-week trend</div>
+          <div className="text-right text-[11px] font-semibold uppercase tracking-[0.04em] text-[#5f6e65]">12-week trend</div>
         </div>
 
         {heatmapByTier.length === 0 ? (
-          <p className="py-6 text-center text-[11.5px] text-(--color-text-muted)">No module usage recorded yet.</p>
+          <p className="py-6 text-center text-[12px] text-(--color-text-muted)">No module usage recorded yet.</p>
         ) : (
           heatmapByTier.map((row) => (
             <div key={row.module} className="grid items-center gap-1.5 py-[2.5px]" style={{ gridTemplateColumns: cols }}>

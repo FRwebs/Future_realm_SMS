@@ -44,7 +44,7 @@ export function PhoneSyncChip() {
     <Link
       href={"/sync-support/sync" as Route}
       onClick={() => sendOrOpen(sync)}
-      className="inline-flex min-h-[36px] items-center gap-[7px] whitespace-nowrap rounded-full px-[13px] text-[12.5px] font-extrabold"
+      className="inline-flex min-h-[36px] items-center gap-[7px] whitespace-nowrap rounded-full px-[13px] text-[13px] font-extrabold"
       style={{ background: tone.bg, color: tone.fg }}
     >
       <span className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: tone.dot, boxShadow: "0 0 0 3px rgba(255,255,255,0.7)" }} />
@@ -120,7 +120,7 @@ export function PhoneTeacherBar({
             <span className="flex h-[38px] w-[38px] flex-none items-center justify-center rounded-[12px] bg-[#0D2315] text-[11px] font-black tracking-[0.05em] text-white">{crest.mark}</span>
             <span className="min-w-0 flex-1 leading-[1.2]">
               <span className="block truncate text-[13px] font-extrabold text-[#0D2315]">{crest.first}</span>
-              {crest.second ? <span className="block truncate text-[10.5px] font-extrabold uppercase tracking-[0.1em] text-[#12796A]">{crest.second}</span> : null}
+              {crest.second ? <span className="block truncate text-[11px] font-extrabold uppercase tracking-[0.1em] text-[#12796A]">{crest.second}</span> : null}
             </span>
             <NotificationBell session={session} portalType={portalType} phone="light" />
             {/* The mockup's avatar opens the account page itself, not a menu over the page. */}
@@ -142,7 +142,7 @@ export function PhoneTeacherBar({
               </div>
               <div className="min-w-0 text-center">
                 <div className="truncate text-[min(16.5px,4.8vw)] font-extrabold leading-[1.25] tracking-[-0.005em] text-white">{onAccount ? "Account" : label}</div>
-                {onAccount ? <div className="truncate text-[12.5px] font-medium leading-[1.2]" style={{ color: "rgba(255,255,255,0.7)" }}>{session.name}</div> : null}
+                {onAccount ? <div className="truncate text-[13px] font-medium leading-[1.2]" style={{ color: "rgba(255,255,255,0.7)" }}>{session.name}</div> : null}
               </div>
               <div className="flex justify-center">
                 {onAccount ? null : <NotificationBell session={session} portalType={portalType} phone="dark" />}

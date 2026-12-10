@@ -76,7 +76,7 @@ function GettingStartedTab() {
           pageSize={8}
           columns={[
             { key: "question", header: "Question", render: (row) => <span className="font-bold text-(--color-text-primary)">{row.question}</span> },
-            { key: "answer", header: "Answer", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.answer}</span> }
+            { key: "answer", header: "Answer", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.answer}</span> }
           ]}
         />
         <ReferenceList
@@ -206,7 +206,7 @@ async function PlatformStatusTab() {
           footnote="A number in Watch is not a problem yet. It is a number somebody should look at again in an hour."
           columns={[
             { key: "area", header: "Area", render: (row) => <span className="font-bold text-(--color-text-primary)">{row.area}</span> },
-            { key: "state", header: "State", render: (row) => <span className="text-[11.5px] text-(--color-text-secondary)">{row.state}</span> },
+            { key: "state", header: "State", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.state}</span> },
             { key: "health", header: "Health", sortable: false, render: (row) => row.health }
           ]}
         />

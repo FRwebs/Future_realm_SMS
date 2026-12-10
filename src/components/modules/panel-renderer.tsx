@@ -248,7 +248,7 @@ export function splitActs(acts: PanelAction[] | undefined): { shown: PanelAction
 
 function panelActClass(primary?: boolean, phoneOnly?: boolean) {
   return cn(
-    "inline-flex items-center whitespace-nowrap rounded-[8px] text-[10.5px] font-semibold transition-[background,border-color] duration-150",
+    "inline-flex items-center whitespace-nowrap rounded-[8px] text-[11px] font-semibold transition-[background,border-color] duration-150",
     primary
       ? "bg-[#0D2315] px-[11px] py-[6.5px] text-white hover:bg-[#1B3A28]"
       : "border border-[#DEE8E2] bg-white px-[10px] py-[5.5px] text-[#435048] hover:border-[#BFDCD1] hover:bg-[#F1F8F4]",
@@ -305,14 +305,14 @@ export function PanelHeader({
       <div className="min-w-0 flex-[1_1_260px]">
         <div className="flex flex-wrap items-center gap-2">
           <h2
-            className="panel-title text-pretty text-[12.5px] font-semibold leading-[1.3]"
+            className="panel-title text-pretty text-[13px] font-semibold leading-[1.3]"
             style={{ color: INK }}
           >
             {title}
           </h2>
           {tag ? (
             <span
-              className="inline-flex items-center gap-[5px] rounded-full border px-[8px] py-[2px] text-[10px] font-semibold"
+              className="inline-flex items-center gap-[5px] rounded-full border px-[8px] py-[2px] text-[11px] font-semibold"
               style={tonePillStyle(tagTone)}
             >
               <span
@@ -326,7 +326,7 @@ export function PanelHeader({
         {line ? (
           <p
             className={cn(
-              "panel-sub mt-[3.5px] text-pretty text-[10.5px] leading-normal",
+              "panel-sub mt-[3.5px] text-pretty text-[11px] leading-normal",
               subOffPhone && "max-md:hidden",
             )}
             style={{ color: MUTED }}
@@ -339,7 +339,7 @@ export function PanelHeader({
         <div className="flex min-w-0 flex-[0_1_auto] items-center justify-end gap-[12px]">
           {metaLine ? (
             <p
-              className="text-pretty text-right text-[10.5px] leading-[1.45]"
+              className="text-pretty text-right text-[11px] leading-[1.45]"
               style={{ color: MUTED }}
             >
               {metaLine}
@@ -409,7 +409,7 @@ function PanelFoot({
   return (
     <p
       className={cn(
-        "mx-[-18px] mb-[-12px] mt-[12px] border-t bg-[#F7FAF8] px-[18px] py-[9px] text-pretty text-[10.5px] leading-normal",
+        "mx-[-18px] mb-[-12px] mt-[12px] border-t bg-[#F7FAF8] px-[18px] py-[9px] text-pretty text-[11px] leading-normal",
         className,
       )}
       style={{ borderColor: "#EDF3EF", color: MUTED }}
@@ -434,19 +434,19 @@ function FactList({ facts, per }: { facts: PanelFact[]; per?: number }) {
     >
       {facts.map(([label, value, hint, tone], index) => (
         <div key={`${label}-${index}`} className="min-w-0">
-          <dt className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-[#5E6D64]">
+          <dt className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#5E6D64]">
             {label}
           </dt>
           <dd className="min-w-0">
             {/* A fact that is its own state is coloured like one. */}
             <span
-              className="block text-[12.5px] font-semibold leading-[1.35]"
+              className="block text-[13px] font-semibold leading-[1.35]"
               style={{ color: tone ? toneOf(tone).fg : "#0D2315" }}
             >
               {value}
             </span>
             {hint ? (
-              <span className="mt-[3px] block text-[10px] leading-[1.45] text-[#6B7A71]">
+              <span className="mt-[3px] block text-[11px] leading-[1.45] text-[#6B7A71]">
                 {hint}
               </span>
             ) : null}
@@ -542,7 +542,7 @@ function PhoneRows({
               ) : null}
               {lead && lead.avatar !== false ? (
                 <span
-                  className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full font-(family-name:--font-heading) text-[13.5px] font-extrabold"
+                  className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full font-(family-name:--font-heading) text-[14px] font-extrabold"
                   style={{ background: "#EEF4F0", color: INK }}
                 >
                   {initials}
@@ -550,9 +550,9 @@ function PhoneRows({
               ) : null}
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] font-bold leading-[1.3]" style={{ color: INK }}>{title}</span>
-                {row.phone || lead?.sub ? <span className="mt-[2px] block text-[12.5px] leading-[1.45]" style={{ color: "#5C6B62" }}>{row.phone?.sub ?? lead?.sub}</span> : null}
+                {row.phone || lead?.sub ? <span className="mt-[2px] block text-[13px] leading-[1.45]" style={{ color: "#5C6B62" }}>{row.phone?.sub ?? lead?.sub}</span> : null}
                 {row.phone?.note ? (
-                  <span className="mt-[5px] flex items-center gap-[6px] text-[11.5px] font-semibold" style={{ color: toneOf(row.phone.note.tone).fg }}>
+                  <span className="mt-[5px] flex items-center gap-[6px] text-[12px] font-semibold" style={{ color: toneOf(row.phone.note.tone).fg }}>
                     <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full" style={{ background: toneOf(row.phone.note.tone).dot }} />
                     {row.phone.note.label}
                   </span>
@@ -620,7 +620,7 @@ function Cell({
         {cell.avatar === false || (dense && !plain) ? null : (
           <span
             aria-hidden="true"
-            className="flex h-[24px] w-[24px] flex-none items-center justify-center rounded-full border text-[9.5px] font-bold"
+            className="flex h-[24px] w-[24px] flex-none items-center justify-center rounded-full border text-[11px] font-bold"
             style={{
               background: swatch.bg,
               color: swatch.fg,
@@ -632,7 +632,7 @@ function Cell({
         )}
         <span className="min-w-0">
           <span
-            className={cn("block truncate font-semibold", dense ? "text-[11.5px]" : "text-[13px]")}
+            className={cn("block truncate font-semibold", dense ? "text-[12px]" : "text-[13px]")}
             style={{ color: INK }}
           >
             {cell.name}
@@ -640,7 +640,7 @@ function Cell({
           {/* The line under a name is a role or a reference, not a sentence about them. */}
           {deskTrim("rowsub", cell.sub) ? (
             <span
-              className={cn("block truncate", dense ? "mt-[1.5px] text-[10px]" : "mt-[3px] text-[11px]")}
+              className={cn("block truncate", dense ? "mt-[1.5px] text-[11px]" : "mt-[3px] text-[11px]")}
               style={{ color: MUTED }}
               title={cell.sub}
             >
@@ -666,7 +666,7 @@ function Cell({
       const swatch = toneOf(cell.tone ?? "neutral");
       const quiet = cell.tone === "positive" || cell.tone === "neutral" || !cell.tone;
       const bare = (
-        <span className="inline-flex items-center gap-[7px] whitespace-nowrap text-[11.5px] font-medium" style={{ color: quiet ? "#0D2315" : swatch.fg }}>
+        <span className="inline-flex items-center gap-[7px] whitespace-nowrap text-[12px] font-medium" style={{ color: quiet ? "#0D2315" : swatch.fg }}>
           <span className="h-[6px] w-[6px] flex-none rounded-full" style={{ background: swatch.dot }} />
           {cell.label}
         </span>
@@ -679,7 +679,7 @@ function Cell({
         bare
       );
     }
-    const base = cn("inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[3px] text-[10.5px] font-semibold", dense ? "gap-[4px] px-[7px] text-[10px]" : "px-[10px] py-[3.5px] text-[11px]");
+    const base = cn("inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[3px] text-[11px] font-semibold", dense ? "gap-[4px] px-[7px] text-[11px]" : "px-[10px] py-[3.5px] text-[11px]");
     // A pill that is also the control — the payment status you click to change.
     if (cell.href || cell.drawer) {
       return (
@@ -706,7 +706,7 @@ function Cell({
     return (
       <div className="min-w-[96px]">
         <span
-          className="block text-[10.5px] font-semibold tabular-nums"
+          className="block text-[11px] font-semibold tabular-nums"
           style={{ color: cell.tone === "negative" ? swatch.fg : "#435048" }}
         >
           {cell.label}
@@ -744,7 +744,7 @@ function Cell({
   return (
     <span
       className={cn(
-        dense ? "text-[11.5px]" : "text-[12.5px]",
+        dense ? "text-[12px]" : "text-[13px]",
         // A short value is a figure or a label, never a sentence: keep it on one line.
         cell.text.length <= 24 && "whitespace-nowrap",
         cell.strong && "font-semibold",
@@ -1018,7 +1018,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
                 trigger={act}
                 label={act.label}
                 openDrawer={openDrawer}
-                className="inline-flex items-center rounded-full border bg-white px-[14px] py-[7px] text-[12.5px] font-semibold"
+                className="inline-flex items-center rounded-full border bg-white px-[14px] py-[7px] text-[13px] font-semibold"
                 style={{ color: INK, borderColor: "#DEE8E2" }}
               />
             ))}
@@ -1058,7 +1058,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
                 onChange={(event) => engine.setQuery(event.target.value)}
                 placeholder={ui(panel.search)}
                 aria-label={ui(panel.search)}
-                className="min-w-0 flex-1 border-none bg-transparent text-[11.5px] outline-hidden"
+                className="min-w-0 flex-1 border-none bg-transparent text-[12px] outline-hidden"
                 style={{ color: INK }}
               />
               {query ? (
@@ -1086,7 +1086,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
             <button
               type="button"
               onClick={() => setFiltersOpen(true)}
-              className="flex min-h-[38px] flex-1 items-center justify-between gap-[8px] rounded-[9px] border bg-white px-[12px] text-[12.5px] font-semibold md:hidden"
+              className="flex min-h-[38px] flex-1 items-center justify-between gap-[8px] rounded-[9px] border bg-white px-[12px] text-[13px] font-semibold md:hidden"
               style={{ borderColor: "#DEE8E2", color: INK }}
             >
               <span className="flex items-center gap-[7px]">
@@ -1103,7 +1103,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
               type="button"
               aria-pressed={selecting}
               onClick={() => setSelecting((on) => !on)}
-              className="flex min-h-[38px] items-center rounded-[9px] border px-[14px] text-[12.5px] font-semibold md:hidden"
+              className="flex min-h-[38px] items-center rounded-[9px] border px-[14px] text-[13px] font-semibold md:hidden"
               style={selecting ? { background: "#0D2315", borderColor: "#0D2315", color: "#fff" } : { background: "#fff", borderColor: "#DEE8E2", color: INK }}
             >
               {selecting ? ui("Done") : ui("Select")}
@@ -1155,7 +1155,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
             <button
               type="button"
               onClick={() => (panel.filters ?? []).forEach((filter) => applyFilter(filter, filter.options[0] ?? filter.value))}
-              className="hidden items-center gap-[5px] rounded-full border border-transparent px-[8px] py-[6.5px] text-[10.5px] font-semibold transition hover:bg-[#F1F8F4] md:flex"
+              className="hidden items-center gap-[5px] rounded-full border border-transparent px-[8px] py-[6.5px] text-[11px] font-semibold transition hover:bg-[#F1F8F4] md:flex"
               style={{ color: "#12796A" }}
             >
               <X className="h-[11px] w-[11px]" strokeWidth={2.4} />
@@ -1163,7 +1163,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
             </button>
           ) : null}
 
-          <span className="ml-auto text-[10.5px] max-md:hidden" style={{ color: MUTED }}>
+          <span className="ml-auto text-[11px] max-md:hidden" style={{ color: MUTED }}>
             {filterNote}
           </span>
         </div>
@@ -1228,7 +1228,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
       ) : null}
 
       {engine.failure ? (
-        <div role="alert" className="mx-[-18px] flex flex-wrap items-center gap-[10px] border-b px-[18px] py-[9px] text-[11.5px]" style={{ background: "#FDF3F3", borderColor: "#F3E0E0", color: "#B23B3B" }}>
+        <div role="alert" className="mx-[-18px] flex flex-wrap items-center gap-[10px] border-b px-[18px] py-[9px] text-[12px]" style={{ background: "#FDF3F3", borderColor: "#F3E0E0", color: "#B23B3B" }}>
           <span>{engine.failure}</span>
           <button type="button" onClick={engine.retry} className="font-semibold underline underline-offset-2">Try again</button>
         </div>
@@ -1250,14 +1250,14 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
                   strokeWidth={3.4}
                 />
               </button>
-              <span className="text-[11.5px] font-semibold text-white">
+              <span className="text-[12px] font-semibold text-white">
                 {selectedCount} {selectedCount === 1 ? noun : nounPlural}{" "}
                 selected
               </span>
               <button
                 type="button"
                 onClick={engine.clearSelection}
-                className="text-[10.5px] text-white/60 hover:text-white"
+                className="text-[11px] text-white/60 hover:text-white"
               >
                 Clear
               </button>
@@ -1266,7 +1266,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
               {(panel.bulkActs ?? []).map((act) => {
                 const className = cn(
                   // A bulk action is a thumb's target on a phone and a dense chip on a laptop.
-                  "inline-flex min-h-[40px] items-center whitespace-nowrap rounded-[8px] px-[13px] py-[6px] text-[12px] font-semibold transition md:min-h-0 md:px-[11px] md:text-[10.5px]",
+                  "inline-flex min-h-[40px] items-center whitespace-nowrap rounded-[8px] px-[13px] py-[6px] text-[12px] font-semibold transition md:min-h-0 md:px-[11px] md:text-[11px]",
                   act.primary
                     ? "bg-white text-[#0D2315] hover:bg-[#EAF3EE]"
                     : "border border-white/20 bg-white/10 text-white hover:bg-white/20",
@@ -1351,7 +1351,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
               {widths.map((width, index) => <col key={index} style={{ width }} />)}
             </colgroup>
             <thead>
-              <tr style={panel.plain ? { background: "#F7FAF8", borderBottom: "1px solid #E6EEE9" } : { background: INK }}>
+              <tr style={{ background: "#F7FAF8", borderBottom: "1px solid #E6EEE9" }}>
                 {panel.selectable ? (
                   <th
                     scope="col"
@@ -1362,7 +1362,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
                       checked={allVisibleSelected}
                       onChange={toggleAllVisible}
                       aria-label={`Select every ${noun} on this page`}
-                      className="h-[14.5px] w-[14.5px] accent-[#5FD6B4]"
+                      className="h-[14.5px] w-[14.5px] accent-[#0d2315]"
                     />
                   </th>
                 ) : null}
@@ -1372,7 +1372,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
                     scope="col"
                     className={cn(
                       "align-middle font-semibold leading-[1.3]",
-                      panel.plain ? "py-[10px] text-[10px] uppercase tracking-[0.08em] text-[#67766D]" : cn("text-white", dense ? "py-[11px] text-[10.5px]" : "py-[14px] text-[12px]"),
+                      cn("uppercase tracking-[0.08em] text-[#67766D]", panel.plain || dense ? "py-[10px] text-[11px]" : "py-[12px] text-[11px]"),
                       aligns[index] === "right" ? "text-right" : aligns[index] === "center" ? "text-center" : "text-left",
                       edge(index),
                     )}
@@ -1485,7 +1485,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
           className="mx-[-18px] flex items-center justify-between gap-3 border-t px-[18px] py-[10px]"
           style={{ background: "#FCFDFC", borderColor: "#EDF3EF" }}
         >
-          <p className="text-[10.5px]" style={{ color: MUTED }}>
+          <p className="text-[11px]" style={{ color: MUTED }}>
             {`Showing ${safePage * perPage + 1}–${Math.min(shownTotal, safePage * perPage + perPage)} of ${shownTotal.toLocaleString("en-NG")} ${shownTotal === 1 ? noun : nounPlural}`}
           </p>
           <div className="flex flex-none items-center gap-[5px]">
@@ -1578,7 +1578,7 @@ function TrackerPanel({
       <section className={PANEL_SHELL} style={{ borderColor: CARD_BORDER }}>
         <PanelHeader title={panel.title} sub={panel.sub} meta={panel.meta} openDrawer={openDrawer} />
         <div className="rounded-[12px] border border-(--color-success) bg-(--color-success-dim) px-4 py-3.5">
-          <p className="text-[12.5px] font-bold text-(--color-text-primary)">{panel.clear.title}</p>
+          <p className="text-[13px] font-bold text-(--color-text-primary)">{panel.clear.title}</p>
           <p className="mt-1 text-[12px] leading-normal text-(--color-text-secondary)">{panel.clear.body}</p>
         </div>
       </section>
@@ -1607,7 +1607,7 @@ function TrackerPanel({
               key={name}
               type="button"
               onClick={() => setGroup(name)}
-              className="rounded-full border px-[11px] py-[5px] text-[10.5px] font-semibold"
+              className="rounded-full border px-[11px] py-[5px] text-[11px] font-semibold"
               style={
                 name === group
                   ? { background: INK, color: "#fff", borderColor: INK }
@@ -1620,7 +1620,7 @@ function TrackerPanel({
         </div>
       ) : null}
       {own && own.length === 0 ? (
-        <p className="rounded-[12px] border border-dashed px-4 py-5 text-center text-[11.5px] text-[#5E6D64]" style={{ borderColor: "#DEE8E2" }}>
+        <p className="rounded-[12px] border border-dashed px-4 py-5 text-center text-[12px] text-[#5E6D64]" style={{ borderColor: "#DEE8E2" }}>
           Nothing is outstanding when read this way.
         </p>
       ) : null}
@@ -1631,7 +1631,7 @@ function TrackerPanel({
           return (
             <li key={`${trackerRow.unit}-${index}`} className="list-none">
               {showOwnerHeading ? (
-                <p className="mb-[5px] mt-[4px] text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#5E6D64]">
+                <p className="mb-[5px] mt-[4px] text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5E6D64]">
                   {trackerRow.owner} · {trackerRow.role}
                 </p>
               ) : null}
@@ -1644,14 +1644,14 @@ function TrackerPanel({
                 )}
               >
                 <div className="min-w-0 flex-[1_1_260px]">
-                  <p className="text-[12.5px] font-semibold text-(--color-text-primary)">{trackerRow.unit}</p>
+                  <p className="text-[13px] font-semibold text-(--color-text-primary)">{trackerRow.unit}</p>
                   {trackerRow.sub ? (
-                    <p className="text-[11.5px] text-(--color-text-muted)">{trackerRow.sub}</p>
+                    <p className="text-[12px] text-(--color-text-muted)">{trackerRow.sub}</p>
                   ) : null}
                 </div>
                 <div className="flex flex-none flex-wrap items-center gap-2.5">
                   {byOwner ? null : (
-                    <span className="text-[11.5px] text-(--color-text-secondary)">
+                    <span className="text-[12px] text-(--color-text-secondary)">
                       {trackerRow.owner}
                       <span className="text-(--color-text-muted)"> · {trackerRow.role}</span>
                     </span>
@@ -1664,7 +1664,7 @@ function TrackerPanel({
                   </span>
                   <span
                     className={cn(
-                      "min-w-[52px] text-right text-[11.5px] tabular-nums",
+                      "min-w-[52px] text-right text-[12px] tabular-nums",
                       trackerRow.overdue
                         ? "font-semibold text-danger"
                         : "text-(--color-text-muted)",
@@ -1703,7 +1703,7 @@ function TrackerPanel({
 
 function pagerClass(active: boolean) {
   return cn(
-    "inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] border px-[7px] text-[10.5px] font-semibold tabular-nums transition disabled:opacity-40",
+    "inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] border px-[7px] text-[11px] font-semibold tabular-nums transition disabled:opacity-40",
     active
       ? "border-[#0D2315] bg-[#0D2315] text-white"
       : "border-[#DEE8E2] bg-white text-[#435048] enabled:hover:border-[#BFDCD1] enabled:hover:bg-[#F7FAF8]",
@@ -1778,7 +1778,7 @@ function TileSub({ sub }: { sub?: string }) {
   if (!node) return null;
   return (
     <span
-      className={cn("mt-[2.5px] block text-pretty text-[10px] leading-[1.45]", hidePhone && "max-md:hidden")}
+      className={cn("mt-[2.5px] block text-pretty text-[11px] leading-[1.45]", hidePhone && "max-md:hidden")}
       style={{ color: MUTED }}
     >
       {node}
@@ -1861,7 +1861,7 @@ function PanelViewDesktop({
               <>
                 <div className="mb-[9px] flex items-center justify-between gap-[9px]">
                   <span
-                    className="flex min-w-0 items-center gap-[6px] text-[9.5px] font-semibold uppercase leading-[1.35] tracking-wider"
+                    className="flex min-w-0 items-center gap-[6px] text-[11px] font-semibold uppercase leading-[1.35] tracking-wider"
                     style={{ color: MUTED }}
                   >
                     {card.label}
@@ -1877,7 +1877,7 @@ function PanelViewDesktop({
                     {card.value}
                   </span>
                   {card.unit ? (
-                    <span className="text-[10.5px]" style={{ color: MUTED }}>
+                    <span className="text-[11px]" style={{ color: MUTED }}>
                       {card.unit}
                     </span>
                   ) : null}
@@ -1887,7 +1887,7 @@ function PanelViewDesktop({
 
                 {card.link ? (
                   <span
-                    className="mt-auto flex items-center gap-[5px] pt-[9px] text-[10.5px] font-semibold"
+                    className="mt-auto flex items-center gap-[5px] pt-[9px] text-[11px] font-semibold"
                     style={{ color: "#12796A" }}
                   >
                     {card.link}
@@ -1967,7 +1967,7 @@ function PanelViewDesktop({
           acts={panel.acts}
           openDrawer={openDrawer}
         />
-        {panel.items.length === 0 && panel.empty ? <p className="py-[14px] text-[11.5px]" style={{ color: MUTED }}>{panel.empty}</p> : null}
+        {panel.items.length === 0 && panel.empty ? <p className="py-[14px] text-[12px]" style={{ color: MUTED }}>{panel.empty}</p> : null}
         <ul>
           {panel.items.map((item, index) => {
             const swatch = toneOf(item.tone);
@@ -2007,7 +2007,7 @@ function PanelViewDesktop({
                     style={{ background: toneOf(item.lead.tone ?? item.tone).bg, borderColor: toneOf(item.lead.tone ?? item.tone).bd, color: toneOf(item.lead.tone ?? item.tone).fg }}
                     aria-hidden
                   >
-                    {item.lead.top ? <span className="text-[8.5px] font-bold uppercase tracking-[0.06em]">{item.lead.top}</span> : null}
+                    {item.lead.top ? <span className="text-[11px] font-bold uppercase tracking-[0.06em]">{item.lead.top}</span> : null}
                     <span className="mt-[2px] text-[14px] font-extrabold tabular-nums">{item.lead.value}</span>
                   </span>
                 ) : (
@@ -2022,14 +2022,14 @@ function PanelViewDesktop({
                     <button
                       type="button"
                       onClick={() => openDrawer(rowRead)}
-                      className="block w-full text-pretty text-left text-[11.5px] font-semibold leading-[1.4] hover:underline"
+                      className="block w-full text-pretty text-left text-[12px] font-semibold leading-[1.4] hover:underline"
                       style={{ color: INK }}
                     >
                       {item.label}
                     </button>
                   ) : (
                     <span
-                      className="block text-pretty text-[11.5px] font-semibold leading-[1.4]"
+                      className="block text-pretty text-[12px] font-semibold leading-[1.4]"
                       style={{ color: INK }}
                     >
                       {item.label}
@@ -2037,7 +2037,7 @@ function PanelViewDesktop({
                   )}
                   {item.sub ? (
                     <span
-                      className="mt-[2.5px] block text-pretty text-[10.5px] leading-normal"
+                      className="mt-[2.5px] block text-pretty text-[11px] leading-normal"
                       style={{ color: MUTED }}
                     >
                       {item.sub}
@@ -2047,7 +2047,7 @@ function PanelViewDesktop({
 
                 {item.pill ? (
                   <span
-                    className="flex flex-none items-center gap-[5px] rounded-full border px-[9px] py-[3px] text-[10.5px] font-semibold"
+                    className="flex flex-none items-center gap-[5px] rounded-full border px-[9px] py-[3px] text-[11px] font-semibold"
                     style={tonePillStyle(item.tone ?? "neutral")}
                   >
                     <span
@@ -2063,7 +2063,7 @@ function PanelViewDesktop({
                     trigger={trigger}
                     label={item.viewLabel ?? "View"}
                     openDrawer={openDrawer}
-                    className="flex flex-none items-center gap-[4px] whitespace-nowrap rounded-full border px-[9px] py-[3.5px] text-[10.5px] font-semibold transition hover:border-[#BFDCD1]"
+                    className="flex flex-none items-center gap-[4px] whitespace-nowrap rounded-full border px-[9px] py-[3.5px] text-[11px] font-semibold transition hover:border-[#BFDCD1]"
                     style={{
                       color: "#12796A",
                       background: "#F2F7F4",
@@ -2115,7 +2115,7 @@ function PanelViewDesktop({
               <Link
                 key={act.label + act.href}
                 href={act.href as Route}
-                className="rounded-[8px] border px-[10px] py-[5px] text-[10.5px] font-semibold"
+                className="rounded-[8px] border px-[10px] py-[5px] text-[11px] font-semibold"
                 style={act.on ? { background: INK, color: "#fff", borderColor: INK } : { background: "#fff", color: "#435048", borderColor: CARD_BORDER }}
               >
                 {act.label}
@@ -2126,7 +2126,7 @@ function PanelViewDesktop({
         {panel.dow?.length ? (
           <div className="mb-[5px] grid gap-[6px]" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
             {panel.dow.map((day) => (
-              <span key={day} className="text-[9.5px] font-bold uppercase tracking-[0.07em]" style={{ color: MUTED }}>{day}</span>
+              <span key={day} className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: MUTED }}>{day}</span>
             ))}
           </div>
         ) : null}
@@ -2141,9 +2141,9 @@ function PanelViewDesktop({
             } as React.CSSProperties;
             const body = (
               <>
-                <span className="text-[11.5px] font-bold" style={{ color: swatch ? INK : "#AAB8B0" }}>{cell.label}</span>
+                <span className="text-[12px] font-bold" style={{ color: swatch ? INK : "#AAB8B0" }}>{cell.label}</span>
                 {cell.note ? (
-                  <span data-cal-note="" className="truncate text-[9.5px] font-bold" style={{ color: swatch ? swatch.fg : "#AAB8B0" }}>{cell.note}</span>
+                  <span data-cal-note="" className="truncate text-[11px] font-bold" style={{ color: swatch ? swatch.fg : "#AAB8B0" }}>{cell.note}</span>
                 ) : null}
                 {swatch ? <span aria-hidden className="hidden h-[5px] w-[5px] rounded-full max-md:block" style={{ background: swatch.dot }} /> : null}
               </>
@@ -2162,7 +2162,7 @@ function PanelViewDesktop({
         {panel.legend?.length ? (
           <div className="mt-[10px] flex flex-wrap items-center gap-x-[14px] gap-y-[5px]">
             {panel.legend.map((entry) => (
-              <span key={entry.label} className="flex items-center gap-[5px] text-[9.5px] font-semibold" style={{ color: "#5F6E65" }}>
+              <span key={entry.label} className="flex items-center gap-[5px] text-[11px] font-semibold" style={{ color: "#5F6E65" }}>
                 <span className="h-[8px] w-[8px] rounded-full" style={{ background: toneOf(entry.tone).dot }} />
                 {entry.label}
               </span>
@@ -2182,7 +2182,7 @@ function PanelViewDesktop({
       return (
         <section className={PANEL_SHELL} style={{ borderColor: CARD_BORDER }}>
           <PanelHeader title={panel.title} sub={panel.sub} openDrawer={openDrawer} />
-          <p className="px-[18px] py-[28px] text-center text-[11.5px]" style={{ color: MUTED }}>
+          <p className="px-[18px] py-[28px] text-center text-[12px]" style={{ color: MUTED }}>
             {panel.empty ?? "Nothing has been recorded yet, so there is nothing to chart."}
           </p>
         </section>
@@ -2218,7 +2218,7 @@ function PanelViewDesktop({
           {panel.rows.map((barRow) => (
             <li key={barRow.label}>
               <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                <span className="truncate text-[12.5px] text-(--color-text-primary)">
+                <span className="truncate text-[13px] text-(--color-text-primary)">
                   {barRow.label}
                 </span>
                 <span
@@ -2299,18 +2299,18 @@ function PanelViewDesktop({
         aria-label="Pick a term"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-[9px]">
-          <span className="text-[9.5px] font-bold uppercase tracking-[0.07em]" style={{ color: MUTED }}>Session</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: MUTED }}>Session</span>
           <div className="flex flex-wrap gap-[5px]">{panel.sessions.map(chip)}</div>
         </div>
         <span className="h-[22px] w-px flex-none" style={{ background: "#E4EDE8" }} />
         <div className="flex min-w-0 flex-wrap items-center gap-[9px]">
-          <span className="text-[9.5px] font-bold uppercase tracking-[0.07em]" style={{ color: MUTED }}>Term</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: MUTED }}>Term</span>
           <div className="flex flex-wrap gap-[5px]">{panel.terms.map(chip)}</div>
         </div>
-        {panel.hint ? <span className="text-[10.5px]" style={{ color: MUTED }}>{panel.hint}</span> : null}
+        {panel.hint ? <span className="text-[11px]" style={{ color: MUTED }}>{panel.hint}</span> : null}
         <div className="ml-auto flex flex-wrap items-center gap-[8px]">
           <span
-            className="flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[3px] text-[10.5px] font-semibold"
+            className="flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[3px] text-[11px] font-semibold"
             style={{ background: swatch.bg, color: swatch.fg, borderColor: swatch.bd }}
           >
             <span className="h-[6px] w-[6px] rounded-full" style={{ background: swatch.dot }} />
@@ -2336,7 +2336,7 @@ function PanelViewDesktop({
     return (
       <section className="min-w-0" aria-label={panel.eyebrow ?? "Browse by section"}>
         {panel.eyebrow ? (
-          <p className="mb-[7px] text-[9.5px] font-bold uppercase tracking-[0.1em]" style={{ color: MUTED }}>{panel.eyebrow}</p>
+          <p className="mb-[7px] text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: MUTED }}>{panel.eyebrow}</p>
         ) : null}
         <div className="min-w-0 rounded-[13px] p-[5px]" style={{ background: INK }}>
         <div className="flex gap-[3px] overflow-x-auto" style={{ scrollbarWidth: "none" }}>
@@ -2348,9 +2348,9 @@ function PanelViewDesktop({
               openDrawer={openDrawer}
               className={`flex h-[38px] flex-[1_0_auto] items-center justify-center gap-[7px] rounded-[9px] px-[13px] transition-[background,color] duration-150 ${item.on ? "bg-white text-[#0D2315] shadow-[0_6px_16px_-8px_rgba(0,0,0,0.55)]" : "bg-transparent text-white/80 hover:bg-white/10 hover:text-white"}`}
             >
-              <span className="whitespace-nowrap text-[11.5px] font-semibold" title={item.desc ?? item.label}>{item.label}</span>
+              <span className="whitespace-nowrap text-[12px] font-semibold" title={item.desc ?? item.label}>{item.label}</span>
               {item.flag ? <span className="h-[6px] w-[6px] flex-none rounded-full" style={{ background: item.flagTone === "due" ? (item.on ? "#D08A12" : "#F2B84B") : item.on ? "#1A8C78" : "#5FD6B4" }} /> : null}
-              <span className={`flex-none rounded-full px-[6.5px] py-[1.5px] text-[10px] font-bold tabular-nums ${item.on ? "bg-[#0D2315] text-white" : "bg-white/10 text-white/85"}`}>{item.count}</span>
+              <span className={`flex-none rounded-full px-[6.5px] py-[1.5px] text-[11px] font-bold tabular-nums ${item.on ? "bg-[#0D2315] text-white" : "bg-white/10 text-white/85"}`}>{item.count}</span>
             </TriggerControl>
           ))}
         </div>
@@ -2362,7 +2362,7 @@ function PanelViewDesktop({
             </p>
             <div className="flex min-w-0 flex-[0_1_auto] flex-wrap items-center gap-x-[16px] gap-y-[6px]">
               {(lit.facts ?? []).map(([name, value, due]) => (
-                <span key={`${name}${value}`} className="flex items-baseline gap-[5px] whitespace-nowrap text-[10.5px]">
+                <span key={`${name}${value}`} className="flex items-baseline gap-[5px] whitespace-nowrap text-[11px]">
                   {name ? <span className="text-white/60">{name}</span> : null}
                   <span className="font-semibold" style={{ color: due ? "#F5C76B" : "#fff" }}>{value}</span>
                 </span>
@@ -2372,7 +2372,7 @@ function PanelViewDesktop({
                   trigger={lit.cta}
                   label={lit.cta.label}
                   openDrawer={openDrawer}
-                  className="flex items-center gap-[6px] rounded-[8px] px-[11px] py-[6.5px] text-[10.5px] font-bold"
+                  className="flex items-center gap-[6px] rounded-[8px] px-[11px] py-[6.5px] text-[11px] font-bold"
                   style={{ background: "#5FD6B4", color: INK }}
                 >
                   {lit.cta.label}
@@ -2438,7 +2438,7 @@ function PanelViewDesktop({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span
-                    className="block text-[11.5px] font-semibold leading-[1.3]"
+                    className="block text-[12px] font-semibold leading-[1.3]"
                     style={{ color: INK }}
                   >
                     {tile.label}
@@ -2479,7 +2479,7 @@ function PanelViewDesktop({
         {panel.title || panel.sub ? (
           <div className="px-[16px] pt-[12px]">
             {panel.title ? <h2 className="text-[12px] font-semibold text-white">{panel.title}</h2> : null}
-            {panel.sub ? <p className="mt-[2px] text-[10.5px]" style={{ color: "rgba(255,255,255,0.55)" }}>{panel.sub}</p> : null}
+            {panel.sub ? <p className="mt-[2px] text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>{panel.sub}</p> : null}
           </div>
         ) : null}
         <div className={arrows ? "flex items-center gap-[8px] px-[12px] py-[11px]" : "px-[16px] py-[14px]"}>
@@ -2492,13 +2492,13 @@ function PanelViewDesktop({
             const body = (
               <>
                 <span
-                  className="flex h-[18px] min-w-[18px] flex-none items-center justify-center rounded-full px-[3px] text-[9.5px] font-bold"
+                  className="flex h-[18px] min-w-[18px] flex-none items-center justify-center rounded-full px-[3px] text-[11px] font-bold"
                   style={{ background: step.state === "done" ? "#fff" : blocked ? "#DB5555" : now ? "#12796A" : "rgba(255,255,255,0.12)", color: step.state === "done" ? "#0D2315" : "#fff" }}
                 >
                   {step.state === "done" ? "\u2713" : (step.n ?? index + 1)}
                 </span>
-                <span className="whitespace-nowrap text-[10.5px] font-semibold">{step.label}</span>
-                {step.sub ? <span className="whitespace-nowrap text-[10px]" style={{ color: "rgba(255,255,255,0.55)" }}>{step.sub}</span> : null}
+                <span className="whitespace-nowrap text-[11px] font-semibold">{step.label}</span>
+                {step.sub ? <span className="whitespace-nowrap text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>{step.sub}</span> : null}
               </>
             );
             const style = { color: next ? "rgba(255,255,255,0.5)" : "#fff", background: now ? "rgba(255,255,255,0.14)" : "transparent", border: `1px solid ${now ? "rgba(255,255,255,0.2)" : "transparent"}` };
@@ -2519,9 +2519,9 @@ function PanelViewDesktop({
           })}
         </ol>
           {arrows ? arrow(panel.nextHref, panel.nextTitle ?? "Next", "M9.5 5.5 16 12l-6.5 6.5") : null}
-          {panel.note ? <span className="hidden flex-none whitespace-nowrap pr-[4px] text-[10.5px] font-semibold md:block" style={{ color: "rgba(255,255,255,0.62)" }}>{panel.note}</span> : null}
+          {panel.note ? <span className="hidden flex-none whitespace-nowrap pr-[4px] text-[11px] font-semibold md:block" style={{ color: "rgba(255,255,255,0.62)" }}>{panel.note}</span> : null}
         </div>
-        {panel.foot ? <p className="px-[16px] pb-[12px] text-[10.5px]" style={{ color: "rgba(255,255,255,0.55)" }}>{panel.foot}</p> : null}
+        {panel.foot ? <p className="px-[16px] pb-[12px] text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>{panel.foot}</p> : null}
       </section>
     );
   }
@@ -2539,28 +2539,28 @@ function PanelViewDesktop({
                   <span className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-[9px]" style={{ background: swatch.bg, color: swatch.fg }}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={card.icon ?? "M5 4.5h9.5A2.5 2.5 0 0 1 17 7v12.5H7.5A2.5 2.5 0 0 1 5 17zM9 8.5h5M9 12h5"} /></svg>
                   </span>
-                  <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[3px] text-[10.5px] font-semibold" style={tonePillStyle(card.tone)}>
+                  <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border px-[9px] py-[3px] text-[11px] font-semibold" style={tonePillStyle(card.tone)}>
                     <span className="h-[5px] w-[5px] rounded-full" style={{ background: swatch.dot }} />
                     {card.pill}
                   </span>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-pretty text-[12.5px] font-bold leading-[1.35]" style={{ color: INK }}>{card.title}</p>
-                  <p className="mt-[3px] text-[10.5px] leading-[1.4]" style={{ color: MUTED }}>{card.meta}</p>
+                  <p className="text-pretty text-[13px] font-bold leading-[1.35]" style={{ color: INK }}>{card.title}</p>
+                  <p className="mt-[3px] text-[11px] leading-[1.4]" style={{ color: MUTED }}>{card.meta}</p>
                 </div>
                 {card.why ? (
-                  <p className="text-pretty rounded-[9px] border px-[9px] py-[7px] text-[10.5px] leading-[1.45]" style={{ color: "#17604F", background: "#F1F8F4", borderColor: "#DCEEE5" }}>{card.why}</p>
+                  <p className="text-pretty rounded-[9px] border px-[9px] py-[7px] text-[11px] leading-[1.45]" style={{ color: "#17604F", background: "#F1F8F4", borderColor: "#DCEEE5" }}>{card.why}</p>
                 ) : null}
                 <div className="mt-auto flex items-center justify-between gap-3 pt-[2px]">
                   <div className="min-w-0 flex-1">
                     {card.pct !== undefined ? (
                       <>
                         <div className="h-[4px] overflow-hidden rounded-full" style={{ background: "#E6EEE9" }}><div className="h-full rounded-full" style={{ width: `${card.pct}%`, background: card.pct >= 100 ? "#22A06B" : "#4A83CE" }} /></div>
-                        <p className="mt-[5px] text-[10px] tabular-nums" style={{ color: MUTED }}>{card.progress}</p>
+                        <p className="mt-[5px] text-[11px] tabular-nums" style={{ color: MUTED }}>{card.progress}</p>
                       </>
                     ) : null}
                   </div>
-                  <span className="flex-none text-[10.5px] font-semibold" style={{ color: "#12796A" }}>{card.cta} →</span>
+                  <span className="flex-none text-[11px] font-semibold" style={{ color: "#12796A" }}>{card.cta} →</span>
                 </div>
               </Link>
             );
@@ -2612,13 +2612,13 @@ function PanelViewDesktop({
               />
               <span className="min-w-0 flex-1">
                 <span
-                  className="block text-pretty text-[11.5px] font-semibold leading-[1.4]"
+                  className="block text-pretty text-[12px] font-semibold leading-[1.4]"
                   style={{ color: INK }}
                 >
                   {item.title}
                 </span>
                 <span
-                  className="mt-[2.5px] block text-pretty text-[10.5px] leading-normal"
+                  className="mt-[2.5px] block text-pretty text-[11px] leading-normal"
                   style={{ color: MUTED }}
                 >
                   {item.detail}
@@ -2628,7 +2628,7 @@ function PanelViewDesktop({
                 trigger={item}
                 label={item.action}
                 openDrawer={openDrawer}
-                className="flex flex-none items-center gap-[5px] whitespace-nowrap text-[10.5px] font-semibold hover:underline"
+                className="flex flex-none items-center gap-[5px] whitespace-nowrap text-[11px] font-semibold hover:underline"
                 style={{ color: "#12796A" }}
               >
                 {item.action}
@@ -2850,9 +2850,9 @@ function FormPanel({
           <dl className="grid gap-x-4 gap-y-[8px]" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))" }}>
             {confirm.facts.map(([label, value, hint]) => (
               <div key={label} className="min-w-0">
-                <dt className="text-[9.5px] font-bold uppercase tracking-[0.07em]" style={{ color: MUTED }}>{label}</dt>
+                <dt className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: MUTED }}>{label}</dt>
                 <dd className="text-[13px] font-bold" style={{ color: INK }}>{value}</dd>
-                {hint ? <dd className="text-[10.5px] leading-[1.4]" style={{ color: MUTED }}>{hint}</dd> : null}
+                {hint ? <dd className="text-[11px] leading-[1.4]" style={{ color: MUTED }}>{hint}</dd> : null}
               </div>
             ))}
           </dl>
@@ -2862,7 +2862,7 @@ function FormPanel({
       {note || panel.actions?.length ? (
         <div className="mt-[14px] flex flex-wrap items-center justify-between gap-3 border-t border-(--color-border-default) pt-[13px]">
           <p
-            className="min-w-0 flex-[1_1_200px] text-pretty text-[10.5px] leading-normal"
+            className="min-w-0 flex-[1_1_200px] text-pretty text-[11px] leading-normal"
             role={state.kind === "failed" ? "alert" : undefined}
             style={{
               color: noteColour,
@@ -2875,7 +2875,7 @@ function FormPanel({
             <div className="flex flex-none flex-wrap gap-2">
               {panel.actions.map((act) => {
                 const className = cn(
-                  "inline-flex items-center whitespace-nowrap rounded-[9px] text-[11.5px] font-semibold transition",
+                  "inline-flex items-center whitespace-nowrap rounded-[9px] text-[12px] font-semibold transition",
                   act.primary
                     ? "bg-[#0D2315] px-[15px] py-[9px] text-white disabled:opacity-60"
                     : "border bg-white px-[14px] py-[8px] text-[#435048]",
@@ -2904,7 +2904,7 @@ function FormPanel({
                   if (submit.preview && confirm) {
                     return (
                       <span key={act.label} className="flex flex-wrap gap-2">
-                        <button type="button" onClick={() => setConfirm(null)} disabled={state.kind === "saving"} className="inline-flex items-center rounded-[9px] border bg-white px-[14px] py-[8px] text-[11.5px] font-semibold text-[#435048]" style={{ borderColor: CARD_BORDER }}>Change something</button>
+                        <button type="button" onClick={() => setConfirm(null)} disabled={state.kind === "saving"} className="inline-flex items-center rounded-[9px] border bg-white px-[14px] py-[8px] text-[12px] font-semibold text-[#435048]" style={{ borderColor: CARD_BORDER }}>Change something</button>
                         <button type="button" onClick={() => void save()} disabled={state.kind === "saving" || !confirm.canSend} className={className}>
                           {state.kind === "saving" ? "Sending…" : (submit.preview.confirmLabel ?? "Send it")}
                         </button>
@@ -2955,7 +2955,7 @@ function FormPanel({
           {panel.body}
         </p>
         {panel.attribution ? (
-          <footer className="mt-2 text-[11.5px] text-(--color-text-muted)">
+          <footer className="mt-2 text-[12px] text-(--color-text-muted)">
             {panel.attribution}
           </footer>
         ) : null}
@@ -2995,7 +2995,7 @@ function FormPanel({
         <div className="min-w-0 flex-1">
           {panel.title ? (
             <p
-              className="text-[11.5px] font-bold leading-[1.35]"
+              className="text-[12px] font-bold leading-[1.35]"
               style={{ color: swatch.fg }}
             >
               {panel.title}
@@ -3015,7 +3015,7 @@ function FormPanel({
                   trigger={act}
                   label={act.label}
                   openDrawer={openDrawer}
-                  className="inline-flex items-center rounded-[8px] px-[12px] py-[6.5px] text-[10.5px] font-semibold transition"
+                  className="inline-flex items-center rounded-[8px] px-[12px] py-[6.5px] text-[11px] font-semibold transition"
                   style={
                     index === 0
                       ? { background: swatch.fg, color: "#fff" }
@@ -3057,13 +3057,13 @@ function FormPanel({
   // pending
   return (
     <section className="surface-card border-dashed p-4 md:p-5">
-      <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-(--color-text-muted)">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-(--color-text-muted)">
         Not built yet
       </p>
       <h2 className="mt-1.5 text-[14px] font-bold text-(--color-text-primary)">
         {panel.title}
       </h2>
-      <p className="mt-1.5 text-[12.5px] leading-[1.55] text-(--color-text-secondary)">
+      <p className="mt-1.5 text-[13px] leading-[1.55] text-(--color-text-secondary)">
         {panel.body}
       </p>
       <ul className="mt-3 grid gap-1.5 border-t border-(--color-border-default) pt-3">
@@ -3176,7 +3176,7 @@ export function PanelRowsWithDrawer({
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#12796A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
                 <path d={("tuckIcon" in panel && panel.tuckIcon) || TUCK_ICON} />
               </svg>
-              <span className="whitespace-nowrap text-[10.5px] font-semibold" style={{ color: "#435048" }}>
+              <span className="whitespace-nowrap text-[11px] font-semibold" style={{ color: "#435048" }}>
                 {(panel as { tuck: string }).tuck}
               </span>
             </button>

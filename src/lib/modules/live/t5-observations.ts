@@ -158,6 +158,17 @@ function resultsTab(v: Summary): TabContent {
   };
 }
 
+/** The observation is written in a pop-up over the child's page, which stays in view behind it. */
+function observeDrawer(p: ChildPage, fields: FormField[], wire: Pick<NonNullable<DrawerSpec["submit"]>, "map" | "nest" | "encode">): DrawerSpec {
+  const first = p.student.name.split(" ")[0] ?? p.student.name;
+  return {
+    mode: "form", kicker: `${p.arm.name} · ${p.student.adm}`, title: `Where ${first} is now`, sub: `One descriptor for each area you saw. Leave the rest as “${NOT_SEEN}”. There is no score.`,
+    commitLabel: "Save the observation", commitDone: "Observation saved", commitDoneBody: "It is kept with the child's record, and the family reads it on the report at the end of term.",
+    fields,
+    submit: { endpoint: `${API}/observations/${p.student.id}`, method: "POST", ...wire },
+  };
+}
+
 export function childPage(p: ChildPage): TabContent & { crumb: { label: string; href: string } } {
   const first = p.student.name.split(" ")[0] ?? p.student.name;
   const fields: FormField[] = [
@@ -185,12 +196,9 @@ export function childPage(p: ChildPage): TabContent & { crumb: { label: string; 
          * modal would hide the record behind the thing being written about it.
          */
         {
-          type: "form", per: 2, title: `Where ${first} is now`, meta: "Kept on this device as you write",
-          sub: `One descriptor for each area you saw. Leave the rest as “${NOT_SEEN}”.`,
-          fields,
-          submit: { endpoint: `${API}/observations/${p.student.id}`, method: "POST", map, nest, encode, done: "Observation saved", refreshAfter: true },
-          formNote: "An observation is evidence, not a grade. Nothing is averaged and nothing is ranked.",
-          actions: next ? [{ label: `Open ${next.name.split(" ")[0]} next`, href: observeHref(next.id) }] : [],
+          type: "note", tone: "neutral", icon: EYE, title: `Where ${first} is now`,
+          body: `One descriptor for each area you saw, and what you saw in words. An observation is evidence, not a grade. Nothing is averaged and nothing is ranked.${p.observedThisHalf ? "" : ` ${first} has not been observed this half-term.`}`,
+          acts: [{ label: "Record an observation", primary: true, drawer: observeDrawer(p, fields, { map, nest, encode }) }, ...(next ? [{ label: `Open ${next.name.split(" ")[0]} next`, href: observeHref(next.id) }] : [])],
         },
         { type: "facts", title: "This child’s record", per: 1, facts: childFacts(p) },
       ]),
