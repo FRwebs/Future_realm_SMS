@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { apiSignIn } from "./sign-in";
 
 /**
  * What a screen reader leans on, which axe's serious/critical rules do not insist on: one page title that says where you are, a language,
@@ -27,7 +28,7 @@ async function outline(page: Page) {
 
 for (const { who, email, paths } of SCREENS) {
   test(`${who}: every screen has a title, a language, one main landmark, one h1 and no skipped heading levels`, async ({ page }) => {
-    expect((await page.request.post("/api/v1/auth/login", { data: { email, identifier: email, password } })).ok()).toBeTruthy();
+    expect((await apiSignIn(page, email, password)).ok()).toBeTruthy();
     const problems: string[] = [];
     for (const path of paths) {
       await page.goto(path, { waitUntil: "load", timeout: 60_000 });

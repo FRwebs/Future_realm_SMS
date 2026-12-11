@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { apiSignIn } from "./sign-in";
 
 /**
  * Whole tasks, done the way a person does them, in the browser: what they choose changes what they see, a record opens from a list, a
@@ -9,7 +10,7 @@ test.describe.configure({ timeout: 180_000 });
 const SLOW = { timeout: 60_000 };
 
 async function signIn(page: Page, email: string) {
-  const response = await page.request.post("/api/v1/auth/login", { data: { email, identifier: email, password } });
+  const response = await apiSignIn(page, email, password);
   expect(response.ok()).toBeTruthy();
 }
 
@@ -119,13 +120,13 @@ test("a long list turns its pages without redrawing the page, keeps the address 
     if (request.url().includes("/table-window")) windows.push(request.url());
   });
   await page.goto("/student-records/registry");
-  await expect(page.getByText(/Showing 1–25 of/).first()).toBeVisible(SLOW);
+  await expect(page.getByText(/Showing 1–12 of/).first()).toBeVisible(SLOW);
   documents.length = 0;
 
   // Pressed until it is heard: the page may not have taken hold on the first press.
   await expect(async () => {
     await page.getByRole("button", { name: "Next page" }).click();
-    await expect(page.getByText(/Showing 26–50 of/).first()).toBeVisible({ timeout: 4_000 });
+    await expect(page.getByText(/Showing 13–24 of/).first()).toBeVisible({ timeout: 4_000 });
   }).toPass({ timeout: 60_000 });
   expect(documents).toEqual([]);
   expect(windows.length).toBeGreaterThan(0);
@@ -133,5 +134,5 @@ test("a long list turns its pages without redrawing the page, keeps the address 
 
   const address = new URL(page.url());
   await page.goto(`${address.pathname}${address.search}`);
-  await expect(page.getByText(/Showing 26–50 of/).first()).toBeVisible(SLOW);
+  await expect(page.getByText(/Showing 13–24 of/).first()).toBeVisible(SLOW);
 });

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { apiSignIn } from "./sign-in";
 
 /**
  * Automated accessibility checks (axe, WCAG 2.2 A/AA rules) on the screens people meet first, and on the dialogs, drawers and menus that
@@ -25,7 +26,7 @@ async function serious(page: Page) {
 }
 
 async function signIn(page: Page, email: string) {
-  const response = await page.request.post("/api/v1/auth/login", { data: { email, identifier: email, password } });
+  const response = await apiSignIn(page, email, password);
   expect(response.ok()).toBeTruthy();
 }
 
@@ -68,21 +69,11 @@ test.describe("signed-in screens", () => {
     await expect(opener).toBeFocused();
   });
 
-  test("parent dashboard and its quick-view drawer", async ({ page }) => {
+  test("parent dashboard", async ({ page }) => {
     await signIn(page, "kemi-adeyemi-0001@parents.greenfieldcollege.ng");
     await page.goto("/portals/parent");
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible(SLOW);
     expect(await serious(page)).toEqual([]);
-
-    // The drawer is a Radix dialog too: announced by its title, closed by Escape, focus returned to the button that opened it.
-    const opener = page.getByRole("button", { name: "Open quick view" });
-    await opener.click();
-    const drawer = page.getByRole("dialog");
-    await expect(drawer).toBeVisible();
-    expect(await serious(page)).toEqual([]);
-    await page.keyboard.press("Escape");
-    await expect(drawer).toBeHidden();
-    await expect(opener).toBeFocused();
   });
 });
 

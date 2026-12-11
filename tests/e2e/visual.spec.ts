@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { apiSignIn } from "./sign-in";
 
 /**
  * Visual regression: the screens people see most, captured once and compared on every run, so a change to styling infrastructure (a
@@ -15,7 +16,7 @@ test.describe.configure({ timeout: 120_000 });
 test.use({ viewport: { width: 1280, height: 900 } });
 
 async function signIn(page: Page, email: string) {
-  const response = await page.request.post("/api/v1/auth/login", { data: { email, identifier: email, password } });
+  const response = await apiSignIn(page, email, password);
   expect(response.ok()).toBeTruthy();
 }
 

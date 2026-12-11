@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { apiSignIn } from "./sign-in";
 
 /**
  * Opens a screen for every kind of person and fails on any that could not be drawn. Started against a server run with
@@ -27,7 +28,7 @@ const parent = ["", "/announcements", "/children", "/curriculum", "/messages", "
 const admin = ["", "analytics", "audit-logs", "billing", "communications", "config-library", "crm", "feature-flags", "help", "internal-team", "migration", "my-work", "partners", "profile", "schools", "security", "settings", "standards", "support", "system", "users"].map((page) => `/super-admin${page ? `/${page}` : ""}`);
 
 async function walk(page: Page, email: string, paths: string[]) {
-  expect((await page.request.post("/api/v1/auth/login", { data: { email, identifier: email, password } })).ok()).toBeTruthy();
+  expect((await apiSignIn(page, email, password)).ok()).toBeTruthy();
   const broken: string[] = [];
   for (const path of paths) {
     // A page being compiled for the first time can drop the first request; asked again, a page that is really there answers.

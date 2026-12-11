@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { apiSignIn } from "./sign-in";
 
 /**
  * What a person using only a keyboard meets. Automated axe finds missing names and roles; it cannot tell whether you can get to a
@@ -8,7 +9,7 @@ const password = "FutureRealm123!";
 test.describe.configure({ timeout: 120_000 });
 
 async function signIn(page: Page, email: string) {
-  const response = await page.request.post("/api/v1/auth/login", { data: { email, identifier: email, password } });
+  const response = await apiSignIn(page, email, password);
   expect(response.ok()).toBeTruthy();
 }
 

@@ -98,6 +98,8 @@ jobs:
       - name: Start the API and the web app
         run: |
           # Strict: a read whose answer no longer matches the type its page was written against stops that page, so the walk below names it.
+          # The start script reads .env; CI keeps its settings in the job's environment, so an empty file stands in for it.
+          touch .env
           CONTRACT_MODE=strict npm run start > server.log 2>&1 &
           for i in $(seq 1 60); do
             curl -sf http://127.0.0.1:3000/login > /dev/null && curl -sf http://127.0.0.1:4000/api/health > /dev/null && exit 0
