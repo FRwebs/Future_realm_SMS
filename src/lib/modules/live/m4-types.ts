@@ -79,6 +79,8 @@ export type DayStudent = {
   markLabel: string;
   markedAt: string | null;
   reason: string | null;
+  /** The mark before the first applied correction, where there has been one. */
+  was?: string | null;
   reasonCode: string | null;
   explained: boolean;
   termRate: number | null;

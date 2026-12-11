@@ -271,6 +271,10 @@ export function createStructureDrawer(data: Structures, terms: string[], current
     commitLabel: "Create the structure",
     commitDone: "Structure created",
     commitDoneBody: "It is a draft. Nothing is billed until you publish it.",
+    confirmBy: {
+      toggle: "When it goes live", on: "Draft — nothing is billed.", off: "Publishes now — {students} to {families}.", ticks: "Classes mapped to it",
+      counts: Object.fromEntries(data.levels.map((level) => [level.name, { students: level.students ?? 0, families: level.families ?? [] }])),
+    },
     reviewNote: "A structure charges a group of classes. Creating one never bills anybody — publishing does. A draft leaves every published structure as it is; a class moves to this one only when it is published.",
     fields: [
       text("Structure name", { required: true, span: 2, placeholder: "Junior Secondary · day" }),
@@ -462,7 +466,7 @@ export function deleteStructureDrawer(detail: StructureDetail): DrawerSpec {
     commitLabel: "Delete the structure",
     commitDone: "Structure deleted",
     commitDoneBody: "It is off the list. Every invoice already raised on it is kept.",
-    submit: { endpoint: `${FEES}/structures/${detail.id}/delete`, method: "POST", leaveTo: "/fee-management/structures", reasonKey: "reason", reasonRequired: true, reasonLabel: "Why it is being deleted — required" },
+    submit: { endpoint: `${FEES}/structures/${detail.id}/delete`, method: "POST", leaveTo: "/fee-management/structures", reasonKey: "reason", reasonRequired: true, reasonLabel: "Why it is being deleted" },
   };
 }
 

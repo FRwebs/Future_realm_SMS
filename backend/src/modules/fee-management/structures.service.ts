@@ -197,11 +197,27 @@ export class StructuresService {
         discount: num(discount._sum.discount)
       },
       rules: rules.map((rule) => ({ code: rule.code ?? rule.id, ...rule.data, families: /Second child/.test(rule.data.appliesTo) ? families.second : /Every family/.test(rule.data.appliesTo) ? families.all : null })),
-      levels,
+      levels: await this.levelRolls(schoolId, levels),
       // What a discount can be taken off: this school's own items, not a standard list.
       items: (await prisma.feeStructureItem.findMany({ where: { feeStructure: { schoolId } }, distinct: ["label"], orderBy: { label: "asc" }, select: { label: true } })).map((item) => item.label),
       unmappedStructures: rows.filter((row) => !row.mapped && row.state === "Published").length
     };
+  }
+
+  /** Each class level with how many children it holds and which households they belong to, so a publication can be counted before it is made. */
+  private async levelRolls(schoolId: string, levels: Array<{ id: string; name: string }>) {
+    const students = await prisma.student.findMany({ where: { schoolId, status: "ACTIVE", currentClassId: { not: null } }, select: { id: true, currentClass: { select: { classLevelId: true } }, guardians: { select: { guardianId: true, isPrimary: true } } } });
+    const household = new Map<string, number>();
+    const rolls = new Map<string, { students: number; families: Set<number> }>();
+    for (const student of students) {
+      const key = student.guardians.find((link) => link.isPrimary)?.guardianId ?? student.guardians[0]?.guardianId ?? student.id;
+      if (!household.has(key)) household.set(key, household.size + 1);
+      const roll = rolls.get(student.currentClass?.classLevelId ?? "") ?? { students: 0, families: new Set<number>() };
+      roll.students += 1;
+      roll.families.add(household.get(key)!);
+      rolls.set(student.currentClass?.classLevelId ?? "", roll);
+    }
+    return levels.map((level) => ({ ...level, students: rolls.get(level.id)?.students ?? 0, families: [...(rolls.get(level.id)?.families ?? [])] }));
   }
 
   /** Families as a publication reads them: one for each primary guardian. `second` is the families a second-child rule can change. */

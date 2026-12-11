@@ -45,6 +45,8 @@ type ApiToday = {
     entityType: string;
     at: string;
     count: number;
+    /** How many entries those records were folded from; absent from an older API. */
+    times?: number;
     said?: string;
   }>;
   term: { id: string; name: string; startsOn: string | null; endsOn: string | null } | null;
@@ -114,8 +116,10 @@ const CALLED: Record<string, string> = { user: "account", approval: "request", "
 export function auditSentence(entry: ApiToday["activity"][number]): string {
   const who = entry.actor ?? "Someone";
   if (entry.said) return `${who} ${entry.said}`;
-  const times = entry.count > 1 ? ` ${entry.count} times` : "";
+  const entries = entry.times ?? entry.count;
+  const times = entries > 1 ? ` ${entries} times` : "";
   if (entry.action === "LOGIN") return `${who} signed in${times}`;
+  if (entry.entityType === "SignIn") return `${who} was refused sign-in${times}`;
   if (entry.action === "LOGOUT") return `${who} signed out${times}`;
   if (entry.action === "IMPERSONATE") return `${who} opened a support session as one of the school's accounts${times}`;
   if (entry.action === "PAYMENT" && entry.entityType === "Payment") return entry.count > 1 ? `${who} recorded ${entry.count} payments` : `${who} recorded a payment`;
@@ -127,7 +131,9 @@ export function auditSentence(entry: ApiToday["activity"][number]): string {
   const subject = CALLED[stored] ?? stored;
   const verb = DID[entry.action] ?? entry.action.replace(/_/g, " ").toLowerCase();
   const many = /(s|x|ch|sh)$/.test(subject) ? `${subject}es` : /[^aeiou]y$/.test(subject) ? `${subject.slice(0, -1)}ies` : `${subject}s`;
-  return `${who} ${verb} ${entry.count > 1 ? `${entry.count} ${many}` : `${/^[aeio]|^un(?!i)|^up|^ur/.test(subject) ? "an" : "a"} ${subject}`}`;
+  // One record touched more than once is still one record: "changed a term twice", never "changed 2 terms".
+  const again = entry.count === 1 && entries > 1 ? (entries === 2 ? " twice" : ` ${entries} times`) : "";
+  return `${who} ${verb} ${entry.count > 1 ? `${entry.count} ${many}` : `${/^[aeio]|^un(?!i)|^up|^ur/.test(subject) ? "an" : "a"} ${subject}`}${again}`;
 }
 
 function kpiCards(data: ApiToday): KpiCard[] {

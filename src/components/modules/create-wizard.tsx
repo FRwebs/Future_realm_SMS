@@ -97,7 +97,8 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
       if (!field.required) return false;
       const value = values[field.label];
       if (Array.isArray(value)) return value.length === 0;
-      return value === undefined || value === null || String(value).trim() === "";
+      // A list still reading "Select…" has not been answered, however much text that is.
+      return value === undefined || value === null || String(value).trim() === "" || /^(select|choose)\s*…?\.{0,3}$/i.test(String(value).trim());
     });
   // What is typed and cannot be right (a birth date in the future, a phone number of five digits) stops the step where it is typed, with the reason.
   const problemsIn = (fields: FormField[]) =>

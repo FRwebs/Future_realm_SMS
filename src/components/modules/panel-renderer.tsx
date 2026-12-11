@@ -26,7 +26,7 @@ import { RetryWhenAwake } from "@/components/layout/retry-when-awake";
 import { ReadOnlyFence, useBlocked, useReadOnly } from "@/components/layout/read-only";
 import { writableWhileReadOnly } from "@/lib/domain/read-only";
 import { useTightLine } from "@/components/modules/tight-line";
-import { Field, initialValue } from "@/components/modules/field";
+import { Field, fieldVisible, initialValue } from "@/components/modules/field";
 import { buildBody } from "@/components/modules/module-drawer";
 import { PhoneFacts, PhoneList, PhoneNote, PhoneStats, PhoneSteps, PhoneTable } from "@/components/modules/phone-teacher-panels";
 import { ModuleDrawer } from "@/components/modules/lazy-drawer";
@@ -2702,7 +2702,9 @@ function FormPanel({
   const [tried, setTried] = useState(false);
   /** What a costly send would do, asked for and shown before anything is sent; null until the person has asked. */
   const [confirm, setConfirm] = useState<{ facts: Array<[string, string, string]>; canSend: boolean; note: string } | null>(null);
-  const unanswered = panel.fields.filter((field) => {
+  // A question that only applies to some answers is not drawn, or insisted on, until it does.
+  const shown = panel.fields.filter((field) => fieldVisible(field, values));
+  const unanswered = shown.filter((field) => {
     if (!field.required) return false;
     const value = values[field.label];
     if (Array.isArray(value)) return value.length === 0;
@@ -2826,7 +2828,7 @@ function FormPanel({
         className="grid gap-x-4 gap-y-[14px] pb-[4px]"
         style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minCol}px, 1fr))` }}
       >
-        {panel.fields.map((field, index) => (
+        {shown.map((field, index) => (
           <Field
             key={`${field.label}-${index}`}
             field={field}

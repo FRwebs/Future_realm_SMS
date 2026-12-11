@@ -93,6 +93,8 @@ export type FamilyRow = {
   givenBy: string;
 };
 
+const CHANNEL_WORDS: Record<string, string> = { IN_APP: "In-app", SMS: "SMS", EMAIL: "Email", WHATSAPP: "WhatsApp", PUSH: "Push" };
+
 @Injectable()
 export class FamiliesService {
   private async audit(session: SessionPayload, action: AuditAction, entityId: string, metadata?: Prisma.InputJsonValue) {
@@ -238,11 +240,13 @@ export class FamiliesService {
     if (guardian.mergedIntoId) throw new NotFoundException("That record was merged into another. Open the family it was merged into.");
     const term = await currentTerm(schoolId);
     const kidIds = guardian.students.map((link) => link.studentId);
+    // What the school's own messages put in front of them, which is not written to either contact log.
+    const deliveries = await prisma.messageDelivery.findMany({ where: { schoolId, guardianId: id, status: { not: "EXCLUDED" } }, orderBy: { createdAt: "desc" }, take: 12, include: { campaign: { select: { name: true } } } });
     const [{ rows, types }, bands, attendance, sheets, invoices, contacts, feeContacts, consents, payments] = await Promise.all([
       this.load(schoolId),
       gradeBands(schoolId),
       term ? prisma.studentAttendance.groupBy({ by: ["studentId", "status"], where: { schoolId, termId: term.id, studentId: { in: kidIds } }, _count: { _all: true } }) : Promise.resolve([]),
-      term ? prisma.resultSheet.findMany({ where: { schoolId, termId: term.id, studentId: { in: kidIds } }, select: { studentId: true, averageScore: true, grade: true, position: true } }) : Promise.resolve([]),
+      term ? prisma.resultSheet.findMany({ where: { schoolId, termId: term.id, studentId: { in: kidIds } }, select: { studentId: true, averageScore: true, grade: true, position: true, _count: { select: { scoreEntries: true } } } }) : Promise.resolve([]),
       prisma.invoice.findMany({ where: { schoolId, studentId: { in: kidIds }, status: { not: "VOID" } }, include: { feeStructure: { select: { name: true } } } }).then((rows) => rows.filter((entry) => relevantInvoice(entry, term?.id))),
       prisma.guardianContact.findMany({ where: { schoolId, guardianId: id }, orderBy: { createdAt: "desc" }, take: 12 }),
       prisma.feeContact.findMany({ where: { schoolId, guardianId: id }, orderBy: { createdAt: "desc" }, take: 12 }),
@@ -268,7 +272,9 @@ export class FamiliesService {
       const billed = mine.reduce((sum, invoice) => sum + num(invoice.total), 0);
       const owing = mine.reduce((sum, invoice) => sum + num(invoice.balance), 0);
       const stats = marked.get(student.id);
-      const sheet = sheetOf.get(student.id);
+      // A sheet opened with nothing on it reads as nought; that is no marks, not a failed term.
+      const held = sheetOf.get(student.id);
+      const sheet = held && (held._count.scoreEntries > 0 || held.averageScore > 0) ? held : undefined;
       return {
         id: student.id,
         name: fullName(student),
@@ -292,11 +298,12 @@ export class FamiliesService {
         collect: link.canCollect
       };
     });
-    const rated = children.filter((child) => child.att !== null);
+    const rated = children.filter((child) => child.att !== null && child.state !== "Withdrawn");
     const oldest = invoices.filter((invoice) => num(invoice.balance) > 0).sort((a, b) => a.issuedOn.getTime() - b.issuedOn.getTime())[0];
     const sent = [
       ...contacts.map((entry) => ({ at: entry.createdAt, label: entry.summary, sub: `${entry.channel ?? "In-app"} · ${formatDay(entry.createdAt, { day: "numeric", month: "long" })}`, pill: entry.kind === "INVITE" ? (guardian.user?.lastLoginAt ? "Accepted" : "Sent") : "Delivered" })),
-      ...feeContacts.map((entry) => ({ at: entry.createdAt, label: entry.summary, sub: `${entry.channel ?? "In-app"} · ${formatDay(entry.createdAt, { day: "numeric", month: "long" })}`, pill: "Delivered" }))
+      ...feeContacts.map((entry) => ({ at: entry.createdAt, label: entry.summary, sub: `${entry.channel ?? "In-app"} · ${formatDay(entry.createdAt, { day: "numeric", month: "long" })}`, pill: "Delivered" })),
+      ...deliveries.map((entry) => ({ at: entry.createdAt, label: entry.campaign.name, sub: `${CHANNEL_WORDS[String(entry.channel ?? "IN_APP")] ?? "In-app"} · ${formatDay(entry.createdAt, { day: "numeric", month: "long" })}`, pill: entry.status === "DELIVERED" ? "Delivered" : entry.status === "FAILED" ? "Not reached" : "Waiting" }))
     ]
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .slice(0, 12)

@@ -99,7 +99,7 @@ export class ReviewService {
       const sat = sheets.filter((subject) => subject.state === "Submitted" || subject.state === "Approved").length;
       const open = sheets.reduce((total, subject) => total + subject.openFlags, 0);
       const waiting = sheets.filter((subject) => subject.state !== "Approved" && subject.state !== "Submitted");
-      const state = sheets.some((subject) => subject.state === "Unassigned") ? "Blocked" : sheets.some((subject) => subject.state === "Returned") ? "Returned" : sheets.every((subject) => subject.state === "Approved") ? "Approved" : sheets.some((subject) => subject.state === "Submitted") ? "Submitted" : sheets.some((subject) => subject.state === "In progress") ? "In progress" : "Not started";
+      const state = sheets.some((subject) => subject.state === "Unassigned") ? "Blocked" : sheets.some((subject) => subject.state === "Returned") ? "Returned" : sheets.every((subject) => subject.state === "Approved") ? "Approved" : sheets.some((subject) => subject.state === "Submitted") ? "Submitted" : sheets.some((subject) => subject.state === "In progress" || subject.state === "Approved") ? "In progress" : "Not started";
       return {
         id: arm.room.id, name: arm.room.name, level: arm.room.levelName, master: arm.room.classTeacherId ? staff.get(arm.room.classTeacherId) ?? null : null, masterId: arm.room.classTeacherId,
         sheets: sheets.length, in: sat, approved: done, flags: open, roll: arm.students.length,

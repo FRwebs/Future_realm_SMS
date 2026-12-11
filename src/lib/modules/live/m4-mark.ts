@@ -64,7 +64,10 @@ export type MarkPage = { content: TabContent & { crumb: { label: string; href: s
 
 export function markPage(s: MarkState): MarkPage {
   const rows: PanelRow[] = [];
-  rows.push({
+  // A day that cannot be marked gets one message and no grid: why, and the days that can be opened instead.
+  const blocked = s.mode !== "submitted" && s.whyNot ? s.whyNot : null;
+  if (blocked) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: "This register cannot be marked", body: `${blocked} Pick another day below.` }] });
+  else rows.push({
     cols: "1fr",
     panels: [
       s.mode === "submitted"
@@ -74,7 +77,7 @@ export function markPage(s: MarkState): MarkPage {
           : { type: "note", tone: "progress", icon: WARN, title: s.mode === "draft" ? "A draft is waiting" : "Nobody is present until you say so", body: "Tap a status on each row, then preview and submit. The register will not submit until every child is set — use Mark the rest present once the exceptions are in." },
     ],
   });
-  rows.push({
+  if (!blocked) rows.push({
     cols: "1fr",
     panels: [{
       type: "marker", classId: s.arm.id, arm: s.arm.name, date: s.date, label: s.label, version: s.version, students: s.students, reasons: s.reasons, mode: s.mode, whyNot: s.whyNot, backdated: s.backdated,
@@ -86,7 +89,7 @@ export function markPage(s: MarkState): MarkPage {
     content: {
       crumb: { label: "Back to choosing an arm", href: "/attendance/mark" },
       title: `Mark register · ${s.arm.name}`,
-      desc: `${s.label}${s.arm.master ? ` · form master ${s.arm.master}` : ""}. ${s.mode === "submitted" ? "Submitted — correct it until midnight without an approval." : "Nobody is present until you say so."}`,
+      desc: `${s.label}${s.arm.master ? ` · form master ${s.arm.master}` : ""}. ${s.mode === "submitted" ? "Submitted — correct it until midnight without an approval." : blocked ? "Not open for marking." : "Nobody is present until you say so."}`,
       primary: { label: "See the whole school", icon: "M5 12h13M13 6.5l5.5 5.5L13 17.5", href: "/attendance/register" },
       launchers: [
         { label: "Choose a different arm", href: "/attendance/mark" },

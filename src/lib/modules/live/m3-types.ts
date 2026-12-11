@@ -145,6 +145,7 @@ export type ArmDetail = {
   level: string;
   levelId: string;
   stage: string;
+  offerable?: string[];
   stream: string | null;
   room: string | null;
   roll: number;

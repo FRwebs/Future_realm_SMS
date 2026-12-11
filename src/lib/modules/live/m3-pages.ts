@@ -90,7 +90,7 @@ export async function armPage(armId: string): Promise<(TabContent & { heading: s
     armIds: [detail.id],
     subjectId: uncovered[0]?.subjectId,
   });
-  const register = registerSubjectsDrawer(teaching, overview.arms, [detail.id]);
+  const register = registerSubjectsDrawer(detail.offerable ? { ...teaching, catalogue: teaching.catalogue.filter((subject) => detail.offerable!.includes(subject.id)) } : teaching, overview.arms, [detail.id]);
   const moveOut = moveStudentsDrawer(detail, overview.arms);
   const moveSelected = moveSelectedDrawer(overview.arms, detail.id);
 

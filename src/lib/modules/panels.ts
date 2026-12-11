@@ -175,6 +175,8 @@ export type DrawerSpec = {
   submit?: DrawerSubmit;
   /** What the sheet asks before it writes, when the title does not make a sentence of its own — "Send this to the school?". */
   confirmTitle?: string;
+  /** What the sheet says will happen, where that turns on a switch: `on` when it is on, `off` otherwise, counted from what is ticked. */
+  confirmBy?: { toggle: string; on: string; off: string; ticks?: string; counts?: Record<string, { students: number; families: number[] }> };
   /**
    * A form taken in stages.
    *
@@ -589,7 +591,7 @@ export type FormField = {
   when?: { field: string; equals?: string | string[]; includes?: string; excludes?: string };
 } & (
   | {
-      kind: "text"; value?: string; placeholder?: string; readOnly?: boolean; type?: "text" | "password" | "date";
+      kind: "text"; value?: string; placeholder?: string; readOnly?: boolean; type?: "text" | "password" | "date" | "time";
       /** A figure that must stay within limits — an amount to pay cannot be more than is owed. `over` / `under` say so in words. */
       amount?: { min?: number; max?: number; over?: string; under?: string };
       /** For a date of birth: the ages (in years) the form accepts. A day in the future is never accepted. */
@@ -653,6 +655,8 @@ export type FormField = {
       cols: string[];
       rows: MatrixRow[];
       checked?: string[];
+      /** Ticks that hold for only part of their row — drawn as a dash while they stay ticked. */
+      partial?: string[];
       rowHead?: string;
       quick?: Array<{ label: string; set: "view" | "all" | "none" }>;
       groupFrom?: string;

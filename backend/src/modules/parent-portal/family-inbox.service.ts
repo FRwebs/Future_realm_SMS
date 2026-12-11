@@ -1,6 +1,6 @@
 import { readBellCopy } from "../../common/read-together";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { MessageDeliveryStatus } from "@prisma/client";
+import { AuditAction, MessageDeliveryStatus } from "@prisma/client";
 import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -115,7 +115,12 @@ export class FamilyInboxService {
     const made = await openSubmission(row.schoolId, { guardianId: row.guardianId ?? guardian.rows.find((entry) => entry.schoolId === row.schoolId)?.id ?? guardian.id, type: "Reply to a school message", detail: input.text, channel: "Portal", deliveryId: id, office: true });
     if (!row.readAt) await prisma.messageDelivery.update({ where: { id }, data: { readAt: new Date() } });
     await readBellCopy(row.logId);
-    void campaign;
+    await prisma.auditLog.create({
+      data: {
+        schoolId: row.schoolId, actorId: session.userId, action: AuditAction.SEND, entityType: "MessageReply", entityId: made.id,
+        metadata: { name: campaign?.name ?? "a school message", summary: `Reply from ${row.recipientName} · ${campaign?.name ?? "a school message"}`, from: row.recipientName, to: "The school office", reply: input.text.slice(0, 300) },
+      },
+    });
     return { id: made.id };
   }
 

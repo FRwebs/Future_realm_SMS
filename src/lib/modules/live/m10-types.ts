@@ -96,7 +96,8 @@ export type Structures = {
   structures: StructureRow[];
   totals: { count: number; published: number; draft: number; expected: number; classesMapped: number; classes: number; placements: number; boarders: number; rules: number; discount: number };
   rules: RuleRow[];
-  levels: Array<{ id: string; name: string }>;
+  /** `families` numbers the households with a child in the class, so a count across classes counts each household once. */
+  levels: Array<{ id: string; name: string; students?: number; families?: number[] }>;
   items?: string[];
   unmappedStructures: number;
 };

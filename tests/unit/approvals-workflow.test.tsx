@@ -31,9 +31,10 @@ describe("M13 queue", () => {
 describe("M13 decisions", () => {
   const deciding = { key: "LEAVE:l1", title: "Leave", typeName: "Staff leave", approver: "Principal", second: "", step: 1 as const, requester: { name: "Boma" } };
 
-  it("will not send a return or a refusal without a reason, but lets an approval go without one", () => {
+  // SA-209: an approval is recorded with its reason too.
+  it("will not send any decision without what the decider wrote", () => {
     const required = (decision: "approve" | "return" | "decline") => decideDrawer(deciding, decision, null).fields?.find((field) => field.kind === "area")?.required;
-    expect(required("approve")).toBeFalsy();
+    expect(required("approve")).toBe(true);
     expect(required("return")).toBe(true);
     expect(required("decline")).toBe(true);
   });

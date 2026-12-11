@@ -125,7 +125,7 @@ export type Dossier = {
   family: {
     guardians: Array<{ id: string; name: string; initials: string; relation: string; phone: string; email: string | null; occupation: string | null; primary: boolean; portal: Portal; delivery: string; visibility: string[]; canCollect: boolean }>;
     primaryId: string | null;
-    consent: Array<{ code: string; name: string; required: boolean; status: string; means: string | null; on: string | null }>;
+    consent: Array<{ code: string; name: string; required: boolean; status: string; means: string | null; on: string | null; at?: string | null; by?: string | null }>;
     collectors: Array<{ id: string; name: string; relation: string; note: string; own: boolean; authorised: boolean }>;
     sent: Array<{ label: string; sub: string; pill: string }>;
     siblings: number;
@@ -138,7 +138,7 @@ export type Dossier = {
     state: FeeState;
     days: number;
     structures: string[];
-    items: Array<{ name: string; amount: number; structure: string; invoice: string }>;
+    items: Array<{ name: string; amount: number; structure: string; invoice: string; state?: string }>;
     invoices: Array<{ id: string; number: string; term: string; total: number; balance: number; status: string }>;
     receipts: Array<{ id: string; ref: string; amount: number; mode: string; reference: string; at: string | null; term: string; by: string }>;
     familyId: string;

@@ -354,6 +354,7 @@ export function MatrixField({
                     </td>
                     {field.cols.map((col) => {
                       const on = set.has(key(row, col));
+                      const some = on && Boolean(field.partial?.includes(key(row, col)));
                       const locked = !open(row, col);
                       return (
                         <td key={col} className="px-[6px] py-[7px] text-center">
@@ -365,13 +366,14 @@ export function MatrixField({
                             <button
                               type="button"
                               role="checkbox"
-                              aria-checked={on}
-                              aria-label={`${row.label} — ${col}`}
+                              aria-checked={some ? "mixed" : on}
+                              aria-label={`${row.label} — ${col}${some ? " (some tabs)" : ""}`}
+                              title={some ? "Some tabs have this" : undefined}
                               onClick={() => toggle(row, col)}
                               className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] text-[11px] font-extrabold text-white"
-                              style={{ background: on ? INK : "#fff", borderColor: on ? INK : "#C2D2C8" }}
+                              style={{ background: some ? "#7C9A87" : on ? INK : "#fff", borderColor: some ? "#7C9A87" : on ? INK : "#C2D2C8" }}
                             >
-                              {on ? "✓" : ""}
+                              {some ? "–" : on ? "✓" : ""}
                             </button>
                           )}
                         </td>

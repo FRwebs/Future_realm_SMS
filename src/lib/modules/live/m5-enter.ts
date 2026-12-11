@@ -74,7 +74,8 @@ export function enterTab(c: Chooser): TabContent {
       text(sheet.subject, { strong: true }),
       ...(showArm ? [text(sheet.arm)] : []),
       sheet.teacher ? nameCell(sheet.teacher, sheet.mine ? "You" : "Subject teacher") : text("Unassigned", { tone: "negative", strong: true }),
-      text(sheet.state === "Not started" || sheet.state === "Unassigned" ? `0 of ${sheet.roll}` : `${sheet.entered} of ${sheet.roll}`, { mono: true }),
+      // "Scored" is a child with a total, as the preview, the review and the Command Center count it.
+      text(sheet.state === "Not started" || sheet.state === "Unassigned" ? `0 of ${sheet.roll}` : `${sheet.scored ?? sheet.entered} of ${sheet.roll}`, { mono: true }),
       sheet.state === "Approved" && sheet.entered < sheet.roll ? pill(`Approved · ${sheet.roll - sheet.entered} with no mark`, "attention") : pill(sheet.state, stateTone(sheet.state)),
       sheet.state === "Unassigned"
         ? { kind: "action" as const, label: "Assign", href: "/class-timetable/teaching" }
@@ -89,7 +90,7 @@ export function enterTab(c: Chooser): TabContent {
         type: "table", title: `Subjects offered to ${c.picked.name}`, tag: plural(c.subjects.length, "subject"), tagTone: "neutral", sub: `Open one and every child in ${c.picked.name} appears, ready to mark.`, meta: `${c.term.name} ${c.term.session}`, search: "Find a subject or a teacher",
         filters: [{ label: "State", value: "All", options: ["All", "Not started", "In progress", "Submitted", "Returned", "Approved", "Unassigned"], match: Object.fromEntries(["Not started", "In progress", "Submitted", "Returned", "Approved", "Unassigned"].map((state) => [state, `state:${state}`])) }],
         acts: [{ label: `Preview ${c.picked.name}'s entire result entry so far`, primary: true, href: broadsheetHref(c.picked.id) }],
-        head: ["Subject", "Teacher", "Entered", "State", ""], noun: "sheet", nounPlural: "sheets", per: 12, rows: c.subjects.map((sheet) => subjectRow(sheet, false)),
+        head: ["Subject", "Teacher", "Scored", "State", ""], noun: "sheet", nounPlural: "sheets", per: 12, rows: c.subjects.map((sheet) => subjectRow(sheet, false)),
       }],
     });
   } else {
@@ -99,7 +100,7 @@ export function enterTab(c: Chooser): TabContent {
       panels: [{
         type: "table", title: "Sheets outstanding across the school", sub: "Or choose an arm above to enter by class instead.", meta: `${c.outstanding.length} of ${k.expected} sheets not yet approved`, search: "Find by subject, arm or teacher",
         filters: [{ label: "Arm", value: "All", options: ["All", ...arms], column: 1 }, { label: "State", value: "All", options: ["All", "Not started", "In progress", "Submitted", "Returned", "Unassigned"], match: Object.fromEntries(["Not started", "In progress", "Submitted", "Returned", "Unassigned"].map((state) => [state, `state:${state}`])) }],
-        head: ["Subject", "Arm", "Teacher", "Entered", "State", ""], noun: "sheet", nounPlural: "sheets", per: 10, rows: c.outstanding.map((sheet) => subjectRow(sheet, true)),
+        head: ["Subject", "Arm", "Teacher", "Scored", "State", ""], noun: "sheet", nounPlural: "sheets", per: 10, rows: c.outstanding.map((sheet) => subjectRow(sheet, true)),
         empty: "Every sheet is approved.",       }],
     });
   }

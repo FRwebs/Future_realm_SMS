@@ -90,8 +90,9 @@ export class TeacherMessagesService {
 
     // One rule for a draft and a send: a family that has not agreed to notifications is left out, exactly as on the office's screen
     // (an emergency is not a teacher's to send). The campaign carries it, so whatever later dispatches it applies it too.
-    meta.consent = true;
-    const plan = this.dispatcher.plan(channelOf(input.channel), input.body, chosen, name, { requireConsent: true });
+    // One family alone is not a broadcast: it is about their own child, and reaches them whatever they agreed to (see duty-to-tell).
+    meta.consent = !(input.audience !== "all" && chosen.length === 1);
+    const plan = this.dispatcher.plan(channelOf(input.channel), input.body, chosen, name, { requireConsent: meta.consent });
     const nobodyAgreed = "Nobody in that audience has agreed to notifications, so there is nothing to send. The office can ask them for consent (Parents & Guardians > Consent).";
 
     if (input.draft) {
@@ -130,7 +131,8 @@ export class TeacherMessagesService {
         throw error;
       }
     }
-    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.CREATE, entityType: "MessageCampaign", entityId: campaign.id, metadata: { summary: `Message to ${label} · ${input.channel}`, recipients: plan.reach, credits, needsApproval } } });
+    // One that went is in the log from the dispatcher; one held for approval has not gone, and is logged as raised.
+    if (needsApproval) await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.CREATE, entityType: "MessageCampaign", entityId: campaign.id, metadata: { summary: `Message to ${label} · ${input.channel}`, recipients: plan.reach, credits, needsApproval } } });
     return { id: campaign.id, draft: false, reach: plan.reach, credits, needsApproval, threshold: Number.isFinite(threshold) ? threshold : null, label, channel: input.channel };
   }
 

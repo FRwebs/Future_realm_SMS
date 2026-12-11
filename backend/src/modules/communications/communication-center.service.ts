@@ -1,6 +1,7 @@
 import { NOT_SENDABLE, whyNotSentTo } from "../../common/staff-recipient";
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import {
+  AuditAction,
   AutomationTrigger,
   MessageCampaignStatus,
   MessageDeliveryStatus,
@@ -9,6 +10,9 @@ import {
   TemplateOwner,
 } from "@prisma/client";
 import { z } from "zod";
+
+import { sendTime, watMoment } from "../../common/send-time";
+import { policyDefinition } from "../../../../src/lib/modules/school-policies";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -44,6 +48,10 @@ const composeSchema = z.object({
   channel: z.nativeEnum(NotificationChannel).default(NotificationChannel.SMS),
   body: z.string().trim().min(8, "A message needs something in it."),
   scheduledAt: z.string().datetime().optional(),
+  // What Compose offers under "Send": inside the contact window, at once, or the date and time typed beside it.
+  sendWhen: z.string().optional(),
+  sendOn: z.string().optional(),
+  sendAt: z.string().optional(),
 });
 
 const draftSchema = z.object({
@@ -183,29 +191,29 @@ const DEFAULT_TEMPLATES: Array<{
   {
     name: "Fee reminder · second",
     channel: NotificationChannel.SMS,
-    body: "Dear {{guardian_title}} {{guardian_surname}}, {{student_first_name}}'s balance of {{outstanding_amount}} is now overdue. Kindly settle at the bursary.",
-    variables: ["guardian_title", "guardian_surname", "student_first_name", "outstanding_amount"],
+    body: "Dear {Guardian}, {Child}'s fee balance is now overdue. Kindly settle at the bursary.",
+    variables: ["Guardian", "Child"],
     owner: TemplateOwner.SCHOOL,
   },
   {
     name: "Result published",
     channel: NotificationChannel.SMS,
-    body: "Dear {{guardian_title}} {{guardian_surname}}, {{student_first_name}}'s result for {{term}} has been published.",
-    variables: ["guardian_title", "guardian_surname", "student_first_name"],
+    body: "Dear {Guardian}, {Child}'s result for this term has been published.",
+    variables: ["Guardian", "Child"],
     owner: TemplateOwner.SCHOOL,
   },
   {
     name: "Consent request",
     channel: NotificationChannel.SMS,
-    body: "Dear {{guardian_title}} {{guardian_surname}}, please confirm consent for {{student_first_name}}.",
-    variables: ["guardian_title", "student_first_name"],
+    body: "Dear {Guardian}, please confirm consent for {Child}.",
+    variables: ["Guardian", "Child"],
     owner: TemplateOwner.SCHOOL,
   },
   {
     name: "Absence recorded",
     channel: NotificationChannel.SMS,
-    body: "{{student_first_name}} was marked absent on {{date}}.",
-    variables: ["student_first_name", "date"],
+    body: "{Child} was marked absent today.",
+    variables: ["Child"],
     owner: TemplateOwner.SYSTEM,
   },
 ];
@@ -225,8 +233,66 @@ export type AudienceSnapshot = {
 };
 
 @Injectable()
-export class CommunicationCenterService {
+export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly dispatcher: FamilyDispatchService) {}
+
+  private timer?: ReturnType<typeof setInterval>;
+
+  onModuleInit() {
+    this.timer = setInterval(() => void this.releaseDue().catch(() => undefined), 30_000);
+    this.timer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /**
+   * Send what has come due. Each one is claimed first (its time is taken off it), so two servers, or two ticks, never send it twice.
+   * One that cannot go — no credits left, nobody reachable any more — comes back as returned, with the reason, rather than being retried
+   * for ever or quietly dropped.
+   */
+  async releaseDue(now = new Date()) {
+    const due = await prisma.messageCampaign.findMany({ where: { status: MessageCampaignStatus.SCHEDULED, scheduledAt: { lte: now } }, orderBy: { scheduledAt: "asc" }, take: 25 });
+    for (const campaign of due) {
+      const claimed = await prisma.messageCampaign.updateMany({ where: { id: campaign.id, status: MessageCampaignStatus.SCHEDULED, scheduledAt: campaign.scheduledAt }, data: { scheduledAt: null } });
+      if (!claimed.count) continue;
+      try {
+        await this.release(campaign, campaign.approvedById ?? undefined);
+        await prisma.messageCampaign.update({ where: { id: campaign.id }, data: { scheduledAt: campaign.scheduledAt } });
+      } catch (error) {
+        await prisma.messageCampaign.updateMany({
+          where: { id: campaign.id, status: MessageCampaignStatus.SCHEDULED },
+          data: { status: MessageCampaignStatus.RETURNED, scheduledAt: campaign.scheduledAt, decisionNote: `Not sent at its time: ${error instanceof Error ? error.message : "it could not go."}`.slice(0, 400) },
+        });
+      }
+    }
+    return due.length;
+  }
+
+  /** Hand one send to the dispatcher, for exactly the people it was written to. Returns the credits it took. */
+  private async release(campaign: { id: string; audience: Prisma.JsonValue }, approvedById?: string) {
+    const audience = (campaign.audience ?? {}) as { key?: string; guardianIds?: string[]; staffIds?: string[] };
+    if (audience.key === "Staff") return (await this.dispatcher.dispatchStaff(campaign.id, approvedById)).credits;
+    const named = audience.key === "Selected people";
+    let credits = 0;
+    if (!named || audience.guardianIds?.length) credits += (await this.dispatcher.dispatch(campaign.id, approvedById)).credits;
+    if (audience.key === "Everyone" || (named && audience.staffIds?.length)) credits += (await this.dispatcher.dispatchStaff(campaign.id, approvedById)).credits;
+    return credits;
+  }
+
+  /** When this send goes: null for now. A time typed on the form, or the next opening of the school's contact window. */
+  private async dueAt(schoolId: string, parsed: z.infer<typeof composeSchema>): Promise<Date | null> {
+    if (parsed.scheduledAt) return new Date(parsed.scheduledAt);
+    const fallback = policyDefinition("default_channel_window")!.defaults as { opens: string; closes: string };
+    const row = await prisma.configurationItem.findFirst({ where: { schoolId, resource: "school-policies", code: "default_channel_window", deletedAt: null }, select: { data: true } });
+    const values = (row?.data as { values?: { opens?: string; closes?: string } } | null)?.values;
+    try {
+      return sendTime(parsed, { opens: values?.opens || fallback.opens, closes: values?.closes || fallback.closes });
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : "Choose when it goes.");
+    }
+  }
 
   ok<T>(data: Promise<T> | T, message = "Request completed") {
     return Promise.resolve(data).then((resolved) => ({
@@ -326,7 +392,8 @@ export class CommunicationCenterService {
     const schoolId = session.schoolId;
     const [rows, threshold, wallet] = await Promise.all([
       prisma.messageCampaign.findMany({
-        where: { schoolId, NOT: { audience: { path: ["savedDraft"], equals: true } } },
+        // Asked of drafts only: "not flagged" on its own is null, not true, for a send with no flag at all, which hid every send.
+        where: { schoolId, NOT: { status: MessageCampaignStatus.DRAFT, audience: { path: ["savedDraft"], equals: true } } },
         orderBy: [{ createdAt: "desc" }],
         take: 60,
         include: {
@@ -428,10 +495,12 @@ export class CommunicationCenterService {
     const channel = parsed.channel as Channel;
     const families = guardianIds.length ? await this.dispatcher.families(session.schoolId, guardianIds) : [];
     if (families.length !== new Set(guardianIds).size) throw new BadRequestException("One of those families can no longer be written to. Choose again.");
-    const family = families.length ? this.dispatcher.plan(channel, parsed.body, families, parsed.name, { requireConsent: parsed.requireConsent }) : null;
+    // One guardian alone is being written to about their own child, which the agreement to notifications does not govern (see duty-to-tell).
+    const requireConsent = parsed.requireConsent && !(guardianIds.length === 1 && !staffIds.length);
+    const family = families.length ? this.dispatcher.plan(channel, parsed.body, families, parsed.name, { requireConsent }) : null;
     const staff = staffIds.length ? await this.dispatcher.planStaff(session.schoolId, channel, parsed.body, staffIds) : null;
     return {
-      guardianIds, staffIds,
+      guardianIds, staffIds, requireConsent,
       reach: (family?.reach ?? 0) + (staff?.reach ?? 0),
       credits: (family?.credits ?? 0) + (staff?.credits ?? 0),
       left: (family?.rows.filter((row) => !row.reachable).map((row) => `${row.name} (${row.reason})`) ?? []),
@@ -444,28 +513,29 @@ export class CommunicationCenterService {
   private async composeNamed(session: SessionPayload, parsed: z.infer<typeof composeSchema>) {
     const plan = await this.planNamed(session, parsed);
     if (!plan.reach) throw new BadRequestException(plan.left.length ? `Nobody chosen can be reached: ${plan.left.slice(0, 3).join("; ")}.` : "Nobody chosen can be reached on this channel.");
+    const at = await this.dueAt(session.schoolId, parsed);
     const threshold = await this.threshold(session.schoolId);
     const needsApproval = plan.reach > threshold;
     const campaign = await prisma.messageCampaign.create({
       data: {
         schoolId: session.schoolId, name: parsed.name, channel: parsed.channel,
         audienceLabel: plan.names.length === 1 && !plan.staffCount ? plan.names[0]! : `${plan.reach} chosen people`,
-        audience: { key: "Selected people", consent: parsed.requireConsent, guardianIds: plan.guardianIds, staffIds: plan.staffIds } as Prisma.InputJsonObject,
-        body: parsed.body, status: needsApproval ? MessageCampaignStatus.AWAITING_APPROVAL : MessageCampaignStatus.DRAFT,
+        audience: { key: "Selected people", consent: plan.requireConsent, guardianIds: plan.guardianIds, staffIds: plan.staffIds } as Prisma.InputJsonObject,
+        body: parsed.body, status: needsApproval ? MessageCampaignStatus.AWAITING_APPROVAL : at ? MessageCampaignStatus.SCHEDULED : MessageCampaignStatus.DRAFT,
+        scheduledAt: at,
         thresholdAt: Number.isFinite(threshold) ? threshold : null, recipientCount: plan.reach, createdById: session.userId
       }
     });
     let credits = 0;
-    if (!needsApproval) {
+    if (campaign.status === MessageCampaignStatus.DRAFT) {
       try {
-        if (plan.guardianIds.length) credits += (await this.dispatcher.dispatch(campaign.id)).credits;
-        if (plan.staffIds.length) credits += (await this.dispatcher.dispatchStaff(campaign.id)).credits;
+        credits = await this.release(campaign);
       } catch (error) {
         await prisma.messageCampaign.delete({ where: { id: campaign.id } });
         throw error;
       }
     }
-    return { id: campaign.id, status: needsApproval ? campaign.status : MessageCampaignStatus.SENT, reach: plan.reach, unreachable: plan.left.length + plan.leftStaff, noConsent: 0, credits, threshold: Number.isFinite(threshold) ? threshold : null, needsApproval };
+    return { id: campaign.id, status: campaign.status === MessageCampaignStatus.DRAFT ? MessageCampaignStatus.SENT : campaign.status, scheduledAt: at?.toISOString() ?? null, reach: plan.reach, unreachable: plan.left.length + plan.leftStaff, noConsent: 0, credits, threshold: Number.isFinite(threshold) ? threshold : null, needsApproval };
   }
 
   private async previewNamed(session: SessionPayload, parsed: z.infer<typeof composeSchema>) {
@@ -482,6 +552,8 @@ export class CommunicationCenterService {
       ["Credits", plan.credits ? String(plan.credits) : "None", ""],
       ["Cost", `₦${naira.toLocaleString("en-NG", { minimumFractionDigits: 2 })}`, ""],
     ];
+    const at = await this.dueAt(session.schoolId, parsed);
+    if (at) facts.push(["Goes", watMoment(at), "It waits until then, and can be cancelled in Sent"]);
     return { facts, canSend: enough && plan.reach > 0, channel: parsed.channel, reach: plan.reach, credits: plan.credits, naira, balanceBefore: balance, balanceAfter: enough ? balance - plan.credits : balance, needsApproval: plan.reach > (await this.threshold(session.schoolId)), note: enough ? "Nothing has been sent or charged yet." : `This needs ${plan.credits} credits and the school has ${balance}.` };
   }
 
@@ -563,6 +635,7 @@ export class CommunicationCenterService {
       reach = this.dispatcher.plan("WHATSAPP", parsed.body, await this.dispatcher.families(session.schoolId), parsed.name, { requireConsent: parsed.requireConsent }).reach;
       if (reach === 0) throw new BadRequestException("No family has chosen WhatsApp for this kind of message, so there is nothing to send. Families switch it on under Notifications in their portal.");
     }
+    const at = await this.dueAt(session.schoolId, parsed);
     const threshold = await this.threshold(session.schoolId);
     const needsApproval = reach > threshold;
 
@@ -577,11 +650,11 @@ export class CommunicationCenterService {
         body: parsed.body,
         status: needsApproval
           ? MessageCampaignStatus.AWAITING_APPROVAL
-          : parsed.scheduledAt
+          : at
             ? MessageCampaignStatus.SCHEDULED
             : MessageCampaignStatus.DRAFT,
         thresholdAt: Number.isFinite(threshold) ? threshold : null,
-        scheduledAt: parsed.scheduledAt ? new Date(parsed.scheduledAt) : null,
+        scheduledAt: at,
         recipientCount: reach,
         createdById: session.userId,
       },
@@ -591,12 +664,7 @@ export class CommunicationCenterService {
     let status: MessageCampaignStatus = campaign.status;
     if (campaign.status === MessageCampaignStatus.DRAFT) {
       try {
-        if (toStaff) {
-          credits = (await this.dispatcher.dispatchStaff(campaign.id)).credits;
-        } else {
-          credits = (await this.dispatcher.dispatch(campaign.id)).credits;
-          if (audienceKey === "Everyone") credits += (await this.dispatcher.dispatchStaff(campaign.id)).credits;
-        }
+        credits = await this.release(campaign);
         status = MessageCampaignStatus.SENT;
       } catch (error) {
         await prisma.messageCampaign.delete({ where: { id: campaign.id } });
@@ -681,6 +749,8 @@ export class CommunicationCenterService {
       ["Cost", credits ? money(naira) : "₦0.00", credits ? `At ${money(pricePer)} a credit` : "Nothing is charged"],
       ...(credits ? ([["Balance now", `${balance} ${unit}`, ""], ["Balance after", `${enough ? balance - credits : balance} ${unit}`, enough ? "" : "Not enough — see below"]] as Array<[string, string, string]>) : []),
     ];
+    const at = await this.dueAt(session.schoolId, parsed);
+    if (at) facts.push(["Goes", watMoment(at), parsed.sendWhen?.startsWith("Inside") ? "The school's contact window is closed now" : "It waits until then, and can be cancelled in Sent"]);
     return {
       facts,
       canSend: enough,
@@ -695,17 +765,32 @@ export class CommunicationCenterService {
         ? `This needs ${credits} ${unit} and the school has ${balance}. Send it in-app, or ask the office to top up.`
         : needsApproval
           ? `Above ${Number.isFinite(threshold) ? threshold : "the school's"} recipients, so this waits for a decision first. Nothing is sent or charged until it is approved.`
-          : "Nothing has been sent or charged yet.",
+          : at
+            ? "Nothing is sent or charged until its time."
+            : "Nothing has been sent or charged yet.",
     };
   }
 
   /** Approve, return or cancel a send that is waiting on a decision. */
-  async decide(session: SessionPayload, id: string, payload: unknown) {
+  /** `decider` is false for someone who may not approve sends; the approvals queue does its own gating and leaves it true. */
+  async decide(session: SessionPayload, id: string, payload: unknown, decider = true) {
     const parsed = decisionSchema.parse(payload);
     const campaign = await prisma.messageCampaign.findFirst({
       where: { id, schoolId: session.schoolId },
     });
     if (!campaign) throw new NotFoundException("That send is not in this school's list.");
+    // A send waiting for its time can still be stopped; once claimed for sending it has no time on it, and it is too late.
+    if (campaign.status === MessageCampaignStatus.SCHEDULED && parsed.action === "CANCEL") {
+      if (!decider && campaign.createdById !== session.userId) throw new ForbiddenException("Only whoever wrote it, or a Principal or Proprietor, can cancel this send.");
+      const stopped = await prisma.messageCampaign.updateMany({
+        where: { id, status: MessageCampaignStatus.SCHEDULED, scheduledAt: { not: null } },
+        data: { status: MessageCampaignStatus.CANCELLED, decisionNote: parsed.note || "Cancelled before its time." },
+      });
+      if (!stopped.count) throw new BadRequestException("This send is already on its way, so it cannot be cancelled.");
+      await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "MessageCampaign", entityId: id, metadata: { summary: `Scheduled message cancelled · ${campaign.name}`, ...(parsed.note ? { reason: parsed.note } : {}) } } });
+      return { id, status: MessageCampaignStatus.CANCELLED };
+    }
+    if (!decider) throw new ForbiddenException("A send waiting for approval is decided by a Principal or Proprietor.");
     if (campaign.status !== MessageCampaignStatus.AWAITING_APPROVAL) {
       throw new BadRequestException(`This send is already ${campaign.status.toLowerCase().replace("_", " ")}.`);
     }
@@ -719,12 +804,12 @@ export class CommunicationCenterService {
 
     if (parsed.action === "APPROVE") {
       // Approving sends it — to the families it was written for (a form master's class, not the whole school), at their own cost.
-      const audience = (campaign.audience ?? {}) as { key?: string };
-      if (audience.key === "Staff") await this.dispatcher.dispatchStaff(id, session.userId);
-      else {
-        await this.dispatcher.dispatch(id, session.userId);
-        if (audience.key === "Everyone") await this.dispatcher.dispatchStaff(id);
+      // One approved ahead of its time waits for it.
+      if (campaign.scheduledAt && campaign.scheduledAt.getTime() > Date.now()) {
+        await prisma.messageCampaign.update({ where: { id }, data: { status: MessageCampaignStatus.SCHEDULED, approvedById: session.userId, ...(parsed.note ? { decisionNote: parsed.note } : {}) } });
+        return { id, status: MessageCampaignStatus.SCHEDULED };
       }
+      await this.release(campaign, session.userId);
       if (parsed.note) await prisma.messageCampaign.update({ where: { id }, data: { decisionNote: parsed.note } });
       const updated = await prisma.messageCampaign.findUniqueOrThrow({ where: { id } });
       return { id: updated.id, status: updated.status };
@@ -834,6 +919,12 @@ export class CommunicationCenterService {
       });
     }
 
+    // Schools seeded with the old two-brace codes, which no message ever filled, are moved to the three that are.
+    const dated = await prisma.schoolMessageTemplate.findMany({ where: { schoolId, body: { contains: "{{" } }, select: { id: true, name: true } });
+    for (const row of dated) {
+      const current = DEFAULT_TEMPLATES.find((template) => template.name === row.name);
+      if (current) await prisma.schoolMessageTemplate.update({ where: { id: row.id }, data: { body: current.body, variables: current.variables, version: { increment: 1 } } });
+    }
     const rows = await prisma.schoolMessageTemplate.findMany({
       where: { schoolId },
       orderBy: [{ owner: "asc" }, { name: "asc" }],

@@ -9,14 +9,15 @@ export const MERGE_FIELDS = ["Guardian", "Child", "Class"] as const;
 export type MergeField = (typeof MERGE_FIELDS)[number];
 export type MergeContext = Record<MergeField, string>;
 
-const FIELD = /\{\s*([A-Za-z]+)\s*\}/g;
+// One pair of braces or two, so a code copied from somewhere else is filled or refused, never passed on as written.
+const FIELD = /\{\{\s*([A-Za-z][\w .-]*?)\s*\}\}|\{\s*([A-Za-z][\w .-]*?)\s*\}/g;
 
 /** Merge fields written in the text that this school does not have. */
 export function unknownFields(body: string): string[] {
   const known = new Set<string>(MERGE_FIELDS.map((field) => field.toLowerCase()));
   const found: string[] = [];
   for (const match of body.matchAll(FIELD)) {
-    const name = match[1] as string;
+    const name = (match[1] ?? match[2]) as string;
     if (!known.has(name.toLowerCase()) && !found.includes(name)) found.push(name);
   }
   return found;
@@ -26,8 +27,9 @@ export function unknownFields(body: string): string[] {
 export function mergeBody(body: string, context: MergeContext): string {
   // "{Child} has a quiz" for a family with two children reads "Ada and Chidi have a quiz".
   const many = / and /.test(context.Child);
-  const agreed = many ? body.replace(/(\{\s*child\s*\}\s+)(has|is|was)\b/gi, (_whole, before: string, verb: string) => `${before}${({ has: "have", is: "are", was: "were" } as Record<string, string>)[verb.toLowerCase()]}`) : body;
-  return agreed.replace(FIELD, (whole, name: string) => {
+  const agreed = many ? body.replace(/(\{\{?\s*child\s*\}\}?\s+)(has|is|was)\b/gi, (_whole, before: string, verb: string) => `${before}${({ has: "have", is: "are", was: "were" } as Record<string, string>)[verb.toLowerCase()]}`) : body;
+  return agreed.replace(FIELD, (whole, double: string | undefined, single: string | undefined) => {
+    const name = (double ?? single) as string;
     const field = MERGE_FIELDS.find((entry) => entry.toLowerCase() === name.toLowerCase());
     return field ? context[field] : whole;
   });
@@ -56,7 +58,7 @@ export function smsSegments(text: string): number {
 export function smsPriceLine(message: string, price: { credits: number; naira: number; about?: boolean }): string {
   const parts = Math.max(1, smsSegments(message));
   const credits = price.credits * parts;
-  const about = price.about || message.includes("{{") ? "About " : "";
+  const about = price.about || message.includes("{") ? "About " : "";
   const naira = (Math.round(price.naira * parts * 100) / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 });
   return `${about}${credits} SMS credit${credits === 1 ? "" : "s"} · ₦${naira}${parts > 1 ? ` · ${parts} parts each` : ""}`;
 }

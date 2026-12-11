@@ -469,7 +469,7 @@ function family({ d, registry, pool, wrap }: Body): RecordPage {
       {
         cols: "1.05fr 1fr",
         panels: [
-          { type: "facts", title: "Consent", tag: given === f.consent.length && f.consent.length ? "Complete" : given ? "Gaps" : "None recorded", tagTone: given === f.consent.length && f.consent.length ? "positive" : "attention", sub: "Each records who gave it, when, and by what means.", per: 2, acts: [{ label: "Request the missing consent", href: "/parents-guardians/consent" }], facts: f.consent.map((entry) => [entry.name, entry.status === "GIVEN" ? `Given${entry.on ? ` ${dayLong(entry.on)}` : ""}${entry.means ? `, ${entry.means === "PORTAL" ? "in the portal" : entry.means === "PAPER" ? "on paper" : "in person"}` : ""}` : entry.status === "WITHDRAWN" ? "Withdrawn" : "Not recorded"] as PanelFact) },
+          { type: "facts", title: "Consent", tag: given === f.consent.length && f.consent.length ? "Complete" : given ? "Gaps" : "None recorded", tagTone: given === f.consent.length && f.consent.length ? "positive" : "attention", sub: "Each records who gave it, when, and by what means.", per: 2, acts: [{ label: "Request the missing consent", href: "/parents-guardians/consent" }], facts: f.consent.map((entry) => [entry.name, entry.status === "GIVEN" ? `Given${entry.by ? ` by ${entry.by}` : ""}${entry.on ? ` ${dayLong(entry.on)}` : ""}${entry.at ? ` at ${entry.at}` : ""}${entry.means ? `, ${entry.means === "PORTAL" ? "in the portal" : entry.means === "PAPER" ? "on paper" : "in person"}` : ""}` : entry.status === "WITHDRAWN" ? "Withdrawn" : "Not recorded"] as PanelFact) },
           { type: "list", title: "What reached this family", sub: "Every send and every call against this child, newest first.", items: f.sent.length ? f.sent.map((entry) => ({ label: entry.label, sub: entry.sub, pill: entry.pill, tone: (/Not reached|Waiting|Declined/.test(entry.pill) ? "attention" : "positive") as PanelTone })) : [{ label: "Nothing has been sent yet", sub: "Messages, reminders and invitations appear here.", pill: "None", tone: "neutral" as PanelTone }] },
         ],
       },
@@ -483,7 +483,10 @@ function family({ d, registry, pool, wrap }: Body): RecordPage {
 
 function fees({ d, wrap }: Body): RecordPage {
   const f = d.fees;
-  const items: TableRow[] = f.items.map((item) => ({ cells: [text(item.name, { strong: true }), text(item.structure), text(naira(item.amount), { mono: true }), pill(f.owing === 0 ? "Paid" : f.paid ? "Part paid" : "Unpaid", f.owing === 0 ? "positive" : f.paid ? "attention" : "negative")] }));
+  const items: TableRow[] = f.items.map((item) => {
+    const state = item.state ?? (f.owing === 0 ? "Paid" : f.paid ? "Part paid" : "Unpaid");
+    return { cells: [text(item.name, { strong: true }), text(item.structure), text(naira(item.amount), { mono: true }), pill(state, state === "Paid" ? "positive" : state === "Unpaid" ? "negative" : "attention")] };
+  });
   const receipts: TableRow[] = f.receipts.map((receipt) => ({ cells: [text(receipt.ref, { mono: true, strong: true }), text(receipt.at ? dayLabel(receipt.at) : "—", { mono: true }), text(receipt.term), text(receipt.mode), text(naira(receipt.amount), { mono: true, strong: true }), text(receipt.reference, { mono: true }), text(receipt.by), { kind: "action" as const, label: "Print receipt", drawer: receiptDrawer(receipt.id, receipt.ref) }] }));
   return wrap({
     rows: [

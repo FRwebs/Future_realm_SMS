@@ -48,7 +48,8 @@ export function workflowTab(d: WorkflowData): TabContent {
   const routeRows: TableRow[] = d.routes.map((route) => ({
     id: route.type,
     keywords: `${route.name} ${route.module} ${route.approver} ${route.second} module:${route.module} approver:${route.approver} source:${route.overridden ? "override" : "default"} second:${route.second ? "required" : "none"}`,
-    cells: [nameCell(route.name, route.why), text(route.module), text(route.approver, { strong: true }), text(route.second || "Not required"), text(dayText(route.escalateDays)), route.open ? text(String(route.open), { mono: true, strong: true }) : text("—"), pill(route.overridden ? "School override" : "Default", route.overridden ? "submitted" : "neutral"), { kind: "action" as const, label: "Open", href: routeHref(route.type) }],
+    // A route nothing runs yet says so: report cards are still published by one person's click.
+    cells: [nameCell(route.name, route.type === "RESULTS_PUBLICATION" ? "Not held yet: publishes in one click" : route.why), text(route.module), text(route.approver, { strong: true }), text(route.second || "Not required"), text(dayText(route.escalateDays)), route.open ? text(String(route.open), { mono: true, strong: true }) : text("—"), pill(route.overridden ? "School override" : "Default", route.overridden ? "submitted" : "neutral"), { kind: "action" as const, label: "Open", href: routeHref(route.type) }],
   }));
   rows.push({
     cols: "1fr",

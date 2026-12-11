@@ -11,7 +11,7 @@ import { hashPassword } from "../../../../src/lib/auth/password";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { PAYMENT_MODE } from "../fee-management/fees.shared";
 import { attendanceRate, countedDays, daysHere, emptyAttendanceTally, tallyCounts, type AttendanceTally } from "../../../../src/lib/domain/attendance-rate";
-import { loadPolicy } from "../attendance-management/attendance.shared";
+import { lagosClock, loadPolicy } from "../attendance-management/attendance.shared";
 import { NEEDS_PHOTO } from "../../common/collectors";
 import { studentAccountBlock } from "../../common/student-account";
 import { admissionCredit } from "../../common/admission-money";
@@ -341,7 +341,17 @@ export class RecordService {
     const billed = termInvoices.reduce((sum, invoice) => sum + num(invoice.total), 0);
     const owing = termInvoices.reduce((sum, invoice) => sum + num(invoice.balance), 0);
     const paid = billed - owing;
-    const feeItems = termInvoices.flatMap((invoice) => invoice.items.map((item) => ({ name: item.description, amount: num(item.amount) * (item.quantity ?? 1), structure: invoice.feeStructure?.name ?? "Fees", invoice: invoice.invoiceNumber })));
+    // Each item's own standing: what has been paid on its invoice fills the items in the order listed, as on a receipt.
+    const feeItems = termInvoices.flatMap((invoice) => {
+      let left = num(invoice.total) - num(invoice.balance);
+      return invoice.items.map((item) => {
+        const amount = num(item.amount) * (item.quantity ?? 1);
+        const covered = Math.min(Math.max(left, 0), amount);
+        left -= covered;
+        const state = num(invoice.balance) <= 0 || covered >= amount ? "Paid" : covered > 0 ? "Part paid" : "Unpaid";
+        return { name: item.description, amount, structure: invoice.feeStructure?.name ?? "Fees", invoice: invoice.invoiceNumber, state };
+      });
+    });
     const oldest = termInvoices.filter((invoice) => num(invoice.balance) > 0).sort((a, b) => a.issuedOn.getTime() - b.issuedOn.getTime())[0];
 
     /* records */
@@ -439,7 +449,7 @@ export class RecordService {
         primaryId: primaryLink?.guardianId ?? null,
         consent: consentTypes.map((type) => {
           const record = primaryLink ? consentOf(primaryLink.guardianId, type.code, type.scope) : undefined;
-          return { code: type.code, name: type.name, required: type.required, status: record?.status ?? "NOT_GIVEN", means: record?.means ?? null, on: isoDate(record?.recordedAt) };
+          return { code: type.code, name: type.name, required: type.required, status: record?.status ?? "NOT_GIVEN", means: record?.means ?? null, on: isoDate(record?.recordedAt), at: record?.recordedAt ? lagosClock(record.recordedAt) : null, by: record && primaryLink ? fullName(primaryLink.guardian) : null };
         }),
         collectors: [
           ...student.guardians.filter((link) => link.canCollect).map((link) => ({ id: `g-${link.guardianId}`, name: fullName(link.guardian), relation: String(link.relation ?? link.guardian.relationship).toLowerCase(), note: link.isPrimary ? "Primary contact · guardian on record" : "Guardian on record", own: false, authorised: true })),

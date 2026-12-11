@@ -60,6 +60,12 @@ function hashResetToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+const REFUSED_WORDS: Record<string, string> = {
+  INVALID_PASSWORD: "wrong password", ACCOUNT_INACTIVE: "the account is switched off", LOCKED_OUT: "locked after repeated failures", CONSENT_PENDING: "no guardian consent yet",
+  SCHOOL_SUSPENDED: "the school is suspended", MAINTENANCE_MODE: "maintenance in progress",
+  IP_BLOCKED: "not from a permitted network", MFA_INVALID: "wrong sign-in code",
+};
+
 @Injectable()
 export class AuthService {
   async authenticateUser(
@@ -82,8 +88,18 @@ export class AuthService {
           include: { school: true }
         });
 
-    const recordAttempt = (success: boolean, reason?: string) =>
-      prisma.loginAttempt.create({
+    const recordAttempt = async (success: boolean, reason?: string) => {
+      // A refused sign-in on somebody's account is in their school's audit log too, not only in the platform's list of attempts.
+      // It is a refusal, not a LOGIN: nothing that counts sign-ins counts it.
+      if (!success && user && !user.deletedAt && user.schoolId) {
+        await prisma.auditLog.create({
+          data: {
+            schoolId: user.schoolId, actorId: user.id, action: "REJECT", entityType: "SignIn", entityId: user.id, ipAddress: context.ipAddress,
+            metadata: { name: `${user.firstName} ${user.lastName}`.trim(), summary: `Sign-in refused · ${REFUSED_WORDS[reason ?? ""] ?? "not allowed"}`, role: user.role, ...(context.device ? { device: context.device.slice(0, 160) } : {}) },
+          },
+        });
+      }
+      return prisma.loginAttempt.create({
         data: {
           userId: user?.id,
           schoolId: user?.schoolId,
@@ -95,6 +111,7 @@ export class AuthService {
           location: context.location
         }
       });
+    };
 
     // Brute-force lockout: five failures inside ten minutes lock the account for fifteen, counted from the fifth. Only guesses count: a try
     // made while the school was suspended, or the account switched off, is not one, so a school that is reopened is not still locked out.

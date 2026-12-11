@@ -65,6 +65,6 @@ export async function openSubmission(schoolId: string, input: Intake) {
       channel: input.channel, evidence: input.evidence || null, dates: input.dates ?? [], payload: input.payload, deliveryId: input.deliveryId || null,
     },
   });
-  if (owner) await notifyStaff(schoolId, guardian.userId ?? owner.id, [owner.id], { title: `From ${fullName(guardian)}: ${type.name.toLowerCase()}`, body: input.detail.slice(0, 200), channels: ["In-app"], link: type.reviewer === "Form master" ? "/parents-guardians/submissions" : undefined });
+  if (owner) await notifyStaff(schoolId, guardian.userId ?? owner.id, [owner.id], { title: `From ${fullName(guardian)}: ${type.name.toLowerCase()}`, body: input.detail.slice(0, 200), channels: ["In-app"], link: "/parents-guardians/submissions" });
   return { id: created.id, owner: owner ? fullName(owner) : null, type: type.name };
 }

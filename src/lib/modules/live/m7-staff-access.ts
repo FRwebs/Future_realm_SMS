@@ -112,6 +112,7 @@ export function addStaffFor(directory: Directory, context: DirectoryContext): Dr
   return addStaffDrawer({
     roles: context.roles,
     departments: directory.departmentOptions,
+    campuses: directory.campusOptions ?? [],
     people: directory.supervisors ?? directory.rows.map((row) => ({ id: row.userId, name: row.name, role: row.role })),
     subjects: context.subjects,
     arms: context.arms,

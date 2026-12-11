@@ -138,10 +138,10 @@ export function armReviewPage(a: ArmReview): { content: TabContent & Crumb } {
           panels: [{
             type: "table", title: "By subject", tag: plural(a.subjects.length, "sheet"), tagTone: "neutral", sub: "Every sheet for this arm. Approve it, or send it back for rework.", meta: `${a.subjects.length} subjects · ${a.roll} children each`, search: "Find a subject or a teacher",
             filters: [{ label: "State", value: "All", options: ["All", "Approved", "Submitted", "Returned", "In progress", "Not started", "Unassigned"], column: 3 }, { label: "Flags", value: "All", options: ["All", "Flagged", "Clean"], match: { Flagged: "flag:Flagged", Clean: "flag:Clean" } }],
-            head: ["Subject", "Teacher", "Entered", "State", "Avg", "Flags", ""], noun: "sheet", nounPlural: "sheets", per: 12, noRowOpen: true,
+            head: ["Subject", "Teacher", "Scored", "State", "Avg", "Flags", ""], noun: "sheet", nounPlural: "sheets", per: 12, noRowOpen: true,
             rows: a.subjects.map((subject) => ({
               keywords: `${subject.name} ${subject.teacher ?? ""} flag:${subject.flags ? "Flagged" : "Clean"}`,
-              cells: [text(subject.name, { strong: true }), subject.teacher ? nameCell(subject.teacher, subject.mine ? "You entered it" : "Subject teacher") : text("Unassigned", { tone: "negative", strong: true }), text(subject.entered, { mono: true }), pill(subject.state, stateTone(subject.state)), text(num(subject.mean), { mono: true }), subject.flags ? text(String(subject.flags), { tone: "negative", strong: true }) : text("—"), { kind: "action" as const, label: subject.state === "Submitted" ? "Review the sheet" : "Open the sheet", href: sheetHref(a.arm.id, subject.subjectId) }],
+              cells: [text(subject.name, { strong: true }), subject.teacher ? nameCell(subject.teacher, subject.mine ? "You entered it" : "Subject teacher") : text("Unassigned", { tone: "negative", strong: true }), text(`${subject.scored} of ${subject.roll}`, { mono: true }), pill(subject.state, stateTone(subject.state)), text(num(subject.mean), { mono: true }), subject.flags ? text(String(subject.flags), { tone: "negative", strong: true }) : text("—"), { kind: "action" as const, label: subject.state === "Submitted" ? "Review the sheet" : "Open the sheet", href: sheetHref(a.arm.id, subject.subjectId) }],
             })),
           }],
         },

@@ -57,6 +57,8 @@ function openedFrom(text: string | undefined, now: Date): Date {
 }
 
 export type DayRow = {
+  /** The mark before the first applied correction, where there has been one. */
+  was?: string | null;
   id: string;
   roll: number;
   name: string;
@@ -83,8 +85,8 @@ const changes_will_happen = (existing: Array<{ studentId: string; status: string
 export class RegisterService {
   constructor(private readonly access: Access, private readonly cases: CasesService) {}
 
-  private async audit(session: SessionPayload, action: AuditAction, entityId: string, metadata: Prisma.InputJsonValue) {
-    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action, entityType: "AttendanceRegister", entityId, metadata } });
+  private async audit(session: SessionPayload, action: AuditAction, entityId: string, metadata: Prisma.InputJsonValue, change?: { was: Prisma.InputJsonValue; now: Prisma.InputJsonValue }) {
+    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action, entityType: "AttendanceRegister", entityId, metadata, ...(change ? { oldValue: change.was, newValue: change.now } : {}) } });
   }
 
   private async termOrThrow(schoolId: string) {
@@ -240,6 +242,11 @@ export class RegisterService {
       prisma.attendanceCase.findMany({ where: { schoolId, termId: term.id, classId, status: "OPEN" }, select: { studentId: true } }),
       prisma.attendanceCorrection.count({ where: { schoolId, classId, date: { gte: term.startDate } } })
     ]);
+    // What a corrected mark was before anyone touched it, so the day shows both.
+    const first = new Map<string, string>();
+    for (const row of await prisma.attendanceCorrection.findMany({ where: { schoolId, classId, date, status: "APPLIED" }, orderBy: { createdAt: "asc" }, select: { studentId: true, fromStatus: true } })) {
+      if (!first.has(row.studentId)) first.set(row.studentId, row.fromStatus);
+    }
     const tallies = await this.termTallies(schoolId, term.id, roster.map((student) => student.id));
     const marks = new Map(rows.map((row) => [row.studentId, row]));
     const cased = new Set(openCases.map((entry) => entry.studentId));
@@ -253,6 +260,7 @@ export class RegisterService {
       return {
         id: student.id, roll: rolls.get(student.id)!, name: fullName(student), adm: student.admissionNumber, mark, markLabel: mark === "NONE" ? "Not marked" : MARK_LABEL[mark],
         markedAt: lagosClock(row?.markedAt ?? null), reason, reasonCode: row?.reasonCode ?? null,
+        was: first.has(student.id) && first.get(student.id) !== mark ? MARK_LABEL[first.get(student.id) as Mark] : null,
         explained: mark === "PRESENT" || mark === "LATE" || mark === "NONE" ? true : hasReason({ reason, reasonCode: row?.reasonCode }),
         termRate: rate(tallies.get(student.id) ?? emptyTally(), policy.lateCounts),
         guardian: this.guardianOf(student.guardians),
@@ -641,12 +649,17 @@ export class RegisterService {
       }
     }
     await this.cases.syncCases(schoolId, term, policy);
+    // A changed mark is named child by child, so the log says whose mark moved and from what.
+    const childOf = (studentId: string) => { const child = onRoll.get(studentId); return child ? fullName(child) : studentId; };
+    const marks = (side: "from" | "to") => Object.fromEntries(changes.map((change) => [childOf(change.studentId), MARK_LABEL[change[side] as Mark]]));
     await this.audit(session, taken ? AuditAction.UPDATE : AuditAction.CREATE, register?.id ?? `${classId}:${iso(date)}`, {
+      ...(changes.length ? { name: `${arm.display} · ${changes.map((change) => childOf(change.studentId)).slice(0, 3).join(", ")}${changes.length > 3 ? ` and ${changes.length - 3} more` : ""}` } : {}),
+      ...(input.note ? { reason: input.note } : {}),
       summary: `${taken ? "Register corrected" : "Register submitted"} · ${arm.display} · ${iso(date)}`,
       present: input.entries.filter((entry) => entry.status === "PRESENT").length, absent: input.entries.filter((entry) => entry.status === "ABSENT").length,
       late: input.entries.filter((entry) => entry.status === "LATE").length, excused: input.entries.filter((entry) => entry.status === "EXCUSED").length,
       changed: changes.length, backdated: prior && !taken, backdateReason, markedLate: late
-    });
+    }, changes.length ? { was: marks("from"), now: marks("to") } : undefined);
     return {
       classId, date: iso(date), arm: arm.display, marked: input.entries.length, corrected: changes.length, backdated: prior && !taken, late, markedAt: clock, guardiansTold: told,
       fields: [["Taken at", clock], ["Children", String(input.entries.length)], ...(taken ? [["Marks changed", String(changes.length)]] : [["Families told of an absence", String(told)], ...(waiting.length ? [["Alert not delivered yet — call these families", `${waiting.join(", ")}. No service is connected to send it, and they have not signed in to the portal.`]] : []), ...(notReached.length ? [["Families not reached — follow up", notReached.join(", ")]] : [])]), ...(late ? [["Cutoff", `Taken after ${policy.markCutoff} — recorded as late`]] : [])]

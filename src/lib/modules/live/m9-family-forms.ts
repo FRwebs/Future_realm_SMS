@@ -56,12 +56,14 @@ function detail(form: FormRow): DrawerSpec {
     ...(form.ask ? [["Question asked", form.ask] as PanelFact] : []),
     ...form.answers.slice(0, 60).map((answer): PanelFact => {
       const words = (decision: "YES" | "NO" | null) => (decision === "YES" ? form.yes : decision === "NO" ? form.no : "Not answered");
-      const same = answer.perChild.every((entry) => entry.decision === answer.perChild[0]?.decision);
+      // A server a release behind this page answers once for the family: its one answer stands for each child, rather than taking the page down.
+      const kids: Array<{ child: string; decision: "YES" | "NO" | null }> = answer.perChild ?? answer.children.map((child) => ({ child, decision: answer.decision }));
+      const same = kids.every((entry) => entry.decision === kids[0]?.decision);
       return [
         answer.family,
-        same ? words(answer.perChild[0]?.decision ?? null) : answer.perChild.map((entry) => `${entry.child}: ${words(entry.decision)}`).join(" · "),
+        same ? words(kids[0]?.decision ?? null) : kids.map((entry) => `${entry.child}: ${words(entry.decision)}`).join(" · "),
         [same ? answer.children.join(" and ") : "", answer.text, answer.at ? day(answer.at) : ""].filter(Boolean).join(" · "),
-        answer.perChild.some((entry) => entry.decision === "NO") ? "attention" : answer.perChild.every((entry) => entry.decision === "YES") ? "positive" : "",
+        kids.some((entry) => entry.decision === "NO") ? "attention" : kids.every((entry) => entry.decision === "YES") ? "positive" : "",
       ];
     }),
   ];

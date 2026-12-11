@@ -29,8 +29,10 @@ export type CommandCenterActivity = {
   action: string;
   entityType: string;
   at: string;
-  /** How many rows this line stands for, once like ones are folded together. */
+  /** How many different records this line stands for, once like entries are folded together. */
   count: number;
+  /** How many entries those were: one term saved twice is one record, two times. */
+  times: number;
   /** What was done, in words that name it — money coming in and going back. Such a line is never folded. */
   said?: string;
 };
@@ -251,6 +253,7 @@ export class CommandCenterService {
       id: string;
       action: string;
       entityType: string;
+      entityId: string;
       createdAt: Date;
       actorId: string | null;
       actor: {
@@ -263,6 +266,7 @@ export class CommandCenterService {
     }>,
   ): CommandCenterActivity[] {
     const folded: CommandCenterActivity[] = [];
+    let seen = new Set<string>();
 
     for (const row of rows) {
       const name = row.actor
@@ -279,7 +283,9 @@ export class CommandCenterService {
         previous.action === row.action &&
         previous.entityType === row.entityType
       ) {
-        previous.count += 1;
+        seen.add(row.entityId);
+        previous.count = seen.size;
+        previous.times += 1;
         continue;
       }
 
@@ -291,9 +297,11 @@ export class CommandCenterService {
         entityType: row.entityType,
         at: row.createdAt.toISOString(),
         count: 1,
+        times: 1,
         ...(row.said ? { said: row.said } : {}),
       });
 
+      seen = new Set([row.entityId]);
       if (folded.length >= 6) break;
     }
 

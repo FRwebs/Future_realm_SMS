@@ -46,7 +46,7 @@ export const FEES = [
   "Can see amounts and record payments",
 ];
 import { APPROVES as APPROVE_CHOICES, KEEP as KEEP_CHOICE, SCOPES as SCOPE_CHOICES, TEACHING_TEMPLATES, asChoice } from "@/lib/domain/access-choices";
-import { DEPARTMENT_SCOPE } from "@/lib/domain/data-scope";
+import { CAMPUS_SCOPE, DEPARTMENT_SCOPE } from "@/lib/domain/data-scope";
 import { FEE_CHOICE, TEMPLATE_FEES, feeSightOf } from "@/lib/domain/fee-sight";
 
 export const SCOPES: string[] = [...SCOPE_CHOICES];
@@ -123,7 +123,8 @@ export function permMapDrawer(target: { kind: "person"; person: PersonAccess } |
           lock: leader ? [] : ["Delete"],
         })),
         checked: moduleTicks(modules),
-        hint: `A ticked box means at least one tab of the module has that action; clearing it takes it from every tab. A module with no tick is absent from the navigation entirely — never shown greyed out. Deletion stays with leadership, so it is closed here. ${who} is changed only in what you tick.`,
+        partial: modules.flatMap((module) => ACTIONS.filter((action) => module.any[action] && !module.all[action]).map((action) => `${module.slug}|${action}`)),
+        hint: `A tick means every tab of the module has that action; a dash means only some do, and the tabs are set inside the module. Clearing either takes it from every tab. A module with no tick is absent from the navigation entirely — never shown greyed out. Deletion stays with leadership, so it is closed here. ${who} is changed only in what you tick.`,
       } as FormField,
     ],
     submit: {
@@ -942,6 +943,8 @@ const DUTIES = [
 export function addStaffDrawer(o: {
   roles: Array<{ label: string; teaching: boolean; template: string }>;
   departments: string[];
+  /** The school's campuses, where it has more than one. */
+  campuses?: string[];
   people: Array<{ id: string; name: string; role: string }>;
   subjects: Option[];
   arms: Option[];
@@ -1031,6 +1034,7 @@ export function addStaffDrawer(o: {
             },
           } as FormField,
           select("Department or unit", Array.from(new Set(["No department", ...o.departments])), { required: true }),
+          ...(o.campuses?.length ? [select("Campus", ["Select…", ...o.campuses], { value: "Select…", required: true, hint: "Where they work" })] : []),
           select("Employment type", ["Full time", "Part time", "Contract", "Locum · cover", "Volunteer", "National Youth Service"], { required: true }),
           text("Start date", { type: "date", value: "", required: true, hint: "Recorded as the day they join. Their link works as soon as you hand it over." }),
           select("Reports to", ["Select…", ...reportsTo], { value: "Select…", required: true, hint: "Where approvals and escalations about them go" }),
@@ -1097,7 +1101,7 @@ export function addStaffDrawer(o: {
             ],
             hint: "Tick a module above and its tabs appear here, already set the way the role’s template sets them — then adjust any tick. A tab with no View tick is absent from that module for them.",
           } as FormField,
-          select("Data scope", [...SCOPES, DEPARTMENT_SCOPE], { required: true, span: 2, hint: "Scope is the strongest control here. A teacher scoped to their own arms cannot be shown another arm’s results. “Their whole department” needs a department chosen on the Role step." }),
+          select("Data scope", [...SCOPES, DEPARTMENT_SCOPE, ...(o.campuses?.length ? [CAMPUS_SCOPE] : [])], { required: true, span: 2, hint: "Scope is the strongest control here. A teacher scoped to their own arms cannot be shown another arm’s results. “Their whole department” needs a department chosen on the Role step." }),
           select("Fee amounts", [ROLE_FEES, ...FEES], { value: ROLE_FEES, required: true, hint: "The single most common mistake in a school system is showing a class teacher what a family owes." }),
           select("Can approve", APPROVES, { required: true, hint: "Nobody can approve their own submission, whatever is set here." }),
           o.groups.length
@@ -1152,6 +1156,7 @@ export function addStaffDrawer(o: {
         "Next of kin number": "kinPhone",
         Role: "role",
         "Department or unit": "department",
+        Campus: "campus",
         "Employment type": "employment",
         "Start date": "startDate",
         "Reports to": "reportsTo",

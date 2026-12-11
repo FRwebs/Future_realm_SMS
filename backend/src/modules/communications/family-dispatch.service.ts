@@ -1,6 +1,6 @@
 import { staffCanBeSentTo } from "../../common/staff-recipient";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { MessageCampaignStatus, MessageDeliveryStatus, NotificationChannel, Prisma } from "@prisma/client";
+import { AuditAction, MessageCampaignStatus, MessageDeliveryStatus, NotificationChannel, Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -14,6 +14,15 @@ export const SMS_NAIRA = 3.8;
 /** Why a family was left out of a send that needs the guardian's agreement. Shown beside them, and counted before the cost. */
 export const NO_CONSENT = "Has not agreed to notifications";
 const bad = (body: string) => { const names = unknownFields(body); return names.length ? `${names.map((name) => `{${name}}`).join(", ")} ${names.length === 1 ? "is not a merge field" : "are not merge fields"} — use {Guardian}, {Child} or {Class}.` : null; };
+
+/** One line in the audit log for every send that goes: who wrote it, to whom, by what, and who let it through if it was held. */
+function sent(campaign: { id: string; schoolId: string; name: string; channel: NotificationChannel; createdById: string | null }, names: string[], approvedById?: string): Prisma.AuditLogUncheckedCreateInput {
+  const to = names.length > 12 ? `${names.slice(0, 12).join(", ")} and ${names.length - 12} more` : names.join(", ");
+  return {
+    schoolId: campaign.schoolId, actorId: campaign.createdById, action: AuditAction.SEND, entityType: "MessageCampaign", entityId: campaign.id,
+    metadata: { name: campaign.name, summary: `Message sent · ${campaign.name}`, to, recipients: names.length, channel: campaign.channel, ...(approvedById ? { approvedBy: approvedById } : {}) },
+  };
+}
 
 export type Family = {
   id: string; name: string; phone: string | null; email: string | null; canSms: boolean; canEmail: boolean; canWhatsApp?: boolean; userId: string | null; language: string;
@@ -151,6 +160,7 @@ export class FamilyDispatchService {
       }
       await tx.messageDelivery.createMany({ data: deliveries });
       if (logs.length) await tx.notificationLog.createMany({ data: logs });
+      await tx.auditLog.create({ data: sent(campaign, planned.rows.filter((row) => row.reachable).map((row) => row.name), approvedById) });
       await tx.messageCampaign.update({
         where: { id: campaign.id },
         data: {
@@ -234,6 +244,7 @@ export class FamilyDispatchService {
       }
       await tx.messageDelivery.createMany({ data: deliveries });
       if (logs.length) await tx.notificationLog.createMany({ data: logs });
+      await tx.auditLog.create({ data: sent(campaign, reached.map((row) => fullName(row.user)), approvedById) });
       const delivered = deliveries.filter((row) => row.status === MessageDeliveryStatus.DELIVERED).length;
       await tx.messageCampaign.update({
         where: { id: campaign.id },

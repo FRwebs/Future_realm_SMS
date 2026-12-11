@@ -61,7 +61,7 @@ export function queueTab(o: QueueOverview): TabContent {
   rows.push({ cols: "1fr", panels: [{ type: "days", title: "Whose decisions", sub: "At the scope you are entitled to.", days: [{ label: "Waiting on me", sub: String(k.waiting), href: link("me"), state: o.scope === "me" ? "now" : "plain" }, { label: "Raised by me", sub: String(o.raised.length), href: link("raised"), state: o.scope === "raised" ? "now" : "plain" }, ...(o.canSeeAll ? [{ label: "All · in flight", sub: String(k.inFlight), href: link("all"), state: o.scope === "all" ? ("now" as const) : ("plain" as const) }] : [])] }] });
 
   if (first) {
-    const dec = { key: first.key, title: first.title, typeName: first.typeName, approver: first.approver, second: first.second, step: first.step, requester: first.requester };
+    const dec = { key: first.key, title: first.title, typeName: first.typeName, approver: first.approver, second: first.second, step: first.step, requester: first.requester, blocking: first.blocking };
     rows.push({
       cols: "1fr",
       panels: [{
@@ -136,7 +136,7 @@ const clock = (iso: string) => stampAt(iso);
 
 export function itemPage(p: ItemPage, section: Section): ItemPageView {
   const decided = p.decided;
-  const dec = { key: p.key, title: p.title, typeName: p.typeName, approver: p.approver, second: p.second, step: p.step, requester: p.requester };
+  const dec = { key: p.key, title: p.title, typeName: p.typeName, approver: p.approver, second: p.second, step: p.step, requester: p.requester, blocking: p.blocking };
   const rows: PanelRow[] = [];
   if (decided) rows.push({ cols: "1fr", panels: [{ type: "note", tone: decided.outcome === "Approved" ? "positive" : "attention", icon: CHECK, title: `${decided.outcome} by ${decided.by ?? "the system"}`, body: `${dayLong(decided.at)} · it took ${decided.tookDays} ${decided.tookDays === 1 ? "day" : "days"}.${decided.note ? ` “${decided.note}”` : ""}` }] });
   else if (p.overdue) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: p.escalated ? "This has been escalated" : "This is past its routing period", body: `It has waited ${plural(p.age, "day")}; the route escalates after ${plural(p.route.escalateDays, "day")}.` }] });

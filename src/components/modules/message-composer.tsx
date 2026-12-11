@@ -64,12 +64,14 @@ export function MessageComposer({ arms, families, wallet, whatsappWallet = 0, wh
   const everyone = arms.length > 3 ? `Every family of your ${arms.length} classes` : `Every ${armLabel} family`;
 
   const chosen = useMemo(() => (audience === "all" ? families : families.filter((family) => picked.includes(family.id))), [audience, families, picked]);
+  // One family, written to about their own child, needs no agreement to notifications: that agreement is about what goes to everybody.
+  const direct = audience !== "all" && chosen.length === 1;
   const plan = useMemo(() => chosen.map((family) => {
     const text = mergeBody(body, { Guardian: family.name, Child: joinNames(family.children) || "your child", Class: joinNames(family.arms) || "your child’s class" });
     // No agreement to be written to, no message — left out before the count and the cost, as the server will.
-    const reach = family.consented === false ? ({ ok: false, reason: "Has not agreed to notifications" } as const) : reachOf(channel, family);
+    const reach = family.consented === false && !direct ? ({ ok: false, reason: "Has not agreed to notifications" } as const) : reachOf(channel, family);
     return { family, text, reachable: reach.ok, reason: reach.ok ? null : reach.reason, segments: channel === "SMS" && reach.ok ? smsSegments(text) : channel === "WHATSAPP" && reach.ok ? 1 : 0 };
-  }), [chosen, body, channel]);
+  }), [chosen, body, channel, direct]);
   const reach = plan.filter((row) => row.reachable).length;
   const left = plan.filter((row) => !row.reachable);
   const credits = plan.reduce((sum, row) => sum + row.segments, 0);

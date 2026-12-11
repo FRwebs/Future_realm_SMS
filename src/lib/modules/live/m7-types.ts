@@ -57,6 +57,7 @@ export type Directory = {
   delegations: DelegationRow[];
   roleOptions: string[];
   departmentOptions: string[];
+  campusOptions?: string[];
   supervisors?: Array<{ id: string; name: string; role: string }>;
 };
 

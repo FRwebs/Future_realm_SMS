@@ -21,6 +21,16 @@ import { focusOnMount, useFocusTrap } from "@/lib/ui/focus";
 import { apiRaw } from "@/lib/api/client";
 import { readDevicePreferences } from "@/lib/preferences";
 
+/** What a switch will do, in words, with the invoices and families of what is ticked. */
+export function confirmWords(by: NonNullable<DrawerSpec["confirmBy"]>, values: Record<string, unknown>): string {
+  if (values[by.toggle]) return by.on;
+  const ticked = (by.ticks ? (values[by.ticks] as string[] | undefined) : undefined) ?? [];
+  const held = ticked.map((name) => by.counts?.[name]).filter((entry): entry is { students: number; families: number[] } => Boolean(entry));
+  const students = held.reduce((sum, entry) => sum + entry.students, 0);
+  const families = new Set(held.flatMap((entry) => entry.families)).size;
+  return by.off.replace("{students}", `${students} invoice${students === 1 ? "" : "s"}`).replace("{families}", `${families} ${families === 1 ? "family" : "families"}`);
+}
+
 /** A select that still reads "Select…" has not been answered. */
 const PLACEHOLDER = /^(select|choose)\s*…?\.{0,3}$/i;
 
@@ -852,7 +862,7 @@ function DrawerPanel({
   const confirmView: Record<ConfirmKind, Parameters<typeof ConfirmSheet>[0]> = {
     save: {
       title: askBeforeWriting,
-      body: "Nothing is written until you confirm.",
+      body: spec.confirmBy ? confirmWords(spec.confirmBy, values) : "Nothing is written until you confirm.",
       ok: primaryLabel,
       cancel: "Go back",
       tone: "progress",
@@ -1181,7 +1191,8 @@ function DrawerPanel({
             {isCommit && needsReason && !committed && (!staged || reviewing) ? (
               <label className="grid gap-[6px]">
                 <span className="text-[11px] font-semibold" style={{ color: INK }}>
-                  {submit?.reasonLabel ?? (isEdit ? "Reason for this change" : "Reason")}
+                  {/* "required" or "optional" is said once, by the line below, even where the label was written with it. */}
+                  {(submit?.reasonLabel ?? (isEdit ? "Reason for this change" : "Reason")).replace(/\s*(?:[—–·-]\s*|\()(?:required|optional)\)?\s*$/i, "")}
                   {submit?.reasonRequired || isEdit ? (
                     <span style={{ color: "#B23B3B" }}> · required</span>
                   ) : (

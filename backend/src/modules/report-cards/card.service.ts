@@ -61,6 +61,8 @@ export type CardData = {
   issuedAt: string | null;
   scheme: string;
   frameworkNote: string;
+  /** Absent from cards issued before it was recorded; 0 where nothing has changed since the school was set up. */
+  curriculumVersion?: number;
   promotionStatus: string | null;
   /** The grading scale the card was issued on, so the key printed on it is the one its grades came from. */
   bands?: Array<{ label: string; min: number; max: number; remark: string }>;
@@ -164,6 +166,9 @@ export class CardService {
     const names = await prisma.user.findMany({ where: { id: { in: [fmRow?.authorId ?? "", prRow?.authorId ?? ""].filter(Boolean) } }, select: { id: true, firstName: true, lastName: true } });
     const nameOf = (id: string | undefined) => (id ? fullName(names.find((user) => user.id === id)) || null : null);
 
+    // Which version of the school's curriculum this result was worked out under, numbered as the curriculum page numbers them.
+    const curriculumVersion = await prisma.auditLog.count({ where: { schoolId, entityType: { in: ["assessment-component", "assessment-component-set", "grade-band"] } } });
+
     return {
       version: 2, studentId, studentName: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "), admissionNumber: student.admissionNumber,
       gender: genderOf(student.gender), dob: student.dateOfBirth ? iso(dayOf(student.dateOfBirth)) : null,
@@ -174,7 +179,7 @@ export class CardService {
       passed: counting.filter((entry) => (entry.total as number) >= arm.passMark).length, credits: counting.filter((entry) => (entry.total as number) >= CREDIT_MARK).length, expected: subjects.filter((entry) => entry.counts).length,
       classTeacherRemark: remarkOf("FORM_MASTER").text, principalRemark: remarkOf("PRINCIPAL").text, classTeacherBy: nameOf(fmRow?.authorId), principalBy: nameOf(prRow?.authorId),
       traits: Array.from(grouped.entries()).map(([title, items]) => ({ title, items: items.sort((a, b) => a.order - b.order).map(({ label, value }) => ({ label, value })) })),
-      resumption: next ? iso(dayOf(next.startDate)) : null, issuedAt: null, scheme: arm.scheme, frameworkNote: `Graded on ${arm.scheme}. Pass mark ${arm.passMark}. Absences: ${absenceWords(arm.absence).toLowerCase()}.`, promotionStatus: null,
+      resumption: next ? iso(dayOf(next.startDate)) : null, issuedAt: null, scheme: arm.scheme, curriculumVersion, frameworkNote: `${curriculumVersion ? `Curriculum version ${curriculumVersion}. ` : ""}Graded on ${arm.scheme}. Pass mark ${arm.passMark}. Absences: ${absenceWords(arm.absence).toLowerCase()}.`, promotionStatus: null,
       bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark }))
     };
   }

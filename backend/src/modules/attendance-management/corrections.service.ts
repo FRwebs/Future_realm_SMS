@@ -54,8 +54,14 @@ const reasonSchema = z.object({
 export class CorrectionsService {
   constructor(private readonly access: Access, private readonly cases: CasesService) {}
 
-  private async audit(session: SessionPayload, action: AuditAction, entityId: string, metadata: Prisma.InputJsonValue) {
-    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action, entityType: "AttendanceCorrection", entityId, metadata } });
+  private async audit(session: SessionPayload, action: AuditAction, entityId: string, metadata: Prisma.InputJsonValue, change?: { was: string; now: string }) {
+    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action, entityType: "AttendanceCorrection", entityId, metadata, ...(change ? { oldValue: { Mark: change.was }, newValue: { Mark: change.now } } : {}) } });
+  }
+
+  /** The child an entry is about, as the log names them. */
+  private async childName(schoolId: string, studentId: string) {
+    const child = await prisma.student.findFirst({ where: { id: studentId, schoolId }, select: { firstName: true, lastName: true } });
+    return child ? fullName(child) : "A child";
   }
 
   /** Is there anyone other than the requester who could agree? A school with one Principal cannot be locked out of its own records. */
@@ -128,17 +134,20 @@ export class CorrectionsService {
 
     const sameDay = date.getTime() === today().getTime();
     const stamp = new Date();
+    const name = await this.childName(schoolId, input.student);
+    const why = `${input.reason} · ${input.explanation}`;
+    const change = { was: MARK_LABEL[row.status as Mark], now: MARK_LABEL[to] };
     const data = { schoolId, classId: input.classId, studentId: input.student, date, fromStatus: row.status, toStatus: to, reasonCode: input.reason, explanation: input.explanation, evidence: input.evidence, requestedById: session.userId };
     if (sameDay) {
       const [created] = await prisma.$transaction([
         prisma.attendanceCorrection.create({ data: { ...data, kind: "SAME_DAY", status: "APPLIED", decidedById: session.userId, decidedAt: stamp } }),
         prisma.studentAttendance.update({ where: { id: row.id }, data: { status: to, reasonCode: input.reason, reason: input.explanation.slice(0, 200), evidence: input.evidence } })
       ]);
-      await this.audit(session, AuditAction.UPDATE, created.id, { summary: `Register corrected the same day · ${MARK_LABEL[row.status as Mark]} → ${MARK_LABEL[to]}` });
+      await this.audit(session, AuditAction.UPDATE, created.id, { name, reason: why, date: iso(date), summary: `Register corrected the same day · ${change.was} → ${change.now}` }, change);
       return { id: created.id, applied: true };
     }
     const created = await prisma.attendanceCorrection.create({ data: { ...data, kind: "PRIOR_DAY", status: "AWAITING" } });
-    await this.audit(session, AuditAction.CREATE, created.id, { summary: `Register correction requested · ${MARK_LABEL[row.status as Mark]} → ${MARK_LABEL[to]} · ${iso(date)}` });
+    await this.audit(session, AuditAction.CREATE, created.id, { name, reason: why, date: iso(date), summary: `Register correction requested · ${change.was} → ${change.now} · ${iso(date)}` }, change);
     return { id: created.id, applied: false };
   }
 
@@ -189,7 +198,11 @@ export class CorrectionsService {
     if (term && approve) {
       await this.cases.syncCases(schoolId, term, await loadPolicy(schoolId));
     }
-    await this.audit(session, approve ? AuditAction.APPROVE : AuditAction.REJECT, id, { summary: `Register correction ${approve ? "approved" : "declined"} · ${iso(row.date)}`, selfApproved, ...(input.note ? { reason: input.note } : {}) });
+    await this.audit(session, approve ? AuditAction.APPROVE : AuditAction.REJECT, id, {
+      name: await this.childName(schoolId, row.studentId), summary: `Register correction ${approve ? "approved" : "declined"} · ${iso(row.date)}`, selfApproved,
+      // The decider's own note where they wrote one; otherwise why the correction was asked for, so the entry is never without a reason.
+      reason: input.note || `${row.reasonCode} · ${row.explanation}`, ...(input.note ? { askedBecause: `${row.reasonCode} · ${row.explanation}` } : {}),
+    }, approve ? { was: MARK_LABEL[row.fromStatus as Mark], now: MARK_LABEL[row.toStatus as Mark] } : { was: MARK_LABEL[row.fromStatus as Mark], now: MARK_LABEL[row.fromStatus as Mark] });
     if (row.requestedById !== session.userId) {
       const child = await prisma.student.findFirst({ where: { id: row.studentId, schoolId }, select: { firstName: true, lastName: true } });
       await notifyStaff(schoolId, session.userId, [row.requestedById], {

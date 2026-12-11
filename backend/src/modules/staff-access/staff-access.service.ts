@@ -9,7 +9,8 @@ import { checkContacts, emailText, phoneRuleFor, phoneText } from "../../common/
 import { emailProblem, phoneProblem } from "../../../../src/lib/domain/contact";
 
 import { hashPassword } from "../../../../src/lib/auth/password";
-import { DEPARTMENT_SCOPE, ENFORCED_SCOPES } from "../../../../src/lib/domain/data-scope";
+import { CAMPUS_SCOPE, DEPARTMENT_SCOPE } from "../../../../src/lib/domain/data-scope";
+import { TEACHING_ROLES } from "../../common/teaching-scope";
 import { canAssignRole, canManageRole, getStaffTypeForRole, isOwnerRole, isPlatformRole, isSchoolStaffRole } from "../../../../src/lib/auth/role-architecture";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -71,6 +72,7 @@ const onboardSchema = z.object({
   kinPhone: phoneText().optional(),
   role: z.string().min(1, "Choose a role."),
   department: z.string().optional(),
+  campus: z.string().optional(),
   employment: z.string().default("Full time"),
   startDate: z.string().min(1, "Their access begins on a start date."),
   reportsTo: z.string().optional(),
@@ -249,7 +251,9 @@ export class StaffAccessService {
       rows,
       delegations: accessOverview.delegations,
       roleOptions: Array.from(new Set(rows.map((row) => row.role))).sort(),
-      departmentOptions: Array.from(new Set(rows.map((row) => row.department))).sort()
+      departmentOptions: Array.from(new Set(rows.map((row) => row.department))).sort(),
+      // Offered when somebody is added only where there is more than one to choose between.
+      campusOptions: await prisma.campus.findMany({ where: { schoolId }, orderBy: { name: "asc" }, select: { name: true } }).then((found) => (found.length > 1 ? found.map((item) => item.name) : []))
     };
   }
 
@@ -503,13 +507,16 @@ export class StaffAccessService {
     await checkContacts(schoolId, [{ field: "Mobile", phone: input.phone, email: input.email }, { field: "Next of kin's number", phone: input.kinPhone }]);
     const role = ROLE_CHOICES[input.role];
     if (!role) throw new BadRequestException("That role is not offered.");
-    // A department or a campus limits a person who is already on record; it is set from their access map once they are.
+    // A department or a campus limits a person only if there is one on their record, so it is chosen here with the scope.
+    const campuses = await prisma.campus.findMany({ where: { schoolId }, select: { id: true, name: true } });
+    const campus = campuses.length > 1 ? campuses.find((item) => item.name === input.campus) ?? null : null;
     if (input.scope === DEPARTMENT_SCOPE) {
       // A department limits somebody only if there is one on their record, and never an owner.
       if (!input.department?.trim() || /^no department$/i.test(input.department.trim())) throw new BadRequestException("“Their whole department” needs a department chosen for them on the Role step. Choose one, or pick another data scope.");
       if (isOwnerRole(role)) throw new BadRequestException("A department scope cannot limit an owner. Choose another data scope.");
-    } else if (input.scope && ENFORCED_SCOPES[input.scope]) {
-      throw new BadRequestException("Add them first, then set a campus scope from their access map.");
+    } else if (input.scope === CAMPUS_SCOPE) {
+      if (!campus) throw new BadRequestException("“A single campus” needs a campus chosen for them on the Role step, in a school with two or more.");
+      if (isOwnerRole(role) || TEACHING_ROLES.has(role)) throw new BadRequestException("A campus scope cannot limit a teacher or an owner: a teacher is held to what they teach. Choose another data scope.");
     }
     if (!isPlatformRole(session.role as never) && !canAssignRole(session.role as never, role as never)) {
       throw new ForbiddenException(`You cannot create a ${input.role}: it is equal to or above your own authority.`);
@@ -524,6 +531,7 @@ export class StaffAccessService {
     const employeeNo = input.staffNo || (await this.nextEmployeeNo(schoolId));
     if (await prisma.staffProfile.findFirst({ where: { schoolId, employeeNo } })) throw new BadRequestException(`Staff number ${employeeNo} is already taken.`);
     const supervisor = input.reportsTo ? await prisma.user.findFirst({ where: { id: input.reportsTo, schoolId, deletedAt: null } }) : null;
+    if (!supervisor) throw new BadRequestException("Choose who they report to, on the Role step: approvals and escalations about them go to that person.");
     const userCode = await issueSchoolUserCode(schoolId);
     const start = new Date(input.startDate);
     if (Number.isNaN(start.getTime())) throw new BadRequestException("The start date is not a date.");
@@ -574,6 +582,7 @@ export class StaffAccessService {
           designation: input.role,
           staffType: getStaffTypeForRole(role),
           departmentId: department?.id ?? null,
+          campusId: campus?.id ?? null,
           employmentType: input.employment,
           employmentDate: start,
           supervisorId: supervisor?.id ?? null,

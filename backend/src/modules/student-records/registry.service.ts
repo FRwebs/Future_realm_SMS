@@ -4,7 +4,7 @@ import { refuseTeaching } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { checkContacts, emailText, phoneText } from "../../common/contact-check";
-import { FAMILY_LEVEL, answerKey, loadConsentTypes } from "./consent.shared";
+import { recordEnrolmentConsent } from "./consent.shared";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -124,7 +124,8 @@ export class RegistryService {
       const stats = marked.get(student.id);
       return {
         id: student.id,
-        name: fullName(student),
+        // Every part of the name: the list is searched by what is written here, and a middle name is somebody's name too.
+        name: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "),
         boarding: boarders.has(student.id) ? "Boarding" : "Day",
         arm: student.currentClass ? armName(student.currentClass) : "No arm",
         level: student.currentClass?.classLevel?.name ?? "",
@@ -301,23 +302,7 @@ export class RegistryService {
           guardians: { create: { guardianId: guardianId as string, isPrimary: true, relation: input.relation, visibility: ["Results and report cards", "Attendance", "Fee amounts", "Announcements"] } }
         }
       });
-      const code = (label: string) =>
-        label.startsWith("Core record") ? "core" : label.startsWith("Health") ? "health" : label.startsWith("Photography") ? "photo" : label.startsWith("Result publication") ? "third-party" : label.startsWith("Notification") ? "channels" : label.toLowerCase().replace(/[^a-z]+/g, "-");
-      // What a guardian signs at enrolment is signed for this child. A sibling already at the school keeps the answer, and the
-      // date, it already had; the guardian's own notification channels are asked once and never rewritten by a later child.
-      const types = await loadConsentTypes(schoolId);
-      for (const label of input.consent) {
-        const typeCode = code(label);
-        const type = types.find((entry) => entry.code === typeCode);
-        const studentId = type?.scope === "family" ? FAMILY_LEVEL : student.id;
-        const key = answerKey(guardianId as string, typeCode, studentId);
-        if (studentId === FAMILY_LEVEL && (await tx.familyConsent.findUnique({ where: key }))?.status === "GIVEN") continue;
-        await tx.familyConsent.upsert({
-          where: key,
-          update: { status: "GIVEN", means: "IN_PERSON", recordedById: session.userId, recordedAt: new Date(), noticeVersion: type?.version ?? "standard" },
-          create: { schoolId, guardianId: guardianId as string, typeCode, studentId, status: "GIVEN", means: "IN_PERSON", recordedById: session.userId, noticeVersion: type?.version ?? "standard" }
-        });
-      }
+      await recordEnrolmentConsent(tx, { schoolId, guardianId: guardianId as string, studentId: student.id, labels: input.consent, userId: session.userId });
       return student;
     });
     await this.audit(session, AuditAction.CREATE, "Student", created.id, { summary: `Student enrolled · ${admission} · ${armName(picked)}`, boarding: input.boarding });

@@ -511,6 +511,7 @@ enum AuditAction {
   IMPERSONATE
   SETTINGS_UPDATE
   BILLING_UPDATE
+  SEND
 }
 
 enum SubscriptionPlan {

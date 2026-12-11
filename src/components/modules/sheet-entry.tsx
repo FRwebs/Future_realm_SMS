@@ -74,7 +74,8 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
     const scored = read.filter((entry) => entry.done);
     const totals = scored.map((entry) => entry.total).filter((value): value is number => value !== null);
     return {
-      entered: scored.length,
+      // A child absent from every part has nothing to total: marked, but not scored.
+      entered: totals.length,
       total: read.length,
       blankRows: read.filter((entry) => entry.blank > 0).length,
       absent: read.reduce((sum, entry) => sum + entry.absent, 0),
@@ -153,7 +154,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
   return (
     <div className="grid min-w-0 gap-4">
       <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-        {kpi("Entered", `${stats.entered} of ${stats.total}`, "A fraction, never a percentage", stats.blankRows ? "attention" : "positive")}
+        {kpi("Scored", `${stats.entered} of ${stats.total}`, "A fraction, never a percentage", stats.blankRows ? "attention" : "positive")}
         {kpi("Class average", stats.average === null ? "—" : String(stats.average), "Recomputes as you type")}
         {kpi("Blank", String(stats.blankRows), "Blank is not zero", stats.blankRows ? "attention" : "neutral")}
         {kpi("Absent", String(stats.absent), absenceWords(panel.absence), "withheld")}

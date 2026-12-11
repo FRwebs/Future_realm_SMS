@@ -14,9 +14,9 @@ const pair = (items: Array<{ value: string; label: string }>) => Object.fromEntr
 
 /* ───────────────────────── deciding ───────────────────────── */
 
-type Deciding = Pick<ItemView, "key" | "title" | "typeName" | "approver" | "second" | "step"> & { requester: { name: string } | null };
+type Deciding = Pick<ItemView, "key" | "title" | "typeName" | "approver" | "second" | "step"> & { requester: { name: string } | null; blocking?: string | null };
 
-/** Approve, return or decline one decision — the comment is required for everything but an approval. */
+/** Approve, return or decline one decision — each is recorded with what the decider wrote. */
 export function decideDrawer(item: Deciding, decision: "approve" | "return" | "decline", next: string | null): DrawerSpec {
   const approve = decision === "approve";
   const verb = approve ? "Approve" : decision === "return" ? "Return" : "Decline";
@@ -31,10 +31,12 @@ export function decideDrawer(item: Deciding, decision: "approve" | "return" | "d
     reviewNote: approve ? "A decision is written to the audit log under your name." : "A return or a refusal without a reason cannot be acted on — so it cannot be sent without one.",
     fields: [
       fixed("Decision", item.title, { span: 2, hint: `${item.typeName}${item.requester ? ` · raised by ${item.requester.name}` : ""}` }),
-      area(approve ? "Comment" : "What you want them to know", { span: 2, required: !approve, optional: approve, placeholder: approve ? "Optional — kept with the decision." : "Written to them in your own words." }),
+      // Leave that needs cover cannot be granted without a name, so the name is asked for here, where it is approved.
+      ...(approve && item.blocking === "Cover has not been arranged" ? [text("Who covers the classes", { span: 2, optional: true, placeholder: "Mrs Amaka Eze takes 7B and 7C", hint: "Needed for leave that is granted only with cover." })] : []),
+      area(approve ? "Comment" : "What you want them to know", { span: 2, required: true, placeholder: approve ? "Why it is approved — kept with the decision." : "Written to them in your own words." }),
     ],
     next: next ? { label: "Open the next decision", href: itemHref(next) } : { label: "Back to the queue", href: "/approvals-workflow/queue" },
-    submit: { endpoint: `${HUB}/item/${encodeURIComponent(item.key)}/decide`, method: "POST", body: { decision }, map: { Comment: "note", "What you want them to know": "note" } },
+    submit: { endpoint: `${HUB}/item/${encodeURIComponent(item.key)}/decide`, method: "POST", body: { decision }, map: { Comment: "note", "What you want them to know": "note", "Who covers the classes": "cover" } },
   };
 }
 
@@ -49,7 +51,7 @@ export function bulkDrawer(decision: "approve" | "return"): DrawerSpec {
     commitDone: approve ? "Decisions approved" : "Decisions returned",
     commitDoneBody: "Each one was decided by its own module, under your name.",
     reviewNote: "A bulk decision is still logged one decision at a time.",
-    fields: [area("Comment", { span: 2, required: !approve, optional: approve, placeholder: approve ? "Optional — kept with every decision." : "Sent with every one you return." })],
+    fields: [area("Comment", { span: 2, required: true, placeholder: approve ? "Kept with every decision." : "Sent with every one you return." })],
     submit: { endpoint: `${HUB}/bulk`, method: "POST", body: { decision }, map: { Comment: "note" } },
   };
 }

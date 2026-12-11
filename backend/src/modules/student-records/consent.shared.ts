@@ -73,3 +73,26 @@ export function familyAnswer(rows: Array<{ status: string }>, children: number):
   if (rows.some((row) => row.status === "WITHDRAWN")) return "WITHDRAWN";
   return children > 0 && rows.filter((row) => row.status === "GIVEN").length >= children ? "GIVEN" : "NOT_GIVEN";
 }
+
+/**
+ * What a guardian signs at enrolment, however the child is enrolled. It is signed for this child: a sibling already at the school keeps
+ * the answer, and the date, it already had, and the guardian's own notification channels are asked once and never rewritten by a later child.
+ */
+export async function recordEnrolmentConsent(db: Pick<typeof prisma, "familyConsent">, entry: { schoolId: string; guardianId: string; studentId: string; labels: string[]; userId: string }) {
+  const { schoolId, guardianId, userId } = entry;
+  const code = (label: string) =>
+    label.startsWith("Core record") ? "core" : label.startsWith("Health") ? "health" : label.startsWith("Photography") ? "photo" : label.startsWith("Result publication") ? "third-party" : label.startsWith("Notification") ? "channels" : label.toLowerCase().replace(/[^a-z]+/g, "-");
+  const types = await loadConsentTypes(schoolId);
+  for (const label of entry.labels) {
+    const typeCode = code(label);
+    const type = types.find((item) => item.code === typeCode);
+    const studentId = type?.scope === "family" ? FAMILY_LEVEL : entry.studentId;
+    const key = answerKey(guardianId, typeCode, studentId);
+    if (studentId === FAMILY_LEVEL && (await db.familyConsent.findUnique({ where: key }))?.status === "GIVEN") continue;
+    await db.familyConsent.upsert({
+      where: key,
+      update: { status: "GIVEN", means: "IN_PERSON", recordedById: userId, recordedAt: new Date(), noticeVersion: type?.version ?? "standard" },
+      create: { schoolId, guardianId, typeCode, studentId, status: "GIVEN", means: "IN_PERSON", recordedById: userId, noticeVersion: type?.version ?? "standard" }
+    });
+  }
+}

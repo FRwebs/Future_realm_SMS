@@ -169,6 +169,15 @@ function whenLabel(iso: string | null): string {
   return formatDay(date, { day: "numeric", month: "short" }, "en-NG");
 }
 
+/** "11 Dec, 07:00 WAT": a send waiting for its time has to say which time. */
+function watLabel(iso: string | null): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  const local = new Date(date.getTime() + 60 * 60 * 1000).toISOString();
+  return `${whenLabel(local)}, ${local.slice(11, 16)} WAT`;
+}
+
 function channelLabel(channel: string): string {
   if (channel === "IN_APP") return "In-app";
   if (channel === "SMS") return "SMS";
@@ -370,8 +379,8 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
                 label: "Message",
                 kind: "area",
                 value: draft?.body ?? "",
-                placeholder:
-                  "Dear {{guardian_title}} {{guardian_surname}}, {{student_first_name}}'s balance is now overdue. Kindly settle at the bursary.",
+                placeholder: "Dear {Guardian}, {Child}'s balance is now overdue. Kindly settle at the bursary.",
+                hint: "{Guardian}, {Child} and {Class} are filled in with each family's own words.",
               },
               {
                 label: "Send",
@@ -385,6 +394,8 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
                 // The contact window is a rule about texting people; a notice in the app waits for nobody's phone.
                 optionsBy: { field: "Channel", options: { "In-app · free": ["Immediately", "Schedule a date and time"], Email: ["Immediately", "Schedule a date and time"] } },
               },
+              { label: "Send on", kind: "text", type: "date", value: "", required: true, when: { field: "Send", equals: "Schedule a date and time" } },
+              { label: "At", kind: "text", type: "time", value: "08:00", required: true, hint: "West Africa Time", when: { field: "Send", equals: "Schedule a date and time" } },
             ],
             // The cost is shown above and approved here — the send is created
             // against the audience chosen in the picker.
@@ -393,11 +404,11 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
               method: "POST",
               // The channel the person picked is the channel that is used — it travels with the send, never assumed to be SMS.
               ...(alone || draft ? { body: { ...(alone ? { staffIds: direct!.staffIds } : {}), ...(draft ? { draftId: draft.id } : {}) } } : {}),
-              map: { ...(oneTo ? { "Who it goes to": "people" } : {}), "Name this send": "name", Channel: "channel", Message: "body", "Only families who consented to notifications": "requireConsent" },
+              map: { ...(oneTo ? { "Who it goes to": "people" } : {}), "Name this send": "name", Channel: "channel", Message: "body", "Only families who consented to notifications": "requireConsent", Send: "sendWhen", "Send on": "sendOn", At: "sendAt" },
               encode: { Channel: { "In-app · free": "IN_APP", "SMS · ₦3.80 each": "SMS", Email: "EMAIL", "Rich messaging": "WHATSAPP" } },
               // The first press asks what it would reach and cost; only the second sends.
               preview: { endpoint: `${BASE}/campaigns/preview?to=${encodeURIComponent(chosen.key)}`, confirmLabel: "Send it" },
-              done: "Sent. It is in Sent, with what reached each family.",
+              done: "Done. It is in Sent, which shows whether it has gone or is waiting for its time.",
               clearOnSuccess: ["Name this send", "Message"],
             },
             formNote: "The cost is shown and approved before anything sends — without exception.",
@@ -454,7 +465,7 @@ function campaignDrawer(campaign: Campaign, threshold: number | null): DrawerSpe
       ["Cost", naira(Math.round(campaign.creditsUsed * 3.8 * 100) / 100)],
       ["Sender", `${campaign.senderName}${campaign.senderRole ? ` · ${roleLabels[campaign.senderRole as Role] ?? ""}` : ""}`],
       ["Raised", whenLabel(campaign.createdAt)],
-      ["Scheduled", whenLabel(campaign.scheduledAt)],
+      ["Scheduled", watLabel(campaign.scheduledAt)],
       ["Sent", whenLabel(campaign.sentAt)],
       ...(campaign.thresholdAt
         ? ([["Threshold", `Above ${campaign.thresholdAt} recipients`]] as [string, string][])
@@ -480,7 +491,22 @@ function campaignDrawer(campaign: Campaign, threshold: number | null): DrawerSpe
             reasonLabel: "Anything to note (optional)",
           },
         }
-      : { readOnly: true as const, readOnlyNote: "A send is a record of what went out. It is never edited after the fact." }),
+      : campaign.status === "SCHEDULED"
+        ? {
+            mode: "commit" as const,
+            commitLabel: "Cancel the send",
+            commitNote: `It has not gone. It goes at ${watLabel(campaign.scheduledAt)} unless it is cancelled.`,
+            commitDone: "Cancelled",
+            commitDoneBody: `${campaign.name} will not be sent, and nothing is charged.`,
+            submit: {
+              endpoint: `${BASE}/campaigns/${campaign.id}/decision`,
+              method: "PATCH" as const,
+              body: { action: "CANCEL" },
+              reasonKey: "note",
+              reasonLabel: "Why it is not going",
+            },
+          }
+        : { readOnly: true as const, readOnlyNote: "A send is a record of what went out. It is never edited after the fact." }),
   };
 }
 
@@ -532,7 +558,9 @@ function sentTab(payload: CampaignsPayload): TabContent {
         campaign.name,
         campaign.status === "AWAITING_APPROVAL"
           ? `Awaiting approval · above the ${campaign.thresholdAt ?? threshold} threshold`
-          : `${campaign.audienceLabel} · ${whenLabel(campaign.sentAt ?? campaign.createdAt)}`,
+          : campaign.status === "SCHEDULED"
+            ? `${campaign.audienceLabel} · goes ${watLabel(campaign.scheduledAt)}`
+            : `${campaign.audienceLabel} · ${whenLabel(campaign.sentAt ?? campaign.createdAt)}`,
       ),
       text(channelLabel(campaign.channel)),
       text(String(campaign.recipientCount), { mono: true }),

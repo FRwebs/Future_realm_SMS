@@ -234,7 +234,7 @@ export function dayPage(d: Day, options: Options, correction: CorrectionOptions)
       text(String(student.roll).padStart(2, "0"), { mono: true }),
       nameCell(student.name, student.case ? "Open attendance case" : d.arm.name),
       text(student.adm, { mono: true }),
-      pill(student.markLabel, tone(student.markLabel)),
+      pill(student.was ? `${student.markLabel} · was ${student.was.toLowerCase()}` : student.markLabel, tone(student.markLabel)),
       text(student.markedAt ?? "—", { mono: true }),
       cell(student),
       text(pct(student.termRate), { mono: true, strong: true, tone: rateTone(student.termRate, policy) }),
@@ -254,6 +254,9 @@ export function dayPage(d: Day, options: Options, correction: CorrectionOptions)
     ],
     submit: { endpoint: `${AT}/corrections/bulk`, method: "POST", body: { classId: d.arm.id, date: d.date }, map: { "Correct them to": "to", Reason: "reason", "What happened": "explanation" } },
   };
+
+  // Why there is no register to take on this day, where there is none: said once, in the header and the note, with nothing offering to mark it.
+  const unmarkable = d.taken ? null : d.closed ? `School closed — ${d.closed}.` : d.date > new Date().toISOString().slice(0, 10) ? "This day has not come yet." : !d.isSchoolDay ? "This is not a school day." : null;
 
   const rows: PanelRow[] = [];
   rows.push(dayStrip(d.days.map((entry) => entry.date), d.date, (iso) => dayHref(d.arm.id, iso), "Pick another day", Object.fromEntries(d.days.map((entry) => [entry.date, entry.state === "MISSING" ? "No register" : entry.state === "DRAFT" ? "Draft" : "Marked"]))));
@@ -354,8 +357,8 @@ export function dayPage(d: Day, options: Options, correction: CorrectionOptions)
     content: {
       crumb: { label: "Back to the whole school", href: `/attendance/register?date=${d.date}` },
       title: `${d.arm.name} · ${d.label}`,
-      desc: d.taken ? `The register as ${d.register.by ?? d.arm.master ?? "the form master"} marked it${d.register.markedAt ? ` at ${d.register.markedAt}` : ""}.` : "No register was taken on this day.",
-      primary: d.taken ? { label: "Correct this register", icon: "M4 20h4L19 9l-4-4L4 16zM14.5 5.5l4 4", drawer: correct() } : { label: "Mark this register", icon: CHECK, href: markHref(d.arm.id, d.date) },
+      desc: d.taken ? `The register as ${d.register.by ?? d.arm.master ?? "the form master"} marked it${d.register.markedAt ? ` at ${d.register.markedAt}` : ""}.` : unmarkable ? `${unmarkable} Pick a school day below.` : "No register was taken on this day.",
+      primary: d.taken ? { label: "Correct this register", icon: "M4 20h4L19 9l-4-4L4 16zM14.5 5.5l4 4", drawer: correct() } : unmarkable ? { label: "This arm's whole term", icon: CHECK, href: trendHref(d.arm.id) } : { label: "Mark this register", icon: CHECK, href: markHref(d.arm.id, d.date) },
       launchers: [
         { label: "This arm's whole term", href: trendHref(d.arm.id) },
         { label: "Open the arm", href: `/class-timetable/classes/${d.arm.id}` },

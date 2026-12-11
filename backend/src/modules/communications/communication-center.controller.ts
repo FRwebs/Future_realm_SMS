@@ -98,15 +98,16 @@ export class CommunicationCenterController {
     return this.service.ok(this.service.deleteDraft(session, id), "Draft deleted.");
   }
 
+  // The service decides who may do what: approving is a Principal's or Proprietor's; cancelling a scheduled send is also its writer's.
   @Patch("campaigns/:id/decision")
   @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
-  @Roles(...approveRoles)
+  @Roles(...readRoles)
   decide(
     @CurrentSession() session: SessionPayload,
     @Param("id") id: string,
     @Body() body: unknown,
   ) {
-    return this.service.ok(this.service.decide(session, id, body), "Decision recorded.");
+    return this.service.ok(this.service.decide(session, id, body, (approveRoles as readonly string[]).includes(session.role)), "Decision recorded.");
   }
 
   @Get("rules")

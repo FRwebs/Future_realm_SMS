@@ -70,3 +70,13 @@ describe("WhatsApp reach", () => {
     expect(whatsappText("Dear parent,\n\nFees are due.\t Thanks")).toBe("Dear parent, Fees are due. Thanks");
   });
 });
+
+describe("merge codes never reach a family as written", () => {
+  it("refuses a code the school does not have, with one brace or two", () => {
+    expect(unknownFields("Dear {{guardian_title}} {{guardian_surname}}, {term} results are out")).toEqual(["guardian_title", "guardian_surname", "term"]);
+  });
+
+  it("fills a known code written with two braces, leaving no braces behind", () => {
+    expect(mergeBody("Dear {{Guardian}}, {{child}} is in {Class}.", { Guardian: "Mrs Bello", Child: "Ada", Class: "JSS 1 A" })).toBe("Dear Mrs Bello, Ada is in JSS 1 A.");
+  });
+});

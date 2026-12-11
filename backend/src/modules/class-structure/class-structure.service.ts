@@ -1208,6 +1208,10 @@ export class ClassStructureService {
       level: arm.classLevel.name,
       levelId: arm.classLevelId,
       stage: stageOf(arm.classLevel),
+      // The catalogue entries that are for this class, so "register a subject" offers those and not every stage's.
+      offerable: (await prisma.subject.findMany({ where: { schoolId: session.schoolId, deletedAt: null }, select: { id: true, section: true, applicableClassLevels: true } }))
+        .filter((subject) => offeredAtLevel(subject, arm.classLevel))
+        .map((subject) => subject.id),
       stream: arm.stream ?? (STREAMS.find((item) => item.toLowerCase() === arm.arm.toLowerCase()) ?? null),
       room: arm.room,
       roll: arm._count.students,

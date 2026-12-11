@@ -30,7 +30,8 @@ const DAY = 86_400_000;
 const LOCKED_BULK = new Set<RouteType>(["SCORE_CORRECTION", "RESULTS_PUBLICATION", "FEE_WAIVER", "PAYMENT_REVERSAL", "STAFF_ACCESS", "CURRICULUM_CHANGE"]);
 const MAX_BULK = 20;
 
-const decideSchema = z.object({ decision: z.enum(["approve", "return", "decline"]), note: z.string().trim().optional() });
+// `cover` is who takes the classes, for leave that is granted only with cover.
+const decideSchema = z.object({ decision: z.enum(["approve", "return", "decline"]), note: z.string().trim().optional(), cover: z.string().trim().optional() });
 const messageSchema = z.object({ text: z.string().trim().min(2, "Write the message.").max(2000) });
 const bulkSchema = z.object({ keys: z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value : [value])), decision: z.enum(["approve", "return", "decline"]).default("approve"), note: z.string().trim().optional() });
 const routeSchema = z.object({
@@ -244,7 +245,7 @@ export class HubService {
   }
 
   /** The module that holds a decision is the one that decides it — this only says which and passes the answer on. */
-  private async delegate(session: SessionPayload, item: Item, decision: "approve" | "return" | "decline", note: string | undefined, notifyRequester: boolean): Promise<{ state: string; fields: Array<[string, string]> }> {
+  private async delegate(session: SessionPayload, item: Item, decision: "approve" | "return" | "decline", note: string | undefined, notifyRequester: boolean, cover?: string): Promise<{ state: string; fields: Array<[string, string]> }> {
     const body = { note };
     const out = (answer: unknown, fallback: string) => {
       const data = (answer ?? {}) as { state?: string; fields?: Array<[string, string]>; decision?: string };
@@ -270,7 +271,7 @@ export class HubService {
       case "MESSAGE_SEND":
         return out(await this.messaging.decide(session, item.id, { action: decision === "approve" ? "APPROVE" : decision === "return" ? "RETURN" : "CANCEL", note }), decision === "approve" ? "Approved" : decision === "return" ? "Returned" : "Declined");
       case "LEAVE":
-        return out(await this.leave.decide(session, item.id, { decision, ...body }), decision === "approve" ? "Approved" : decision === "return" ? "Returned" : "Declined");
+        return out(await this.leave.decide(session, item.id, { decision, cover, ...body }), decision === "approve" ? "Approved" : decision === "return" ? "Returned" : "Declined");
       default: {
         // A payroll run is decided by the payroll service itself (it holds the run and its rules); that closes the queue entry too.
         if (item.type === "PAYROLL_RUN") {
@@ -302,8 +303,8 @@ export class HubService {
       }
       throw new ForbiddenException(`This sits with the ${view.item.step === 2 && route.second ? route.second : route.approver}, not with you.`);
     }
-    if (input.decision !== "approve" && !(input.note ?? "").trim()) throw new BadRequestException("Say why. A decision returned or declined without a reason cannot be acted on.");
-    const result = await this.delegate(session, view.item, input.decision, input.note, route.notify !== NOTIFY[2]);
+    if (!(input.note ?? "").trim()) throw new BadRequestException(input.decision === "approve" ? "Write a comment: why it is approved is kept with the decision." : "Say why. A decision returned or declined without a reason cannot be acted on.");
+    const result = await this.delegate(session, view.item, input.decision, input.note, route.notify !== NOTIFY[2], input.cover);
     const sentOn = result.state.startsWith("Sent on to ");
     const stillOpen = result.state === "In review" || sentOn;
     if (input.note) await prisma.approvalMessage.create({ data: { schoolId: session.schoolId, itemKey: key, authorId: session.userId, kind: "COMMENT", body: `${result.state}: ${input.note}` } });
@@ -332,7 +333,7 @@ export class HubService {
   async bulk(session: SessionPayload, body: unknown) {
     const input = bulkSchema.parse(body);
     if (input.keys.length > MAX_BULK) throw new BadRequestException(`Up to ${MAX_BULK} at a time — a queue worked in batches of more than that is not being read.`);
-    if (input.decision !== "approve" && !(input.note ?? "").trim()) throw new BadRequestException("Say why.");
+    if (!(input.note ?? "").trim()) throw new BadRequestException(input.decision === "approve" ? "Write a comment: it is kept with every decision." : "Say why.");
     const { byType, views } = await this.frame(session);
     const done: string[] = [];
     const skipped: string[] = [];

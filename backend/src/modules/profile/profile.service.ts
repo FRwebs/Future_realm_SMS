@@ -218,7 +218,7 @@ export class ProfileService {
     const since = new Date(Date.now() - 90 * 86_400_000);
     const [rows, counts] = await Promise.all([
       prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, select: { id: true, action: true, entityType: true, createdAt: true, metadata: true } }),
-      prisma.auditLog.groupBy({ by: ["action"], where: { ...where, createdAt: { gte: since } }, _count: { _all: true } })
+      prisma.auditLog.groupBy({ by: ["action"], where: { ...where, createdAt: { gte: since }, NOT: { entityType: "SignIn" } }, _count: { _all: true } })
     ]);
     return {
       since: since.toISOString(),

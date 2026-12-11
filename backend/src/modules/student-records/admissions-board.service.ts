@@ -8,6 +8,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { AdmissionsService } from "../admissions/admissions.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
+import { recordEnrolmentConsent } from "./consent.shared";
 import { daysSince, fullName, genderLabel, nextAdmissionNumber } from "./records.shared";
 import { formatDay } from "../../common/date-format";
 import { flag } from "../../../../src/lib/domain/flag";
@@ -94,6 +95,8 @@ const createSchema = z.object({
 
 const stepSchema = z.object({
   step: z.string(),
+  // Taken when an applicant becomes a student, as it is when a child is added directly.
+  consent: z.preprocess((value) => (value === undefined || value === "" ? [] : Array.isArray(value) ? value : [value]), z.array(z.string())),
   note: z.string().optional(),
   reference: z.string().optional(),
   waived: flag().default(false),
@@ -437,9 +440,12 @@ export class AdmissionsBoardService {
         await this.admissions.markFinanciallyCleared(schoolId, actor, id, { amount: input.amount, reference: input.reference || "", waived: input.waived, method: input.method, note: input.waived ? input.note || "" : input.note || "Deposit received." });
         break;
       case "enrol": {
+        if (!input.consent.some((entry) => entry.startsWith("Core record processing"))) throw new BadRequestException("Core record processing cannot be waived — it is the basis for holding the record.");
         const className = input.className || (await this.defaultClass(schoolId, id));
         const student = await this.admissions.enrollApplicant(schoolId, actor, id, { className, guardianRelationship: input.relation || "Parent", admissionNumber: input.admission || (await nextAdmissionNumber(schoolId)), portalAccountsCreated: false });
-        await this.audit(session, AuditAction.CREATE, id, { summary: `Converted to a student record · ${student.admissionNumber}` });
+        const link = await prisma.studentGuardian.findFirstOrThrow({ where: { studentId: student.id }, orderBy: { isPrimary: "desc" }, select: { guardianId: true } });
+        await recordEnrolmentConsent(prisma, { schoolId, guardianId: link.guardianId, studentId: student.id, labels: input.consent, userId: session.userId });
+        await this.audit(session, AuditAction.CREATE, id, { summary: `Converted to a student record · ${student.admissionNumber}`, consent: input.consent });
         return { id, student: student.id, adm: student.admissionNumber };
       }
       default:
