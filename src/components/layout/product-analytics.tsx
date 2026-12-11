@@ -1,6 +1,5 @@
 "use client";
 
-import posthog from "posthog-js";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
@@ -17,15 +16,16 @@ const host = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://eu.i.posthog.com";
 /** `/students/cm9x…/results?term=2` -> `/students/:id/results` */
 export const routeOf = (path: string) => path.split("?")[0]!.replace(/\/c[a-z0-9]{20,}/g, "/:id").replace(/\/\d+/g, "/:n");
 
-let started = false;
+/*
+ * The library is fetched only where a key is set, and after the page is working: a school's phone should not download and run an
+ * analytics client before the first screen can be used.
+ */
+type Client = typeof import("posthog-js").default;
+let client: Promise<Client> | null = null;
 
-export function ProductAnalytics() {
-  const pathname = usePathname();
-
-  useEffect(() => {
-    if (!key || started) return;
-    started = true;
-    posthog.init(key, {
+function analytics(apiKey: string): Promise<Client> {
+  client ??= import("posthog-js").then(({ default: posthog }) => {
+    posthog.init(apiKey, {
       api_host: host,
       autocapture: false,
       capture_pageview: false,
@@ -34,10 +34,23 @@ export function ProductAnalytics() {
       respect_dnt: true,
       persistence: "memory",
     });
-  }, []);
+    return posthog;
+  });
+  return client;
+}
+
+export function ProductAnalytics() {
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (key && started) posthog.capture("$pageview", { $current_url: routeOf(pathname), $pathname: routeOf(pathname) });
+    if (!key) return;
+    const route = routeOf(pathname);
+    void analytics(key)
+      .then((posthog) => posthog.capture("$pageview", { $current_url: route, $pathname: route }))
+      // No connection, or the script is blocked: the product works the same without it.
+      .catch(() => {
+        client = null;
+      });
   }, [pathname]);
 
   return null;
