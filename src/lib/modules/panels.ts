@@ -861,7 +861,7 @@ export type MarkerPanel = {
 };
 
 /** One column of a score sheet, pinned to the sheet when it was begun. */
-export type SheetColumn = { key: string; id: string | null; code: string; name: string; short: string; max: number; weight: number };
+export type SheetColumn = { key: string; id: string | null; code: string; name: string; short: string; max: number; weight: number; /** Its entry window is shut and nothing is taken with a reason: the box cannot be typed in. */ closed?: boolean };
 
 export type SheetRowData = {
   id: string;

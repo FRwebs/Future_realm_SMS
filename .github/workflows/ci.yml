@@ -59,7 +59,7 @@ jobs:
   # Drives the built app in a real browser: accessibility (axe) on the screens and overlays people use most, and the offline page.
   # Advisory until it has run green on this repository once; then drop continue-on-error so it blocks like the rest.
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     continue-on-error: true
     needs: validate
     services:

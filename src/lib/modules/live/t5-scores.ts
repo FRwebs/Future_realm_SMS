@@ -8,7 +8,7 @@ import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
 import { schoolPermissionKey } from "@/lib/modules/school-modules";
 import { gridHref, previewHref } from "@/lib/modules/live/m5-forms";
-import { closedColumnsNote, lateColumns, lateMarksNote, othersEnteredNote } from "@/lib/modules/live/m5-enter";
+import { closedColumnsNote, closedKeys, lateColumns, lateMarksNote, othersEnteredNote } from "@/lib/modules/live/m5-enter";
 import type { Grid } from "@/lib/modules/live/m5-types";
 import { teacherObservationsTab } from "@/lib/modules/live/t5-observations";
 import type { DrawerSpec, PanelFact, PanelRow, PanelTone, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
@@ -279,7 +279,7 @@ export function teacherGridPage(g: Grid, v: SheetsView): Content {
     rows: [...(othersEnteredNote(g) ? [othersEnteredNote(g)!] : []), ...(closedColumnsNote(g) ? [closedColumnsNote(g)!] : []), embed("teacher-sheet", {
       late: lateColumns(g),
       arm: g.arm.name, subject: g.subject.name, window: (v.windowName ?? "scores").toLowerCase(),
-      columns: g.columns.map((column) => ({ key: column.key, id: column.id, name: column.name, short: column.short, max: column.max, weight: column.weight })),
+      columns: g.columns.map((column) => ({ key: column.key, id: column.id, name: column.name, short: column.short, max: column.max, weight: column.weight, closed: closedKeys(g).has(column.key) })),
       rows: g.rows.map((entry, index) => ({ id: entry.id, name: entry.name, adm: entry.adm, roll: entry.roll ?? index + 1, cells: entry.cells })),
       bands: g.bands.map((band) => ({ label: band.label, min: band.min })), passMark: g.passMark, absence: g.absence, whyNot: g.blocked,
       returned: g.returned ? { note: g.returned.note, by: g.returned.by ? `${g.returned.by}${g.returned.byRole ? `, ${g.returned.byRole.toLowerCase()}` : ""}` : null } : null,

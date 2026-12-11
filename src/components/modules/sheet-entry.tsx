@@ -232,7 +232,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
                         <td key={column.key} className="px-[4px] py-[5px] text-center">
                           <input
                             value={value}
-                            disabled={locked}
+                            disabled={locked || column.closed}
                             inputMode="decimal"
                             placeholder="–"
                             aria-label={`${column.name} out of ${column.max} — ${entry.row.name}`}

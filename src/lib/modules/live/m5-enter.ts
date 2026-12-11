@@ -133,6 +133,9 @@ export function lateColumns(g: Grid): string | null {
   return late.length ? `${late.map((window) => window.component).join(", ")} closed on ${when(late[0]!.closesAt)}` : null;
 }
 
+/** The assessments nobody can type into today, by column key. */
+export const closedKeys = (g: Grid): Set<string> => new Set(g.windows.filter((window) => !window.open && !window.late).map((window) => window.key));
+
 /** The note for assessments nobody can type into today. */
 export function closedColumnsNote(g: Grid): PanelRow | null {
   const closed = g.windows.filter((window) => !window.open);
@@ -152,7 +155,7 @@ export function gridPage(g: Grid): { content: TabContent & Crumb } {
   rows.push({
     cols: "1fr",
     panels: [{
-      type: "sheet", classId: g.arm.id, subjectId: g.subject.id, arm: g.arm.name, subject: g.subject.name, columns: g.columns, rows: g.rows.map((row) => ({ id: row.id, name: row.name, adm: row.adm, cells: row.cells, others: row.others })),
+      type: "sheet", classId: g.arm.id, subjectId: g.subject.id, arm: g.arm.name, subject: g.subject.name, columns: g.columns.map((column) => ({ ...column, closed: closedKeys(g).has(column.key) })), rows: g.rows.map((row) => ({ id: row.id, name: row.name, adm: row.adm, cells: row.cells, others: row.others })),
       bands: g.bands.map((band) => ({ label: band.label, min: band.min })), passMark: g.passMark, absence: g.absence, whyNot: g.blocked, status: g.state,
       late: lateColumns(g) ?? undefined,
       frameworkLabel: g.pinned ? `Framework pinned to this sheet on ${when(g.frameworkAt)}` : "This sheet will be pinned to the framework in force when you first save it",

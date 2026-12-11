@@ -23,7 +23,15 @@ export const bandTone = (band: string): PanelTone => (band === "Excellent" || ba
 export const dateText = (iso: string) => formatDay(new Date(`${iso}T00:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });
 /** The date has passed and nothing was published. */
 export const publicationOverdue = (d: PublishDate) => Boolean(d && d.days < 0 && !d.published);
-export const publishCard = (d: PublishDate) => ({ label: "Publish date", sub: d ? (d.days > 0 ? `${d.days} days away` : d.days === 0 ? "Today" : publicationOverdue(d) ? `${-d.days} days overdue` : `${-d.days} days ago`) : "No release date is set", value: d ? dateText(d.iso) : "—", });
+export const publishCard = (d: PublishDate) => {
+  const overdue = publicationOverdue(d);
+  return {
+    label: overdue ? "Publication overdue" : "Publish date",
+    sub: d ? (d.days > 0 ? `${d.days} days away` : d.days === 0 ? "Today" : overdue ? `${-d.days} days overdue` : `${-d.days} days ago`) : "No release date is set",
+    value: d ? dateText(d.iso) : "—",
+    ...(overdue && d ? { unit: `${-d.days} ${-d.days === 1 ? "day" : "days"} late`, tone: "negative" as const } : {}),
+  };
+};
 
 export function remarksTab(o: RemarksOverview, school: string): TabContent {
   const k = o.kpis;

@@ -24,7 +24,7 @@ import { usePhoneKind } from "@/components/layout/phone-shell";
 const WARN = "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z";
 const OFF = "M3 3l18 18M8.5 8.5a9 9 0 0 1 11 1.4M5 12.5a9 9 0 0 1 3-2M9 16a4 4 0 0 1 6 0M12 19.5h.01";
 
-type Column = { key: string; id?: string | null; name: string; short: string; max: number; weight?: number };
+type Column = { key: string; id?: string | null; name: string; short: string; max: number; weight?: number; closed?: boolean };
 type Row = { id: string; name: string; adm: string; roll: number; cells: Record<string, number | "ABS" | null> };
 type Switcher = { label: string; value: string; options: Array<{ label: string; href: string }> };
 type Cells = Record<string, Record<string, string>>;
@@ -211,7 +211,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
         node: (
           <input
             value={value}
-            disabled={locked}
+            disabled={locked || column.closed}
             inputMode="decimal"
             placeholder="–"
             aria-label={`${column.name} out of ${column.max} — ${row.name}`}
@@ -306,7 +306,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
                         <span className="truncate text-[12px] font-bold" style={{ color: "#5C6B62" }}>{column.short} /{column.max}</span>
                         <input
                           value={value}
-                          disabled={locked}
+                          disabled={locked || column.closed}
                           inputMode="decimal"
                           placeholder="–"
                           aria-label={`${column.name} out of ${column.max} — ${row.name}`}
