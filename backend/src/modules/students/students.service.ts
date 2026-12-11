@@ -211,7 +211,7 @@ export class StudentsService {
     ]);
 
     // The one attendance rule: an excused day is not counted, a late day counts under the school's policy, and nothing counted is no figure.
-    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
+    const attendanceRule = await loadPolicy(schoolId);
     const attendanceMap = new Map<string, AttendanceTally>();
     for (const row of attendanceStats) {
       const current = attendanceMap.get(row.studentId) ?? emptyAttendanceTally();
@@ -238,7 +238,7 @@ export class StudentsService {
         student.guardians[0]?.guardian.firstName ??
         "No guardian",
       status: student.status,
-      attendanceRate: attendanceMap.has(student.id) ? attendanceRateOf(attendanceMap.get(student.id)!, lateCounts) : null,
+      attendanceRate: attendanceMap.has(student.id) ? attendanceRateOf(attendanceMap.get(student.id)!, attendanceRule) : null,
       averageScore: resultAverageMap.get(student.id) ?? 0,
       outstandingBalance: invoiceBalanceMap.get(student.id) ?? 0,
     }));
@@ -297,7 +297,7 @@ export class StudentsService {
             ).map((item) => [item.id, formatClassName(item.name, item.arm)])
           );
 
-    const attendanceRate = attendanceRateOf(tallyMarks(student.attendance.map((record) => record.status)), (await loadPolicy(schoolId)).lateCounts);
+    const attendanceRate = attendanceRateOf(tallyMarks(student.attendance.map((record) => record.status)), await loadPolicy(schoolId));
     const averageScore = Number(student.resultSheets[0]?.averageScore ?? 0);
     const outstandingBalance = student.invoices.reduce((sum, invoice) => sum + Number(invoice.balance), 0);
     const primaryGuardian = student.guardians.find((item) => item.isPrimary)?.guardian ?? student.guardians[0]?.guardian;

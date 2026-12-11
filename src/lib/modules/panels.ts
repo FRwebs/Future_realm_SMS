@@ -402,6 +402,8 @@ export type PanelAction = {
   submitBody?: Record<string, unknown>;
   /** On a form: what to say once this button's save has gone through, where it differs from the form's own. */
   submitDone?: string;
+  /** On a form with a cost check: this button shows the message as one recipient would read it, and sends nothing. */
+  phonePreview?: boolean;
   /** SVG path for the header's primary button. Defaults to a plus. */
   icon?: string;
   /** What the phone's floating button says, when the header's label is too long for a button — "Mark register", not "Mark JSS 2 Gold · 9 children". */
@@ -891,6 +893,8 @@ export type SheetEntryPanel = {
   /** Null when it can be typed into; otherwise why not. */
   whyNot: string | null;
   frameworkLabel: string;
+  /** Which assessments closed and may still be entered with a reason. */
+  late?: string;
   saveEndpoint: string;
   /** Deleting the whole entry: asks why, and says what goes with it. */
   remove?: DrawerSpec;

@@ -1,3 +1,4 @@
+import { countsMark } from "../../../../src/lib/domain/attendance-rate";
 import { Injectable } from "@nestjs/common";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -33,8 +34,8 @@ async function termAttendance(schoolId: string, termId: string | null) {
   if (!termId) return null;
   const [marks, policy] = await Promise.all([prisma.studentAttendance.groupBy({ by: ["status"], where: { schoolId, termId, subjectId: null }, _count: { _all: true } }), loadPolicy(schoolId)]);
   const tally = tallyCounts(marks.map((row) => ({ status: row.status, count: row._count._all })));
-  const rate = attendanceRate(tally, policy.lateCounts);
-  return rate === null ? null : { rate, marks: countedDays(tally) };
+  const rate = attendanceRate(tally, policy);
+  return rate === null ? null : { rate, marks: countedDays(tally, policy) };
 }
 
 async function collection(schoolId: string, termId: string | null, current = false) {
@@ -94,11 +95,11 @@ export class InsightsService {
 
     /* the most persuasive chart: attendance against performance */
     const marks = termId ? await prisma.studentAttendance.groupBy({ by: ["studentId", "status"], where: { schoolId, termId, subjectId: null }, _count: { _all: true } }) : [];
-    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
+    const attendanceRule = await loadPolicy(schoolId);
     const tallies = new Map<string, Array<{ status: string; count: number }>>();
     for (const row of marks) tallies.set(row.studentId, [...(tallies.get(row.studentId) ?? []), { status: row.status, count: row._count._all }]);
     // A child's rate by the one rule; a child with nothing counted (only excused days, say) has none, and is in no bucket.
-    const perChild = new Map<string, number | null>(Array.from(tallies.entries()).map(([studentId, rows]) => [studentId, attendanceRate(tallyCounts(rows), lateCounts)]));
+    const perChild = new Map<string, number | null>(Array.from(tallies.entries()).map(([studentId, rows]) => [studentId, attendanceRate(tallyCounts(rows), attendanceRule)]));
     const buckets = [{ label: "Above 95%", test: (rate: number) => rate > 95 }, { label: "85 to 95%", test: (rate: number) => rate >= 85 && rate <= 95 }, { label: "Below 85%", test: (rate: number) => rate < 85 }].map((bucket) => {
       const group = sheets.filter((sheet) => { const rate = perChild.get(sheet.studentId); return rate === null || rate === undefined ? false : bucket.test(rate); });
       return { label: bucket.label, students: group.length, average: group.length ? round1(group.reduce((sum, row) => sum + row.averageScore, 0) / group.length) : null };
@@ -132,11 +133,11 @@ export class InsightsService {
     const days = termId ? await prisma.studentAttendance.groupBy({ by: ["date", "status"], where: { schoolId, termId, subjectId: null }, _count: { _all: true } }) : [];
     const weekday = new Map<number, { total: number; absent: number }>();
     for (const row of days) {
-      if (row.status === "EXCUSED") continue; // an excused day is not counted
+      if (!countsMark(row.status, attendanceRule.excused)) continue;
       const index = new Date(row.date).getUTCDay();
       const entry = weekday.get(index) ?? { total: 0, absent: 0 };
       entry.total += row._count._all;
-      if (row.status === "ABSENT" || (row.status === "LATE" && !lateCounts)) entry.absent += row._count._all;
+      if (row.status === "ABSENT" || (row.status === "LATE" && !attendanceRule.lateCounts) || (row.status === "EXCUSED" && attendanceRule.excused === "absent")) entry.absent += row._count._all;
       weekday.set(index, entry);
     }
     const weekdays = [1, 2, 3, 4, 5].map((index) => { const entry = weekday.get(index); return { label: ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][index], rate: entry && entry.total ? pct(entry.total - entry.absent, entry.total) : null }; });

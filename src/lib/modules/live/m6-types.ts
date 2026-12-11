@@ -2,7 +2,7 @@
 
 export type Term = { id: string; name: string; session: string };
 export type CardState = "Published" | "Withheld" | "Blocked" | "Remark owed" | "Awaiting review" | "Ready";
-export type PublishDate = { iso: string; days: number } | null;
+export type PublishDate = { iso: string; days: number; published?: number } | null;
 
 export type RemarksOverview = {
   term: Term;
@@ -35,7 +35,7 @@ export type RemarkPage = {
   attendance: { pct: number | null; absent: number; days: number };
   subjects: Array<{ name: string; total: number | null; grade: string | null; pos: number | null; classAvg: number | null; standing: string; state: string }>;
   teacher: { state: string; text: string; by: string | null; role: string; when: string; onBehalf: boolean; ownerId: string | null; tone?: string | null; flags?: string[] };
-  mine: { state: string; text: string; tone: string; flags: string[]; by: string | null };
+  mine: { state: string; text: string; tone: string; flags: string[]; by: string | null; byRole?: string | null };
   suggestion: string;
   tones: string[];
   flagOptions: string[];

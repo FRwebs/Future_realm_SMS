@@ -81,6 +81,7 @@ export type ReviewOverview = {
   school: string;
   scheme: string;
   windows: Array<{ component: string; opensAt: string; closesAt: string }>;
+  lateAllowed?: boolean;
   closes: string | null;
   closedDays: number | null;
   kpis: { expected: number; in: number; outstanding: number; approved: number; ready: number; readyStudents: number; readyArms: number; returned: number; oldestReturned: number; impossible: number; impossibleNames: string[]; past: number };
@@ -132,6 +133,7 @@ export type SheetPage = {
   cardsWaiting: number;
   /** What has happened to the sheet, oldest first. */
   history?: Array<{ at: string; by: string; what: string; reason: string | null; changed: number | null; marks?: string[] }>;
+  rework?: { comment: string; reply: string | null; changes: Array<{ child: string; component: string; from: string; to: string }> } | null;
 };
 
 export type ResultArm = {

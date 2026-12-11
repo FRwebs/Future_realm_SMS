@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { StatusBadge } from "@/components/data-display/status-badge";
@@ -63,7 +64,7 @@ export function JobsTable({ jobs, openCount }: JobsTableProps) {
     <TableCard
       title="Migration job registry"
       description={`Blocked over 48 hours raises the school’s churn risk.${openCount === undefined ? "" : ` · ${openCount} open job${openCount === 1 ? "" : "s"}`}`}
-      footnote="Rollback is available at any point up to sign-off. It records the reason and moves the job to the exception path; the import runs off-platform, so the specialist removes what was loaded."
+      footnote="Rollback is available at any point up to sign-off. It records the reason and moves the job to the exception path; records uploaded here are taken back from the job's Records page."
       items={filtered}
       pageSize={false}
       emptyState="No migration jobs match this filter."
@@ -137,6 +138,7 @@ export function JobsTable({ jobs, openCount }: JobsTableProps) {
           sortable: false,
           render: (job) => (
             <ActionMenu triggerLabel={`Actions for ${job.schoolName}`}>
+              <Link href={`/super-admin/migration/${job.id}`} className="block rounded-[8px] px-3 py-2 text-[13px] font-semibold text-(--color-text-primary) hover:bg-(--color-bg-subtle)">Records and files</Link>
               {job.status === "INVITED" || job.status === "FILES_AWAITED" ? (
                 <ResourceActionDialog
                   triggerLabel="Mark files received"
@@ -153,7 +155,7 @@ export function JobsTable({ jobs, openCount }: JobsTableProps) {
                 <ResourceActionDialog
                   triggerLabel="Record import result"
                   title={`Record what was imported — ${job.schoolName}`}
-                  description="The import runs off-platform. Record what it produced, and why any rows were refused, so the school can fix its file."
+                  description="For data loaded outside this screen: record what it produced, and why any rows were refused."
                   endpoint={`/api/super-admin/migration/jobs/${job.id}/import-result`}
                   method="POST"
                   variant="menu"

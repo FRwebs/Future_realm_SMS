@@ -1,3 +1,4 @@
+import { excusedRuleOf } from "../../common/attendance-mode";
 import { roleWords } from "../../../../src/lib/auth/roles";
 import { STUDENT_ACCOUNT_REFUSAL, studentAccountAllowed } from "../../common/student-account";
 import { collectorsFor } from "../../common/collectors";
@@ -363,6 +364,7 @@ export class StudentWorkspaceService {
       current: term?.id ?? null,
       // The school's own choice about a late day, so the page works the rate out the way the school's register does.
       lateCounts: (await loadPolicy(session.schoolId)).lateCounts,
+      excused: await excusedRuleOf(session.schoolId),
       terms: heldTerms.map((row) => ({ id: row.id, name: row.name, session: row.academicSession.name, start: isoDay(row.startDate), end: isoDay(row.endDate), arm: classByTerm.get(row.id) ?? armName(student.currentClass?.name, student.currentClass?.arm), days: row.schoolDays })),
       records: records.map((record) => ({
         date: isoDay(record.date), status: record.status, term: record.termId, reason: record.reason ?? null, code: record.reasonCode ?? null, by: fullName(record.markedBy), at: record.markedAt?.toISOString() ?? null
@@ -601,7 +603,7 @@ export class StudentWorkspaceService {
   /* ───────────────────────── results (what the school has published, with the arm it was in) ───────────────────────── */
 
   async cards(session: SessionPayload) {
-    const lateCounts = (await loadPolicy(session.schoolId)).lateCounts;
+    const attendanceRule = await loadPolicy(session.schoolId);
     await this.allow(session, "Results");
     const { student } = await this.context(session);
     const sheets = await prisma.resultSheet.findMany({
@@ -636,8 +638,8 @@ export class StudentWorkspaceService {
         }
         // The school's own rule: an excused day is not counted, so "present of days" agrees with the percentage everywhere else.
         const tally = tallyCounts(attendance[index]!.map((row) => ({ status: row.status, count: row._count._all })));
-        const days = countedDays(tally);
-        const present = daysHere(tally, lateCounts);
+        const days = countedDays(tally, attendanceRule);
+        const present = daysHere(tally, attendanceRule);
         const issued = published.find((row) => row.termId === sheet.termId);
         const card = readCard(issued?.data ?? null);
         // A first-release card kept no components, class size or school days, so there is nothing of it to read beyond the marks.

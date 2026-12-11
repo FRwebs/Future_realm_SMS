@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LateReason } from "@/components/modules/late-reason";
 
 import { PanelView } from "@/components/modules/panel-renderer";
 import { isNamesake, namesakesOf } from "@/lib/domain/namesakes";
@@ -37,6 +38,8 @@ export type TeacherSheetProps = {
   bands: Array<{ label: string; min: number }>;
   /** Null when the sheet can be typed into; otherwise why not. */
   whyNot: string | null;
+  /** Which assessments closed and may still be entered with a reason. */
+  late?: string | null;
   returned: { note: string; by: string | null } | null;
   saveEndpoint: string;
   previewHref: string;
@@ -61,6 +64,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
   const [baseline, setBaseline] = useState<Cells>(() => initial(rows, columns));
   const [cells, setCells] = useState<Cells>(() => initial(rows, columns));
   const [busy, setBusy] = useState(false);
+  const [lateReason, setLateReason] = useState("");
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [find, setFind] = useState("");
   const [only, setOnly] = useState("All");
@@ -144,7 +148,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
     }
     setBusy(true);
     try {
-      const { queued } = await sendJson(props.saveEndpoint, "POST", { rows: pending });
+      const { queued } = await sendJson(props.saveEndpoint, "POST", { rows: pending, ...(lateReason.trim() ? { lateReason: lateReason.trim() } : {}) });
       setBaseline(cells);
       if (queued) setNote({ tone: "ok", text: "No connection — these marks are held on this device and go to the school by themselves when it is back online. The sheet does not have them yet." });
       else if (!quiet) setNote({ tone: "ok", text: "Draft saved. Nothing has been submitted — the sheet stays with you until you preview and submit it." });
@@ -246,6 +250,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
       {phone ? <div className="md:hidden"><PanelView openDrawer={openDrawer} panel={{ type: "kpi", bare: true, cards: cards.filter((card) => card.label !== "Blank rows") }} /></div> : null}
 
       {props.whyNot ? <PanelView openDrawer={openDrawer} panel={{ type: "note", tone: "attention", icon: WARN, title: "This sheet cannot be typed into", body: props.whyNot }} /> : null}
+      {props.late && !props.whyNot ? <LateReason closed={props.late} value={lateReason} onChange={setLateReason} /> : null}
       {offline ? <PanelView openDrawer={openDrawer} panel={{ type: "note", tone: "offline", icon: OFF, title: "Offline — you can enter, but you cannot submit", body: "Entry is written to this device and the totals shown are provisional. Submission needs a connection." }} /> : null}
       {note ? <PanelView openDrawer={openDrawer} panel={{ type: "note", tone: note.tone === "ok" ? "positive" : "negative", icon: WARN, title: note.tone === "ok" ? "Saved" : "That did not save", body: note.text }} /> : null}
 

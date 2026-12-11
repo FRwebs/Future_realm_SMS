@@ -16,7 +16,7 @@ import { policyDefinition } from "../../../../src/lib/modules/school-policies";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import type { Channel } from "../../../../src/lib/messaging/merge";
+import { mergeBody, type Channel } from "../../../../src/lib/messaging/merge";
 import { FamilyDispatchService } from "./family-dispatch.service";
 
 /**
@@ -231,6 +231,12 @@ export type AudienceSnapshot = {
   /** Staff left out of the count, each by name and why. */
   leftOut?: string[];
 };
+
+/** The message as one real recipient would read it: the first family it reaches, or a member of staff by description. */
+function phoneSample(rows: Array<{ name: string; text: string; reachable: boolean }> | undefined, body: string): { to: string; text: string } {
+  const first = rows?.find((row) => row.reachable) ?? rows?.[0];
+  return first ? { to: first.name, text: first.text } : { to: "A member of staff", text: mergeBody(body, { Guardian: "(their name)", Child: "", Class: "" }) };
+}
 
 @Injectable()
 export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy {
@@ -506,7 +512,8 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
       left: (family?.rows.filter((row) => !row.reachable).map((row) => `${row.name} (${row.reason})`) ?? []),
       leftStaff: staff?.left ?? 0,
       names: family?.rows.filter((row) => row.reachable).map((row) => row.name) ?? [],
-      staffCount: staff?.reach ?? 0
+      staffCount: staff?.reach ?? 0,
+      sample: phoneSample(family?.rows, parsed.body)
     };
   }
 
@@ -554,7 +561,7 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
     ];
     const at = await this.dueAt(session.schoolId, parsed);
     if (at) facts.push(["Goes", watMoment(at), "It waits until then, and can be cancelled in Sent"]);
-    return { facts, canSend: enough && plan.reach > 0, channel: parsed.channel, reach: plan.reach, credits: plan.credits, naira, balanceBefore: balance, balanceAfter: enough ? balance - plan.credits : balance, needsApproval: plan.reach > (await this.threshold(session.schoolId)), note: enough ? "Nothing has been sent or charged yet." : `This needs ${plan.credits} credits and the school has ${balance}.` };
+    return { facts, sample: plan.sample, canSend: enough && plan.reach > 0, channel: parsed.channel, reach: plan.reach, credits: plan.credits, naira, balanceBefore: balance, balanceAfter: enough ? balance - plan.credits : balance, needsApproval: plan.reach > (await this.threshold(session.schoolId)), note: enough ? "Nothing has been sent or charged yet." : `This needs ${plan.credits} credits and the school has ${balance}.` };
   }
 
   /**
@@ -708,12 +715,14 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
     let credits = 0;
     let left = 0;
     let noConsent = 0;
+    let sample = phoneSample(undefined, parsed.body);
     if (!toStaff) {
       const plan = this.dispatcher.plan(channel, parsed.body, await this.dispatcher.families(session.schoolId), parsed.name, { requireConsent: parsed.requireConsent });
       reach += plan.reach;
       credits += plan.credits;
       left += plan.rows.length - plan.reach;
       noConsent += plan.noConsent;
+      sample = phoneSample(plan.rows, parsed.body);
     }
     if (toStaff || everyone) {
       const staff = await this.dispatcher.planStaff(session.schoolId, channel, parsed.body, toStaff && parsed.staffIds?.length ? parsed.staffIds : undefined);
@@ -753,6 +762,7 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
     if (at) facts.push(["Goes", watMoment(at), parsed.sendWhen?.startsWith("Inside") ? "The school's contact window is closed now" : "It waits until then, and can be cancelled in Sent"]);
     return {
       facts,
+      sample,
       canSend: enough,
       channel: parsed.channel,
       reach,

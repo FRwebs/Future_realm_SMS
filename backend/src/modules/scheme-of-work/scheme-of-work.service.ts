@@ -239,6 +239,7 @@ export class SchemeOfWorkService {
       where: {
         schoolId: session.schoolId,
         termId: term.id,
+        classRoom: { deletedAt: null },
         ...(normalized.subjectId ? { subjectId: normalized.subjectId } : {}),
         ...(normalized.classId ? { classId: normalized.classId } : {}),
         ...(normalized.status ? { status: normalized.status as SchemeOfWorkStatus } : {}),
@@ -311,7 +312,7 @@ export class SchemeOfWorkService {
     }
 
     const rows = await prisma.schemeOfWork.findMany({
-      where,
+      where: { ...where, classRoom: { deletedAt: null } },
       include: {
         subject: true,
         classRoom: { include: { classLevel: true } },

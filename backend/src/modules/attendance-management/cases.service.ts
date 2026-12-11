@@ -70,7 +70,7 @@ export class CasesService {
     const fresh: Prisma.AttendanceCaseCreateManyInput[] = [];
     for (const [studentId, tally] of tallies) {
       if (!classOf.has(studentId) || has.has(studentId)) continue;
-      const value = rate(tally, policy.lateCounts);
+      const value = rate(tally, policy);
       const recorded = tally.present + tally.late + tally.absent;
       if (value !== null && recorded >= policy.minDays && value < policy.chronic) {
         fresh.push({ schoolId, studentId, termId: term.id, classId: classOf.get(studentId) ?? null, openedAtRate: value, automatic: true });
@@ -233,7 +233,7 @@ export class CasesService {
       } else run = 0;
     }
     const unexplained = rows.filter((row) => row.status === "ABSENT" && !hasReason(row)).length;
-    const value = rate(tally, policy.lateCounts);
+    const value = rate(tally, policy);
     const closer = caseRow?.closedById ? await prisma.user.findUnique({ where: { id: caseRow.closedById }, select: { firstName: true, lastName: true } }) : null;
     return {
       student: { id: student.id, name: fullName(student), adm: student.admissionNumber, arm: student.currentClass ? armName(student.currentClass) : "No arm yet", classId: student.currentClass?.id ?? null },
@@ -266,7 +266,7 @@ export class CasesService {
         if (existing.status === "CLOSED") await prisma.attendanceCase.update({ where: { id: existing.id }, data: { status: "OPEN", closedAt: null, closedById: null, outcome: null, outcomeNote: null } });
         else continue;
       } else {
-        await prisma.attendanceCase.create({ data: { schoolId, studentId, termId: term.id, classId: student.currentClassId, openedAtRate: rate(tallies.get(studentId) ?? emptyTally(), policy.lateCounts) ?? 0, automatic: false, openedById: session.userId } });
+        await prisma.attendanceCase.create({ data: { schoolId, studentId, termId: term.id, classId: student.currentClassId, openedAtRate: rate(tallies.get(studentId) ?? emptyTally(), policy) ?? 0, automatic: false, openedById: session.userId } });
       }
       opened += 1;
     }

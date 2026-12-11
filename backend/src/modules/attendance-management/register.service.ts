@@ -11,7 +11,7 @@ import { NOTICE_CODE } from "../../../../src/lib/domain/attendance-reason";
 import { CARRIERS } from "../notification-delivery/providers";
 import { enoughDays,
   Access, type ArmRow, type Mark, MARK_LABEL, REASONS, type Tally, add, addDays, armName, currentTerm, dayOf, emptyTally, focusDay, fullName,
-  closureOn, isSchoolDay, iso, lagosClock, loadArms, loadPolicy, longDay, rate, daysToOpen, shortDay, termCalendar, today, weekStart, round1
+  closureOn, isSchoolDay, iso, lagosClock, loadArms, loadPolicy, longDay, rate, daysToOpen, shortDay, termCalendar, today, weekStart
 } from "./attendance.shared";
 import { buildLedger, entryFor, isBreach, namesOf, teacherRecord } from "./ledger";
 import { CasesService } from "./cases.service";
@@ -173,24 +173,23 @@ export class RegisterService {
         roll: state === "Marked" ? Math.max(entry.roll, tally.present + tally.late + tally.absent + tally.excused) || arm.roll : arm.roll, state,
         pastCutoff: !closed && state !== "Marked" && cutoffPassed,
         present: tally.present, late: tally.late, absent: tally.absent, excused: tally.excused,
-        rate: state === "Marked" ? rate(tally, policy.lateCounts) : null,
+        rate: state === "Marked" ? rate(tally, policy) : null,
         markedAt: entry.markedAt,
         breach: entry.state === "LATE" || entry.state === "BACKDATED",
-        termRate: rate(termByArm.get(arm.id) ?? emptyTally(), policy.lateCounts)
+        termRate: rate(termByArm.get(arm.id) ?? emptyTally(), policy)
       };
     });
 
     const marked = rows.filter((row) => row.state === "Marked");
     const sum = (key: "present" | "late" | "absent" | "excused") => marked.reduce((total, row) => total + row[key], 0);
     const accounted = marked.reduce((total, row) => total + row.present + row.late + row.absent + row.excused, 0);
-    const countable = marked.reduce((total, row) => total + row.present + row.late + row.absent, 0);
     const day = {
       arms: rows.length, roll: rows.reduce((total, row) => total + row.roll, 0), marked: marked.length,
       partial: rows.filter((row) => row.state === "In progress").length,
       unmarked: rows.filter((row) => row.state === "Unmarked").length,
       pastCutoff: rows.filter((row) => row.pastCutoff).length,
       accounted, present: sum("present"), late: sum("late"), absent: sum("absent"), excused: sum("excused"),
-      rate: countable ? round1(((sum("present") + (policy.lateCounts ? sum("late") : 0)) / countable) * 100) : null
+      rate: rate({ present: sum("present"), late: sum("late"), absent: sum("absent"), excused: sum("excused") }, policy)
     };
 
     /* by teacher: every form master and the arms they answer for */
@@ -262,7 +261,7 @@ export class RegisterService {
         markedAt: lagosClock(row?.markedAt ?? null), reason, reasonCode: row?.reasonCode ?? null,
         was: first.has(student.id) && first.get(student.id) !== mark ? MARK_LABEL[first.get(student.id) as Mark] : null,
         explained: mark === "PRESENT" || mark === "LATE" || mark === "NONE" ? true : hasReason({ reason, reasonCode: row?.reasonCode }),
-        termRate: rate(tallies.get(student.id) ?? emptyTally(), policy.lateCounts),
+        termRate: rate(tallies.get(student.id) ?? emptyTally(), policy),
         guardian: this.guardianOf(student.guardians),
         case: cased.has(student.id)
       };
@@ -279,7 +278,7 @@ export class RegisterService {
       const tally = emptyTally();
       for (const row of recentRows) if (iso(row.date) === iso(entryDay)) add(tally, row.status, row._count._all);
       const state = entryFor(ledger, classId, entryDay);
-      return { date: iso(entryDay), label: longDay(entryDay), ...tally, rate: state.state === "MISSING" ? null : rate(tally, policy.lateCounts), markedAt: state.markedAt, state: state.state };
+      return { date: iso(entryDay), label: longDay(entryDay), ...tally, rate: state.state === "MISSING" ? null : rate(tally, policy), markedAt: state.markedAt, state: state.state };
     });
 
     const armRecord = teacherRecord([{ id: classId, name: arm.display, roll: roster.length, masterId: arm.classTeacherId, master: null, assistantId: null, dept: null }], ledger, calendar.days);
@@ -298,8 +297,8 @@ export class RegisterService {
       register: { state: entry.state, markedAt: entry.markedAt, by: entry.byId ? (await namesOf(schoolId, [entry.byId])).get(entry.byId) ?? null : null },
       students,
       counts: { roll: taken ? rows.length : students.length, present: count("PRESENT"), absent: count("ABSENT"), late: count("LATE"), excused: count("EXCUSED"), unexplained: taken ? students.filter((student) => (student.mark === "ABSENT") && !student.explained).length : 0 },
-      rate: taken ? rate({ present: count("PRESENT"), late: count("LATE"), absent: count("ABSENT"), excused: count("EXCUSED") }, policy.lateCounts) : null,
-      recent, termRate: rate(termTally, policy.lateCounts),
+      rate: taken ? rate({ present: count("PRESENT"), late: count("LATE"), absent: count("ABSENT"), excused: count("EXCUSED") }, policy) : null,
+      recent, termRate: rate(termTally, policy),
       record: { registers: `${registersTaken} of ${calendar.days.length}`, punctuality: armRecord.punctuality, corrections },
       days: daysToOpen(term, now).map((entryDay) => ({ date: iso(entryDay), label: longDay(entryDay), state: entryFor(ledger, classId, entryDay).state })),
       policy, term: { id: term.id, name: term.name }
@@ -335,7 +334,7 @@ export class RegisterService {
       return {
         date: iso(date), name: date.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" }), label: shortDay(date),
         sits, unrecorded, taken, missed: sits && !taken, roll: taken ? entry.roll || roster.length : roster.length,
-        ...tally, rate: taken ? rate(tally, policy.lateCounts) : null, markedAt: entry.markedAt, state: entry.state
+        ...tally, rate: taken ? rate(tally, policy) : null, markedAt: entry.markedAt, state: entry.state
       };
     });
     const sat = days.filter((day) => day.sits);
@@ -355,7 +354,7 @@ export class RegisterService {
     }
     const who = Array.from(perChild.values()).map((entry) => {
       const student = names.get(entry.id);
-      return { id: entry.id, name: student ? fullName(student) : "—", adm: student?.admissionNumber ?? "", absent: entry.absent, late: entry.late, reasons: entry.reasons, termRate: rate(tallies.get(entry.id) ?? emptyTally(), policy.lateCounts) };
+      return { id: entry.id, name: student ? fullName(student) : "—", adm: student?.admissionNumber ?? "", absent: entry.absent, late: entry.late, reasons: entry.reasons, termRate: rate(tallies.get(entry.id) ?? emptyTally(), policy) };
     });
     const before = addDays(start, -7);
     const after = addDays(start, 7);
@@ -364,7 +363,7 @@ export class RegisterService {
       start: iso(start), label: `${shortDay(start)} – ${shortDay(addDays(start, 4))} ${start.getUTCFullYear()}`,
       previous: calendar.from <= before ? iso(before) : null, next: after <= now && after <= calendar.to ? iso(after) : null,
       days, sat: sat.length, taken: taken.length,
-      week: { rate: rate(weekTally, policy.lateCounts), absent: weekTally.absent, late: weekTally.late, excused: weekTally.excused },
+      week: { rate: rate(weekTally, policy), absent: weekTally.absent, late: weekTally.late, excused: weekTally.excused },
       who, policy, since: calendar.since ? iso(calendar.since) : null, term: { id: term.id, name: term.name }
     };
   }
@@ -402,12 +401,12 @@ export class RegisterService {
     }
     const list = Array.from(weeks.values()).sort((a, b) => a.start.getTime() - b.start.getTime()).map((week, index) => ({
       n: index + 1, key: iso(week.start), label: `Week ${index + 1}`, dates: `${shortDay(week.start)} – ${shortDay(week.days[week.days.length - 1])}`,
-      days: week.days.length, rate: rate(week.tally, policy.lateCounts), absent: week.tally.absent, late: week.tally.late, excused: week.tally.excused,
+      days: week.days.length, rate: rate(week.tally, policy), absent: week.tally.absent, late: week.tally.late, excused: week.tally.excused,
       missed: week.missed, markers: Array.from(week.markers)
     }));
     const termTally = emptyTally();
     for (const row of rows) add(termTally, row.status);
-    const termRate = rate(termTally, policy.lateCounts);
+    const termRate = rate(termTally, policy);
     const perStudent = new Map<string, Tally>();
     for (const row of rows) {
       const tally = perStudent.get(row.studentId) ?? emptyTally();
@@ -417,7 +416,7 @@ export class RegisterService {
     const caseOf = new Map(cases.map((entry) => [entry.studentId, entry]));
     const students = roster.map((student) => {
       const tally = perStudent.get(student.id) ?? emptyTally();
-      const studentRate = rate(tally, policy.lateCounts);
+      const studentRate = rate(tally, policy);
       const flag = studentRate === null ? "No record" : !enoughDays(tally, policy) ? "Too few days" : studentRate < policy.chronic ? "Chronic" : studentRate < policy.watch ? "Falling" : studentRate < policy.target ? "Watch" : "No concern";
       return { id: student.id, name: fullName(student), adm: student.admissionNumber, days: tally.present + tally.late + tally.absent + tally.excused, absent: tally.absent, late: tally.late, excused: tally.excused, rate: studentRate, flag, case: caseOf.get(student.id)?.status ?? null };
     }).sort((a, b) => (a.rate ?? 101) - (b.rate ?? 101));
@@ -486,7 +485,7 @@ export class RegisterService {
           id: student.id, roll: numbers.get(student.id)!, name: fullName(student), adm: student.admissionNumber,
           status: (mine?.status ?? (staged?.status as Mark | undefined) ?? null) as Mark | null,
           reason: ownWords({ reason: mine?.reason ?? staged?.reason, reasonCode: mine?.reasonCode ?? staged?.reasonCode }), reasonCode: mine?.reasonCode ?? staged?.reasonCode ?? "",
-          termRate: rate(tallies.get(student.id) ?? emptyTally(), policy.lateCounts), noticed: noticed.has(student.id)
+          termRate: rate(tallies.get(student.id) ?? emptyTally(), policy), noticed: noticed.has(student.id)
         };
       }),
       reasons: REASONS, policy, since: calendar.since ? iso(calendar.since) : null,

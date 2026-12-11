@@ -103,6 +103,8 @@ export async function proxy(request: NextRequest) {
   const policy = contentSecurityPolicy(nonce);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
+  // Which page is being drawn, for a layout that has to treat one page differently.
+  requestHeaders.set("x-pathname", request.nextUrl.pathname);
   requestHeaders.set("content-security-policy", policy);
 
   const decide = await decideAccess(request);

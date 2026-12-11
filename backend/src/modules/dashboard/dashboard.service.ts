@@ -1,3 +1,5 @@
+import { countsMark, hereMark, type ExcusedRule } from "../../../../src/lib/domain/attendance-rate";
+import { excusedRuleOf } from "../../common/attendance-mode";
 import { Injectable } from "@nestjs/common";
 import { endOfDay, format, startOfDay, subDays } from "date-fns";
 
@@ -182,9 +184,9 @@ export class DashboardService {
     const currentTerm = school.academicSessions[0]?.terms[0]?.name ?? "No active term";
     // The one attendance rule: an excused day is not counted, a late day counts under the school's policy, and nothing counted is no figure.
     const todayTally = tallyMarks(todayAttendance.map((record) => record.status));
-    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
-    const presentCount = daysHere(todayTally, lateCounts);
-    const attendanceRate = attendanceRateOf(todayTally, lateCounts);
+    const attendanceRule = await loadPolicy(schoolId);
+    const presentCount = daysHere(todayTally, attendanceRule);
+    const attendanceRate = attendanceRateOf(todayTally, attendanceRule);
     const collected = Number(invoiceAgg._sum.total ?? 0) - Number(invoiceAgg._sum.balance ?? 0);
     const admissionsInProgress = admissions
       .filter((item) => !["REJECTED", "DECLINED", "ENROLLED", "ACTIVE"].includes(item.status))
@@ -273,7 +275,7 @@ export class DashboardService {
         { label: "Total students", value: studentsCount.toLocaleString("en-NG"), change: "Active student register" },
         { label: "Total staff", value: staffCount.toLocaleString("en-NG"), change: "Staff profiles on record" },
         { label: "Admissions in progress", value: admissionsInProgress.toLocaleString("en-NG"), change: `${pendingApprovals} pending approvals/clearance` },
-        { label: "Attendance Today", value: attendanceRate === null ? "—" : `${attendanceRate.toFixed(1)}%`, change: `${presentCount}/${countedDays(todayTally)} counted days present` }
+        { label: "Attendance Today", value: attendanceRate === null ? "—" : `${attendanceRate.toFixed(1)}%`, change: `${presentCount}/${countedDays(todayTally, attendanceRule)} counted days present` }
       ],
       roleWidgets: [
         ...(canSeeDashboardWidget(session.role, "finance")
@@ -315,7 +317,7 @@ export class DashboardService {
           curriculumCoverage
         })
       ],
-      attendanceTrend: this.buildAttendanceTrend(weekAttendance),
+      attendanceTrend: this.buildAttendanceTrend(weekAttendance, await excusedRuleOf(schoolId)),
       feeTrend: [{ month: format(today, "MMM"), collected: Number((collected / 1_000_000).toFixed(2)), outstanding: Number((Number(invoiceAgg._sum.balance ?? 0) / 1_000_000).toFixed(2)) }],
       enrollmentTrend: enrollmentByClass.map((item) => ({ label: item.currentClassId ? classNameMap.get(item.currentClassId) ?? "Unassigned" : "Unassigned", count: item._count })),
       admissionsByStage: admissions.map((item) => ({ stage: item.status, count: item._count })),
@@ -500,7 +502,7 @@ export class DashboardService {
     const balance = children.reduce((sum, student) => sum + student.invoices.reduce((inner, invoice) => inner + Number(invoice.balance), 0), 0);
     const publishedResults = children.reduce((sum, student) => sum + student.resultSheets.length, 0);
     const attendanceRecords = children.flatMap((student) => student.attendance);
-    const attendanceRate = attendanceRateOf(tallyMarks(attendanceRecords.map((record) => record.status)), (await loadPolicy(session.schoolId)).lateCounts);
+    const attendanceRate = attendanceRateOf(tallyMarks(attendanceRecords.map((record) => record.status)), await loadPolicy(session.schoolId));
 
     return {
       schoolId: session.schoolId,
@@ -536,7 +538,7 @@ export class DashboardService {
       }
     });
     const balance = student?.invoices.reduce((sum, invoice) => sum + Number(invoice.balance), 0) ?? 0;
-    const attendanceRate = attendanceRateOf(tallyMarks((student?.attendance ?? []).map((record) => record.status)), (await loadPolicy(session.schoolId)).lateCounts);
+    const attendanceRate = attendanceRateOf(tallyMarks((student?.attendance ?? []).map((record) => record.status)), await loadPolicy(session.schoolId));
 
     return {
       schoolId: session.schoolId,
@@ -594,7 +596,7 @@ export class DashboardService {
     };
   }
 
-  private buildAttendanceTrend(records: Array<{ date: Date; status: string }>) {
+  private buildAttendanceTrend(records: Array<{ date: Date; status: string }>, excused: ExcusedRule = "out") {
     const trend = new Map<string, { present: number; total: number }>();
     for (let index = 6; index >= 0; index -= 1) {
       const day = subDays(new Date(), index);
@@ -603,9 +605,9 @@ export class DashboardService {
     for (const record of records) {
       const key = format(record.date, "EEE");
       const entry = trend.get(key);
-      if (!entry || record.status === "EXCUSED") continue; // the one attendance rule: an excused day is not counted
+      if (!entry || !countsMark(record.status, excused)) continue;
       entry.total += 1;
-      if (record.status !== "ABSENT") entry.present += 1;
+      if (hereMark(record.status, excused)) entry.present += 1;
     }
     return Array.from(trend.entries()).map(([day, value]) => ({
       day,

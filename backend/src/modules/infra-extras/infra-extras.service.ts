@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 
 import { prisma } from "../../../../src/lib/db/prisma";
+import { tellPlatformLeads } from "../../common/platform-alert";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { runGolden } from "./golden";
 import type { SuperAdminComputationMonitoring } from "../../../../src/lib/domain/types";
@@ -57,7 +58,10 @@ export class InfraExtrasService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (process.env.MONITOR_ALERTS !== "off") {
-      this.watch = setInterval(() => void this.alertOnBreach().catch((error) => this.log.error(error)), 15 * 60_000);
+      this.watch = setInterval(() => {
+        void this.alertOnBreach().catch((error) => this.log.error(error));
+        if (process.env.NODE_ENV === "production") void this.flagMissingAgreements().catch((error) => this.log.error(error));
+      }, 15 * 60_000);
       this.watch.unref();
     }
     if (process.env.REGRESSION_SCHEDULER === "off") return;
@@ -71,22 +75,49 @@ export class InfraExtrasService implements OnModuleInit, OnModuleDestroy {
     if (this.watch) clearInterval(this.watch);
   }
 
+  /**
+   * A school holding families' records without an accepted data processing agreement is raised with its account manager — or, with
+   * none assigned, the platform leads — once a week until it accepts.
+   */
+  async flagMissingAgreements(now = new Date()): Promise<number> {
+    const schools = await prisma.school.findMany({
+      where: { deletedAt: null, status: { not: "DELETED" }, isPersonalWorkspace: false, dpaStatus: { not: "SIGNED" }, guardians: { some: {} } },
+      select: { id: true, name: true, accountManager: { select: { id: true, schoolId: true, email: true, isActive: true } } }
+    });
+    let flagged = 0;
+    for (const school of schools) {
+      if (await prisma.auditLog.findFirst({ where: { entityType: "DpaFlag", entityId: school.id, createdAt: { gte: new Date(now.getTime() - 7 * 24 * 3_600_000) } }, select: { id: true } })) continue;
+      const title = `No data processing agreement: ${school.name}`;
+      const body = `${school.name} holds family records and has not accepted the agreement. It cannot upload more until its Proprietor accepts it.`;
+      const manager = school.accountManager?.isActive ? school.accountManager : null;
+      if (manager) {
+        await prisma.notificationLog.create({ data: { schoolId: manager.schoolId, userId: manager.id, channel: "IN_APP", title, body, status: "SENT", metadata: { kind: "DPA_MISSING", schoolId: school.id } } });
+        if (manager.email) await sendEmail({ to: manager.email, subject: title, text: body }).catch(() => undefined);
+      } else {
+        await tellPlatformLeads(title, body, { kind: "DPA_MISSING", schoolId: school.id });
+      }
+      await prisma.auditLog.create({ data: { schoolId: school.id, action: AuditAction.UPDATE, entityType: "DpaFlag", entityId: school.id, metadata: { summary: title, toManager: Boolean(manager) } } });
+      flagged += 1;
+    }
+    return flagged;
+  }
+
   /** Tells the Platform Owner and Super Admins about a breached threshold, once a day for each metric and level. */
   async alertOnBreach(now = new Date()): Promise<number> {
     const since = new Date(now.getTime() - 24 * 3_600_000);
-    const breaches = apiBreaches(await prisma.apiUsageLog.findMany({ where: { createdAt: { gte: since } }, select: { status: true, durationMs: true } }));
+    const breaches: Array<{ metric: string; level: string; text: string }> = apiBreaches(await prisma.apiUsageLog.findMany({ where: { createdAt: { gte: since } }, select: { status: true, durationMs: true } }));
+    // A missed backup is as urgent as a failed one. Only the live server is expected to be taking them.
+    if (process.env.NODE_ENV === "production" && !(await prisma.backupRecord.findFirst({ where: { status: "SUCCESS", startedAt: { gte: new Date(now.getTime() - 26 * 3_600_000) } }, select: { id: true } }))) {
+      breaches.push({ metric: "backup", level: "CRITICAL", text: "No good database backup has finished in the last 26 hours." });
+    }
     if (!breaches.length) return 0;
-    const people = await prisma.user.findMany({ where: { role: { in: ["PLATFORM_OWNER", "SUPER_ADMIN"] }, isActive: true, deletedAt: null }, select: { id: true, email: true, schoolId: true } });
     let sent = 0;
     for (const breach of breaches) {
       const key = `${breach.metric}:${breach.level}`;
       if (await prisma.auditLog.findFirst({ where: { entityType: "InfraAlert", entityId: key, createdAt: { gte: since } }, select: { id: true } })) continue;
-      const title = `${breach.level === "CRITICAL" ? "Critical" : "Warning"}: ${breach.metric === "uptime" ? "API uptime" : "API response time"}`;
-      for (const person of people) {
-        await prisma.notificationLog.create({ data: { schoolId: person.schoolId, userId: person.id, channel: "IN_APP", title, body: breach.text, status: "SENT", metadata: { kind: "INFRA_ALERT", metric: breach.metric } } });
-        if (person.email) await sendEmail({ to: person.email, subject: title, text: `${breach.text}\n\nSee Infrastructure → Health in the Back Office.` }).catch(() => undefined);
-      }
-      await prisma.auditLog.create({ data: { action: AuditAction.UPDATE, entityType: "InfraAlert", entityId: key, metadata: { summary: breach.text, told: people.length } } });
+      const title = `${breach.level === "CRITICAL" ? "Critical" : "Warning"}: ${breach.metric === "uptime" ? "API uptime" : breach.metric === "backup" ? "database backup missed" : "API response time"}`;
+      const told = await tellPlatformLeads(title, `${breach.text}\n\nSee Infrastructure in the Back Office.`, { kind: "INFRA_ALERT", metric: breach.metric });
+      await prisma.auditLog.create({ data: { action: AuditAction.UPDATE, entityType: "InfraAlert", entityId: key, metadata: { summary: breach.text, told } } });
       sent += 1;
     }
     return sent;

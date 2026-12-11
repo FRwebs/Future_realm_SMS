@@ -45,6 +45,11 @@ export class OnboardingController {
     return { ok: true, data: await this.onboardingService.joinNewsletter(body) };
   }
 
+  @Get("agreement")
+  async agreement() {
+    return { ok: true, data: await this.onboardingService.currentAgreement() };
+  }
+
   @Get("slug-check")
   async checkSlug(@Query("slug") slug: string) {
     const evaluation = await this.onboardingService.checkSlugAvailability(slug || "");

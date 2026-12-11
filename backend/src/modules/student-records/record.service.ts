@@ -197,8 +197,8 @@ export class RecordService {
       }
     }
     // One rule: an excused day is not counted, a late day counts as present under the school's own policy, and with nothing to count there is no percentage.
-    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
-    const shape = (tally: AttendanceTally) => ({ days: countedDays(tally), present: daysHere(tally, lateCounts), absent: tally.absent, late: tally.late, excused: tally.excused, pct: attendanceRate(tally, lateCounts) });
+    const attendanceRule = await loadPolicy(schoolId);
+    const shape = (tally: AttendanceTally) => ({ days: countedDays(tally, attendanceRule), present: daysHere(tally, attendanceRule), absent: tally.absent, late: tally.late, excused: tally.excused, pct: attendanceRate(tally, attendanceRule) });
     const sessionList = Array.from(sessions.values())
       .sort((a, b) => b.start - a.start)
       .map((entry) => {
@@ -517,7 +517,7 @@ export class RecordService {
       prisma.student.findUniqueOrThrow({ where: { id }, select: { firstName: true, middleName: true, lastName: true, admissionNumber: true, gender: true } }),
       prisma.studentAttendance.groupBy({ by: ["status"], where: { schoolId, studentId: id, termId, subjectId: null }, _count: { _all: true } })
     ]);
-    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
+    const attendanceRule = await loadPolicy(schoolId);
     const tally = tallyCounts(attendance.map((row) => ({ status: row.status, count: row._count._all })));
     // A subject with nothing entered for this child and no approved figure has no line on the result.
     const shown = (figures?.subjects ?? []).filter((subject) => subject.approved || subject.components.some((component) => component.score !== null || component.absent));
@@ -526,7 +526,7 @@ export class RecordService {
     return {
       school: { name: school?.name ?? "", address: [school?.address, school?.city].filter(Boolean).join(", "), phone: school?.mainPhone ?? "", email: school?.ownerEmail ?? "" },
       student: { name: [learner.firstName, learner.middleName, learner.lastName].filter(Boolean).join(" "), adm: learner.admissionNumber, gender: genderLabel(learner.gender) },
-      attendance: { days: countedDays(tally), present: daysHere(tally, lateCounts), pct: attendanceRate(tally, lateCounts) },
+      attendance: { days: countedDays(tally, attendanceRule), present: daysHere(tally, attendanceRule), pct: attendanceRate(tally, attendanceRule) },
       term: { id: termId, name: sheet.term.name, session: sheet.term.academicSession?.name ?? "" },
       arm: armName(sheet.classRoom),
       avg: average === null ? null : round2(average),

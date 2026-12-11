@@ -10,6 +10,8 @@ import { AuditAction, type Prisma } from "@prisma/client";
 
 import { prisma } from "../../../../src/lib/db/prisma";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
+import { objectStore, putFile } from "../../../../src/lib/integrations/object-store";
+import { tellPlatformLeads } from "../../common/platform-alert";
 
 const run = promisify(execFile);
 
@@ -20,6 +22,10 @@ const run = promisify(execFile);
  */
 
 const OK_STATUS = "SUCCESS";
+const HOUR = 3_600_000;
+
+/** How often an automatic backup is taken. Six hours is the most a school could lose; BACKUP_EVERY_HOURS changes it. */
+export const backupEveryHours = () => Math.max(1, Number(process.env.BACKUP_EVERY_HOURS) || 6);
 
 /** pg_dump wants a plain connection string; Prisma's own `?schema=` is not one. */
 function connection(name?: string) {
@@ -39,7 +45,7 @@ export const backupDirectory = () => path.resolve(process.env.BACKUP_DIR ?? "bac
 async function toolsFor(): Promise<(tool: string) => string> {
   const [{ version }] = await prisma.$queryRaw<Array<{ version: string }>>`select current_setting('server_version_num') as version`;
   const major = String(Math.floor(Number(version) / 10000));
-  const candidates = [process.env.PG_BIN, `/opt/homebrew/opt/postgresql@${major}/bin`, `/usr/local/opt/postgresql@${major}/bin`, `/usr/lib/postgresql/${major}/bin`, `/Applications/Postgres.app/Contents/Versions/${major}/bin`].filter((dir): dir is string => Boolean(dir));
+  const candidates = [process.env.PG_BIN, `/opt/homebrew/opt/postgresql@${major}/bin`, `/usr/local/opt/postgresql@${major}/bin`, `/usr/lib/postgresql/${major}/bin`, `/usr/libexec/postgresql${major}`, `/Applications/Postgres.app/Contents/Versions/${major}/bin`].filter((dir): dir is string => Boolean(dir));
   for (const dir of candidates) {
     try {
       await stat(path.join(dir, "pg_dump"));
@@ -58,7 +64,8 @@ async function sha256(file: string) {
   });
 }
 
-type Options = { verify: boolean; restoreTest: boolean; reason?: string; actorId?: string | null };
+/** `restoreIfAble`: the database login may not be allowed to create the scratch database; that is noted and the backup still counts. */
+type Options = { verify: boolean; restoreTest: boolean; restoreIfAble?: boolean; reason?: string; actorId?: string | null };
 
 @Injectable()
 export class BackupService implements OnModuleInit, OnModuleDestroy {
@@ -68,9 +75,11 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (process.env.BACKUP_SCHEDULER !== "on") return;
-    // Once a day, in the small hours: if the last good backup is more than 23 hours old, make one.
-    this.timer = setInterval(() => void this.dueCheck().catch((error) => this.log.error(error)), 30 * 60_000);
+    const check = () => void this.dueCheck().catch((error) => this.log.error(error));
+    this.timer = setInterval(check, 30 * 60_000);
     this.timer.unref();
+    // A restarted server does not wait half an hour to notice it is overdue.
+    setTimeout(check, 2 * 60_000).unref();
   }
 
   onModuleDestroy() {
@@ -78,8 +87,16 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async dueCheck() {
-    const last = await prisma.backupRecord.findFirst({ where: { status: OK_STATUS }, orderBy: { startedAt: "desc" } });
-    if (!last || Date.now() - last.startedAt.getTime() > 23 * 3_600_000) await this.backup({ verify: true, restoreTest: false, reason: "Scheduled daily backup", actorId: null });
+    const [good, tried] = await Promise.all([
+      prisma.backupRecord.findFirst({ where: { status: OK_STATUS }, orderBy: { startedAt: "desc" } }),
+      prisma.backupRecord.findFirst({ orderBy: { startedAt: "desc" } })
+    ]);
+    if (good && Date.now() - good.startedAt.getTime() < (backupEveryHours() - 0.5) * HOUR) return;
+    // A backup that has just failed is not retried every half hour.
+    if (tried?.status === "FAILED" && Date.now() - tried.startedAt.getTime() < 3 * HOUR) return;
+    // Once a quarter the archive is also restored into an empty database.
+    const restored = await prisma.backupRecord.findFirst({ where: { status: OK_STATUS, restoreTestedAt: { gte: new Date(Date.now() - 90 * 24 * HOUR) } }, select: { id: true } });
+    await this.backup({ verify: true, restoreTest: !restored, restoreIfAble: true, reason: "Scheduled backup", actorId: null });
   }
 
   /** Make a backup now. Returns the record, whatever happened — a failed backup is recorded as failed, with why. */
@@ -111,13 +128,29 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       let restoreResult: string | null = null;
       let restoreTestedAt: Date | null = null;
       if (options.restoreTest) {
-        restoreResult = await this.restoreTest(file, bin);
-        restoreTestedAt = new Date();
-        notes.push(restoreResult);
+        try {
+          restoreResult = await this.restoreTest(file, bin);
+          restoreTestedAt = new Date();
+          notes.push(restoreResult);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "The restore test failed.";
+          if (!options.restoreIfAble || !message.startsWith("A restore test could not start")) throw error;
+          notes.push(message);
+        }
       }
-      const done = await prisma.backupRecord.update({ where: { id: record.id }, data: { status: OK_STATUS, sizeMb: Math.round((size / 1_048_576) * 100) / 100, location: file, sha256: hash, verifiedAt, restoreTestedAt, restoreResult, endedAt: new Date(), note: notes.join(" · ") || null } });
+      const store = objectStore();
+      let location = file;
+      if (store) {
+        location = await putFile(store, `database/${path.basename(file)}`, file, hash);
+        notes.push("Copied offsite");
+      } else {
+        notes.push("Kept on this server only");
+      }
+      const done = await prisma.backupRecord.update({ where: { id: record.id }, data: { status: OK_STATUS, sizeMb: Math.round((size / 1_048_576) * 100) / 100, location, sha256: hash, verifiedAt, restoreTestedAt, restoreResult, endedAt: new Date(), note: notes.join(" · ") || null } });
       await this.prune();
-      await this.tell(done, true);
+      // Automatic runs are on the Backups page; only a person who asked for one is emailed that it worked.
+      if (options.actorId) await this.tell(done, true);
+      else await this.record(done, true);
       return done;
     } catch (error) {
       const message = error instanceof Error ? error.message : "The backup failed.";
@@ -126,7 +159,13 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       void written;
       const failed = await prisma.backupRecord.update({ where: { id: record.id }, data: { status: "FAILED", endedAt: new Date(), note: message } });
       await prisma.securityIncident.create({ data: { type: "BACKUP_FAILED", severity: "HIGH", status: "DETECTED", description: `A database backup failed: ${message}` } }).catch(() => undefined);
-      await this.tell(failed, false);
+      const earlier = await prisma.backupRecord.count({ where: { status: "FAILED", id: { not: failed.id }, startedAt: { gte: new Date(Date.now() - 24 * HOUR) } } });
+      if (!earlier) {
+        await tellPlatformLeads("Critical: a database backup failed", `${message}\n\nSee Infrastructure → Backups.`, { kind: "BACKUP_FAILED" }).catch(() => undefined);
+        await this.tell(failed, false);
+      } else {
+        await this.record(failed, false);
+      }
       return failed;
     } finally {
       this.running = false;
@@ -161,6 +200,10 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   private async tell(record: { status: string; sizeMb: number | null; location: string | null; note: string | null; startedAt: Date }, ok: boolean) {
     const team = await prisma.user.findMany({ where: { role: { in: ["PLATFORM_OWNER", "DEVELOPER", "PLATFORM_ADMIN", "SUPER_ADMIN"] }, isActive: true, deletedAt: null }, select: { email: true } });
     await Promise.all(team.map((member) => sendEmail({ to: member.email, subject: ok ? "Database backup completed" : "Database backup FAILED", text: `${ok ? "A full-database backup finished." : "A full-database backup failed."}\n\nStarted: ${record.startedAt.toISOString()}\n${record.sizeMb !== null ? `Size: ${record.sizeMb} MB\n` : ""}${record.location ? `File: ${record.location}\n` : ""}${record.note ? `Detail: ${record.note}\n` : ""}` }).catch(() => undefined)));
+    await this.record(record, ok);
+  }
+
+  private async record(record: { status: string; sizeMb: number | null; location: string | null; note: string | null; startedAt: Date }, ok: boolean) {
     await prisma.auditLog.create({ data: { schoolId: null, actorId: null, action: AuditAction.SETTINGS_UPDATE, entityType: "BackupRecord", entityId: "backup", metadata: { summary: ok ? "Database backup completed" : "Database backup failed", note: record.note } as Prisma.InputJsonValue } });
   }
 }

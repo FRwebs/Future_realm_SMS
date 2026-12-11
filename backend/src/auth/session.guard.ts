@@ -107,6 +107,18 @@ async function holdToScope(session: { userId: string; schoolId: string; role: un
   if (!scopedScreenFor(scope.kind, request.method, path) || !limitRequestTo(scope)) throw new ForbiddenException(refusal(scope));
 }
 
+/**
+ * With REQUIRE_PLATFORM_AUTHENTICATOR on, a Back Office account without an authenticator app reaches nothing in the Back Office until it
+ * adds one. Its own profile, where the app is set up, is not part of the Back Office API.
+ */
+async function holdToAuthenticator(session: { userId: string; role: unknown }, request: Request) {
+  if (process.env.REQUIRE_PLATFORM_AUTHENTICATOR !== "on" || !isPlatformRole(session.role as never)) return;
+  const path = request.originalUrl ?? request.url ?? "";
+  if (!path.includes("/super-admin/") || path.includes("/internal-team/me/access")) return;
+  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { mfaEnabled: true } });
+  if (!user?.mfaEnabled) throw new ForbiddenException("Add an authenticator app on your profile before using the Back Office.");
+}
+
 @Injectable()
 export class SessionGuard implements CanActivate {
   async canActivate(context: ExecutionContext) {
@@ -129,6 +141,7 @@ export class SessionGuard implements CanActivate {
     request.user = session;
     request.sessionTokenHash = tokenHash;
     await holdToScope(session, request);
+    await holdToAuthenticator(session, request);
     // Fire-and-forget so request latency is unaffected; keeps "online now" widgets and
     // session-based suspicious-activity detection working off real activity data.
     prisma.platformSession

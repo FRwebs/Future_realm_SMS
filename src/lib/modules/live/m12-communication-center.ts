@@ -413,7 +413,7 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
             },
             formNote: "The cost is shown and approved before anything sends — without exception.",
             actions: [
-              { label: "Preview on a phone" },
+              { label: "Preview on a phone", phonePreview: true },
               { label: draft ? "Save the draft again" : "Save as a draft", submitBody: { draft: true, ...(draft ? { draftId: draft.id } : {}) }, submitDone: "Saved as a draft. Find it in Sent, under Drafts, to finish or hand over." },
               { label: "See the cost and send", primary: true },
             ],

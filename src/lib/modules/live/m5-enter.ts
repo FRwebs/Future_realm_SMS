@@ -127,6 +127,18 @@ export function lateMarksNote(g: Grid): PanelRow | null {
   return { cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(missing.length, "child", "children")} ${missing.length === 1 ? "has" : "have"} no mark on this approved sheet`, body: `${missing.slice(0, 6).map((row) => named(row)).join(", ")}${missing.length > 6 ? ` and ${missing.length - 6} more` : ""}. Add their marks, or exempt them; their report cards wait until then.`, acts: [{ label: "Add their marks", primary: true, drawer }] }] };
 }
 
+/** Names the assessments whose window has closed but which the school still takes with a reason. */
+export function lateColumns(g: Grid): string | null {
+  const late = g.windows.filter((window) => window.late);
+  return late.length ? `${late.map((window) => window.component).join(", ")} closed on ${when(late[0]!.closesAt)}` : null;
+}
+
+/** The note for assessments nobody can type into today. */
+export function closedColumnsNote(g: Grid): PanelRow | null {
+  const closed = g.windows.filter((window) => !window.open);
+  return closed.length ? { cols: "1fr", panels: [{ type: "note", tone: "attention", icon: LOCK, title: `${closed.map((window) => window.component).join(", ")} ${closed.length === 1 ? "is" : "are"} closed to entry`, body: "The entry window is not open. Ask a school administrator to reopen it in School Configuration." }] } : null;
+}
+
 export function gridPage(g: Grid): { content: TabContent & Crumb } {
   const rows: PanelRow[] = [];
   const entered = othersEnteredNote(g);
@@ -136,12 +148,13 @@ export function gridPage(g: Grid): { content: TabContent & Crumb } {
   if (g.ownEntryWarning && g.editable) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: "If you save a mark here, you will not be able to approve this sheet", body: "Somebody else will have to approve it. A mark of yours that the teacher later replaces no longer counts against you." }] });
   if (g.returned) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: "This sheet was sent back", body: `${g.returned.note || "No reason was recorded."} The scores already entered are kept — correct what was named and resubmit.` }] });
   const closed = g.windows.filter((window) => !window.open);
-  if (closed.length) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: LOCK, title: `${closed.map((window) => window.component).join(", ")} ${closed.length === 1 ? "is" : "are"} closed to entry`, body: "The entry window for this component has ended and was not reopened. Marks already on the sheet stay; nothing in that column can change until the window is reopened in School Configuration." }] });
+  if (closed.length) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: LOCK, title: `${closed.map((window) => window.component).join(", ")} ${closed.length === 1 ? "is" : "are"} closed to entry`, body: "The entry window is not open. Marks already on the sheet stay; nothing in that column can change until the window is reopened in School Configuration." }] });
   rows.push({
     cols: "1fr",
     panels: [{
       type: "sheet", classId: g.arm.id, subjectId: g.subject.id, arm: g.arm.name, subject: g.subject.name, columns: g.columns, rows: g.rows.map((row) => ({ id: row.id, name: row.name, adm: row.adm, cells: row.cells, others: row.others })),
       bands: g.bands.map((band) => ({ label: band.label, min: band.min })), passMark: g.passMark, absence: g.absence, whyNot: g.blocked, status: g.state,
+      late: lateColumns(g) ?? undefined,
       frameworkLabel: g.pinned ? `Framework pinned to this sheet on ${when(g.frameworkAt)}` : "This sheet will be pinned to the framework in force when you first save it",
       saveEndpoint: `${SR}/enter/${g.arm.id}/${g.subject.id}/save`, previewHref: previewHref(g.arm.id, g.subject.id), backHref: "/score-entry-results/enter", remove: g.editable && g.state !== "Not started" ? deleteEntryDrawer(g) : undefined,
     }],

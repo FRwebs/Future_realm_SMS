@@ -1,3 +1,5 @@
+import { countsMark, hereMark } from "../../../../src/lib/domain/attendance-rate";
+import { excusedRuleOf } from "../../common/attendance-mode";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma, SchoolCategory, SchoolSection, StudentStatus, UserRole } from "@prisma/client";
 import { z } from "zod";
@@ -545,10 +547,11 @@ export class ClassesService {
     const submitted = resultGroup
       .filter((item) => ["SUBMITTED", "UNDER_REVIEW", "APPROVED", "PUBLISHED"].includes(item.status))
       .reduce((sum, item) => sum + item._count._all, 0);
-    // The one attendance rule: an excused day is not counted.
-    const counted = attendance.filter((item) => item.status !== "EXCUSED");
+    // The school's own rule for excused days.
+    const excused = await excusedRuleOf(session.schoolId);
+    const counted = attendance.filter((item) => countsMark(item.status, excused));
     const attendancePercent = counted.length
-      ? Math.round((counted.filter((item) => item.status !== "ABSENT").length / counted.length) * 100)
+      ? Math.round((counted.filter((item) => hereMark(item.status, excused)).length / counted.length) * 100)
       : null;
 
     return {
@@ -778,7 +781,7 @@ export class ClassesService {
       include: { student: true },
       orderBy: [{ date: "asc" }, { student: { lastName: "asc" } }]
     });
-    const lateCounts = (await loadPolicy(session.schoolId)).lateCounts;
+    const attendanceRule = await loadPolicy(session.schoolId);
     const grouped = new Map<string, typeof records>();
     for (const record of records) grouped.set(record.studentId, [...(grouped.get(record.studentId) ?? []), record]);
     const summary = Array.from(grouped.values()).map((items, index) => {
@@ -789,7 +792,7 @@ export class ClassesService {
       const excused = items.filter((item) => item.status === "EXCUSED").length;
       // The one attendance rule: an excused day is not counted, a late day counts under the school's policy, nothing counted is no figure.
       const tally = tallyMarks(items.map((item) => item.status));
-      const percentage = attendanceRate(tally, lateCounts) ?? 0;
+      const percentage = attendanceRate(tally, attendanceRule) ?? 0;
       return {
         sn: index + 1,
         studentId: first.studentId,
@@ -798,8 +801,8 @@ export class ClassesService {
         student_name: `${first.student.lastName} ${first.student.firstName}`,
         admissionNumber: first.student.admissionNumber,
         admission_number: first.student.admissionNumber,
-        totalDays: countedDays(tally),
-        total_days: countedDays(tally),
+        totalDays: countedDays(tally, attendanceRule),
+        total_days: countedDays(tally, attendanceRule),
         present,
         late,
         absent,
@@ -1019,7 +1022,10 @@ export class ClassesService {
     if (activeStudents > 0) {
       throw new BadRequestException("This class has active students. Move the students before archiving the class.");
     }
-    await prisma.classRoom.update({ where: { id: classId }, data: { deletedAt: new Date(), isActive: false } });
+    await prisma.$transaction([
+      prisma.classSubject.updateMany({ where: { schoolId: session.schoolId, classId }, data: { isActive: false } }),
+      prisma.classRoom.update({ where: { id: classId }, data: { deletedAt: new Date(), isActive: false } })
+    ]);
     await this.audit(session, AuditAction.DELETE, classId);
     this.clearCaches();
     return { id: classId, archived: true };

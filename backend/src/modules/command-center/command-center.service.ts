@@ -1,3 +1,4 @@
+import { loadPolicy } from "../attendance-management/attendance.shared";
 import { moneyWords, paymentWords } from "../../../../src/lib/domain/activity-words";
 import { unbilledAdmissionMoney } from "../../common/admission-money";
 import { Injectable } from "@nestjs/common";
@@ -183,8 +184,8 @@ export class CommandCenterService {
     return {
       students: { active: activeStudents, joinedThisTerm, withdrawnTotal },
       attendance: {
-        // The one attendance rule: an excused day is neither here nor missed.
-        ratePct: attendanceRate(tallyCounts(attendanceToday.map((row) => ({ status: row.status, count: row._count._all })))),
+        // The school's own late and excused rules.
+        ratePct: attendanceRate(tallyCounts(attendanceToday.map((row) => ({ status: row.status, count: row._count._all }))), await loadPolicy(session.schoolId)),
         present,
         marked,
         classesTotal,

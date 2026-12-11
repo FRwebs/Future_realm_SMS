@@ -209,12 +209,12 @@ export class ComplianceService {
     }
 
     const trend = arms.map((arm) => {
-      const weeks = weekKeys.map((key) => rate(byArmWeek.get(arm.id)?.get(key) ?? emptyTally(), policy.lateCounts));
+      const weeks = weekKeys.map((key) => rate(byArmWeek.get(arm.id)?.get(key) ?? emptyTally(), policy));
       const known = weeks.filter((value): value is number => value !== null);
       const recent = known.slice(-2);
       const earlier = known.slice(-4, -2);
       const delta = recent.length && earlier.length ? recent.reduce((a, b) => a + b, 0) / recent.length - earlier.reduce((a, b) => a + b, 0) / earlier.length : 0;
-      return { id: arm.id, name: arm.name, master: arm.master, weeks, term: rate(byArm.get(arm.id) ?? emptyTally(), policy.lateCounts), direction: delta <= -1 ? "Falling" : delta >= 1 ? "Rising" : "Steady" };
+      return { id: arm.id, name: arm.name, master: arm.master, weeks, term: rate(byArm.get(arm.id) ?? emptyTally(), policy), direction: delta <= -1 ? "Falling" : delta >= 1 ? "Rising" : "Steady" };
     }).sort((a, b) => (a.term ?? 101) - (b.term ?? 101));
     const ranked = trend.filter((entry) => entry.term !== null);
 
@@ -228,7 +228,7 @@ export class ComplianceService {
     const contactCount = new Map(contacts.map((entry) => [entry.guardianId, entry._count._all]));
     const flagged = students.map((student) => {
       const tally = byStudent.get(student.id) ?? emptyTally();
-      const value = rate(tally, policy.lateCounts);
+      const value = rate(tally, policy);
       const told = student.guardians.reduce((total, link) => total + (contactCount.get(link.guardianId) ?? 0), 0);
       const reachable = student.guardians.some((link) => Boolean(link.guardian.phone?.trim()));
       const flag = value === null ? "No record" : !enoughDays(tally, policy) ? "Too few days" : value < policy.chronic ? "Chronic" : value < policy.watch ? "Falling" : value < policy.target ? "Watch" : "No concern";
@@ -244,7 +244,7 @@ export class ComplianceService {
       term: { id: term.id, name: term.name }, since: calendar.since ? iso(calendar.since) : null, schoolDays: calendar.days.length, plannedDays: schoolDaysPlanned(term),
       policy,
       kpis: {
-        rate: rate(school, policy.lateCounts), best: ranked[ranked.length - 1] ?? null, worst: ranked[0] ?? null,
+        rate: rate(school, policy), best: ranked[ranked.length - 1] ?? null, worst: ranked[0] ?? null,
         chronic: cases.filter((entry) => entry.status === "OPEN").length, closed: cases.filter((entry) => entry.status === "CLOSED").length,
         formal: cases.filter((entry) => entry.status === "OPEN" && entry.automatic).length,
         corrections: corrections.totals

@@ -372,7 +372,7 @@ function BackupsTab({ data }: { data: SuperAdminInfraMonitoring }) {
         title="Backup and disaster recovery schedule"
         description="How backups are made, where they go, and how they are proven."
         items={[
-          { type: "Full database (pg_dump)", frequency: backups.scheduled ? "Daily, automatic (if the last good one is over 23 hours old)" : "Manual only — no daily backup is scheduled yet", retention: `${backups.retentionDays ?? 14} days of archives kept, then deleted`, verification: "Read back with pg_restore --list and SHA-256 fingerprinted; a restore into a scratch database on request", last: lastOk ? formatDate(lastOk.startedAt) : "-" }
+          { type: "Full database (pg_dump)", frequency: backups.scheduled ? `Every ${backups.everyHours ?? 6} hours, automatic` : "Manual only — no automatic backup is scheduled yet", retention: `${backups.retentionDays ?? 14} days of archives kept, then deleted`, verification: "Read back and fingerprinted after every run; restored into an empty database once a quarter or on request", last: lastOk ? formatDate(lastOk.startedAt) : "-" }
         ]}
         getRowKey={(row) => row.type}
         columns={[
@@ -382,7 +382,7 @@ function BackupsTab({ data }: { data: SuperAdminInfraMonitoring }) {
           { key: "verification", header: "Verification", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.verification}</span> },
           { key: "last", header: "Last run", render: (row) => row.last }
         ]}
-        footnote={`Archives are written to ${backups.region ?? "this server"}. Keeping them on the same machine as the database does not protect against losing that machine — keep a copy on separate storage for that.`}
+        footnote={backups.offsite ? `Each archive is copied to ${backups.region}.` : "Archives stay on this server and are lost with it. Connect a storage bucket to keep a copy elsewhere."}
       />
 
       <TableCard

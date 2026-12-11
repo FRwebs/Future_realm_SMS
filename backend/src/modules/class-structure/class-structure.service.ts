@@ -1,3 +1,5 @@
+import { countsMark, hereMark } from "../../../../src/lib/domain/attendance-rate";
+import { excusedRuleOf } from "../../common/attendance-mode";
 import { describeOffer, offeredAtLevel } from "../../../../src/lib/domain/subject-offering";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma, SchoolCategory, SchoolSection, UserRole } from "@prisma/client";
@@ -578,7 +580,11 @@ export class ClassStructureService {
         `${arm.name} has ${arm._count.students} student${arm._count.students === 1 ? "" : "s"} on its roll. Move them to another arm first.`
       );
     }
-    await prisma.classRoom.update({ where: { id: armId }, data: { deletedAt: new Date(), isActive: false } });
+    // Its subject-arms go with it, so nothing goes on counting an arm that is not there.
+    await prisma.$transaction([
+      prisma.classSubject.updateMany({ where: { schoolId: session.schoolId, classId: armId }, data: { isActive: false } }),
+      prisma.classRoom.update({ where: { id: armId }, data: { deletedAt: new Date(), isActive: false } })
+    ]);
     await this.audit(session, AuditAction.DELETE, "ClassRoom", armId, { name: arm.name });
     return { id: armId };
   }
@@ -614,6 +620,7 @@ export class ClassStructureService {
       });
     } catch {
       erased = false;
+      await prisma.classSubject.updateMany({ where: { schoolId: session.schoolId, classId: { in: arms.map((arm) => arm.id) } }, data: { isActive: false } });
       await prisma.classRoom.updateMany({ where: { classLevelId: levelId, deletedAt: null }, data: { deletedAt: new Date(), isActive: false } });
       await prisma.classLevel.update({ where: { id: levelId }, data: { isActive: false } });
     }
@@ -720,7 +727,7 @@ export class ClassStructureService {
       this.currentTerm(schoolId),
       this.ceilings(schoolId),
       prisma.classSubject.findMany({
-        where: { schoolId, isActive: true },
+        where: { schoolId, isActive: true, classRoom: { deletedAt: null } },
         include: {
           subject: {
             select: {
@@ -1186,12 +1193,13 @@ export class ClassStructureService {
     const ranked = [...sheets].sort((a, b) => b.averageScore - a.averageScore);
     const armAverage = sheets.length ? Math.round((sheets.reduce((sum, sheet) => sum + sheet.averageScore, 0) / sheets.length) * 10) / 10 : null;
     const averageOf = new Map(siblingSheets.map((row) => [row.classId, row._avg.averageScore === null ? null : Math.round(Number(row._avg.averageScore) * 10) / 10]));
+    const excused = await excusedRuleOf(session.schoolId);
     const marked = new Map<string, { present: number; total: number }>();
     for (const row of attendance) {
-      if (row.status === "EXCUSED") continue; // the one attendance rule: an excused day is not counted
+      if (!countsMark(row.status, excused)) continue;
       const entry = marked.get(row.studentId) ?? { present: 0, total: 0 };
       entry.total += row._count._all;
-      if (row.status !== "ABSENT") entry.present += row._count._all;
+      if (hereMark(row.status, excused)) entry.present += row._count._all;
       marked.set(row.studentId, entry);
     }
     const owes = new Map(owing.map((row) => [row.studentId, Number(row._sum.balance ?? 0)]));

@@ -1,3 +1,4 @@
+import { roleWords } from "../../../../src/lib/auth/roles";
 import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 
@@ -7,7 +8,7 @@ import { fullName } from "../student-records/records.shared";
 import { notifyStaff } from "../attendance-management/attendance.shared";
 import { SUBMISSION_DEFAULTS, type SubmissionType } from "./submissions.service";
 
-const REVIEWER_ROLES: Record<string, string[]> = {
+export const REVIEWER_ROLES: Record<string, string[]> = {
   Registrar: ["ADMIN_OFFICER", "ADMISSIONS_OFFICER"],
   Bursar: ["BURSAR", "ACCOUNTANT", "ACCOUNT_OFFICER"],
   "Exam Officer": ["EXAM_OFFICER", "EXAMINATION_OFFICER"],
@@ -65,7 +66,7 @@ export async function openSubmission(schoolId: string, input: Intake) {
   }
   const created = await prisma.guardianSubmission.create({
     data: {
-      schoolId, guardianId: guardian.id, studentId: input.childId || null, type: type.name, detail: input.detail, state: owner ? "ASSIGNED" : "NEW", ownerUserId: owner?.id, ownerName: owner ? fullName(owner) : null, ownerRole: owner && type.name === "Meeting request" && type.reviewer === "Form master" && owner.id !== formMaster ? (owner.role === "PRINCIPAL" ? "Principal" : "Proprietor") : owner && !(REVIEWER_ROLES[type.reviewer] ?? []).includes(String(owner.role)) && type.reviewer !== "Form master" ? "Proprietor" : type.reviewer,
+      schoolId, guardianId: guardian.id, studentId: input.childId || null, type: type.name, detail: input.detail, state: owner ? "ASSIGNED" : "NEW", ownerUserId: owner?.id, ownerName: owner ? fullName(owner) : null, ownerRole: owner && (type.reviewer === "Form master" ? owner.id !== formMaster : !(REVIEWER_ROLES[type.reviewer] ?? []).includes(String(owner.role))) ? roleWords(owner.role) : type.reviewer,
       channel: input.channel, evidence: input.evidence || null, dates: input.dates ?? [], payload: input.payload, deliveryId: input.deliveryId || null,
     },
   });

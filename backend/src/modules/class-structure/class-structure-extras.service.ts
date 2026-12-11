@@ -435,7 +435,7 @@ export class ClassStructureExtrasService {
         late: count("LATE"),
         excused: count("EXCUSED"),
         // The one attendance rule: an excused day is not counted, a late day counts under the school's policy.
-        rate: attendanceRate(tallyCounts(attendance.map((row) => ({ status: row.status, count: row._count._all }))), (await loadPolicy(schoolId)).lateCounts)
+        rate: attendanceRate(tallyCounts(attendance.map((row) => ({ status: row.status, count: row._count._all }))), await loadPolicy(schoolId))
       },
       result: sheet
         ? {

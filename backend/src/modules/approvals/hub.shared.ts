@@ -71,7 +71,8 @@ export const OWNERS = new Set(["SCHOOL_OWNER", "PROPRIETOR", "SUPER_ADMIN", "PRI
 export const OVERSIGHT = new Set([...OWNERS, "ADMINISTRATOR", "VICE_PRINCIPAL_ACADEMICS", "VICE_PRINCIPAL_ADMINISTRATION"]);
 
 export const roleLabel = (role: string) => roleLabels[role as Role] ?? role.toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
-export const labelOfRole = (role: string) => Object.entries(ROLES_OF).find(([, roles]) => roles.includes(role))?.[0] ?? roleLabel(role);
+/** A person is shown by their own role, never by the approver group their role belongs to. */
+export const labelOfRole = (role: string) => roleLabel(role);
 
 export type Route = RouteDefault & RouteConfig & { overridden: boolean };
 

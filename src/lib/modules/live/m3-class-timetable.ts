@@ -690,7 +690,6 @@ async function teachingTab(teaching: Teaching, overview: Overview, list: Timetab
   const rows = teaching.subjectArms;
   const unstaffed = rows.filter((row) => !row.teacher);
   const over = teaching.teachers.filter((teacher) => teacher.periods > teacher.ceiling);
-  const under = teaching.teachers.filter((teacher) => teacher.load === "Under-loaded");
   const drafts = list.versions.filter((version) => version.state === "DRAFT");
   const mapDrawer = mapSubjectDrawer(teaching, overview.arms, {
     subjectId: unstaffed[0]?.subjectId,
@@ -774,9 +773,9 @@ async function teachingTab(teaching: Teaching, overview: Overview, list: Timetab
                 tone: unstaffed.length ? "negative" : "positive",
               },
               {
-                label: "Load outside ceiling",
-                value: String(over.length + under.length),
-                tone: over.length ? "attention" : under.length ? "attention" : "positive",
+                label: "Over the ceiling",
+                value: String(over.length),
+                tone: over.length ? "attention" : "positive",
               },
               {
                 label: "Timetables in draft",
@@ -1224,10 +1223,10 @@ function coverageTab(data: Coverage, overview: Overview): TabContent {
                 ...(cards.noArm ? { link: "Allocate", href: "/class-timetable/classes" } : {}),
               },
               {
-                label: "Load outside ceiling",
-                value: String(cards.overCeiling + cards.underLoaded),
-                tone: cards.overCeiling || cards.underLoaded ? "attention" : "positive",
-                ...(cards.overCeiling || cards.underLoaded ? { link: "See loads", href: "/class-timetable/teaching" } : {}),
+                label: "Over the ceiling",
+                value: String(cards.overCeiling),
+                tone: cards.overCeiling ? "attention" : "positive",
+                ...(cards.overCeiling ? { link: "See loads", href: "/class-timetable/teaching" } : {}),
               },
               {
                 label: "Timetables unpublished",

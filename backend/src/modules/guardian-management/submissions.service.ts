@@ -1,3 +1,6 @@
+import { roleWords } from "../../../../src/lib/auth/roles";
+import { smsSegments } from "../../../../src/lib/messaging/merge";
+import { REVIEWER_ROLES } from "./submission-intake";
 import { acceptedWords, admitCollector, type CollectorRequest } from "../../common/collectors";
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { TEACHING_ROLES, refuseTeaching } from "../../common/teaching-scope";
@@ -11,12 +14,14 @@ import { currentTerm, daysSince, fullName } from "../student-records/records.sha
 import { notifyGuardian } from "./guardians.shared";
 import { bookMeeting, remindMeetings } from "./meetings";
 import { openSubmission, submissionTypes } from "./submission-intake";
-import { flag } from "../../../../src/lib/domain/flag";
 
 /**
  * Everything families have sent in, with an owner, a state and an age. Which submissions a
  * school accepts, how fast it promises to answer and who reviews each is the school's own list.
  */
+
+const channelsFor = (tell: boolean | string) => (tell === false || tell === "none" || tell === "false" ? [] : tell === "app" ? ["In-app"] : ["In-app", "SMS"]);
+const outcomeMessage = (type: string, declined: boolean, outcome: string) => `The school has ${declined ? "declined" : "resolved"} your ${type.toLowerCase()}: ${outcome}`;
 
 export type SubmissionType = { name: string; target: number; reviewer: string; accepted: boolean };
 
@@ -42,7 +47,8 @@ const logSchema = z.object({
   owner: z.string().optional()
 });
 
-const resolveSchema = z.object({ decision: z.string().default("Resolved"), outcome: z.string().trim().min(4, "Record the outcome — an item cannot be closed without one."), tell: flag().default(true), meetingDate: z.string().optional(), meetingTime: z.string().optional(), meetingPlace: z.string().trim().optional(), attendee: z.string().optional() });
+const resolveSchema = z.object({ decision: z.string().default("Resolved"), outcome: z.string().trim().min(4, "Record the outcome — an item cannot be closed without one."), /* "none", "app" or "sms"; an older true or false still means told by both, or not told. */
+  tell: z.union([z.boolean(), z.string()]).default("app"), meetingDate: z.string().optional(), meetingTime: z.string().optional(), meetingPlace: z.string().trim().optional(), attendee: z.string().optional() });
 
 const stateLabel = (state: string) => (state === "IN_PROGRESS" ? "In progress" : state.charAt(0) + state.slice(1).toLowerCase());
 
@@ -109,6 +115,11 @@ export class SubmissionsService implements OnModuleInit, OnModuleDestroy {
       select: { id: true, firstName: true, lastName: true },
       orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
     });
+    // A reviewing role nobody holds is not where anything goes: the table says who takes it instead.
+    const unfilled = new Set<string>();
+    for (const [reviewer, roles] of Object.entries(REVIEWER_ROLES)) {
+      if (reviewer !== "Form master" && !(await prisma.user.count({ where: { schoolId, isActive: true, deletedAt: null, role: { in: roles as never[] } } }))) unfilled.add(reviewer);
+    }
     const open = items.filter((item) => item.open);
     const resolved = rows.filter((row) => row.resolvedAt && (!term || row.resolvedAt >= term.startDate));
     const spans = resolved.map((row) => ((row.resolvedAt as Date).getTime() - row.createdAt.getTime()) / 86_400_000).sort((a, b) => a - b);
@@ -117,7 +128,7 @@ export class SubmissionsService implements OnModuleInit, OnModuleDestroy {
       items,
       attendees: attendees.map((person) => ({ userId: person.id, name: fullName(person) })),
       totals: { open: open.length, overdue: open.filter((item) => item.overdue).length, resolved: resolved.length, median: median === null ? null : Math.round(median * 10) / 10, all: items.length },
-      levels: types.map((type) => ({ ...type, open: open.filter((item) => item.type === type.name).length, overdue: open.filter((item) => item.type === type.name && item.overdue).length })),
+      levels: types.map((type) => ({ ...type, reviewer: unfilled.has(type.reviewer) ? `School Owner · no ${type.reviewer} yet` : type.reviewer, open: open.filter((item) => item.type === type.name).length, overdue: open.filter((item) => item.type === type.name && item.overdue).length })),
       types: types.filter((type) => type.accepted).map((type) => type.name)
     };
   }
@@ -137,6 +148,25 @@ export class SubmissionsService implements OnModuleInit, OnModuleDestroy {
     const made = await openSubmission(session.schoolId, { guardianId: input.guardian, childId: input.child, type: input.type, detail: input.detail, channel: input.channel, owner: input.owner });
     await this.audit(session, AuditAction.CREATE, made.id, { summary: `Submission logged · ${made.type}` });
     return { id: made.id, owner: made.owner };
+  }
+
+  /** What telling the family will do, asked for before the outcome is recorded: the channel, whether it can reach them, and the credit. */
+  async outlook(session: SessionPayload, id: string, body: unknown) {
+    const input = z.object({ decision: z.string().default("Resolved"), outcome: z.string().default(""), tell: z.union([z.boolean(), z.string()]).default("app") }).parse(body);
+    const row = await prisma.guardianSubmission.findFirst({ where: { id, schoolId: session.schoolId }, include: { guardian: true } });
+    if (!row) throw new NotFoundException("That submission does not exist.");
+    const channels = input.decision.startsWith("In progress") ? [] : channelsFor(input.tell);
+    const sms = channels.includes("SMS");
+    const reaches = sms && row.guardian.canReceiveSms && Boolean(row.guardian.phone);
+    const parts = smsSegments(outcomeMessage(row.type, input.decision.startsWith("Declin"), input.outcome.trim()));
+    return {
+      facts: [
+        ["The family is told", !channels.length ? "Not told" : sms ? "In-app and SMS" : "In-app only", !channels.length ? undefined : row.guardian.userId ? "In-app reaches their portal" : "They have no portal account, so in-app cannot reach them"],
+        ["SMS cost", !sms ? "No credit used" : !reaches ? "No credit used" : `${parts} message credit${parts === 1 ? "" : "s"}`, !sms ? undefined : !reaches ? "No SMS can go: there is no number, or they do not take SMS" : "A meeting time added on saving can make the message longer"],
+      ],
+      canSend: true,
+      note: "",
+    };
   }
 
   async resolve(session: SessionPayload, id: string, body: unknown) {
@@ -163,8 +193,9 @@ export class SubmissionsService implements OnModuleInit, OnModuleDestroy {
     }
     // Whoever closes it is who had it, so the family reads a name and never "not yet with anyone" beside a closed request.
     const closer = row.ownerUserId ? null : await prisma.user.findUnique({ where: { id: session.userId }, select: { firstName: true, lastName: true, role: true } });
-    await prisma.guardianSubmission.update({ where: { id }, data: { state, outcome, resolvedAt: state === "IN_PROGRESS" ? null : new Date(), ownerUserId: row.ownerUserId ?? session.userId, ...(closer ? { ownerName: fullName(closer), ownerRole: String(closer.role).toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ") } : {}) } });
-    if (input.tell && state !== "IN_PROGRESS") await notifyGuardian(schoolId, row.guardianId, `About your ${row.type.toLowerCase()}`, `The school has ${state === "DECLINED" ? "declined" : "resolved"} your ${row.type.toLowerCase()}: ${outcome}`, ["In-app", "SMS"]);
+    await prisma.guardianSubmission.update({ where: { id }, data: { state, outcome, resolvedAt: state === "IN_PROGRESS" ? null : new Date(), ownerUserId: row.ownerUserId ?? session.userId, ...(closer ? { ownerName: fullName(closer), ownerRole: roleWords(closer.role) } : {}) } });
+    const channels = channelsFor(input.tell);
+    if (channels.length && state !== "IN_PROGRESS") await notifyGuardian(schoolId, row.guardianId, `About your ${row.type.toLowerCase()}`, outcomeMessage(row.type, state === "DECLINED", outcome), channels);
     await this.audit(session, AuditAction.UPDATE, id, { summary: `Submission ${state.toLowerCase()} · ${row.type}`, outcome });
     return { id, state };
   }

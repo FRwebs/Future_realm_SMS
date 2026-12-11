@@ -1,3 +1,5 @@
+import { countsMark, hereMark } from "../../../../src/lib/domain/attendance-rate";
+import { excusedRuleOf } from "../../common/attendance-mode";
 import { Injectable } from "@nestjs/common";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -25,10 +27,11 @@ export class EarlyWarningService {
     const recentFrom = new Date(Date.now() - 14 * DAY);
     const marks = await prisma.studentAttendance.findMany({ where: { schoolId, termId: term.id, subjectId: null }, select: { studentId: true, status: true, date: true } });
     const byStudent = new Map<string, { all: number; present: number; recent: number; recentPresent: number; before: number; beforePresent: number }>();
+    const excused = await excusedRuleOf(schoolId);
     for (const mark of marks) {
-      if (mark.status === "EXCUSED") continue; // an excused day is not counted, either way
+      if (!countsMark(mark.status, excused)) continue;
       const entry = byStudent.get(mark.studentId) ?? { all: 0, present: 0, recent: 0, recentPresent: 0, before: 0, beforePresent: 0 };
-      const here = mark.status === "PRESENT" || mark.status === "LATE" ? 1 : 0;
+      const here = hereMark(mark.status, excused) ? 1 : 0;
       entry.all += 1; entry.present += here;
       if (mark.date >= recentFrom) { entry.recent += 1; entry.recentPresent += here; } else { entry.before += 1; entry.beforePresent += here; }
       byStudent.set(mark.studentId, entry);

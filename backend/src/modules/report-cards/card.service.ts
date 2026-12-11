@@ -136,10 +136,10 @@ export class CardService {
     const commentOf = new Map(subjectComments.map((entry) => [entry.subjectId, entry.text]));
     // The one attendance rule: "days" are the days that count (an excused day is not one), so 'present of days' and the percentage never disagree.
     const tally = tallyCounts(attendance.map((row) => ({ status: row.status, count: row._count._all })));
-    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
-    const days = countedDays(tally);
+    const attendanceRule = await loadPolicy(schoolId);
+    const days = countedDays(tally, attendanceRule);
     const absent = tally.absent;
-    const present = daysHere(tally, lateCounts);
+    const present = daysHere(tally, attendanceRule);
     const remarkOf = (author: string) => remarkState(remarks.find((row) => row.author === author) as RemarkRow | undefined, author === "FORM_MASTER" ? sheet?.teacherComment : sheet?.principalComment);
 
     const subjects = arm.subjects.map((subject) => {
@@ -173,7 +173,7 @@ export class CardService {
       version: 2, studentId, studentName: [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" "), admissionNumber: student.admissionNumber,
       gender: genderOf(student.gender), dob: student.dateOfBirth ? iso(dayOf(student.dateOfBirth)) : null,
       classId: arm.room.id, className: arm.room.levelName, arm: arm.room.name, formMaster: room?.classTeacher ? fullName(room.classTeacher) : null,
-      term: term.name, termId: term.id, session: term.session, attendance: { days, present, absent, pct: attendanceRate(tally, lateCounts) },
+      term: term.name, termId: term.id, session: term.session, attendance: { days, present, absent, pct: attendanceRate(tally, attendanceRule) },
       subjects: subjects.map((entry) => ({ subjectId: entry.subjectId, subject: entry.subject, teacher: entry.teacher, comment: entry.comment, components: entry.components, total: entry.total, grade: entry.grade, remark: entry.remark, pos: entry.pos, outOf: entry.outOf, classAvg: entry.classAvg, caTotal: entry.caTotal, examTotal: entry.examTotal })),
       total: sum, average, grade: mine?.grade ?? null, gradeRemark: average === null ? null : gradeOf(arm.bands, average)?.remark ?? null, position: mine?.pos ?? null, outOf: results.filter((entry) => entry.pos !== null).length,
       passed: counting.filter((entry) => (entry.total as number) >= arm.passMark).length, credits: counting.filter((entry) => (entry.total as number) >= CREDIT_MARK).length, expected: subjects.filter((entry) => entry.counts).length,

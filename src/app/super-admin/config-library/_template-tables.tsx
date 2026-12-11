@@ -12,9 +12,24 @@ import { cardFields } from "./_card-form";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { UnbuiltAction } from "@/components/ui/unbuilt-action";
 import { Modal } from "@/components/ui/modal";
+import { formatChoiceGroups } from "@/lib/domain/choice-groups";
 import type { SuperAdminConfigLibrary } from "@/lib/domain/types";
 
 const calendarOptions = [{ label: "Three-term", value: "THREE_TERM" }, { label: "Two-semester", value: "TWO_SEMESTER" }];
+
+const choiceGroupsNote = "One group to a line, for example: Languages: 1 of French, Arabic. Leave blank if every subject is compulsory.";
+
+/** What a school receives from a template, as read before it is validated or published. */
+function templatePreview(item: SuperAdminConfigLibrary["curricula"][number]) {
+  const rows: Array<[string, string]> = [
+    ["Country and calendar", `${item.country} · ${calendarOptions.find((option) => option.value === item.calendarType)?.label ?? item.calendarType}`],
+    ["Language", item.language ?? "Not set"],
+    [`Subjects (${item.subjects.length})`, item.subjects.join(", ") || "None yet"],
+    ["Choice groups", formatChoiceGroups(item.layers?.choiceGroups).replaceAll("\n", " · ") || "None — every subject is compulsory"],
+    ...(item.layers?.structure ?? []).map((row): [string, string] => [row.layer, row.detail ? `${row.holds} — ${row.detail}` : row.holds])
+  ];
+  return { label: "What a school receives", rows };
+}
 
 
 function initialsOf(name: string): string {
@@ -317,11 +332,12 @@ export function CurriculumTemplatesTable({ items, runs }: { items: SuperAdminCon
                   { name: "calendarType", label: "Layer 1 · calendar", type: "select", options: calendarOptions, defaultValue: item.calendarType, section: "Configuration" },
                   { name: "language", label: "Language of instruction", defaultValue: item.language ?? "", section: "Configuration" },
                   { name: "effectiveFrom", label: "Effective from", type: "date", defaultValue: item.effectiveFrom?.slice(0, 10), section: "Configuration" },
-                  { name: "subjects", label: "Subjects (comma-separated)", type: "textarea", parse: "csv", defaultValue: item.subjects.join(", "), section: "Configuration" }
+                  { name: "subjects", label: "Subjects (comma-separated)", type: "textarea", parse: "csv", defaultValue: item.subjects.join(", "), section: "Configuration" },
+                  { name: "choiceGroups", label: "Choice groups", type: "textarea", defaultValue: formatChoiceGroups(item.layers?.choiceGroups), note: choiceGroupsNote, section: "Configuration" }
                 ]} /> : null}
 
-                {item.lifecycle === "DRAFT" ? <ResourceActionDialog triggerLabel="Validate" title={`Validate ${item.name} v${item.version}`} description="Checks it has real subjects and that its country has a profile. A validated version can no longer be edited." endpoint={`/api/super-admin/config-library/curricula/${item.id}/validate`} method="POST" variant="menu" submitLabel="Validate" fields={[]} /> : null}
-                {item.lifecycle === "VALIDATED" ? <ResourceActionDialog triggerLabel="Publish" title={`Publish ${item.name} v${item.version}`} description="Makes this the version new schools are given for its country, and supersedes the Active version of the same template." endpoint={`/api/super-admin/config-library/curricula/${item.id}/publish`} method="POST" variant="menu" submitLabel="Publish" confirmLabel="Publish" confirmMessage="Schools already set up keep the copy they took — only new setups use this version." fields={[]} /> : null}
+                {item.lifecycle === "DRAFT" ? <ResourceActionDialog triggerLabel="Validate" title={`Validate ${item.name} v${item.version}`} description="Checks its subjects, choice groups and country profile. A validated version can no longer be edited." endpoint={`/api/super-admin/config-library/curricula/${item.id}/validate`} method="POST" variant="menu" submitLabel="Validate" impact={templatePreview(item)} fields={[]} /> : null}
+                {item.lifecycle === "VALIDATED" ? <ResourceActionDialog triggerLabel="Publish" title={`Publish ${item.name} v${item.version}`} description="Makes this the version new schools are given for its country, and supersedes the Active version of the same template." endpoint={`/api/super-admin/config-library/curricula/${item.id}/publish`} method="POST" variant="menu" submitLabel="Publish" confirmLabel="Publish" confirmMessage="Schools already set up keep the copy they took — only new setups use this version." impact={templatePreview(item)} fields={[]} /> : null}
                 <ResourceActionDialog triggerLabel="New version" title={`New version of ${item.name}`} description="Copies this template as a draft you can change. Add the subject mappings from the old version to the new one once it is ready." endpoint={`/api/super-admin/config-library/curricula/${item.id}/version`} method="POST" variant="menu" submitLabel="Create draft" fields={[{ name: "version", label: "New version number", required: true, placeholder: "e.g. 2.0" }]} />
                 {item.lifecycle !== "ARCHIVED" ? <ResourceActionDialog triggerLabel="Archive" title={`Archive ${item.name} v${item.version}`} description="Takes it out of use. Schools that copied it keep their copy." endpoint={`/api/super-admin/config-library/curricula/${item.id}/archive`} method="POST" variant="menuDanger" submitLabel="Archive" confirmLabel="Confirm" fields={[]} /> : null}
               </ActionMenu>

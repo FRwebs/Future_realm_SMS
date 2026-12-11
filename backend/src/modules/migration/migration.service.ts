@@ -7,6 +7,8 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { markSetupStepsFromRealData } from "../../common/setup-steps";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 
+import { purgeSourceFiles } from "./migration-records.service";
+
 const platformRoles = new Set<UserRole>([
   "PLATFORM_OWNER",
   "PLATFORM_ADMIN",
@@ -234,7 +236,7 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
     return { ok: true, message: "Retention extended and the school told", data: { deletesOn: next.toISOString() } };
   }
 
-  /** The platform does not hold the files itself, so deletion is evidenced by the person who destroyed them. */
+  /** Files uploaded here are deleted by the platform. Copies held elsewhere are evidenced by the person who destroyed them. */
   async confirmDeleted(session: SessionPayload, jobId: string, payload: unknown) {
     assertPlatformRole(session);
     const input = deletedSchema.parse(payload);
@@ -247,6 +249,8 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
 
   /** Tell the specialist and the Super Admins when a school's source files have passed their delete-by date. One notice per job per delete-by date. */
   async scanRetention() {
+    // Files the platform holds are deleted for the specialist; what is left past its date is raised below.
+    await purgeSourceFiles();
     const jobs = await prisma.migrationJob.findMany({ where: { signedOffAt: { not: null }, sourceFilesDeletedAt: null, status: { not: "ROLLED_BACK" } }, include: { school: { select: { name: true } } } });
     const admins = await prisma.user.findMany({ where: { role: { in: ["SUPER_ADMIN", "PLATFORM_OWNER"] }, isActive: true }, select: { id: true, schoolId: true } });
     let notified = 0;

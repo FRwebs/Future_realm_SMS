@@ -7,6 +7,7 @@ import { CurrentSession } from "../../auth/current-session.decorator";
 import { Roles } from "../../auth/roles.decorator";
 import { RolesGuard } from "../../auth/roles.guard";
 import { SessionGuard } from "../../auth/session.guard";
+import { WholePlatformGuard } from "../../common/whole-platform.guard";
 import { SuperAdminService } from "./super-admin.service";
 
 @ApiTags("super-admin")
@@ -283,6 +284,11 @@ export class SuperAdminController {
     return this.superAdminService.sendInvoice(session, invoiceId);
   }
 
+  @Patch("billing/invoices/:invoiceId/draft")
+  editDraftInvoice(@CurrentSession() session: SessionPayload, @Param("invoiceId") invoiceId: string, @Body() body: unknown) {
+    return this.superAdminService.editDraftInvoice(session, invoiceId, body);
+  }
+
   @Post("billing/invoices/:invoiceId/payments")
   recordInvoicePayment(@CurrentSession() session: SessionPayload, @Param("invoiceId") invoiceId: string, @Body() body: unknown) {
     return this.superAdminService.recordInvoicePayment(session, invoiceId, body);
@@ -354,21 +360,25 @@ export class SuperAdminController {
   }
 
   @Get("analytics/bi")
+  @UseGuards(WholePlatformGuard)
   biOverview(@CurrentSession() session: SessionPayload) {
     return this.superAdminService.biOverview(session);
   }
 
   @Get("analytics/displacement")
+  @UseGuards(WholePlatformGuard)
   displacementAnalysis(@CurrentSession() session: SessionPayload) {
     return this.superAdminService.displacementAnalysis(session);
   }
 
   @Get("analytics/product-adoption")
+  @UseGuards(WholePlatformGuard)
   productAdoption(@CurrentSession() session: SessionPayload) {
     return this.superAdminService.productAdoption(session);
   }
 
   @Get("analytics/churn")
+  @UseGuards(WholePlatformGuard)
   churnAnalysis(@CurrentSession() session: SessionPayload) {
     return this.superAdminService.churnAnalysis(session);
   }
@@ -379,6 +389,7 @@ export class SuperAdminController {
   }
 
   @Get("analytics/nps")
+  @UseGuards(WholePlatformGuard)
   npsAnalytics(@CurrentSession() session: SessionPayload) {
     return this.superAdminService.npsAnalytics(session);
   }
@@ -389,6 +400,7 @@ export class SuperAdminController {
   }
 
   @Get("analytics/custom-reports")
+  @UseGuards(WholePlatformGuard)
   listCustomReports(@CurrentSession() session: SessionPayload) {
     return this.superAdminService.listCustomReports(session);
   }
@@ -399,6 +411,7 @@ export class SuperAdminController {
   }
 
   @Get("analytics/custom-reports/:reportId/run")
+  @UseGuards(WholePlatformGuard)
   runCustomReport(@CurrentSession() session: SessionPayload, @Param("reportId") reportId: string) {
     return this.superAdminService.runCustomReport(session, reportId);
   }

@@ -24,8 +24,8 @@ export class WebAddressRegistryController {
   }
 
   @Get("availability")
-  checkAvailability(@CurrentSession() session: SessionPayload, @Query("address") address: string) {
-    return this.registryService.checkAvailability(session, address);
+  checkAvailability(@CurrentSession() session: SessionPayload, @Query("address") address: string, @Query("country") country?: string) {
+    return this.registryService.checkAvailability(session, address, country);
   }
 
   @Post("records/change")

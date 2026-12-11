@@ -2737,6 +2737,27 @@ function FormPanel({
     }
   }
 
+  // The message as one recipient would read it, with their own words in the merge fields. Nothing is sent or saved.
+  const [phoneShot, setPhoneShot] = useState<{ to: string; text: string } | null>(null);
+  async function onPhone() {
+    if (!submit?.preview) return;
+    setState({ kind: "saving" });
+    try {
+      const response = await fetch(submit.preview.endpoint, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "x-csrf-token": readCookie("fr_csrf") ?? "" },
+        body: JSON.stringify(buildBody(submit, panel.fields, values, "")),
+      });
+      const result = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string; data?: { sample?: { to: string; text: string } } };
+      if (!response.ok || result.ok === false || !result.data?.sample) throw new Error(readableError(result.error ?? result.message));
+      setPhoneShot(result.data.sample);
+      setState({ kind: "idle" });
+    } catch (error) {
+      setState({ kind: "failed", message: error instanceof Error ? error.message : "The preview could not be made." });
+    }
+  }
+
   async function save(extra?: { body?: Record<string, unknown>; done?: string }) {
     if (!submit) return;
     if (unanswered.length) {
@@ -2861,6 +2882,15 @@ function FormPanel({
           {confirm.note ? <p className="mt-[10px] text-[11px] font-semibold" style={{ color: confirm.canSend ? "#435048" : "#B23B3B" }}>{confirm.note}</p> : null}
         </div>
       ) : null}
+      {phoneShot ? (
+        <div className="mx-[18px] mb-[14px] max-w-[320px] rounded-[26px] border-[6px] border-[#0D2315] bg-[#F4F6F5] p-[12px]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-bold text-[#435048]">As {phoneShot.to} reads it</p>
+            <button type="button" onClick={() => setPhoneShot(null)} className="text-[11px] font-semibold text-[#435048] underline">Close</button>
+          </div>
+          <p className="mt-[10px] whitespace-pre-wrap break-words rounded-[14px] bg-white px-[12px] py-[10px] text-[13px] leading-[1.5] text-[#0D2315]">{phoneShot.text}</p>
+        </div>
+      ) : null}
       {note || panel.actions?.length ? (
         <div className="mt-[14px] flex flex-wrap items-center justify-between gap-3 border-t border-(--color-border-default) pt-[13px]">
           <p
@@ -2882,6 +2912,14 @@ function FormPanel({
                     ? "bg-[#0D2315] px-[15px] py-[9px] text-white disabled:opacity-60"
                     : "border bg-white px-[14px] py-[8px] text-[#435048]",
                 );
+
+                if (act.phonePreview && submit?.preview) {
+                  return (
+                    <button key={act.label} type="button" onClick={() => void onPhone()} disabled={state.kind === "saving" || locked} className={className} style={{ borderColor: CARD_BORDER }}>
+                      {act.label}
+                    </button>
+                  );
+                }
 
                 // A button that saves in its own way — Save draft beside Submit — posts the same fields with its own body.
                 if (act.submitBody && submit) {

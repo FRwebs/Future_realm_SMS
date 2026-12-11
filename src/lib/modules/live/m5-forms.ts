@@ -159,7 +159,8 @@ export function submitDrawer(g: Grid): DrawerSpec {
     ],
     commitLabel: "Submit for approval", commitDone: "Submitted for approval", commitDoneBody: "It is in the review queue. You will be told when it is approved or returned.",
     next: { label: "Back to choosing a sheet", href: "/score-entry-results/enter" },
-    submit: { endpoint: `${SR}/enter/${g.arm.id}/${g.subject.id}/submit`, method: "POST" },
+    fields: g.state === "Returned" ? [area("What you changed", { span: 2, required: true, placeholder: "e.g. Entered the three missing examination marks." })] : [],
+    submit: { endpoint: `${SR}/enter/${g.arm.id}/${g.subject.id}/submit`, method: "POST", map: { "What you changed": "note" } },
   };
 }
 

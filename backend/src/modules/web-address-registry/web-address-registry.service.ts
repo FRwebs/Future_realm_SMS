@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
+import { reservedEntries, usesReservedWord } from "../../../../src/lib/domain/reserved-addresses";
 
 const platformRoles = new Set<UserRole>([
   "PLATFORM_OWNER",
@@ -38,30 +39,6 @@ const ADDRESS_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ADDRESS_MIN = 3;
 const ADDRESS_MAX = 30;
 
-// M2.10.1 — reserved/blocked words. Platform reserved words, regulatory-body names and
-// obviously offensive terms. Scoped globally for now; per-country scoping can be layered
-// on once a second country launches.
-const BLOCKED_TERMS = [
-  "admin",
-  "administrator",
-  "superadmin",
-  "api",
-  "www",
-  "app",
-  "system",
-  "support",
-  "help",
-  "billing",
-  "waec",
-  "neco",
-  "jamb",
-  "nabteb",
-  "moe",
-  "ministry",
-  "futurerealm",
-  "future-realm"
-];
-
 const addressSchema = z
   .string()
   .trim()
@@ -72,9 +49,9 @@ export function addressFormatOk(address: string) {
   return address.length >= ADDRESS_MIN && address.length <= ADDRESS_MAX && ADDRESS_PATTERN.test(address);
 }
 
-/** Whether an address is, or contains, a term nobody may hold. */
-export function addressIsReserved(address: string) {
-  return BLOCKED_TERMS.some((term) => address === term || address.includes(term));
+/** Whether an address uses a word nobody may hold, in that country. */
+export function addressIsReserved(address: string, country?: string | null) {
+  return usesReservedWord(address, country);
 }
 
 function validateAddressFormat(address: string) {
@@ -225,9 +202,15 @@ export class WebAddressRegistryService {
     for (const school of missing) await this.ensureRecordForSchool(school.id).catch(() => undefined);
   }
 
+  /** The reserved and blocked words of every country are entries in the registry. A word a school already holds stays the school's. */
+  private async loadReservedWords() {
+    await prisma.webAddressRecord.createMany({ data: reservedEntries(), skipDuplicates: true });
+  }
+
   async listRegistry(session: SessionPayload) {
     assertPlatformRole(session);
     await this.backfillRegistry();
+    await this.loadReservedWords();
     const records = await prisma.webAddressRecord.findMany({
       include: { school: { select: { id: true, name: true } } },
       orderBy: { updatedAt: "desc" }
@@ -243,7 +226,7 @@ export class WebAddressRegistryService {
    * through `School.slug` alone. Asking only the registry is how a name that is plainly taken comes
    * back free, so both are asked.
    */
-  async checkAvailability(session: SessionPayload, rawAddress: string) {
+  async checkAvailability(session: SessionPayload, rawAddress: string, country?: string | null) {
     assertPlatformRole(session);
     const address = addressSchema.parse(rawAddress ?? "");
     validateAddressFormat(address);
@@ -253,7 +236,7 @@ export class WebAddressRegistryService {
       data: { address, available: false, reason, suggestions: await this.suggestionsFor(address) }
     });
 
-    if (addressIsReserved(address)) return taken("Reserved or blocked term.");
+    if (addressIsReserved(address, country)) return taken("Reserved or blocked term.");
 
     const existing = await prisma.webAddressRecord.findUnique({ where: { address } });
     const released = existing?.state === "RETIRED" && existing.releaseEligibleAt && existing.releaseEligibleAt <= new Date();
@@ -303,7 +286,7 @@ export class WebAddressRegistryService {
     const school = await prisma.school.findUnique({ where: { id: schoolId } });
     if (!school) throw new NotFoundException("School not found.");
 
-    const availability = await this.checkAvailability(session, parsed.newAddress);
+    const availability = await this.checkAvailability(session, parsed.newAddress, school.country);
     if (!availability.data.available) {
       throw new BadRequestException(availability.data.reason ?? "Address is not available.");
     }

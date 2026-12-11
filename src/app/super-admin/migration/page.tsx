@@ -186,7 +186,7 @@ async function RetentionTable() {
       pageSize={false}
       emptyState="No signed-off job is holding source files."
       getRowKey={(job) => job.id}
-      footnote="The platform does not store these files itself, so deletion is evidenced by the person who destroyed them. A job past its date alerts the Super Admins and its specialist. Extending retention needs a reason and a named approver, and the school is told."
+      footnote="Files uploaded here are deleted by the platform on that date; copies held elsewhere are confirmed by the person who destroyed them. A job past its date alerts the Super Admins and its specialist. Extending retention needs a reason and a named approver, and the school is told."
       columns={[
         { key: "ref", header: "Job", render: (job) => <span className="font-(--font-mono) text-[11px] font-bold">{job.ref}</span> },
         { key: "school", header: "School", render: (job) => <span className="font-semibold text-(--color-text-primary)">{job.school}</span> },

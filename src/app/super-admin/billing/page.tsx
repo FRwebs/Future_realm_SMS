@@ -49,7 +49,8 @@ const invoiceStatusTone: Record<string, { bg: string; fg: string; label: string 
   PARTIALLY_PAID: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)", label: "Partially Paid" },
   PAID: { bg: "var(--color-success-dim)", fg: "var(--color-success)", label: "Paid" },
   OVERDUE: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)", label: "Overdue" },
-  VOID: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Cancelled" }
+  VOID: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Cancelled" },
+  CANCELLED: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Cancelled" }
 };
 
 const invoiceStatusReference = [
@@ -390,6 +391,32 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
   );
 }
 
+/** One invoice read in full. The invoice number opens it, and so does the row's menu. */
+function viewInvoice(item: SuperAdminInvoiceRow, variant: "menu" | "textAction" = "menu") {
+  return (
+    <ResourceActionDialog
+      triggerLabel={variant === "menu" ? "View invoice" : item.invoiceNo}
+      title={`Invoice ${item.invoiceNo}`}
+      description="How the amount was worked out: the children counted, the rate for the school's plan, the term and VAT."
+      endpoint={`/api/super-admin/billing/invoices/${item.id}/view`}
+      method="POST"
+      variant={variant}
+      submitLabel="Close"
+      fields={[
+        { name: "school", label: "School", type: "static", placeholder: item.schoolName, section: "The invoice" },
+        { name: "status", label: "Status", type: "static", placeholder: item.status === "DRAFT" ? "Draft — not yet sent to the school" : item.status, section: "The invoice" },
+        { name: "what", label: "What it is for", type: "static", placeholder: item.description ?? "No description recorded", section: "How it is worked out" },
+        ...(item.units !== undefined ? [{ name: "units", label: "Children billed", type: "static" as const, placeholder: `${item.units.toLocaleString()}${item.units === 0 ? " — no children, so it cannot be sent" : ""}`, section: "How it is worked out" }] : []),
+        ...(item.rate !== undefined ? [{ name: "rate", label: `Rate per child${item.tier ? ` (${item.tier})` : ""}`, type: "static" as const, placeholder: formatCurrency(item.rate), section: "How it is worked out" }] : []),
+        { name: "net", label: "Amount before VAT", type: "static", placeholder: formatCurrency(item.amount), section: "The total" },
+        { name: "vat", label: "VAT", type: "static", placeholder: formatCurrency(item.taxAmount), section: "The total" },
+        { name: "total", label: "Total", type: "static", placeholder: formatCurrency(item.totalAmount), section: "The total" },
+        { name: "due", label: "Due", type: "static", placeholder: `${formatDate(item.dueAt)}${item.trialEndsAt ? ` · the school's free trial ends ${formatDate(item.trialEndsAt)}` : ""}`, section: "The total" }
+      ]}
+    />
+  );
+}
+
 async function InvoicesTab({
   billing,
   params,
@@ -467,7 +494,7 @@ async function InvoicesTab({
         />
       }
       columns={[
-        { key: "invoiceNo", header: "Invoice", render: (item) => item.invoiceNo },
+        { key: "invoiceNo", header: "Invoice", render: (item) => viewInvoice(item, "textAction") },
         { key: "school", header: "School", render: (item) => item.schoolName },
         { key: "students", header: "Students billed", render: (item) => (item.students == null ? <span className="text-(--color-text-muted)">—</span> : item.students.toLocaleString()) },
         { key: "amount", header: "Amount", render: (item) => <div><p className="font-semibold text-(--color-text-primary)">{formatCurrency(item.totalAmount)}</p>{item.amountPaid > 0 && item.amountPaid < item.totalAmount ? <p className="text-[11px] text-(--color-text-muted)">{formatCurrency(item.amountPaid)} paid</p> : null}</div> },
@@ -478,29 +505,31 @@ async function InvoicesTab({
           header: "Actions",
           render: (item) => (
             <ActionMenu triggerLabel={`Invoice actions for ${item.invoiceNo}`}>
-              <ResourceActionDialog
-                triggerLabel="View invoice"
-                title={`Invoice ${item.invoiceNo}`}
-                description="How the amount was worked out: the children counted, the rate for the school's plan, the term and VAT."
-                endpoint={`/api/super-admin/billing/invoices/${item.id}/view`}
-                method="POST"
-                variant="menu"
-                submitLabel="Close"
-                fields={[
-                  { name: "school", label: "School", type: "static", placeholder: item.schoolName, section: "The invoice" },
-                  { name: "status", label: "Status", type: "static", placeholder: item.status === "DRAFT" ? "Draft — not yet sent to the school" : item.status, section: "The invoice" },
-                  { name: "what", label: "What it is for", type: "static", placeholder: item.description ?? "No description recorded", section: "How it is worked out" },
-                  ...(item.units !== undefined ? [{ name: "units", label: "Children billed", type: "static" as const, placeholder: `${item.units.toLocaleString()}${item.units === 0 ? " — no children, so it cannot be sent" : ""}`, section: "How it is worked out" }] : []),
-                  ...(item.rate !== undefined ? [{ name: "rate", label: `Rate per child${item.tier ? ` (${item.tier})` : ""}`, type: "static" as const, placeholder: formatCurrency(item.rate), section: "How it is worked out" }] : []),
-                  { name: "net", label: "Amount before VAT", type: "static", placeholder: formatCurrency(item.amount), section: "The total" },
-                  { name: "vat", label: "VAT", type: "static", placeholder: formatCurrency(item.taxAmount), section: "The total" },
-                  { name: "total", label: "Total", type: "static", placeholder: formatCurrency(item.totalAmount), section: "The total" },
-                  { name: "due", label: "Due", type: "static", placeholder: `${formatDate(item.dueAt)}${item.trialEndsAt ? ` · the school's free trial ends ${formatDate(item.trialEndsAt)}` : ""}`, section: "The total" }
-                ]}
-              />
+              {viewInvoice(item)}
               {item.status === "DRAFT" ? (
                 <ResourceActionDialog
-                  triggerLabel="Send to school"
+                  triggerLabel="Edit draft"
+                  title={`Edit draft ${item.invoiceNo}`}
+                  description="Correct the draft before it is issued. VAT is worked out again from the new amount."
+                  endpoint={`/api/super-admin/billing/invoices/${item.id}/draft`}
+                  method="PATCH"
+                  variant="menu"
+                  submitLabel="Save draft"
+                  fields={[
+                    ...(item.units !== undefined && item.rate !== undefined
+                      ? [
+                          { name: "units", label: "Children billed", type: "number" as const, defaultValue: String(item.units), min: 1, section: "The amount" },
+                          { name: "rate", label: "Rate per child (₦)", type: "number" as const, defaultValue: String(item.rate), min: 1, section: "The amount" }
+                        ]
+                      : [{ name: "amount", label: "Amount before VAT (₦)", type: "number" as const, defaultValue: String(item.amount), min: 1, section: "The amount" }]),
+                    { name: "dueAt", label: "Due date", type: "date", defaultValue: item.dueAt.slice(0, 10), section: "The amount" },
+                    { name: "reason", label: "What is being corrected", type: "textarea", required: true, section: "Reason" }
+                  ]}
+                />
+              ) : null}
+              {item.status === "DRAFT" ? (
+                <ResourceActionDialog
+                  triggerLabel="Review and issue"
                   title="Send this invoice to the school"
                   description="The invoice already exists. This is the act of putting it in front of the people who pay it."
                   endpoint={`/api/super-admin/billing/invoices/${item.id}/send`}
@@ -568,16 +597,16 @@ async function InvoicesTab({
                   ]}
                 />
               ) : null}
-              {item.status !== "VOID" && item.status !== "PAID" ? (
+              {item.status !== "VOID" && item.status !== "CANCELLED" && item.status !== "PAID" ? (
                 <ResourceActionDialog
-                  triggerLabel="Cancel invoice"
-                  title={`Cancel invoice ${item.invoiceNo}`}
+                  triggerLabel={item.status === "DRAFT" ? "Discard draft" : "Cancel invoice"}
+                  title={item.status === "DRAFT" ? `Discard draft ${item.invoiceNo}` : `Cancel invoice ${item.invoiceNo}`}
                   description="Void this invoice. The reason is kept with it permanently."
                   note="A cancelled invoice can no longer be paid or chased."
                   endpoint={`/api/super-admin/billing/invoices/${item.id}/cancel`}
                   method="PATCH"
                   variant="menuDanger"
-                  submitLabel="Cancel invoice"
+                  submitLabel={item.status === "DRAFT" ? "Discard draft" : "Cancel invoice"}
                   confirmLabel="Confirm"
                   confirmMessage="This voids the invoice permanently."
                   fields={[{ name: "reason", label: "Why it is being cancelled", type: "textarea", required: true, section: "Reason" }]}

@@ -657,6 +657,7 @@ async function ComplianceTab({ incidents, privacy, overview }: { incidents: Secu
                 submitLabel="Save"
                 fields={[
                   { name: "status", label: "Status", type: "select", defaultValue: row.status, options: [{ label: "Not started", value: "NOT_STARTED" }, { label: "In progress", value: "IN_PROGRESS" }, { label: "Compliant", value: "COMPLIANT" }] },
+                  { name: "ownerRole", label: "Owner (role or name)", type: "text", defaultValue: row.ownerRole },
                   { name: "dueAt", label: "Next due", type: "date", defaultValue: row.dueAt?.slice(0, 10) },
                   { name: "lastDoneAt", label: "Last done", type: "date", defaultValue: row.lastDoneAt?.slice(0, 10) },
                   { name: "reference", label: "Reference / proof", defaultValue: row.reference ?? "", placeholder: "Filing receipt, document name or link" },

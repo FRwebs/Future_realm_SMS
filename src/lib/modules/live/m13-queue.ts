@@ -171,7 +171,7 @@ export function itemPage(p: ItemPage, section: Section): ItemPageView {
   return {
     content: {
       crumb: { label: "Back to the queue", href: "/approvals-workflow/queue" },
-      title: p.title, desc: `${p.typeName}${p.requester ? ` · raised by ${p.requester.name}` : ""} · ${decided ? `${decided.outcome.toLowerCase()} ${dayLong(decided.at)}` : `${ageText(p.age)} old${p.position ? ` · ${p.position} of ${p.of} waiting on you` : ""}`}.`,
+      title: p.title, desc: `${p.typeName}${p.requester ? ` · raised by ${p.requester.name}` : ""} · ${decided ? `${decided.outcome.toLowerCase()} ${dayLong(decided.at)}` : `${ageText(p.age)} old${p.position ? ` · item ${p.position} in your queue of ${p.of}` : ""}`}.`,
       primary: p.can.decide && !decided ? { label: p.next ? "Approve and advance" : "Approve", icon: CHECK, drawer: decideDrawer(dec, "approve", p.next) } : { label: "Back to the queue", icon: CHECK, href: "/approvals-workflow/queue" },
       launchers: [
         ...(p.can.decide && !decided ? [{ label: "Return with a comment", drawer: decideDrawer(dec, "return", p.next) }, { label: "Decline with a reason", drawer: decideDrawer(dec, "decline", p.next) }] : []),

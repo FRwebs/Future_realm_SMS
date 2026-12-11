@@ -36,7 +36,8 @@ import { forgetAccountState } from "../../auth/session.guard";
 import type { Role } from "../../../../src/lib/domain/types";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { partnerEngine } from "../partners/partner-engine.service";
-import { BackupService } from "./backup.service";
+import { backupEveryHours, BackupService } from "./backup.service";
+import { objectStore } from "../../../../src/lib/integrations/object-store";
 import { platformPolicy } from "../platform-policy/policy.service";
 import { roundAmount } from "../platform-policy/policy.shared";
 import { REAL_STUDENTS } from "./sample";
@@ -196,11 +197,15 @@ const linkSchoolGroupSchema = z.object({
   schoolGroupId: z.string().trim().min(1)
 });
 
+/** A form sends an untouched box as ""; that means "not given", not an invalid value. */
+const blankAsUnset = (value: unknown) => (value === "" ? undefined : value);
+const optionalDate = z.preprocess(blankAsUnset, z.coerce.date().optional());
+
 const createInvoiceSchema = z.object({
   schoolId: z.string().min(1),
   amount: z.coerce.number().positive(),
   taxAmount: z.coerce.number().min(0).default(0),
-  dueAt: z.coerce.date().optional(),
+  dueAt: optionalDate,
   note: z.string().optional()
 });
 
@@ -215,11 +220,21 @@ const invoiceRunSchema = z.object({
       return [];
     }
   }, z.array(z.string())),
-  dueAt: z.coerce.date().optional(),
+  dueAt: optionalDate,
   excludeTrial: z.string().optional(),
   excludeGracePeriod: z.string().optional(),
   excludeUnverified: z.string().optional(),
   note: z.string().trim().optional()
+});
+
+/** What can be corrected on a draft: the children and rate of a termly invoice, or the amount of a hand-made one, and when it falls due. */
+const editDraftSchema = z.object({
+  units: z.preprocess(blankAsUnset, z.coerce.number().int().min(1, "An invoice needs at least one child.").optional()),
+  rate: z.preprocess(blankAsUnset, z.coerce.number().positive().optional()),
+  amount: z.preprocess(blankAsUnset, z.coerce.number().positive("An invoice needs an amount above zero.").optional()),
+  dueAt: optionalDate,
+  note: z.string().trim().max(500).optional(),
+  reason: z.string().trim().min(3, "Say what is being corrected.")
 });
 
 const recordPaymentSchema = z.object({
@@ -2280,6 +2295,35 @@ export class SuperAdminService {
     return this.response({ id: updated.id, status: updated.status }, "Invoice sent to school");
   }
 
+  /** Corrects a draft before it is issued. An issued invoice is never edited: it is cancelled with a reason and a new one drafted. */
+  async editDraftInvoice(session: SessionPayload, invoiceId: string, payload: unknown) {
+    assertAnyPlatformRole(session, billingRoles, "Editing invoices is restricted to platform finance roles.");
+    const parsed = editDraftSchema.parse(payload);
+    const invoice = await prisma.platformInvoice.findUnique({ where: { id: invoiceId }, include: { school: true } });
+    if (!invoice) throw new NotFoundException("Invoice not found.");
+    if (invoice.status !== "DRAFT") throw new BadRequestException("Only a draft can be edited. Cancel an issued invoice and draft a new one.");
+    const meta = (invoice.metadata ?? {}) as { kind?: string; units?: number; rate?: number; tier?: string; description?: string; note?: string };
+    const rounding = (await platformPolicy.get()).invoice.rounding;
+    const termly = meta.kind === "TERMLY";
+    const units = termly ? parsed.units ?? meta.units : undefined;
+    const rate = termly ? parsed.rate ?? meta.rate : undefined;
+    const gross = termly ? (units && rate ? Math.round(units * rate * 100) / 100 : Number(invoice.amount)) : parsed.amount ?? Number(invoice.amount);
+    const amount = roundAmount(gross, rounding);
+    // VAT follows the amount; an untouched amount keeps the VAT it was drafted with.
+    const tax = amount === Number(invoice.amount) ? Number(invoice.taxAmount) : Number(invoice.taxAmount) === 0 && !termly ? 0 : roundAmount(amount * (await taxRate(invoice.school.country)), rounding);
+    const trialEnd = invoice.school.trialEndsAt && invoice.school.trialEndsAt.getTime() > Date.now() ? invoice.school.trialEndsAt : null;
+    const dueAt = parsed.dueAt ?? invoice.dueAt;
+    if (trialEnd && dueAt < trialEnd) throw new BadRequestException(`Nothing falls due before the free trial ends on ${trialEnd.toDateString()}.`);
+    const next = {
+      ...meta,
+      ...(termly && units && rate ? { units, rate, description: `${meta.tier ?? "Plan"} · ${units.toLocaleString("en-NG")} students × ₦${rate.toLocaleString("en-NG")} per student for the term` } : {}),
+      ...(parsed.note ? { note: parsed.note, ...(termly ? {} : { description: `One-off invoice — ${parsed.note}` }) } : {})
+    };
+    const updated = await prisma.platformInvoice.update({ where: { id: invoiceId }, data: { amount, taxAmount: tax, dueAt, metadata: next as Prisma.InputJsonValue } });
+    await this.audit(session, "UPDATE", "PlatformInvoice", invoice.id, { reason: parsed.reason, amountBefore: Number(invoice.amount), amountAfter: amount, dueAt: dueAt.toISOString() }, invoice.schoolId);
+    return this.response({ id: updated.id, amount: Number(updated.amount), taxAmount: Number(updated.taxAmount) }, "Draft updated");
+  }
+
   async recordInvoicePayment(session: SessionPayload, invoiceId: string, payload: unknown) {
     assertAnyPlatformRole(session, billingRoles, "Recording payments is restricted to platform finance roles.");
     const parsed = recordPaymentSchema.parse(payload);
@@ -2340,6 +2384,7 @@ export class SuperAdminService {
     const parsed = cancelInvoiceSchema.parse(payload);
     const invoice = await prisma.platformInvoice.findUnique({ where: { id: invoiceId } });
     if (!invoice) throw new NotFoundException("Invoice not found.");
+    if (invoice.status === "PAID" || invoice.status === "CANCELLED") throw new BadRequestException(`A ${invoice.status.toLowerCase()} invoice cannot be cancelled.`);
     const updated = await prisma.platformInvoice.update({ where: { id: invoiceId }, data: { status: "CANCELLED", metadata: { ...(invoice.metadata as object ?? {}), cancelReason: parsed.reason } } });
     await this.audit(session, "UPDATE", "PlatformInvoice", invoice.id, { status: "CANCELLED", reason: parsed.reason }, invoice.schoolId);
     return this.response({ id: updated.id, status: updated.status }, "Invoice cancelled");
@@ -2853,6 +2898,9 @@ export class SuperAdminService {
       !lastBackup || Date.now() - (lastBackup.endedAt ?? lastBackup.startedAt).getTime() > BACKUP_STALE_MS
         ? { id: "backup-missing", severity: "danger", title: lastBackup ? "No recent backup" : "No backup has ever been taken", detail: lastBackup ? `The last good backup finished ${(lastBackup.endedAt ?? lastBackup.startedAt).toISOString().slice(0, 16).replace("T", " ")} UTC — over a day ago. This alert stays until a new one completes.` : "Nothing is held if the server or database is lost. This alert stays until a backup completes.", actionHref: "/super-admin/system" }
         : null,
+      lastBackup && !objectStore()
+        ? { id: "backup-local", severity: "warning", title: "Backups are not stored offsite", detail: "Copies are kept on the server only, and are lost with it. Connect a storage bucket.", actionHref: "/super-admin/system?tab=backups" }
+        : null,
       apiUptime !== null && apiUptime < 99.5
         ? { id: "api-uptime", severity: apiUptime < 99 ? "danger" : "warning", title: apiUptime < 99 ? "API uptime is critical" : "API uptime is below target", detail: `${apiUptime}% of requests succeeded over the period measured (target 99.5%).`, actionHref: "/super-admin/system" }
         : null,
@@ -3126,7 +3174,10 @@ export class SuperAdminService {
   async listAuditLogs(session: SessionPayload, query: unknown) {
     assertSuperAdmin(session);
     const parsed = pageSchema.parse(query);
+    // A narrowed account reads the entries of the schools it may reach, and what it did itself.
+    const reach = await scopedSchoolIds(session);
     const where: Prisma.AuditLogWhereInput = {
+      ...(reach ? { AND: [{ OR: [{ schoolId: { in: reach } }, { actorId: session.userId }] }] } : {}),
       ...(parsed.schoolId ? { schoolId: parsed.schoolId } : {}),
       ...(parsed.action ? { action: parsed.action.toUpperCase() as AuditAction } : {}),
       ...(parsed.dateFrom || parsed.dateTo ? { createdAt: { ...(parsed.dateFrom ? { gte: parsed.dateFrom } : {}), ...(parsed.dateTo ? { lte: parsed.dateTo } : {}) } } : {})
@@ -3392,6 +3443,16 @@ export class SuperAdminService {
     return this.response({ schoolId: school.id, features }, "School feature flags updated");
   }
 
+  /** The tickets an account may read: those of schools within its data scope, and those assigned to it. */
+  private async ticketReach(session: SessionPayload): Promise<Prisma.SupportTicketWhereInput> {
+    const reach = await scopedSchoolIds(session);
+    return reach ? { OR: [{ schoolId: { in: reach } }, { assignedToId: session.userId }] } : {};
+  }
+
+  private async assertTicketReach(session: SessionPayload, ticketId: string) {
+    if (!(await prisma.supportTicket.findFirst({ where: { id: ticketId, ...(await this.ticketReach(session)) }, select: { id: true } }))) throw new NotFoundException("Ticket not found.");
+  }
+
   async listSupportTickets(session: SessionPayload, query: unknown) {
     assertSuperAdmin(session);
     const parsed = pageSchema.parse(query);
@@ -3400,6 +3461,7 @@ export class SuperAdminService {
       : parsed.status.toLowerCase() === "all" ? {}
       : { status: parsed.status.toUpperCase() as never };
     const where: Prisma.SupportTicketWhereInput = {
+      AND: [await this.ticketReach(session)],
       ...(parsed.schoolId ? { schoolId: parsed.schoolId } : {}),
       ...statusFilter,
       ...(parsed.category ? { category: parsed.category.toUpperCase() as never } : {}),
@@ -3470,6 +3532,7 @@ export class SuperAdminService {
 
   async getSupportTicket(session: SessionPayload, ticketId: string) {
     assertSuperAdmin(session);
+    await this.assertTicketReach(session, ticketId);
     const ticket = await prisma.supportTicket.findUnique({
       where: { id: ticketId },
       include: {
@@ -3521,6 +3584,7 @@ export class SuperAdminService {
 
   async addTicketMessage(session: SessionPayload, ticketId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertTicketReach(session, ticketId);
     const parsed = ticketMessageSchema.parse(payload);
     const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId }, include: { school: { select: { name: true } } } });
     if (!ticket) throw new NotFoundException("Support ticket not found.");
@@ -3541,6 +3605,7 @@ export class SuperAdminService {
 
   async updateTicketStatus(session: SessionPayload, ticketId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertTicketReach(session, ticketId);
     const parsed = ticketStatusSchema.parse(payload);
     const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId }, include: { school: true } });
     if (!ticket) throw new NotFoundException("Support ticket not found.");
@@ -3570,6 +3635,7 @@ export class SuperAdminService {
 
   async assignTicket(session: SessionPayload, ticketId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertTicketReach(session, ticketId);
     const parsed = ticketAssignSchema.parse(payload);
     const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
     if (!ticket) throw new NotFoundException("Support ticket not found.");
@@ -3701,12 +3767,13 @@ export class SuperAdminService {
   async ticketAnalytics(session: SessionPayload) {
     assertSuperAdmin(session);
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const mine = await this.ticketReach(session);
     const [totalOpened, resolvedTickets, categoryBreakdown, agentGroups, csatResponses] = await Promise.all([
-      prisma.supportTicket.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
-      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: thirtyDaysAgo, not: null } }, select: { createdAt: true, resolvedAt: true, slaDueAt: true, priority: true, assignedToId: true, category: true } }),
-      prisma.supportTicket.groupBy({ by: ["category"], where: { createdAt: { gte: thirtyDaysAgo } }, _count: { category: true } }),
-      prisma.supportTicket.groupBy({ by: ["assignedToId"], where: { createdAt: { gte: thirtyDaysAgo }, assignedToId: { not: null } }, _count: { assignedToId: true } }),
-      prisma.ticketCsatResponse.findMany({ where: { submittedAt: { gte: thirtyDaysAgo } }, include: { ticket: { select: { assignedToId: true } } } })
+      prisma.supportTicket.count({ where: { ...mine, createdAt: { gte: thirtyDaysAgo } } }),
+      prisma.supportTicket.findMany({ where: { ...mine, resolvedAt: { gte: thirtyDaysAgo, not: null } }, select: { createdAt: true, resolvedAt: true, slaDueAt: true, priority: true, assignedToId: true, category: true } }),
+      prisma.supportTicket.groupBy({ by: ["category"], where: { ...mine, createdAt: { gte: thirtyDaysAgo } }, _count: { category: true } }),
+      prisma.supportTicket.groupBy({ by: ["assignedToId"], where: { ...mine, createdAt: { gte: thirtyDaysAgo }, assignedToId: { not: null } }, _count: { assignedToId: true } }),
+      prisma.ticketCsatResponse.findMany({ where: { submittedAt: { gte: thirtyDaysAgo }, ticket: mine }, include: { ticket: { select: { assignedToId: true } } } })
     ]);
 
     const resolvedWithinSla = resolvedTickets.filter((t) => !t.slaDueAt || (t.resolvedAt && t.resolvedAt <= t.slaDueAt)).length;
@@ -5208,7 +5275,9 @@ export class SuperAdminService {
         lastVerifiedAt: backups.find((b) => b.verifiedAt)?.verifiedAt?.toISOString() ?? null,
         lastRestoreTestAt: backups.find((b) => b.restoreTestedAt && b.status === "SUCCESS")?.restoreTestedAt?.toISOString() ?? null,
         lastRestoreResult: backups.find((b) => b.restoreTestedAt && b.status === "SUCCESS")?.restoreResult ?? null,
-        region: process.env.BACKUP_REGION ?? "This server",
+        region: objectStore() ? process.env.BACKUP_REGION ?? `the ${objectStore()!.bucket} storage bucket` : "this server only",
+        offsite: Boolean(objectStore()),
+        everyHours: backupEveryHours(),
         scheduled: process.env.BACKUP_SCHEDULER === "on",
         retentionDays: Number(process.env.BACKUP_KEEP_DAYS ?? 14),
         recent: backups.map((b) => ({ id: b.id, scope: b.scope, status: b.status, sizeMb: b.sizeMb, school: b.school?.name ?? "Platform", startedAt: b.startedAt.toISOString(), endedAt: b.endedAt?.toISOString(), verified: Boolean(b.verifiedAt), restoreTested: Boolean(b.restoreTestedAt), sha256: b.sha256, note: b.note, reason: b.reason, location: b.location }))

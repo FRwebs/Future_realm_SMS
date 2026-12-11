@@ -233,3 +233,33 @@ export function WebAddressesTable({ schools, registryRecords, disputes }: WebAdd
     />
   );
 }
+
+/** The words no school may hold, with why and where. */
+export function ReservedWordsTable({ records }: { records: RegistryRecord[] }) {
+  const [search, setSearch] = useState("");
+  const [country, setCountry] = useState("Any");
+  const words = records.filter((record) => record.state === "RESERVED" || record.state === "BLOCKED");
+  const countries = ["Any", ...Array.from(new Set(words.map((record) => record.countryScope))).sort()];
+  const filtered = words.filter((record) => (!search.trim() || record.address.includes(search.trim().toLowerCase())) && (country === "Any" || record.countryScope === country));
+  return (
+    <TableCard
+      title="Reserved and blocked words"
+      description="No school can be given an address that uses one of these."
+      items={filtered}
+      getRowKey={(record) => record.id}
+      emptyState="No words match this filter."
+      filterBar={
+        <TableFilterBar
+          search={{ value: search, onChange: setSearch, placeholder: "Search words" }}
+          filters={[{ label: "Country", value: country, options: countries.map((value) => ({ label: value, value })), onChange: setCountry }]}
+        />
+      }
+      columns={[
+        { key: "word", header: "Word", render: (record) => <span className="font-(--font-mono) text-(--color-text-primary)">{record.address}</span> },
+        { key: "country", header: "Applies in", render: (record) => record.countryScope },
+        { key: "why", header: "Why", render: (record) => record.reservedReason ?? "—" },
+        { key: "state", header: "State", render: (record) => <span className="inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: registryStateTone[record.state]?.bg, color: registryStateTone[record.state]?.fg }}>{registryStateTone[record.state]?.label}</span> }
+      ]}
+    />
+  );
+}

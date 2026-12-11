@@ -1,3 +1,6 @@
+import { excusedRuleOf } from "../../common/attendance-mode";
+import { countsMark, hereMark } from "../../../../src/lib/domain/attendance-rate";
+import { roleWords } from "../../../../src/lib/auth/roles";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { assertClassReadable, classScope } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
@@ -52,7 +55,10 @@ export class RemarksService {
   async publishDate(schoolId: string, termId: string) {
     const windows = await prisma.assessmentWindow.findMany({ where: { schoolId, termId }, select: { releaseAt: true }, orderBy: { releaseAt: "desc" }, take: 1 });
     const date = windows[0]?.releaseAt ?? null;
-    return date ? { iso: iso(date), days: Math.ceil((date.getTime() - Date.now()) / 86_400_000) } : null;
+    if (!date) return null;
+    // A date that has passed reads as published only where something was; otherwise it is overdue.
+    const published = await prisma.resultSheet.count({ where: { schoolId, termId, status: "PUBLISHED" } });
+    return { iso: iso(date), days: Math.ceil((date.getTime() - Date.now()) / 86_400_000), published };
   }
 
   async overview(session: SessionPayload, query: { level?: string; arm?: string }) {
@@ -69,12 +75,13 @@ export class RemarksService {
     const attendance = await prisma.studentAttendance.groupBy({ by: ["studentId", "status"], where: { schoolId, termId: term.id, subjectId: null, studentId: { in: inScope.flatMap((arm) => arm.students.map((student) => student.id)) } }, _count: { _all: true } });
     // What a form master flagged beside a submitted remark: the reviewer sees it on the list, not only if they happen to open the child.
     const flagged = new Map((await prisma.reportRemark.findMany({ where: { schoolId, termId: term.id, author: "FORM_MASTER", state: "SUBMITTED", studentId: { in: inScope.flatMap((arm) => arm.students.map((student) => student.id)) }, NOT: { flags: { isEmpty: true } } }, select: { studentId: true, flags: true } })).map((row) => [row.studentId, row.flags]));
+    const excused = await excusedRuleOf(schoolId);
     const att = new Map<string, { counted: number; ok: number }>();
     for (const row of attendance) {
-      if (row.status === "EXCUSED") continue;
+      if (!countsMark(row.status, excused)) continue;
       const entry = att.get(row.studentId) ?? { counted: 0, ok: 0 };
       entry.counted += row._count._all;
-      if (row.status !== "ABSENT") entry.ok += row._count._all;
+      if (hereMark(row.status, excused)) entry.ok += row._count._all;
       att.set(row.studentId, entry);
     }
     const students: Array<{ id: string; classId: string; arm: string; name: string; adm: string; average: number | null; band: string; attendance: number | null; teacher: string; reviewed: boolean; state: string; flags: string[] }> = [];
@@ -126,7 +133,8 @@ export class RemarksService {
     const pr = remarkState(prRow, sheet?.principalComment);
     const authors = await loadStaffNames(schoolId, [fmRow?.authorId ?? "", prRow?.authorId ?? ""]);
     const tally = tallyCounts(attendance.map((row) => ({ status: row.status, count: row._count._all })));
-    const days = countedDays(tally);
+    const attendanceRule = await loadAttendancePolicy(schoolId);
+    const days = countedDays(tally, attendanceRule);
     const absent = tally.absent;
     const first = learner.name.split(" ")[0];
     const subjects = arm.subjects.filter((subject) => subject.counts).map((subject) => {
@@ -146,12 +154,12 @@ export class RemarksService {
       school: await this.schoolName(schoolId), term: { id: term.id, name: term.name, session: term.session }, arm: { id: arm.room.id, name: arm.room.name, master: arm.room.classTeacherId ? staff.get(arm.room.classTeacherId) ?? null : null },
       student: { id: learner.id, name: learner.name, adm: learner.adm, first }, position: index + 1, of: arm.students.length, peers, next: arm.students[index + 1] ?? null, previous: arm.students[index - 1] ?? null,
       summary: { average: mine?.average ?? null, band: bandOf(mine?.average ?? null), pos: mine?.pos ?? null, outOf: results.filter((entry) => entry.pos !== null).length, grade: mine?.grade ?? null, armAverage: armMean === null ? null : round1(armMean), best, weakest, passed: scored.filter((subject) => (subject.total as number) >= arm.passMark).length, subjects: subjects.length, blocked: !me?.scores, blockedBy: me?.blockedBy ?? [], state: me?.state ?? "Blocked" },
-      attendance: { pct: attendanceRate(tally, (await loadAttendancePolicy(schoolId)).lateCounts), absent, days },
+      attendance: { pct: attendanceRate(tally, attendanceRule), absent, days },
       subjects,
       teacher: { state: fm.state, text: fm.text, by: fmRow ? authors.get(fmRow.authorId) ?? null : arm.room.classTeacherId ? staff.get(arm.room.classTeacherId) ?? null : null, role: `Form master · ${arm.room.name}`, when: fmRow?.submittedAt ? shortDay(fmRow.submittedAt) : fm.state === "Draft" ? "Draft · not submitted" : fm.state === "Submitted" ? "On the result sheet" : "", onBehalf: Boolean(fmRow?.onBehalf), ownerId: arm.room.classTeacherId,
         // What the form master chose beside the words, so a draft comes back whole after a reload.
         tone: fmRow?.tone ?? null, flags: (fmRow?.flags as string[] | undefined) ?? [] },
-      mine: { state: pr.state, text: pr.text, tone: prRow?.tone ?? toneFor(mine?.average ?? null), flags: prRow?.flags ?? (mine?.average !== null && mine?.average !== undefined && mine.average < 40 ? ["Recommend a guardian meeting"] : []), by: prRow ? authors.get(prRow.authorId) ?? null : null },
+      mine: { state: pr.state, text: pr.text, tone: prRow?.tone ?? toneFor(mine?.average ?? null), flags: prRow?.flags ?? (mine?.average !== null && mine?.average !== undefined && mine.average < 40 ? ["Recommend a guardian meeting"] : []), by: prRow ? authors.get(prRow.authorId) ?? null : null, byRole: prRow ? await prisma.user.findUnique({ where: { id: prRow.authorId }, select: { role: true } }).then((author) => (author ? roleWords(author.role) : null)) : null },
       suggestion: suggestion(mine?.average ?? null, first), tones: TONES, flagOptions: REVIEW_FLAGS, minRemark: (await loadPolicy(schoolId)).minRemark,
       history: history.filter((entry) => entry.term.id !== term.id).map((entry) => ({ term: entry.term.name, average: entry.averageScore, pos: entry.position, published: entry.publishedAt ? iso(entry.publishedAt) : null, state: entry.status, remark: (entry.principalComment ?? "").trim() || (entry.teacherComment ?? "").trim() || null })),
       canWriteFormMaster: allowedFm, canReview, published: me?.published ?? false, cardState: me?.state ?? "Blocked",

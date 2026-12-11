@@ -61,7 +61,7 @@ export function reviewTab(o: ReviewOverview): TabContent {
   rows.push({
     cols: "1fr",
     panels: [{
-      type: "kpi", title: `${o.term.name} ${o.term.session}`, sub: o.windows.length ? `Entry ${o.closedDays !== null ? `closed ${plural(o.closedDays, "day")} ago` : `closes ${when(o.closes)}`}. ${k.expected} subject-arm sheets are expected.` : `${k.expected} subject-arm sheets are expected. No entry window is set, so none is overdue by the calendar.`, per: 5,
+      type: "kpi", title: `${o.term.name} ${o.term.session}`, sub: o.windows.length ? `Entry ${o.closedDays !== null ? `closed ${plural(o.closedDays, "day")} ago${o.lateAllowed ? ", late with a reason" : ""}` : `closes ${when(o.closes)}`}. ${k.expected} subject-arm sheets are expected.` : `${k.expected} subject-arm sheets are expected. No entry window is set, so none is overdue by the calendar.`, per: 5,
       cards: [
         { label: "Sheets in", value: String(k.in), unit: `of ${k.expected}`, tone: k.outstanding ? "attention" : "positive" },
         { label: "Approved", value: String(k.approved), tone: "positive" },
@@ -184,6 +184,10 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
   if (!owner) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: `No teacher is mapped to ${s.subject.name} in ${s.arm.name}`, body: "Nobody can enter a score for a subject nobody teaches, so every report card in this arm is blocked until someone is named.", acts: [{ label: "Assign a teacher", href: "/class-timetable/teaching" }] }] });
   if (s.mine && s.state === "Submitted") rows.push({ cols: "1fr", panels: [{ type: "note", tone: "withheld", icon: LOCK, title: "You entered this sheet, so you cannot approve it", body: s.canDecide ? "Nobody else here can approve it, so you may under the school's standing exception. The approval is labelled as self-approved." : "Send it back, or give another person the right to approve. Where nobody else can, the Proprietor can record a standing exception under Approvals & Workflow › Workflow." }] });
   if (s.state === "Submitted" && s.openFlags) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(s.openFlags, "verification flag")} ${s.openFlags === 1 ? "needs" : "need"} an outcome before this can be approved`, body: "Record what was found for each one below. The sheet cannot be approved with a flag nobody has answered." }] });
+  if (s.rework) {
+    rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: s.rework.changes.length ? `${plural(s.rework.changes.length, "mark")} changed since you sent it back` : "No mark changed since it was sent back", body: `You asked: “${s.rework.comment}”${s.rework.reply ? ` They replied: “${s.rework.reply}”` : ""}` }] });
+    if (s.rework.changes.length) rows.push({ cols: "1fr", panels: [{ type: "table", dense: true, title: "What changed", noun: "mark", nounPlural: "marks", noRowOpen: true, per: 12, head: ["Child", "Assessment", "Before", "After"], rows: s.rework.changes.map((change): TableRow => ({ cells: [text(change.child, { strong: true }), text(change.component), text(change.from, { mono: true }), text(change.to, { mono: true })] })) }] });
+  }
   if (s.decision.note && s.state === "Returned") rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: "Sent back for rework", body: s.decision.note }] });
   rows.push({
     cols: "1fr",

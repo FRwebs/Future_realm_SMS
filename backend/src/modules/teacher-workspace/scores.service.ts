@@ -8,7 +8,7 @@ import { bandSpan } from "../../../../src/lib/domain/band-span";
 import { isRanked as rankedRow } from "../../../../src/lib/domain/score-total";
 import { loadAll, loadArm, type SubjectView } from "../score-results/arm";
 import { letterhead } from "./lesson-notes/shared";
-import { CREDIT_MARK, armName, fullName, gradeOf, rank, round1 } from "../score-results/scores.shared";
+import { componentFamily, entryState, sheetWindow, CREDIT_MARK, armName, fullName, gradeOf, rank, round1 } from "../score-results/scores.shared";
 import { TeacherWorkspaceService } from "./workspace.service";
 
 const DAY = 86_400_000;
@@ -40,9 +40,16 @@ export class TeacherScoresService {
   async sheets(session: SessionPayload) {
     const { me, term, sheets } = await this.mine(session);
     const now = new Date();
-    const windows = await prisma.assessmentWindow.findMany({ where: { schoolId: session.schoolId, termId: term.id }, select: { closesAt: true, component: { select: { name: true } } } });
-    const nextWindow = windows.filter((window) => window.closesAt >= now).sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime())[0] ?? null;
+    const stored = await prisma.assessmentWindow.findMany({ where: { schoolId: session.schoolId, termId: term.id }, include: { component: { select: { name: true, code: true } } } });
+    const windows = stored.map((window) => ({ ...window, state: entryState(window, now) }));
+    const nextWindow = windows.filter((window) => window.state === "open" || window.state === "upcoming").sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime())[0] ?? null;
     const closes = nextWindow?.closesAt ?? null;
+    // Each sheet's own windows, matched as the sheet itself matches them.
+    const windowOf = (columns: Array<{ id: string | null; key: string }>) =>
+      sheetWindow(columns.flatMap((column) => {
+        const found = windows.find((window) => window.componentId === column.id) ?? windows.find((window) => componentFamily(window.component.code) === componentFamily(column.key));
+        return found ? [found] : [];
+      }));
     const pending = await prisma.syncDraft.count({ where: { schoolId: session.schoolId, userId: session.userId, syncedAt: null, type: "SCORE_ENTRY" } });
     const rows = sheets.map(({ arm, subject }) => {
       const s = stats(subject);
@@ -51,6 +58,7 @@ export class TeacherScoresService {
       const held = me.teaching.find((entry) => entry.classId === arm.room.id && entry.subjectId === subject.subjectId);
       return {
         classId: arm.room.id, subjectId: subject.subjectId, subject: subject.name, arm: arm.room.name, state: subject.state, roll: s.roll, entered: s.complete, mean: s.mean, blanks: s.roll - s.complete, blankMarks: blank,
+        window: windowOf(subject.columns),
         basis: held?.basis ?? "Substantive", coverOf: held?.basis === "Cover" ? subject.teacher : null, until: held?.until ?? null, regOnly: false,
         returned: subject.state === "Returned" ? subject.sheet?.decisionNote ?? "Returned for correction" : null, flagged: over
       };

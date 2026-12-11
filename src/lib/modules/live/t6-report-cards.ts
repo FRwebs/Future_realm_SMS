@@ -1,3 +1,5 @@
+import { publicationOverdue } from "@/lib/modules/live/m6-remarks";
+import type { PublishDate } from "@/lib/modules/live/m6-types";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
@@ -80,12 +82,12 @@ function remarksTab(o: RemarksOverview, me: TeacherWorkspaceView, to: string | n
   const publish = o.publishDate;
   const panels: Array<PanelRow | null> = [
     row("1fr", [{
-      type: "kpi", sub: `${publish ? `Cards are published ${shortDate(publish.iso)}` : "No publication date is set"}.`, per: 4,
+      type: "kpi", sub: `${publishLine(publish)}.`, per: 4,
       cards: [
         { label: "Remarks submitted", value: String(written), unit: `of ${n}`, tone: written === n ? "positive" : "attention" },
         { label: "Drafts waiting", value: String(drafts), tone: drafts ? "progress" : "neutral" },
         { label: "Reviewed by the Principal", value: String(students.filter((student) => student.reviewed).length), unit: `of ${n}`, tone: "neutral" },
-        { label: "Days to publication", value: publish ? String(Math.max(0, publish.days)) : "—", tone: publish && publish.days < 7 ? "attention" : "positive" },
+        publicationOverdue(publish) ? { label: "Days overdue", value: String(-publish!.days), tone: "negative" } : { label: "Days to publication", value: publish ? String(Math.max(0, publish.days)) : "—", tone: publish && publish.days < 7 ? "attention" : "positive" },
       ],
     }]),
     // The phone shows where the remarks are as three stages, the way the teacher mobile mockup does, between the figures and the children.
@@ -108,7 +110,7 @@ function remarksTab(o: RemarksOverview, me: TeacherWorkspaceView, to: string | n
   ];
   return {
     title: "Remarks", desc: `${own.name}. A teacher writes a remark; a Principal publishes a document.`,
-    phoneTitle: `${own.name} remarks`, phoneDesc: `A teacher writes a remark; a Principal publishes a document.${publish ? ` Cards are published ${shortDate(publish.iso)}.` : ""}`,
+    phoneTitle: `${own.name} remarks`, phoneDesc: `A teacher writes a remark; a Principal publishes a document.${publish ? ` ${publishLine(publish)}.` : ""}`,
     primary: first ? { label: written === n ? "Open the first remark" : written + drafts ? "Continue writing" : "Start with the first child", phoneLabel: "Write remarks", icon: PEN, href: remarkHref(first.classId, first.id) } : undefined,
     launchers: drafts ? [{ label: `Submit ${drafts} remark${drafts === 1 ? "" : "s"}`, drawer: submit }] : [],
     rows: panels.filter((entry): entry is PanelRow => Boolean(entry)),
@@ -295,7 +297,7 @@ export function teacherRemarkPage(p: RemarkPage): TabContent & { crumb: { label:
       type: "kpi", title: "What you are writing about", sub: "Every figure here comes from the record, not from memory.", per: 4,
       cards: [
         { label: "Term average", value: s.average === null ? "—" : String(s.average), unit: s.average === null ? undefined : "/ 100", tone: s.average !== null && s.armAverage !== null && s.average >= s.armAverage ? "positive" : "attention" },
-        { label: "Position", value: s.pos === null ? "—" : String(s.pos), unit: `of ${s.outOf}`, },
+        { label: "Position", value: s.pos === null ? "—" : String(s.pos), unit: s.pos === null ? "once every sheet is in" : `of ${s.outOf}`, },
         { label: "Attendance", value: p.attendance.pct === null ? "—" : `${p.attendance.pct}%`, tone: p.attendance.pct !== null && p.attendance.pct < 85 ? "attention" : "positive" },
         { label: "Subject sheets in", value: String(s.subjects - (s.blocked ? s.blockedBy.length : 0)), unit: `of ${s.subjects}`, tone: s.blocked ? "attention" : "positive" },
       ],
@@ -421,3 +423,8 @@ export function teacherArmPage(a: CompletionArmPage, me: TeacherWorkspaceView): 
     ],
   };
 }
+/** What to say about the publication date, whether it is ahead, behind, or never set. */
+const publishLine = (d: PublishDate) => !d ? "No publication date is set"
+  : publicationOverdue(d) ? `Publication was due ${shortDate(d.iso)} and is overdue`
+  : d.days < 0 ? `Cards were published from ${shortDate(d.iso)}` : `Cards are published ${shortDate(d.iso)}`;
+

@@ -1,3 +1,5 @@
+import { countsMark, hereMark } from "../../../../src/lib/domain/attendance-rate";
+import { excusedRuleOf } from "../../common/attendance-mode";
 import { rollNumbers } from "../../common/roll-numbers";
 import { Injectable, NotFoundException } from "@nestjs/common";
 
@@ -38,12 +40,13 @@ export class TeacherStudentsService {
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }]
     });
     const marks = await prisma.studentAttendance.groupBy({ by: ["studentId", "status"], where: { schoolId, termId: me.term.id, subjectId: null, studentId: { in: students.map((student) => student.id) } }, _count: { _all: true } });
+    const excused = await excusedRuleOf(schoolId);
     const tally = new Map<string, { counted: number; ok: number }>();
     for (const row of marks) {
-      if (row.status === "EXCUSED") continue;
+      if (!countsMark(row.status, excused)) continue;
       const entry = tally.get(row.studentId) ?? { counted: 0, ok: 0 };
       entry.counted += row._count._all;
-      if (row.status !== "ABSENT") entry.ok += row._count._all;
+      if (hereMark(row.status, excused)) entry.ok += row._count._all;
       tally.set(row.studentId, entry);
     }
     const withPlan = await this.plans.activeFor(schoolId, students.map((student) => student.id));

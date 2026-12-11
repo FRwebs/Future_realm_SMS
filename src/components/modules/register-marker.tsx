@@ -195,7 +195,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       ["Present", String(counts.PRESENT), ""],
       ["Absent", String(counts.ABSENT), counts.noReason ? (reasonRequired ? `${counts.noReason} with no reason — add one before submitting` : `${counts.noReason} with no reason — allowed, but recorded as unexplained`) : counts.ABSENT ? "All with a reason" : "Nobody absent"],
       ["Late", String(counts.LATE), "Counted as in the room"],
-      ["Excused", String(counts.EXCUSED), "Not counted against them"],
+      ["Excused", String(counts.EXCUSED), "Explanation accepted"],
       ...exceptions.map((student): PanelFact => [toldApart(panel.students)(student), LABEL[marks[student.id].status as Status], marks[student.id].reasonCode || marks[student.id].reason || "No reason given"]),
     ];
     if (panel.backdated) facts.unshift(["Backdated", "This register is for a day that has passed", "It is listed on Compliance with the reason you give"]);

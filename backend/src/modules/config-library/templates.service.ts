@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { library } from "./library.service";
+import { checkChoiceGroups, parseChoiceGroups, type ChoiceGroup } from "../../../../src/lib/domain/choice-groups";
 
 const bandSchema = z.object({ grade: z.string().trim().min(1), min: z.coerce.number(), max: z.coerce.number(), remark: z.string().trim().optional() });
 export type Band = z.infer<typeof bandSchema>;
@@ -20,6 +21,7 @@ const curriculumSchema = z.object({
   version: z.string().trim().min(1).default("1.0"),
   effectiveFrom: dateOrUndefined,
   language: z.string().trim().optional().transform((v) => v || undefined),
+  choiceGroups: z.string().max(4000).optional(),
   baseOnId: z.string().trim().optional().transform((v) => v || undefined)
 });
 const gradingSchema = z.object({
@@ -73,6 +75,8 @@ export function checkBands(bands: Band[], passMark: number): string[] {
   return problems;
 }
 
+const choiceGroupsOf = (layers: unknown) => ((layers ?? {}) as { choiceGroups?: ChoiceGroup[] }).choiceGroups ?? [];
+
 /** A curriculum a school can adopt covers a real year's timetable: a two-subject test template is never one. */
 export const MIN_TEMPLATE_SUBJECTS = 6;
 
@@ -106,7 +110,12 @@ export class TemplatesService {
     const subjects = Array.from(new Map((input.subjects.length ? input.subjects : base?.subjects ?? []).map((s) => [platformSubjectKey(s), s.trim()])).values());
     const existing = await prisma.curriculumTemplate.findUnique({ where: { name_version: { name: input.name, version: input.version } } });
     if (existing && existing.lifecycle !== "DRAFT") throw new BadRequestException(`${input.name} ${input.version} is ${existing.lifecycle.toLowerCase()} and can no longer be edited. Start a new version instead.`);
-    const data = { country: input.country, subjects, calendarType: input.calendarType, effectiveFrom: input.effectiveFrom ?? null, language: input.language ?? base?.language ?? null, baseOnId: input.baseOnId ?? null, owner: await this.ownerName(session) };
+    // Left out of the request, the groups stay as they are (or come from the base); sent empty, they are removed.
+    const written = input.choiceGroups === undefined ? null : parseChoiceGroups(input.choiceGroups);
+    if (written?.problems.length) throw new BadRequestException(written.problems.join(" "));
+    const choiceGroups = written ? written.groups : choiceGroupsOf(existing?.layers ?? base?.layers);
+    const layers = { ...((existing?.layers ?? {}) as Record<string, unknown>), choiceGroups } as Prisma.InputJsonValue;
+    const data = { layers, country: input.country, subjects, calendarType: input.calendarType, effectiveFrom: input.effectiveFrom ?? null, language: input.language ?? base?.language ?? null, baseOnId: input.baseOnId ?? null, owner: await this.ownerName(session) };
     const row = existing
       ? await prisma.curriculumTemplate.update({ where: { id: existing.id }, data: { ...data, validatedAt: null } })
       : await prisma.curriculumTemplate.create({ data: { name: input.name, version: input.version, lifecycle: "DRAFT", isActive: false, ...data } });
@@ -120,7 +129,7 @@ export class TemplatesService {
     const from = await prisma.curriculumTemplate.findUnique({ where: { id } });
     if (!from) throw new NotFoundException("Template not found.");
     if (await prisma.curriculumTemplate.findUnique({ where: { name_version: { name: from.name, version } } })) throw new BadRequestException(`Version ${version} of ${from.name} already exists.`);
-    const row = await prisma.curriculumTemplate.create({ data: { name: from.name, country: from.country, subjects: from.subjects, classStructure: from.classStructure ?? undefined, calendarType: from.calendarType, language: from.language, version, lifecycle: "DRAFT", isActive: false, baseOnId: from.id, owner: await this.ownerName(session) } });
+    const row = await prisma.curriculumTemplate.create({ data: { name: from.name, country: from.country, subjects: from.subjects, classStructure: from.classStructure ?? undefined, layers: (from.layers ?? undefined) as Prisma.InputJsonValue | undefined, calendarType: from.calendarType, language: from.language, version, lifecycle: "DRAFT", isActive: false, baseOnId: from.id, owner: await this.ownerName(session) } });
     await this.audit(session, AuditAction.CREATE, "CurriculumTemplate", row.id, { name: row.name, version, basedOn: from.version });
     return { id: row.id };
   }
@@ -132,6 +141,7 @@ export class TemplatesService {
     const problems: string[] = [];
     if (row.subjects.length < MIN_TEMPLATE_SUBJECTS) problems.push(`The template has ${row.subjects.length} subject${row.subjects.length === 1 ? "" : "s"}; a curriculum a school adopts needs at least ${MIN_TEMPLATE_SUBJECTS}.`);
     if (row.subjects.some((s) => s.length < 2)) problems.push("A subject name is too short to be real.");
+    problems.push(...checkChoiceGroups(choiceGroupsOf(row.layers), row.subjects));
     const profile = await prisma.countryProfile.findUnique({ where: { country: row.country } });
     if (!profile) problems.push(`${row.country} has no country profile — add one under Country Settings first.`);
     if (problems.length) throw new BadRequestException(problems.join(" "));
@@ -149,6 +159,8 @@ export class TemplatesService {
     if (!row) throw new NotFoundException("Template not found.");
     if (row.lifecycle !== "VALIDATED") throw new BadRequestException("Validate the template before publishing it.");
     if (row.subjects.length < MIN_TEMPLATE_SUBJECTS) throw new BadRequestException(`It has only ${row.subjects.length} subjects, so it cannot be published. A curriculum needs at least ${MIN_TEMPLATE_SUBJECTS}.`);
+    const unmet = checkChoiceGroups(choiceGroupsOf(row.layers), row.subjects);
+    if (unmet.length) throw new BadRequestException(unmet.join(" "));
     const when = row.effectiveFrom && row.effectiveFrom > new Date() ? row.effectiveFrom : new Date();
     await prisma.$transaction([
       prisma.curriculumTemplate.updateMany({ where: { name: row.name, country: row.country, lifecycle: "ACTIVE", id: { not: id } }, data: { lifecycle: "SUPERSEDED", isActive: false, supersededAt: new Date(), effectiveTo: when } }),
@@ -266,7 +278,20 @@ export class TemplatesService {
 
   /* ───────────────────────── the read side ───────────────────────── */
 
+  /** A scale left live with scores that get no grade goes back to draft, where its bands can be completed. Schools keep the copies they took. */
+  private async withdrawGappyScales() {
+    const live = await prisma.gradingScaleTemplate.findMany({ where: { lifecycle: { in: ["ACTIVE", "VALIDATED"] } }, select: { id: true, name: true, version: true, gradeBands: true, passMark: true } });
+    for (const scale of live) {
+      const bands = z.array(bandSchema).min(1).safeParse(scale.gradeBands);
+      const problems = bands.success ? checkBands(bands.data, scale.passMark) : [];
+      if (!problems.length) continue;
+      await prisma.gradingScaleTemplate.update({ where: { id: scale.id }, data: { lifecycle: "DRAFT", isActive: false, isDefault: false, validatedAt: null } });
+      await this.audit(null, AuditAction.UPDATE, "GradingScaleTemplate", scale.id, { summary: `${scale.name} ${scale.version} returned to draft`, problems });
+    }
+  }
+
   async overview() {
+    await this.withdrawGappyScales();
     const [cards, frameworks, runs] = await Promise.all([library.cards(), library.frameworks(), library.latestRuns()]);
     const [curricula, grading, , mappings, profiles, adoptions, schoolsByCountry, recent] = await Promise.all([
       prisma.curriculumTemplate.findMany({ orderBy: [{ name: "asc" }, { createdAt: "desc" }] }),

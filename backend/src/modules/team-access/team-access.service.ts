@@ -70,6 +70,8 @@ export async function schoolScopeWhere(session: SessionPayload): Promise<Prisma.
     case "NONE": return { id: "__no_school__" };
     case "PORTFOLIO": return mine;
     case "ASSIGNED": return { OR: [mine, { supportTickets: { some: { assignedToId: session.userId } } }] };
+    case "PARTNER": return { partnerDeals: { some: { partner: { partnerManagerId: session.userId } } } };
+    case "OWN": return { auditLogs: { some: { entityType: "School", action: "CREATE", actorId: session.userId } } };
     case "REGION": return { OR: [mine, ...entry.states.map((state) => ({ state: { equals: state, mode: "insensitive" as const } }))] };
   }
 }
@@ -110,7 +112,8 @@ export class TeamAccessService implements OnModuleInit, OnModuleDestroy {
 
   /** What the signed-in person holds in every module — read by the sidebar to hide what is switched off. */
   async mine(session: SessionPayload) {
-    return { levels: await levelsFor(session.userId, String(session.role)), modules: this.modules() };
+    const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { mfaEnabled: true } });
+    return { levels: await levelsFor(session.userId, String(session.role)), modules: this.modules(), authenticator: { enabled: Boolean(user?.mfaEnabled), required: process.env.REQUIRE_PLATFORM_AUTHENTICATOR === "on" } };
   }
 
   /**

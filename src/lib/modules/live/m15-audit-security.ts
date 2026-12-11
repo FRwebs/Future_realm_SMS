@@ -1,3 +1,4 @@
+import { CORRECTION_KIND } from "@/lib/domain/attendance-words";
 import { roleWords } from "@/lib/auth/roles";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
@@ -95,6 +96,8 @@ function shown(value: unknown): string {
     const date = new Date(value);
     if (!Number.isNaN(date.getTime())) return date.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   }
+  // A stored code ("PRIOR_DAY") is shown in words.
+  if (typeof value === "string" && /^[A-Z]+(_[A-Z]+)+$/.test(value)) return CORRECTION_KIND[value] ?? roleWords(value);
   if (Array.isArray(value) && value.every((item) => typeof item === "string" || typeof item === "number")) return value.length ? value.join(", ") : "—";
   if (typeof value === "object") {
     const text = JSON.stringify(value);
@@ -139,6 +142,19 @@ function impersonationFacts(entry: AuditEntry, meta: Record<string, unknown>): P
   ];
 }
 
+/**
+ * What was actually done. The stored action is a broad kind (approve, reject, update); the entry's own
+ * summary says which act it was — "Lesson note signed", "Score sheet sent back".
+ */
+function actionName(entry: { action: string; metadata?: unknown }): string {
+  const summary = (entry.metadata as { summary?: unknown } | null | undefined)?.summary;
+  const said = typeof summary === "string" ? summary.split(" · ")[0]!.trim() : "";
+  return said && said.length <= 48 ? said : readable(entry.action);
+}
+
+type MarkMove = { child: string; component: string; from: string; to: string };
+const isMarkMove = (value: unknown): value is MarkMove => Boolean(value) && typeof value === "object" && "child" in (value as object) && "component" in (value as object);
+
 /** Who, what, when, where, why — and, for a change, each field as it was and as it is now. */
 function entryFacts(entry: AuditEntry): PanelFact[] {
   const meta = entry.metadata && typeof entry.metadata === "object" && !Array.isArray(entry.metadata) ? (entry.metadata as Record<string, unknown>) : {};
@@ -151,15 +167,17 @@ function entryFacts(entry: AuditEntry): PanelFact[] {
   // A decision's note is its reason: entries that carry it under that name are read the same way.
   const whyKey = typeof meta.reason === "string" && meta.reason ? "reason" : "note";
   const why = typeof meta[whyKey] === "string" && meta[whyKey] ? String(meta[whyKey]) : null;
+  // Each mark a save moved, as a line a person can read: whose, which assessment, from what to what.
+  const marks = Array.isArray(meta.marks) ? meta.marks.filter(isMarkMove).map((mark) => [`${mark.child} · ${mark.component}`, `${mark.from} → ${mark.to}`, "Was → now"] as PanelFact) : [];
   // What the entry says beyond the lines above, in the words it was written with.
   const rest = Object.entries(meta)
-    .filter(([key]) => !["reason", "device", "name", ...(why ? [whyKey] : [])].includes(key))
+    .filter(([key]) => !["reason", "device", "name", ...(marks.length ? ["marks"] : []), ...(why ? [whyKey] : [])].includes(key))
     .slice(0, 6)
     .map(([key, value]) => [readable(key), shown(value)] as PanelFact);
   const where = [entry.ipAddress, typeof meta.device === "string" ? meta.device : null].filter(Boolean).join(" · ");
 
   return [
-    ["Action", readable(entry.action)],
+    ["Action", actionName(entry)],
     ["Record type", readable(entry.entityType.replace(/-/g, " "))],
     ["Record", typeof meta.name === "string" && meta.name ? `${meta.name}` : entry.entityId ?? "—", typeof meta.name === "string" && entry.entityId ? entry.entityId : undefined] as PanelFact,
     ["Who", entry.actor ?? "system"],
@@ -169,6 +187,7 @@ function entryFacts(entry: AuditEntry): PanelFact[] {
     ["When", whenLabel(entry.createdAt)],
     ["Why", why ?? "No reason recorded"],
     ...changes,
+    ...marks,
     ...rest,
   ];
 }
@@ -277,7 +296,7 @@ function auditTab(feed: AuditFeed): TabContent {
                       entry.actor ?? "System",
                       entry.actorRole ? roleWords(entry.actorRole) : "automated",
                     ),
-                    pill(readable(entry.action), actionTone(entry.action)),
+                    pill(actionName(entry), actionTone(entry.action)),
                     text(recordLabel(entry)),
                     text(entry.ipAddress ?? "—", {
                       mono: Boolean(entry.ipAddress),
@@ -288,7 +307,7 @@ function auditTab(feed: AuditFeed): TabContent {
                       kind: "action" as const,
                       label: "View",
                       drawer: {
-                        kicker: readable(entry.action),
+                        kicker: actionName(entry),
                         title: entry.actor ?? "System",
                         sub: recordLabel(entry),
                         tone: actionTone(entry.action),
@@ -299,7 +318,7 @@ function auditTab(feed: AuditFeed): TabContent {
                       },
                     },
                   ],
-                  keywords: `${entry.actor ?? "system"} ${entry.action} ${entry.entityType} ${recordLabel(entry)}`,
+                  keywords: `${entry.actor ?? "system"} ${entry.action} ${actionName(entry)} ${entry.entityType} ${recordLabel(entry)}`,
                 })),
               }
             : {

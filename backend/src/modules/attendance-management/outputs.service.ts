@@ -137,7 +137,7 @@ export class OutputsService {
         add(entry.tally, row.status);
         weeks.set(key, entry);
       }
-      sections.push({ title: "Weekly summary", head: ["Arm", "Week beginning", "Present", "Late", "Absent", "Excused", "Attendance"], rows: Array.from(weeks.values()).sort((a, b) => a.arm.localeCompare(b.arm) || a.week.localeCompare(b.week)).map((entry) => [entry.arm, entry.week, String(entry.tally.present), String(entry.tally.late), String(entry.tally.absent), String(entry.tally.excused), `${rate(entry.tally, policy.lateCounts) ?? "—"}${rate(entry.tally, policy.lateCounts) === null ? "" : "%"}`]) });
+      sections.push({ title: "Weekly summary", head: ["Arm", "Week beginning", "Present", "Late", "Absent", "Excused", "Attendance"], rows: Array.from(weeks.values()).sort((a, b) => a.arm.localeCompare(b.arm) || a.week.localeCompare(b.week)).map((entry) => [entry.arm, entry.week, String(entry.tally.present), String(entry.tally.late), String(entry.tally.absent), String(entry.tally.excused), `${rate(entry.tally, policy) ?? "—"}${rate(entry.tally, policy) === null ? "" : "%"}`]) });
     }
     if (include.includes("Reasons and explanations")) {
       sections.push({ title: "Reasons and explanations", head: ["Arm", "Student", "Date", "Mark", "Reason"], rows: rows.filter((row) => row.status !== "PRESENT" && (row.reason || row.reasonCode)).map((row) => [armName(row.classRoom), fullName(row.student), iso(dayOf(row.date)), row.status.charAt(0) + row.status.slice(1).toLowerCase(), row.reason ?? row.reasonCode ?? ""]) });
@@ -208,7 +208,7 @@ export class OutputsService {
       const tally = emptyTally();
       const mine = marks.filter((mark) => mark.studentId === student.id);
       for (const mark of mine) add(tally, mark.status);
-      const value = rate(tally, policy.lateCounts);
+      const value = rate(tally, policy);
       const lines = [`Attendance for ${fullName(student)}${student.currentClass ? ` (${armName(student.currentClass)})` : ""} · ${window.label}: ${value === null ? "no register on record" : `${value}%`} — ${tally.present} present, ${tally.late} late, ${tally.absent} absent, ${tally.excused} excused.`];
       if (/day-by-day/i.test(input.detail)) lines.push(mine.filter((mark) => mark.status !== "PRESENT").map((mark) => `${iso(dayOf(mark.date))} ${mark.status.toLowerCase()}`).join("; ") || "No absences or lates in this period.");
       if (/reasons/i.test(input.detail)) lines.push(mine.filter((mark) => mark.status === "EXCUSED" && mark.reason).map((mark) => `${iso(dayOf(mark.date))}: ${mark.reason}`).join("; "));

@@ -29,7 +29,7 @@ export function reviewDrawer(p: RemarkPage): DrawerSpec {
     reviewNote: "This is the sentence a family reads most carefully. It prints under the form master's. Nothing reaches a family until the card is published.",
     next: next ? { label: `Open ${next.name}`, href: remarkHref(p.arm.id, next.id) } : { label: `Back to reports`, href: "/report-cards/remarks" },
     fields: [
-      fixed("This term", s.average === null ? "No result yet" : `${s.average} average · position ${s.pos ?? "—"} of ${s.outOf} · grade ${s.grade ?? "—"}`, { hint: `Band: ${s.band} · best ${s.best?.name ?? "—"} · weakest ${s.weakest?.name ?? "—"}` }),
+      fixed("This term", s.average === null ? "No result yet" : `${s.average} average · ${s.pos === null ? "position once every sheet is in" : `position ${s.pos} of ${s.outOf}`} · grade ${s.grade ?? "—"}`, { hint: `Band: ${s.band} · best ${s.best?.name ?? "—"} · weakest ${s.weakest?.name ?? "—"}` }),
       ...(p.teacher.state === "Submitted" && p.teacher.flags?.length ? [fixed("Flagged by the form master", p.teacher.flags.join(", "), { span: 2 })] : []),
       area(`Review of ${p.student.first}`, { span: 2, required: true, value: preset, placeholder: "Write it in your own words — two or three sentences is plenty.", hint: p.mine.text ? "What you saved is here." : "The suggestion for this band is pre-filled. Edit it into your own words." }),
       choice("Tone", p.tones, { span: 2, value: p.mine.tone }),
@@ -46,7 +46,7 @@ export function formMasterDrawer(p: RemarkPage): DrawerSpec {
     commitLabel: "Save the remark", commitDone: "Remark saved", commitDoneBody: `It is on ${p.student.name}'s card. Nothing is published to the family yet.`,
     reviewNote: `This appears on the printed card, in the guardian portal, and in the school's permanent record of this child. If you are not the form master it is logged as written on their behalf.`,
     fields: [
-      fixed("This term", p.summary.average === null ? "No result yet" : `${p.summary.average} average · position ${p.summary.pos ?? "—"} · grade ${p.summary.grade ?? "—"}`, { hint: `Band: ${p.summary.band} · best ${p.summary.best?.name ?? "—"} · weakest ${p.summary.weakest?.name ?? "—"}` }),
+      fixed("This term", p.summary.average === null ? "No result yet" : `${p.summary.average} average · position ${p.summary.pos ?? "once every sheet is in"} · grade ${p.summary.grade ?? "—"}`, { hint: `Band: ${p.summary.band} · best ${p.summary.best?.name ?? "—"} · weakest ${p.summary.weakest?.name ?? "—"}` }),
       area("Remark", { span: 2, required: true, value: p.teacher.text || p.suggestion, hint: "The suggestion for this band is pre-filled. A family reads this sentence more carefully than the numbers." }),
       choice("Tone", p.tones, { span: 2, value: p.teacher.tone ?? p.mine.tone }),
       checks("Also flag to the school", p.flagOptions, p.teacher.flags ?? [], { span: 2 }),

@@ -32,11 +32,11 @@ export class TeacherNotesService {
     return termId && terms.next?.id === termId ? terms.next : terms.current;
   }
 
-  /** Who signs this person's notes: their head of department, else the deputy for academics, else the principal. */
+  /** Who signs this person's notes: their head of department, else the deputy for academics, else the principal, else the owner — whose queue it reaches anyway. */
   async signerOf(session: SessionPayload, me: { persona: string; department: { id: string } | null }) {
     const lead = (roles: string[], departmentId?: string | null) => prisma.user.findFirst({ where: { schoolId: session.schoolId, id: { not: session.userId }, isActive: true, deletedAt: null, role: { in: roles as never[] }, ...(departmentId ? { staffProfile: { departmentId } } : {}) }, select: { id: true, firstName: true, lastName: true, role: true } });
     const head = me.persona !== "head-of-department" && me.department ? await lead(["HEAD_OF_DEPARTMENT"], me.department.id) : null;
-    return head ?? (await lead(["VICE_PRINCIPAL_ACADEMICS"])) ?? (await lead(["PRINCIPAL", "HEAD_TEACHER"]));
+    return head ?? (await lead(["VICE_PRINCIPAL_ACADEMICS"])) ?? (await lead(["PRINCIPAL", "HEAD_TEACHER"])) ?? (await lead(["PROPRIETOR", "SCHOOL_OWNER"]));
   }
 
   private async views(session: SessionPayload, group: Group, term: Term) {
@@ -325,7 +325,7 @@ export class TeacherNotesService {
     const scope = await this.reviewScope(session);
     const term = await this.currentTerm(session.schoolId);
     const upTo = term.current ?? (term.phase === "after" ? term.weeks : 0);
-    const schemes = await prisma.schemeOfWork.findMany({ where: { schoolId: session.schoolId, termId: term.id, ...(scope.all ? {} : { subject: { departmentId: scope.departmentId } }) }, include: { topics: { orderBy: { weekNumber: "asc" } }, subject: { select: { name: true } } } });
+    const schemes = await prisma.schemeOfWork.findMany({ where: { schoolId: session.schoolId, termId: term.id, classRoom: { deletedAt: null }, ...(scope.all ? {} : { subject: { departmentId: scope.departmentId } }) }, include: { topics: { orderBy: { weekNumber: "asc" } }, subject: { select: { name: true } } } });
     const plans = await prisma.lessonPlan.findMany({ where: { schoolId: session.schoolId, termId: term.id, deletedAt: null, ...(scope.all ? {} : { OR: [{ departmentId: scope.departmentId }, { subject: { departmentId: scope.departmentId } }] }) }, include: { subject: { select: { name: true } } } });
     const ids = [...new Set([...schemes.map((scheme) => scheme.teacherId), ...plans.map((plan) => plan.teacherId)].filter(Boolean))] as string[];
     const people = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true, role: true } });

@@ -15,6 +15,8 @@ RUN npm run prisma:generate && npm run build:api
 FROM node:22-alpine AS runner
 WORKDIR /app
 RUN apk add --no-cache openssl
+# Backups use pg_dump, which refuses a server newer than itself: take the newest client this Alpine release has.
+RUN apk add --no-cache postgresql18-client || apk add --no-cache postgresql17-client
 ENV NODE_ENV=production
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/node_modules ./node_modules

@@ -1,3 +1,4 @@
+import type { AttendanceRule } from "../../../../src/lib/domain/attendance-rate";
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -65,13 +66,13 @@ function isAudienceForParent(audience: string, classNames: string[]) {
   );
 }
 
-function buildAttendanceView(records: Array<{ id: string; date: Date; status: string; reason?: string | null }>, lateCounts = true): StudentPortalAttendanceView {
+function buildAttendanceView(records: Array<{ id: string; date: Date; status: string; reason?: string | null }>, attendanceRule: AttendanceRule = true): StudentPortalAttendanceView {
   const present = records.filter((item) => item.status === "PRESENT").length;
   const absent = records.filter((item) => item.status === "ABSENT").length;
   const late = records.filter((item) => item.status === "LATE").length;
   const excused = records.filter((item) => item.status === "EXCUSED").length;
   // The one attendance rule: an excused day is not counted, a late day counts under the school's policy, and with nothing counted there is no rate — never a made-up 0%.
-  const rate = attendanceRateOf(tallyMarks(records.map((item) => item.status)), lateCounts);
+  const rate = attendanceRateOf(tallyMarks(records.map((item) => item.status)), attendanceRule);
 
   return {
     summary: {
@@ -162,7 +163,7 @@ export class ParentPortalService {
       orderBy: { date: "desc" },
       take: 120
     });
-    return buildAttendanceView(records, (await loadPolicy(schoolId)).lateCounts);
+    return buildAttendanceView(records, await loadPolicy(schoolId));
   }
 
   private async getResults(student: LinkedChild): Promise<PortalResultHistory[]> {

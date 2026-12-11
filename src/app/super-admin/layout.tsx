@@ -1,3 +1,6 @@
+import { headers } from "next/headers";
+import Link from "next/link";
+
 import { PageLoadBeacon } from "@/components/layout/page-load-beacon";
 import { AccessDenied } from "@/components/feedback/access-denied";
 import { SuperAdminShell } from "@/components/super-admin/super-admin-shell";
@@ -64,6 +67,22 @@ export default async function SuperAdminLayout({ children }: { children: React.R
   // A module the person's access grid sets to None is not shown to them at all.
   const hiddenNavIds = Object.entries(myAccess?.levels ?? {}).filter(([, level]) => level === "NONE").flatMap(([id]) => MODULE_NAV[id] ?? []);
 
+  // Every Back Office account should have an authenticator app. Where the platform requires it, only the profile page opens without one.
+  const authenticator = (myAccess as { authenticator?: { enabled: boolean; required: boolean } } | null)?.authenticator;
+  const unprotected = authenticator ? !authenticator.enabled : false;
+  if (unprotected && authenticator?.required && (await headers()).get("x-pathname") !== "/super-admin/profile") {
+    return (
+      <div className="min-h-screen bg-dashboard-grid p-6">
+        <div className="mx-auto max-w-[460px] rounded-[14px] border border-(--color-border-default) bg-(--color-bg-surface) p-6 text-[13px] text-(--color-text-secondary)">
+          <h1 className="mb-2 text-[16px] font-bold text-(--color-text-primary)">Add an authenticator app to continue</h1>
+          <p className="mb-4">The Back Office needs a second step at sign-in. It takes about a minute with any authenticator app.</p>
+          {/* A full page load, so this layout is drawn again for the profile page. */}
+          <a href="/super-admin/profile" className="font-semibold text-(--color-text-accent) underline">Set it up on my profile</a>
+        </div>
+      </div>
+    );
+  }
+
   const migrationOpenCount = migrationJobs?.filter((job) => job.status !== "COMPLETED" && job.status !== "ROLLED_BACK").length;
   const openIncidentCount = security?.incidents?.filter((incident) => incident.status !== "RESOLVED").length;
   const openTicketCount = openTicketsEnvelope?.pagination?.total ?? openTicketsEnvelope?.data?.length;
@@ -92,6 +111,11 @@ export default async function SuperAdminLayout({ children }: { children: React.R
       }}
     >
       <PageLoadBeacon />
+      {unprotected ? (
+        <p role="note" className="mb-[12px] rounded-[10px] border border-[#E5D3A8] bg-[#FBF5E6] px-[14px] py-[9px] text-[12px] font-semibold text-[#6B4E0E]">
+          Your account has no authenticator app. <Link href="/super-admin/profile" className="underline">Add one</Link>
+        </p>
+      ) : null}
       {children}
     </SuperAdminShell>
   );

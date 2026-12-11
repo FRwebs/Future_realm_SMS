@@ -165,8 +165,9 @@ async function PlansTab() {
     apiGet("/api/super-admin/plans", observe<SuperAdminPlanRow[]>(SuperAdminPlanRowListSchema)),
     apiGet("/api/super-admin/feature-flags/lifecycle", observe<SuperAdminPlanLifecycleRow[]>(SuperAdminPlanLifecycleRowListSchema)),
     apiGet("/api/super-admin/billing-extras/currencies", observe<Currencies>(localContracts["src/app/super-admin/feature-flags/page.tsx#a68898ef"])),
-    apiGet("/api/super-admin/analytics/churn", observe<SuperAdminChurnAnalysis>(SuperAdminChurnAnalysisSchema)),
-    apiGet("/api/super-admin/analytics/product-adoption", observe<SuperAdminProductAdoption>(SuperAdminProductAdoptionSchema)),
+    // Platform-wide figures: an account with a narrowed data scope sees the plans without them.
+    apiGet("/api/super-admin/analytics/churn", observe<SuperAdminChurnAnalysis>(SuperAdminChurnAnalysisSchema)).catch(() => null),
+    apiGet("/api/super-admin/analytics/product-adoption", observe<SuperAdminProductAdoption>(SuperAdminProductAdoptionSchema)).catch(() => null),
     apiGet("/api/super-admin/plans-features/plans", observe<PlansOverview>(localContracts["src/app/super-admin/feature-flags/page.tsx#0be7b1e9"]))
   ]);
   const ratesByTier = new Map((overview?.rates ?? []).map((row) => [row.tier, row]));

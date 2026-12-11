@@ -202,7 +202,8 @@ export class CollectionsService {
       }
     }
 
-    const levels = await prisma.classLevel.findMany({ where: { schoolId, isActive: true }, orderBy: { order: "asc" }, select: { name: true } });
+    // A class with no arm left holds nobody, so it is not something to filter by.
+    const levels = await prisma.classLevel.findMany({ where: { schoolId, isActive: true, classRooms: { some: { deletedAt: null } } }, orderBy: { order: "asc" }, select: { name: true } });
     const arms = await prisma.classRoom.findMany({ where: { schoolId, deletedAt: null }, select: { name: true, arm: true }, orderBy: { name: "asc" } });
 
     return {

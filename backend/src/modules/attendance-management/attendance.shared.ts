@@ -5,11 +5,11 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { activeCovers } from "../../common/teaching-scope";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { withClosures } from "../../common/school-calendar";
-import { attendanceRate } from "../../../../src/lib/domain/attendance-rate";
+import { attendanceRate, countedDays, type AttendanceRule, type AttendanceTally, type ExcusedRule } from "../../../../src/lib/domain/attendance-rate";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { formatDay } from "../../common/date-format";
-import { reasonRuleOf, type ReasonRule } from "../../common/attendance-mode";
+import { reasonRuleOf, type ReasonRule, excusedRuleOf } from "../../common/attendance-mode";
 
 /**
  * What every Attendance tab reads the same way: the school's own rules, which days the school
@@ -41,6 +41,8 @@ export type Policy = {
   /** The bell: a child arriving after this is marked late. From School Configuration. */
   bell: string;
   lateCounts: boolean;
+  /** How an excused day counts, from the school's Excused days policy. */
+  excused?: ExcusedRule;
   target: number;
   chronic: number;
   watch: number;
@@ -56,21 +58,23 @@ export type Policy = {
 export const POLICY_DEFAULTS = { markCutoff: "09:30", target: 92, chronic: 75, watch: 85, minDays: 5, guardianNotifyAt: "10:00" };
 
 /** A pattern needs days to be one: below the school's minimum, a single absence is not yet "chronic" or "falling". */
-export const enoughDays = (tally: { present: number; late: number; absent: number }, policy: { minDays: number }) => tally.present + tally.late + tally.absent >= policy.minDays;
+export const enoughDays = (tally: AttendanceTally, policy: { minDays: number; excused?: ExcusedRule }) => countedDays(tally, { lateCounts: true, excused: policy.excused }) >= policy.minDays;
 
 export async function loadPolicy(schoolId: string): Promise<Policy> {
   const config = new ConfigStore(schoolId, "attendance");
-  const [late, alert, own, reasonRule] = await Promise.all([
+  const [late, alert, own, reasonRule, excused] = await Promise.all([
     config.get<{ cutoff?: string; countsAsPresent?: boolean }>("LATE_THRESHOLD"),
     config.get<{ channel?: string; consecutiveDays?: number }>("ABSENCE_ALERT"),
     new ConfigStore(schoolId, "attendance-policy").get<Partial<typeof POLICY_DEFAULTS>>("POLICY"),
-    reasonRuleOf(schoolId)
+    reasonRuleOf(schoolId),
+    excusedRuleOf(schoolId)
   ]);
   return {
     ...POLICY_DEFAULTS,
     ...(own?.data ?? {}),
     bell: late?.data.cutoff ?? "08:00",
     lateCounts: late?.data.countsAsPresent ?? true,
+    excused,
     alertDays: alert?.data.consecutiveDays ?? 3,
     alertChannel: alert?.data.channel ?? "SMS",
     reasonRule
@@ -189,9 +193,9 @@ export function add(tally: Tally, mark: string, by = 1) {
 }
 export const days = (tally: Tally) => tally.present + tally.late + tally.absent + tally.excused;
 
-/** Excused days are taken out of the count; a late day is not. Null when there is nothing to divide. The rule is shared with every portal. */
-export function rate(tally: Tally, lateCounts = true): number | null {
-  return attendanceRate(tally, lateCounts);
+/** Late and excused days count as the school has chosen. Null when there is nothing to divide. The rule is shared with every portal. */
+export function rate(tally: Tally, rule: AttendanceRule = true): number | null {
+  return attendanceRate(tally, rule);
 }
 
 export const pct = (value: number | null) => (value === null ? "—" : `${value}%`);

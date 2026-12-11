@@ -1,3 +1,5 @@
+import { countsMark, hereMark } from "../../../../src/lib/domain/attendance-rate";
+import { excusedRuleOf } from "../../common/attendance-mode";
 import { CORRECTION_KIND } from "../../../../src/lib/domain/attendance-words";
 import { roleWords } from "../../../../src/lib/auth/roles";
 import { platformRoles } from "../../../../src/lib/navigation/registry";
@@ -5,7 +7,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { armName, shortDay } from "../attendance-management/attendance.shared";
 import { reversalRequests } from "../fee-management/reversal.service";
 import { loadArm } from "../score-results/arm";
-import { LATE_REASON, asOne } from "../score-results/scores.shared";
+import { sinceReturn, LATE_REASON, asOne } from "../score-results/scores.shared";
 import { itemKey, type Decided, type Item, type Person, type RouteType, type Source } from "./hub.shared";
 import { overtaken } from "../staff-access/leave.service";
 import { frameworkChangeRows } from "../academics/framework-changes.service";
@@ -238,11 +240,17 @@ export async function contextOf(schoolId: string, item: Item): Promise<Context> 
     const arm = sheet && term ? await loadArm(schoolId, term, sheet.classId) : null;
     const subject = arm?.subjects.find((entry) => entry.subjectId === sheet?.subjectId);
     if (!sheet || !subject) return { ...empty, request: [["Request", item.title], ["Requester", requester]] };
+    const rework = sinceReturn((await prisma.auditLog.findMany({ where: { schoolId, entityType: "ScoreSheet", entityId: sheet.id }, orderBy: { createdAt: "desc" }, take: 60, select: { metadata: true } })).reverse());
+    const changed: Array<[string, string, string?]> = rework ? [
+      ["Sent back with", rework.comment || "—"], ["What they say they changed", rework.reply ?? "—"],
+      ...rework.changes.slice(0, 20).map((mark): [string, string] => [`${mark.child} · ${mark.component}`, `${mark.from} → ${mark.to}`]),
+      ...(rework.changes.length > 20 ? [["And more", `${rework.changes.length - 20} more marks — open the sheet`] as [string, string]] : []),
+    ] : [];
     return {
       request: [["Request", `Approve ${subject.name} for ${arm?.room.name}`], ["Requester", requester], ["Teacher", subject.teacher ?? "No teacher mapped"], ["Submitted", sheet.submittedAt ? shortDay(sheet.submittedAt) : "—"], ["Components", subject.columns.map((column) => `${column.name} ${column.max}`).join(" · ")]],
       context: [["Scored", `${subject.scored} of ${subject.roll}`], ["Class average", subject.mean === null ? "—" : String(subject.mean)], ["Highest", subject.high ? `${subject.high.name} · ${subject.high.total}` : "—"], ["Lowest", subject.low ? `${subject.low.name} · ${subject.low.total}` : "—"], ["Pass mark", String(subject.passMark)], ["Passed", `${subject.passed} · failed ${subject.failed}`], ["Open verification flags", String(subject.openFlags), subject.openFlags ? "Record what was found for each before approving" : "None"]],
       downstream: [["What it blocks", `Every report card in ${arm?.room.name}`, "Until every sheet in the arm is approved"], ["If approved", "The marks become final", "Results are recomputed"], ["If sent back", "It returns to the teacher", "With your reason, word for word"]],
-      evidence: [["Entered by", subject.teacher ?? "—"]],
+      evidence: [["Entered by", subject.teacher ?? "—"], ...changed],
     };
   }
 
@@ -252,11 +260,13 @@ export async function contextOf(schoolId: string, item: Item): Promise<Context> 
     const students = await studentsOf(schoolId, [row.studentId]);
     const student = students.get(row.studentId);
     const marks = await prisma.studentAttendance.groupBy({ by: ["status"], where: { schoolId, studentId: row.studentId, subjectId: null }, _count: { _all: true } });
-    const total = marks.reduce((sum, entry) => sum + entry._count._all, 0);
-    const absent = marks.find((entry) => entry.status === "ABSENT")?._count._all ?? 0;
+    const excused = await excusedRuleOf(schoolId);
+    const total = marks.filter((entry) => countsMark(entry.status, excused)).reduce((sum, entry) => sum + entry._count._all, 0);
+    const here = marks.filter((entry) => hereMark(entry.status, excused)).reduce((sum, entry) => sum + entry._count._all, 0);
+    const absent = total - here;
     return {
       request: [["Request", `Change ${student?.name ?? "the child"}'s mark on ${shortDay(row.date)} from ${row.fromStatus.toLowerCase()} to ${row.toStatus.toLowerCase()}`], ["Requester", requester], ["Kind", CORRECTION_KIND[row.kind] ?? "Correction"], ["Reason", row.reasonCode], ["Why", `“${row.explanation}”`]],
-      context: [["This child's record", `${total ? Math.round(((total - absent) / total) * 1000) / 10 : "—"}% present`, `${absent} absences across ${total} marked days`], ["Class", student?.arm ?? "—"]],
+      context: [["This child's record", `${total ? Math.round((here / total) * 1000) / 10 : "—"}% present`, `${absent} absences across ${total} marked days`], ["Class", student?.arm ?? "—"]],
       downstream: [["If approved", "The register is changed and the child's percentage recomputed", "Any chronic-absence case is re-read"], ["If declined", "The mark stays", "The requester is told why"]],
       evidence: [["Evidence", row.evidence ? "Seen and filed" : "None", row.evidence ? undefined : "A correction with nothing behind it is worth a question"]],
     };

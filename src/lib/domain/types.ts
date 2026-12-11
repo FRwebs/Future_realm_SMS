@@ -2796,7 +2796,7 @@ export interface SuperAdminInfraMonitoring {
   deliveryHealth: Array<{ channel: string; total: number; sent?: number; failed?: number; queued?: number; simulated?: number; failureRate: number; status: string }>;
   integrations: Array<{ name: string; checkFrequency: string; status: string; onFailure: string; owner?: string | null; ownerId?: string | null }>;
   runtime?: { cpuPercent: number; loadAverage: number; cpuCores: number; memoryMb: number; systemMemoryPercent: number; processUptimeMinutes: number; dbPingMs: number; concurrentUsers: number; pageLoad: { samples: number; p75Ms: number | null; slowSamples: number; slowP75Ms: number | null } };
-  backups: { lastSuccessfulAt: string | null; lastVerifiedAt?: string | null; lastRestoreTestAt?: string | null; lastRestoreResult?: string | null; region?: string; scheduled?: boolean; retentionDays?: number; recent: Array<{ id: string; scope: string; status: string; sizeMb?: number | null; school: string; startedAt: string; endedAt?: string; verified?: boolean; restoreTested?: boolean; sha256?: string | null; note?: string | null; reason?: string | null; location?: string | null }> };
+  backups: { lastSuccessfulAt: string | null; lastVerifiedAt?: string | null; lastRestoreTestAt?: string | null; lastRestoreResult?: string | null; region?: string; scheduled?: boolean; retentionDays?: number; offsite?: boolean; everyHours?: number; recent: Array<{ id: string; scope: string; status: string; sizeMb?: number | null; school: string; startedAt: string; endedAt?: string; verified?: boolean; restoreTested?: boolean; sha256?: string | null; note?: string | null; reason?: string | null; location?: string | null }> };
   generatedAt: string;
 }
 
@@ -2952,6 +2952,7 @@ export interface SuperAdminPartnerCommissionSummaryRow {
 
 /** Layers 2, 4 and 6 of a curriculum template, as authored in the Back Office library. */
 export type CurriculumLayers = {
+  choiceGroups?: Array<{ name: string; pick: number; subjects: string[] }>;
   default?: boolean;
   order?: number;
   characteristics?: string;

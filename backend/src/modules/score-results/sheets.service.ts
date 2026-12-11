@@ -1,3 +1,4 @@
+import { roleWords } from "../../../../src/lib/auth/roles";
 import { rollNumbers } from "../../common/roll-numbers";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { assertClassReadable, assertSheetReadable, teachingScope } from "../../common/teaching-scope";
@@ -9,7 +10,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { Access, currentTerm, iso, notifyStaff } from "../attendance-management/attendance.shared";
 import { type ArmData, type SubjectView, armAverage, entryRefusal, loadAll, loadArm } from "./arm";
 import { readSpreadsheet, writeXlsx, type Cell } from "../../common/xlsx";
-import { ABSENT, type CellValue, type Column, ensureColumns, fullName, liveFramework } from "./scores.shared";
+import { componentFamily, entryState, ABSENT, type CellValue, type Column, ensureColumns, fullName, liveFramework } from "./scores.shared";
 
 /**
  * Entering scores: choosing the sheet, typing into it, keeping a draft, and handing it in. A sheet is
@@ -21,7 +22,9 @@ const cellSchema = z.record(z.string(), z.string());
 const saveSchema = z.object({
   rows: z.array(z.object({ studentId: z.string().min(1), cells: cellSchema })).min(1, "There is nothing to save."),
   /** Only the cells that changed travel, so a save never overwrites what somebody else typed. */
-  note: z.string().optional()
+  note: z.string().optional(),
+  /** Why marks are going in after their window closed, where the school allows that. */
+  lateReason: z.string().trim().optional()
 });
 const deleteSchema = z.object({ reason: z.string().trim().min(8, "Say why the entry has to go — it stays on the record under your name.") });
 
@@ -105,22 +108,21 @@ export class SheetsService {
       stats: { scored: subject.scored, roll: subject.roll, mean: subject.mean, high: subject.high, low: subject.low, passed: subject.passed, failed: subject.failed, armMean: armAverage(arm), blanks: subject.rows.filter((row) => !row.complete).length, absences: subject.rows.reduce((total, row) => total + row.absent, 0) },
       bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark })), passMark: subject.passMark, absence: arm.absence,
       blocked, editable: !blocked, mine: subject.teacherId === session.userId, ownEntryWarning: subject.teacherId !== session.userId && !(subject.markedByIds ?? []).includes(session.userId) && ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL", "HEAD_TEACHER"].includes(session.role), enteredBy: names.map((user) => fullName(user)), othersEntered: names.filter((user) => user.id !== session.userId).map((user) => fullName(user)),
-      submittedAt: subject.sheet?.submittedAt?.toISOString() ?? null, returned: subject.state === "Returned" ? { note: subject.sheet?.decisionNote ?? "", at: subject.sheet?.returnedAt?.toISOString() ?? null, by: returnedBy ? fullName(returnedBy) : null, byRole: returnedBy ? String(returnedBy.role).replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()) : null } : null,
+      submittedAt: subject.sheet?.submittedAt?.toISOString() ?? null, returned: subject.state === "Returned" ? { note: subject.sheet?.decisionNote ?? "", at: subject.sheet?.returnedAt?.toISOString() ?? null, by: returnedBy ? fullName(returnedBy) : null, byRole: returnedBy ? roleWords(returnedBy.role) : null } : null,
       windows, flags: subject.flags
     };
   }
 
   /** The entry windows the school set for these components, if it set any. A component with none is open. */
   private async windowsFor(schoolId: string, termId: string, columns: Column[]) {
-    const ids = columns.map((column) => column.id).filter((id): id is string => Boolean(id));
-    if (!ids.length) return [];
-    const rows = await prisma.assessmentWindow.findMany({ where: { schoolId, termId, componentId: { in: ids } } });
-    const now = new Date();
-    return rows.map((row) => {
-      const reopened = row.reopenedAt && row.reopenedAt > row.closesAt;
-      const open = (now >= row.opensAt && now <= row.closesAt) || row.allowLateEntry || Boolean(reopened);
-      const column = columns.find((entry) => entry.id === row.componentId);
-      return { component: column?.name ?? "", key: column?.key ?? "", opensAt: row.opensAt.toISOString(), closesAt: row.closesAt.toISOString(), open, late: !open ? now > row.closesAt : false };
+    // Matched on the assessment, not only the stored row: a sheet nobody has saved yet has no row ids,
+    // and a changed maximum makes a new row. Either way the school's window still applies.
+    const rows = await prisma.assessmentWindow.findMany({ where: { schoolId, termId }, include: { component: { select: { code: true } } } });
+    return columns.flatMap((column) => {
+      const row = rows.find((entry) => entry.componentId === column.id) ?? rows.find((entry) => componentFamily(entry.component.code) === componentFamily(column.key));
+      if (!row) return [];
+      const state = entryState(row);
+      return [{ component: column.name, key: column.key, opensAt: row.opensAt.toISOString(), closesAt: row.closesAt.toISOString(), open: state === "open" || state === "late", late: state === "late" }];
     });
   }
 
@@ -269,6 +271,8 @@ export class SheetsService {
     const idOf = new Map(columns.map((column) => [column.key, column.id as string]));
     const windows = await this.windowsFor(session.schoolId, term.id, columns);
     const closed = new Set(windows.filter((entry) => !entry.open).map((entry) => entry.key));
+    const late = new Map(windows.filter((entry) => entry.late).map((entry) => [entry.key, entry.closesAt]));
+    const lateNamed = new Set<string>();
 
     const existing = await prisma.scoreEntry.findMany({ where: { schoolId: session.schoolId, subjectId, student: { currentClassId: classId }, resultSheet: { termId: term.id } }, select: { id: true, studentId: true, assessmentComponentId: true, score: true } });
     const entryOf = new Map(existing.map((entry) => [`${entry.studentId}|${entry.assessmentComponentId}`, entry]));
@@ -302,9 +306,17 @@ export class SheetsService {
         }
         const current = entryOf.get(`${student.id}|${idOf.get(key)}`);
         const absent = (absences[student.id] ?? []).includes(key);
-        if (closed.has(key) && ((value === null && current) || (typeof value === "number" && current?.score !== value) || (value === ABSENT && !absent))) {
-          problems.push(`${column.name} is closed to entry: its window has ended and was not reopened.`);
+        const moved = (value === null && current) || (typeof value === "number" && current?.score !== value) || (value === ABSENT && !absent);
+        if (closed.has(key) && moved) {
+          problems.push(`${column.name} is closed to entry: its window is not open.`);
           continue;
+        }
+        if (late.has(key) && moved) {
+          if ((input.lateReason?.length ?? 0) < 8) {
+            problems.push(`${column.name} closed on ${new Date(late.get(key)!).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}. Say why these marks are late (at least 8 characters), then save.`);
+            continue;
+          }
+          lateNamed.add(column.name);
         }
         if (value === ABSENT) {
           if (!absent) {
@@ -341,7 +353,7 @@ export class SheetsService {
         }
       }
     }
-    if (problems.length) throw new BadRequestException(problems.slice(0, 4).join(" · ") + (problems.length > 4 ? ` · and ${problems.length - 4} more` : ""));
+    if (problems.length) throw new BadRequestException([...new Set(problems)].slice(0, 4).join(" · ") + (problems.length > 4 ? ` · and ${problems.length - 4} more` : ""));
 
     /* nothing has been written yet: the sheet, the result sheets and the marks all follow a clean read */
     const sheet = await this.openSheet(session, term, arm, subject, columns);
@@ -364,7 +376,7 @@ export class SheetsService {
       ...(removals.length ? [prisma.scoreEntry.deleteMany({ where: { id: { in: removals } } })] : []),
       prisma.scoreSheet.update({ where: { id: sheet.id }, data: { absences: cleaned as Prisma.InputJsonValue, enteredByIds: Array.from(new Set([...sheet.enteredByIds, session.userId])), status: sheet.status === "RETURNED" ? "RETURNED" : "IN_PROGRESS" } })
     ]);
-    if (changed) await this.audit(session, AuditAction.UPDATE, sheet.id, { summary: `Scores saved · ${subject.name} · ${arm.room.name}`, changed, marks: moves.slice(0, 40), ...(moves.length > 40 ? { moreMarks: moves.length - 40 } : {}) });
+    if (changed) await this.audit(session, AuditAction.UPDATE, sheet.id, { summary: `${lateNamed.size ? "Late scores saved" : "Scores saved"} · ${subject.name} · ${arm.room.name}`, ...(lateNamed.size ? { reason: input.lateReason, closedAssessments: [...lateNamed].join(", ") } : {}), changed, marks: moves.slice(0, 40), ...(moves.length > 40 ? { moreMarks: moves.length - 40 } : {}) });
     return { saved: changed, state: sheet.status === "RETURNED" ? "Returned" : "In progress" };
   }
 
@@ -411,7 +423,7 @@ export class SheetsService {
       if (Object.keys(cells).length) clear.push({ studentId: row.studentId, cells });
     }
     const applied = clear.reduce((sum, row) => sum + Object.keys(row.cells).length, 0);
-    if (clear.length) await this.save(session, classId, subjectId, { rows: clear, note: input.note });
+    if (clear.length) await this.save(session, classId, subjectId, { rows: clear, note: input.note, lateReason: (body as { lateReason?: unknown } | null)?.lateReason });
     return { applied, conflicts, subject: subject.name, arm: arm.room.name };
   }
 
@@ -427,6 +439,7 @@ export class SheetsService {
     const lockedWhy = this.locked(subject);
     if (lockedWhy) throw new BadRequestException(lockedWhy);
     if (!subject.scored) throw new BadRequestException("There is not a single mark on this sheet. Enter scores before submitting it.");
+    if (subject.state === "Returned" && !note?.trim()) throw new BadRequestException("Say what you changed, so the reviewer knows what to look at.");
     const blanks = subject.rows.filter((row) => !row.complete).length;
     const stamp = new Date();
     await prisma.$transaction([

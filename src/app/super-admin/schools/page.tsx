@@ -17,7 +17,7 @@ import { SchoolBulkTable } from "@/components/super-admin/school-bulk-table";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { apiGetEnvelope } from "@/lib/api/server";
 
-import { WebAddressesTable } from "./_web-addresses-table";
+import { ReservedWordsTable, WebAddressesTable } from "./_web-addresses-table";
 import type {
   SuperAdminAuditLogRow,
   SuperAdminPendingVerificationSchool,
@@ -997,6 +997,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
           </section>
 
           <WebAddressesTable schools={webAddressSchools} registryRecords={registryRecords} disputes={addressDisputes} />
+          <ReservedWordsTable records={registryRecords} />
 
           <FlowSteps title="Address dispute — a real school finds its name taken" steps={disputeFlow.map((stage) => ({ label: stage.label, note: stage.trigger, tone: stage.emphasize ? ("ink" as const) : undefined }))} />
 

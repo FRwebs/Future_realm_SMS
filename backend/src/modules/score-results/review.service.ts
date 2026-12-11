@@ -8,7 +8,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { Access, currentTerm, iso, notifyStaff } from "../attendance-management/attendance.shared";
 import { daysSince } from "../student-records/records.shared";
 import { type SubjectView, armAverage, loadAll, loadArm, loadStaffNames, studentResults } from "./arm";
-import { asOne, FLAG_OUTCOMES, type FlagOutcome } from "./scores.shared";
+import { entryState, sinceReturn, asOne, FLAG_OUTCOMES, type FlagOutcome } from "./scores.shared";
 import { reopenResultSheets, syncResultSheets } from "./sync";
 import { timeAt, dayAt } from "../../../../src/lib/school-clock";
 import { flag } from "../../../../src/lib/domain/flag";
@@ -134,7 +134,8 @@ export class ReviewService {
 
     return {
       term, school: school?.name ?? "", scheme: arms[0]?.scheme ?? "", windows: windows.map((window) => ({ component: window.component.name, opensAt: window.opensAt.toISOString(), closesAt: window.closesAt.toISOString() })),
-      closes: closes ? closes.toISOString() : null, closedDays: closes && closes < now ? daysSince(closes) : null,
+      closes: closes ? closes.toISOString() : null, closedDays: windows.length && windows.every((window) => ["late", "closed"].includes(entryState(window, now))) ? daysSince(closes!) : null,
+      lateAllowed: windows.some((window) => entryState(window, now) === "late"),
       kpis: {
         expected, in: inCount, outstanding: expected - inCount, approved: approved.length, ready: ready.length, readyStudents: ready.reduce((total, entry) => total + entry.subject.roll, 0), readyArms: new Set(ready.map((entry) => entry.arm.room.id)).size,
         returned: returned.length, oldestReturned: returned.reduce((oldest, entry) => Math.max(oldest, entry.subject.sheet?.returnedAt ? daysSince(entry.subject.sheet.returnedAt) : 0), 0),
@@ -201,7 +202,7 @@ export class ReviewService {
     const mayOwn = mine && !(await otherSheetApprover(session.schoolId, session.userId)) && Boolean(await standingException(session.schoolId));
     const distribution = arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark, count: subject.rows.filter((row) => row.grade === band.label).length }));
     // Everything that has happened to this sheet, oldest first: each submission, return (with the comment), approval and reversal, and how many marks each save changed.
-    const events = sheet ? await prisma.auditLog.findMany({ where: { schoolId: session.schoolId, entityType: "ScoreSheet", entityId: sheet.id }, orderBy: { createdAt: "asc" }, take: 60, select: { createdAt: true, actorId: true, metadata: true } }) : [];
+    const events = sheet ? (await prisma.auditLog.findMany({ where: { schoolId: session.schoolId, entityType: "ScoreSheet", entityId: sheet.id }, orderBy: { createdAt: "desc" }, take: 60, select: { createdAt: true, actorId: true, metadata: true } })).reverse() : [];
     const eventPeople = await loadStaffNames(session.schoolId, [...new Set(events.map((event) => event.actorId ?? "").filter(Boolean))]);
     const history = events.map((event) => {
       const meta = (event.metadata ?? {}) as { summary?: string; reason?: string; note?: string; changed?: number; blanks?: number; marks?: Array<{ child: string; component: string; from: string; to: string }>; moreMarks?: number };
@@ -223,7 +224,8 @@ export class ReviewService {
       enteredBy: (sheet?.enteredByIds ?? []).map((id) => people.get(id)).filter(Boolean), corrections: { all: asOne(corrections).length, open: asOne(corrections).filter((entry) => entry.status === "AWAITING" || entry.status === "IN_REVIEW").length, changedSince },
       mine, canDecide: subject.state === "Submitted" && (!mine || mayOwn), canReturn: subject.state === "Submitted", reversible, reverseUntil: decidedAt ? new Date(decidedAt.getTime() + REVERSIBLE_HOURS * 3_600_000).toISOString() : null, published: published > 0,
       cardsWaiting: arm.students.length,
-      history
+      history,
+      rework: subject.state === "Submitted" ? sinceReturn(events) : null
     };
   }
 

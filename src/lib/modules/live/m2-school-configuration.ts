@@ -1393,7 +1393,7 @@ function eventFields(event: CalendarRecord | null): FormField[] {
       kind: "toggle",
       on: event?.allDay ?? false,
       onLabel: "All day — no times shown",
-      offLabel: "Uses the times above",
+      offLabel: "Uses the times above; all day if there is no start time",
     },
     { label: "Location", kind: "text", value: event?.location ?? "", placeholder: "School hall", optional: true, span: 2 },
     {

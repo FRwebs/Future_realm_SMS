@@ -300,6 +300,9 @@ export function NoteReader({ data }: { data: ReaderData }) {
   const toast = useToast();
   const { busy, run } = useWrite(toast.show);
   const [panel, setPanel] = useState<null | "sign" | "return">(null);
+  // The decision shows the moment it is accepted, whatever the page behind has re-read so far.
+  const [decided, setDecided] = useState<null | "sign" | "return">(null);
+  const state = decided === "sign" ? "Approved" : decided === "return" ? "Returned" : data.state;
   // What the reviewer says. A note sent back needs a comment the teacher can act on; one that is signed may have none.
   const decision = useForm<{ section: string; comment: string }>({ defaultValues: { section: "", comment: "" } });
   const { section, comment } = decision.watch();
@@ -308,7 +311,7 @@ export function NoteReader({ data }: { data: ReaderData }) {
   async function decide(decision: "sign" | "return") {
     const result = await run(decision, `${LN_API}/notes/review/${data.id}/decide`, "POST", { decision, note: comment.trim() || undefined, section: section || undefined }, decision === "sign" ? "Signed. The teacher is told." : "Returned. The teacher is told.");
     setPanel(null);
-    if (result) { router.push(data.back.href as Route); router.refresh(); }
+    if (result) { setDecided(decision); router.push(data.back.href as Route); router.refresh(); }
   }
 
   return (
@@ -320,7 +323,7 @@ export function NoteReader({ data }: { data: ReaderData }) {
             <p className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: MUTED }}>{data.subject} · {data.arms.join(", ")} · week {data.week} · {data.term}</p>
             <h2 className="mt-0.5 text-[18px] font-extrabold" style={{ color: INK }}>{data.topic}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Chip tone={stateTone(data.state)}>{stateLabel(data.state)}</Chip>
+              <Chip tone={stateTone(state)}>{stateLabel(state)}</Chip>
               {data.version > 1 ? <span className="text-[11px] font-semibold" style={{ color: MUTED }}>Version {data.version}</span> : null}
               {data.teacher ? <span className="text-[11px]" style={{ color: MUTED }}>Written by {data.teacher}</span> : null}
               {data.signedBy ? <span className="text-[11px]" style={{ color: MUTED }}>Signed by {data.signedBy}{data.signedAt ? ` on ${longDate(data.signedAt)}` : ""}</span> : null}
@@ -328,7 +331,7 @@ export function NoteReader({ data }: { data: ReaderData }) {
           </div>
           <div className="flex flex-wrap gap-2">
             <Btn onClick={() => { if (!printSheet({ letterhead: data.letterhead, kicker: "Lesson note", title: `${data.subject} · week ${data.week} — ${data.topic}`, sub: `${data.arms.join(", ")} · ${data.term} · ${stateLabel(data.state)}${data.version > 1 ? ` · version ${data.version}` : ""}${data.teacher ? ` · written by ${data.teacher}` : ""}`, body: notesHtml(data.sections, data.text) })) toast.show("Allow pop-ups to print.", "bad"); }}>Print</Btn>
-            {data.review?.canSign ? <><Btn kind="danger" onClick={() => setPanel("return")}>Return it</Btn><Btn kind="primary" onClick={() => setPanel("sign")}>Sign the note</Btn></> : null}
+            {data.review?.canSign && !decided ? <><Btn kind="danger" onClick={() => setPanel("return")}>Return it</Btn><Btn kind="primary" onClick={() => setPanel("sign")}>Sign the note</Btn></> : null}
           </div>
         </div>
         {data.review?.own ? <p className="mt-3 rounded-[10px] px-3 py-2 text-[12px]" style={{ background: "#FDF6E7", color: "#8A6410" }}>You wrote this note, so someone else signs it — it goes to the academic lead.</p> : null}

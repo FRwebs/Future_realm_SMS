@@ -205,13 +205,19 @@ export class RegisterHistoryService {
       });
       const chronic = roster.filter((student) => {
         const tally = byChild.get(student.id) ?? emptyTally();
-        const value = rate(tally, policy.lateCounts);
+        const value = rate(tally, policy);
         return value !== null && enoughDays(tally, policy) && value < policy.chronic;
+      }).length;
+      // Below the line but with too few days on record to count yet: said beside the figure, so 0 is not read as "nobody is low".
+      const early = roster.filter((student) => {
+        const tally = byChild.get(student.id) ?? emptyTally();
+        const value = rate(tally, policy);
+        return value !== null && !enoughDays(tally, policy) && value < policy.chronic;
       }).length;
       const marked = days.filter((day) => registerOf.has(iso(day))).length;
       return {
         kind: "arm" as const, arm: { id: arm.id, name: arm.name, roll: roster.length }, term: { name: me.term.name, session: me.term.session }, schoolDays: days.length, target: policy.target,
-        rate: rate(termTally, policy.lateCounts), marked, onTime: registers.filter((entry) => registerOf.has(iso(entry.date)) && days.some((day) => iso(day) === iso(entry.date)) && !entry.late && !entry.backdated).length, chronic, today: registerOf.has(iso(now)) ? "Marked" : "Not started", recent, cutoff: policy.markCutoff,
+        rate: rate(termTally, policy), marked, onTime: registers.filter((entry) => registerOf.has(iso(entry.date)) && days.some((day) => iso(day) === iso(entry.date)) && !entry.late && !entry.backdated).length, early, minDays: policy.minDays, chronic, today: registerOf.has(iso(now)) ? "Marked" : "Not started", recent, cutoff: policy.markCutoff,
         otherArms: me.formArms.filter((entry) => entry.id !== arm.id).map((entry) => ({ id: entry.id, name: entry.name }))
       };
     }

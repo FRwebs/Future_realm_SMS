@@ -5102,8 +5102,28 @@ model MigrationJob {
   signedOffBy               User?              @relation("MigrationJobSignedOffBy", fields: [signedOffById], references: [id], onDelete: SetNull)
   createdBy                 User?              @relation("MigrationJobCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
+  sourceFiles               MigrationSourceFile[]
   @@index([schoolId, status])
   @@index([status])
+}
+
+/// A migration's original file, sealed (AES-256-GCM), until its delete-by date.
+model MigrationSourceFile {
+  id           String       @id @default(cuid())
+  jobId        String
+  kind         String
+  fileName     String
+  batchId      String
+  sizeBytes    Int
+  sha256       String
+  /// Nonce, tag, then the file. Null once deleted.
+  sealed       Bytes?
+  uploadedById String?
+  uploadedAt   DateTime     @default(now())
+  deletedAt    DateTime?
+  job          MigrationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
 }
 
 model MigrationSourceAdapter {

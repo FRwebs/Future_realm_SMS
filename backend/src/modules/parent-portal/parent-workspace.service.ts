@@ -1,3 +1,4 @@
+import type { AttendanceRule } from "../../../../src/lib/domain/attendance-rate";
 import { planItems } from "../../common/plan-instalments";
 import { familyAlerts } from "../../common/read-together";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -78,8 +79,8 @@ export class ParentWorkspaceService {
    * family every field below is exactly what it was.
    */
   /** Each school's choice about whether a late day counts as present, read from the same policy its register uses. */
-  private async lateCountsFor(schoolIds: string[]): Promise<(schoolId: string) => boolean> {
-    const found = await Promise.all([...new Set(schoolIds)].map(async (id) => [id, (await loadPolicy(id)).lateCounts] as const));
+  private async ruleFor(schoolIds: string[]): Promise<(schoolId: string) => AttendanceRule> {
+    const found = await Promise.all([...new Set(schoolIds)].map(async (id) => [id, (await loadPolicy(id)) as AttendanceRule] as const));
     const byId = new Map(found);
     return (id) => byId.get(id) ?? true;
   }
@@ -623,8 +624,8 @@ export class ParentWorkspaceService {
     ]);
     const explainedDates = new Set(explanations.flatMap((row) => (row.dates ?? []).map((date) => `${row.studentId ?? ""}:${date}`)));
 
-    const lateOf = await this.lateCountsFor([session.schoolId]);
-    const lateCounts = lateOf(session.schoolId);
+    const lateOf = await this.ruleFor([session.schoolId]);
+    const attendanceRule = lateOf(session.schoolId);
     const statFor = (id: string | null) => {
       const family = id === null;
       const mine = family ? current(children) : children.filter((student) => student.id === id);
@@ -643,7 +644,7 @@ export class ParentWorkspaceService {
       const theirTerm = termMarks.filter((mark) => theirIds.has(mark.studentId));
       const unexplained = theirTerm.filter((mark) => mark.status === "ABSENT" && !explainedDates.has(`${mark.studentId}:${isoDay(mark.date)}`)).length;
       // The school's own rule: an excused day is not counted, and a family whose days are all excused has no rate yet, not 0%.
-      const termRate = attendanceRate(tallyMarks(theirTerm.map((mark) => mark.status)), lateCounts);
+      const termRate = attendanceRate(tallyMarks(theirTerm.map((mark) => mark.status)), attendanceRule);
       const pct = termRate === null ? null : `${termRate}%`;
       // Each child is read under their own school's choice; the family line needs one school to show it.
       const showsAttendance = mine.some((student) => at(student.id).policy.sees.has("Attendance"));
@@ -734,7 +735,7 @@ export class ParentWorkspaceService {
     const explained = new Set(explanations.flatMap((row) => (row.dates ?? []).map((date) => `${row.studentId ?? ""}:${date}`)));
     const today = todayLead;
     // Whether a late day counts as being in school is each school's own choice, the same one its register uses.
-    const lateOf = await this.lateCountsFor(mine.map((student) => student.schoolId));
+    const lateOf = await this.ruleFor(mine.map((student) => student.schoolId));
     const present = (status: string) => status === "PRESENT" || status === "LATE";
 
     // Only the terms this family actually has marks in, newest last.
@@ -768,7 +769,7 @@ export class ParentWorkspaceService {
           current: Boolean(term.isCurrent),
           marked,
           // The days that count towards the rate: an excused day is not one of them.
-          counted: countedDays(tally),
+          counted: countedDays(tally, lateOf(student.schoolId)),
           present: here,
           away,
           late,

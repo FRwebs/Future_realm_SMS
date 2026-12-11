@@ -6,6 +6,9 @@ import { TIERS, type TierKey } from "../subscription-billing/billing.shared";
 import { tierForPlan, applyDueTierSwitches } from "./plan-sync";
 import { switchedOffModules } from "./availability";
 import { READ_ONLY_REASONS, readOnlyKind } from "../../../../src/lib/domain/read-only";
+import { CARRIERS } from "../../../../src/lib/integrations/carriers";
+import { smtpIsConfigured } from "../../../../src/lib/integrations/mailer";
+import { pausedChannelsNote } from "../../../../src/lib/domain/paused-channels";
 
 const DAY = 86_400_000;
 /** Who a platform announcement is for: the people who run the school, not every teacher and bursar. */
@@ -80,7 +83,13 @@ export class PlatformSyncService implements OnModuleInit, OnModuleDestroy {
       school: { name: school.name, plan: school.plan, tier: TIERS[tier]?.name ?? tier, status: school.status, billingStatus: school.billingStatus, trialEndsAt: school.trialEndsAt?.toISOString() ?? null },
       pendingSwitch: subscription?.pendingTier ? { to: TIERS[subscription.pendingTier as TierKey]?.name ?? subscription.pendingTier, from: subscription.pendingFrom?.toISOString() ?? null } : null,
       readOnly: kind ? { reason: READ_ONLY_REASONS[kind], kind } : null,
-      platformMessage: settings?.platformAnnouncement?.trim() || null,
+      // The people who run the school are told when a channel cannot send, so a queued message is not taken for a delivered one.
+      platformMessage: [
+        settings?.platformAnnouncement?.trim(),
+        ADMIN_ROLES.has(session.role)
+          ? pausedChannelsNote({ email: smtpIsConfigured(), sms: process.env.DELIVERY_ENABLED === "true" && CARRIERS.SMS.configured(), whatsapp: process.env.DELIVERY_ENABLED === "true" && CARRIERS.WHATSAPP.configured() })
+          : null
+      ].filter(Boolean).join(" ") || null,
       windows: windows.map((window) => ({ id: window.id, title: window.title, message: window.message, startsAt: window.startsAt.toISOString(), endsAt: window.endsAt.toISOString(), active: window.isActive && window.startsAt <= now && window.endsAt > now })),
       announcements: visible.map((row) => ({ id: row.id, title: row.title, body: row.body, type: row.type, publishedAt: (row.publishedAt ?? row.scheduledAt)?.toISOString() ?? null })),
       switchedOff: off.map(({ slug, name, scope, reason: why }) => ({ slug, name, scope, reason: why }))

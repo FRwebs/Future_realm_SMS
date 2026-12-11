@@ -1,3 +1,5 @@
+import { countsMark, hereMark } from "../../../../src/lib/domain/attendance-rate";
+import { excusedRuleOf } from "../../common/attendance-mode";
 import { guardianOnPhone } from "../../common/guardian-phone";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { refuseTeaching } from "../../common/teaching-scope";
@@ -105,12 +107,13 @@ export class RegistryService {
       prisma.school.findUnique({ where: { id: schoolId }, select: { name: true } })
     ]);
 
+    const excused = await excusedRuleOf(schoolId);
     const marked = new Map<string, { total: number; here: number }>();
     for (const row of attendance) {
-      if (row.status === "EXCUSED") continue; // the one attendance rule: an excused day is not counted
+      if (!countsMark(row.status, excused)) continue;
       const entry = marked.get(row.studentId) ?? { total: 0, here: 0 };
       entry.total += row._count._all;
-      if (row.status !== "ABSENT") entry.here += row._count._all;
+      if (hereMark(row.status, excused)) entry.here += row._count._all;
       marked.set(row.studentId, entry);
     }
     const sheetOf = new Map(sheets.map((sheet) => [sheet.studentId, sheet]));

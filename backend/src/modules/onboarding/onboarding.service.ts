@@ -8,6 +8,9 @@ import { issueUserCode } from "../../../../src/lib/auth/user-code";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
+import { tellPlatformLeads } from "../../common/platform-alert";
+import { acceptDpa, dpaInForce } from "../../common/dpa";
+import { usesReservedWord } from "../../../../src/lib/domain/reserved-addresses";
 import { isStandInCode, newVerificationCode } from "../../../../src/lib/auth/verification-code";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import type { Role, SessionUser } from "../../../../src/lib/domain/types";
@@ -60,7 +63,9 @@ const registerSchoolSchema = z.object({
   startTrial: z.boolean().default(true),
   levels: z.array(z.string()).default([]),
   /** The reference code of the partner who introduced the school, carried on their link. */
-  partnerCode: z.string().trim().optional()
+  partnerCode: z.string().trim().optional(),
+  /** The person signing up accepted the data processing agreement shown to them. */
+  acceptAgreement: z.boolean().default(false)
 });
 
 // The six positions the mockup offers a solo teacher signup don't all have a matching real
@@ -309,9 +314,17 @@ interface SlugEvaluation {
   available: boolean;
 }
 
+const PROVISIONING_TARGET_MS = 60_000;
+
 @Injectable()
 export class OnboardingService {
   constructor(private readonly provisioning: ProvisioningService) {}
+
+  /** The agreement a new school is asked to accept, readable before it has an account. */
+  async currentAgreement() {
+    const current = await dpaInForce();
+    return current ? { version: current.version, body: current.body } : null;
+  }
 
   async evaluateSlug(rawSlug: string): Promise<SlugEvaluation> {
     const slug = (rawSlug || "").toLowerCase().trim();
@@ -325,7 +338,7 @@ export class OnboardingService {
         available: false
       };
     }
-    if (BLOCKED_SLUGS.includes(slug)) {
+    if (BLOCKED_SLUGS.includes(slug) || usesReservedWord(slug)) {
       return {
         slug,
         tone: "bad",
@@ -513,6 +526,8 @@ export class OnboardingService {
     });
 
     await rememberPassword(owner.id, passwordHash);
+    // Recorded before anything is loaded into the school, in the owner's own name.
+    if (parsed.acceptAgreement) await acceptDpa({ userId: owner.id, schoolId: school.id, role: "SCHOOL_OWNER" } as SessionPayload);
     const address = `${school.slug}.futurerealm.school`;
     await partnerEngine.attributeAtSignup(school.id, school.name, parsed.partnerCode).catch(() => undefined);
     const academics = await this.provisioning.academics(school.id, owner.id, { country: parsed.country, levels: parsed.levels, withSample: true });
@@ -530,6 +545,10 @@ export class OnboardingService {
 
     // What the school was given and how long it took — the Back Office reads this back as its provisioning log.
     await prisma.auditLog.create({ data: { schoolId: school.id, actorId: owner.id, action: "CREATE", entityType: "Provisioning", entityId: school.id, metadata: { summary: `Provisioned ${school.name}`, elapsedMs: Date.now() - startedAt, steps: setup, clean: !setup.some((step) => /could not/i.test(step.label)) } as unknown as Prisma.InputJsonValue } });
+
+    // A school is promised its workspace in a minute. A slower run is a fault to look at, so it is not left for somebody to find in the log.
+    const took = Date.now() - startedAt;
+    if (took > PROVISIONING_TARGET_MS) await tellPlatformLeads("Provisioning ran over the 60 s target", `${school.name} took ${(took / 1000).toFixed(1)} s to provision. See School Accounts → Provisioning.`, { kind: "SLOW_PROVISIONING", schoolId: school.id }).catch(() => undefined);
 
     await sendNotification({
       channel: "EMAIL",

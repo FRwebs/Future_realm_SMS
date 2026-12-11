@@ -132,7 +132,8 @@ export class ResultsService {
     const attendance = await prisma.studentAttendance.groupBy({ by: ["status"], where: { schoolId: session.schoolId, studentId, termId: term.id, subjectId: null }, _count: { _all: true } });
     // The school's own attendance rule: an excused day is not counted, and no counted day means no rate yet.
     const attTally = tallyCounts(attendance.map((row) => ({ status: row.status, count: row._count._all })));
-    const attRate = attendanceRate(attTally, (await loadPolicy(session.schoolId)).lateCounts);
+    const attendanceRule = await loadPolicy(session.schoolId);
+    const attRate = attendanceRate(attTally, attendanceRule);
     const card = await prisma.reportCard.findFirst({ where: { schoolId: session.schoolId, studentId, termId: term.id }, select: { status: true, publishedAt: true } });
     const corrections = await prisma.scoreCorrection.findMany({ where: { schoolId: session.schoolId, studentId, termId: term.id }, orderBy: { createdAt: "desc" } });
 
@@ -149,7 +150,7 @@ export class ResultsService {
         return { subjectId: subject.subjectId, name: subject.name, state: subject.state, teacher: subject.teacherId ? staff.get(subject.teacherId) ?? subject.teacher : null, columns: subject.columns, cells: row?.cells ?? {}, total: row?.total ?? null, grade: subject.state === "Approved" ? row?.grade ?? null : null, pos: subject.state === "Approved" ? row?.pos ?? null : null, rating: subject.state === "Approved" ? row?.rating ?? "Not scored" : "Waiting on the sheet", scored: subject.scored, passMark: subject.passMark, counts: subject.counts };
       }),
       session: { name: term.session, terms: termsList, average: sessionAverage === null ? null : round2(sessionAverage), direction: previous && theirs?.average != null ? Math.round((theirs.average - previous.average) * 10) / 10 : null },
-      attendance: attRate !== null ? { pct: attRate, days: countedDays(attTally) } : null,
+      attendance: attRate !== null ? { pct: attRate, days: countedDays(attTally, attendanceRule) } : null,
       card: card ? { status: card.status, published: card.publishedAt?.toISOString() ?? null } : null,
       corrections: asOne(corrections).map((entry) => ({ id: entry.id, subjectId: entry.subjectId, component: entry.componentName, from: entry.fromScore, to: entry.toScore, status: entry.status })),
       generated: longDay(new Date(iso(new Date()))), bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark, gpa: band.gpa }))

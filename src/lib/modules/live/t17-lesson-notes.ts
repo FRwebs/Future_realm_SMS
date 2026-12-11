@@ -488,7 +488,8 @@ function reviewTab(v: Review): TabContent {
       }]),
       row("1fr", [{
         type: "tracker",
-        title: v.term.current ? `Week ${v.term.current} notes · ${v.scope === "school" ? "every department" : "your department"}` : `Notes · ${v.scope === "school" ? "every department" : "your department"}`,
+        // A note left over from an earlier week is listed too, and the heading has to say so.
+        title: v.term.current ? `${v.rows.some((entry) => entry.week < v.term.current!) ? `Notes due up to week ${v.term.current}` : `Week ${v.term.current} notes`} · ${v.scope === "school" ? "every department" : "your department"}` : `Notes · ${v.scope === "school" ? "every department" : "your department"}`,
         sub: "One row per subject-arm-week.",
         meta: `${v.rows.length} subject-arm${v.rows.length === 1 ? "" : "s"} · ${waiting.length} waiting on you`,
         noun: "notes signed",

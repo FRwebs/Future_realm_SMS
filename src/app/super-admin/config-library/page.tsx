@@ -164,7 +164,8 @@ export default async function SuperAdminConfigLibraryPage({ searchParams }: { se
               { name: "layer5", label: "5 · Grading", type: "switch", on: true, note: "Bands or competency levels", section: "Layers to author" },
               { name: "layer6", label: "6 · Report card", type: "switch", on: true, note: "Sections and position rule", section: "Layers to author" },
               { name: "inheritLayer1", label: "Inherit Layer 1 from country", type: "switch", on: true, note: "Calendar, currency, channel", section: "Layers to author" },
-              { name: "subjects", label: "Subjects (comma-separated)", type: "textarea", parse: "csv", placeholder: "Mathematics, English, Basic Science", section: "Configuration" }
+              { name: "subjects", label: "Subjects (comma-separated)", type: "textarea", parse: "csv", placeholder: "Mathematics, English, Basic Science", section: "Configuration" },
+              { name: "choiceGroups", label: "Choice groups", type: "textarea", placeholder: "Languages: 1 of French, Arabic", note: "One group to a line. Leave blank if every subject is compulsory.", section: "Configuration" }
             ]}
           />
         }

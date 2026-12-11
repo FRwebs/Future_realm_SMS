@@ -6,7 +6,7 @@ import { StatCard } from "@/components/data-display/stat-card";
 import { TableCard } from "@/components/data-display/table-card";
 import { BarList } from "@/components/data-display/bar-list";
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
-import { apiGet, apiGetEnvelope, observe } from "@/lib/api/server";
+import { apiGet, apiGetEnvelope, isRefusal, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { SuperAdminBiOverviewSchema, SuperAdminChurnAnalysisSchema, SuperAdminCustomReportRowListSchema, SuperAdminDisplacementAnalysisSchema, SuperAdminInternalMemberListSchema, SuperAdminNpsAnalyticsSchema, SuperAdminProductAdoptionSchema, SuperAdminRevenueReportSchema } from "@/lib/domain/types.zod";
 import { getServerSession } from "@/lib/auth/session";
@@ -91,6 +91,15 @@ export default async function SuperAdminAnalyticsPage({ searchParams }: { search
   const { tab: rawTab } = searchParams ? await searchParams : {};
   const validTabs = new Set(["growth", "retention", "revenue", "product", "reports"]);
   const tab = rawTab && validTabs.has(rawTab) ? rawTab : "growth";
+
+  // The figures here add up every school, so an account with a narrowed data scope is told so rather than shown an error.
+  const refused = await apiGetEnvelope("/api/super-admin/analytics-bi/owners").then(() => false).catch((error) => {
+    if (isRefusal(error)) return true;
+    throw error;
+  });
+  if (refused) {
+    return <p className="rounded-[14px] border border-(--color-border-default) bg-(--color-bg-surface) p-5 text-[13px] text-(--color-text-secondary)">Analytics adds up every school, so it needs a Global data scope. Ask a Super Admin if your work needs it.</p>;
+  }
 
   const tabs = [
     { label: "Growth", href: tabHref("growth"), active: tab === "growth" },

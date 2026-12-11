@@ -21,7 +21,9 @@ const WARN = "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z";
 const PEN = "M4 20h4L19 9l-4-4L4 16zM14.5 5.5l4 4";
 export const bandTone = (band: string): PanelTone => (band === "Excellent" || band === "Very good" || band === "Good" ? "positive" : band === "Fair" || band === "Weak" ? "attention" : band === "Not scored" ? "neutral" : "negative");
 export const dateText = (iso: string) => formatDay(new Date(`${iso}T00:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });
-export const publishCard = (d: PublishDate) => ({ label: "Publish date", sub: d ? (d.days > 0 ? `${d.days} days away` : d.days === 0 ? "Today" : `${-d.days} days ago`) : "No release date is set", value: d ? dateText(d.iso) : "—", });
+/** The date has passed and nothing was published. */
+export const publicationOverdue = (d: PublishDate) => Boolean(d && d.days < 0 && !d.published);
+export const publishCard = (d: PublishDate) => ({ label: "Publish date", sub: d ? (d.days > 0 ? `${d.days} days away` : d.days === 0 ? "Today" : publicationOverdue(d) ? `${-d.days} days overdue` : `${-d.days} days ago`) : "No release date is set", value: d ? dateText(d.iso) : "—", });
 
 export function remarksTab(o: RemarksOverview, school: string): TabContent {
   const k = o.kpis;
@@ -109,7 +111,7 @@ export function remarkPage(p: RemarkPage, school: string): { content: TabContent
       type: "kpi", title: "The result you are reviewing", per: 6,
       cards: [
         { label: "Term average", value: s.blocked && s.average === null ? "Blocked" : num(s.average), tone: s.blocked ? "negative" : s.average !== null && s.armAverage !== null && s.average >= s.armAverage ? "positive" : "attention" },
-        { label: "Position", value: s.pos === null ? "—" : String(s.pos), },
+        { label: "Position", value: s.pos === null ? "—" : String(s.pos), ...(s.pos === null ? { unit: "once every sheet is in" } : {}) },
         { label: "Grade", value: s.grade ?? "—", },
         { label: "Best subject", value: s.best?.total === null || !s.best ? "—" : String(s.best.total), tone: "positive" },
         { label: "Weakest subject", value: s.weakest?.total === null || !s.weakest ? "—" : String(s.weakest.total), tone: s.weakest && (s.weakest.total ?? 100) < 50 ? "negative" : "attention" },
@@ -140,7 +142,7 @@ export function remarkPage(p: RemarkPage, school: string): { content: TabContent
     cols: "1fr",
     panels: [{
       type: "quotes", title: "Your review", sub: "This is the sentence a family reads most carefully. It prints under the form master's.",
-      quotes: [{ label: "Principal's review", text: p.mine.text, by: p.mine.by ?? "You", role: "Principal", when: p.mine.state === "Submitted" ? "On the card" : p.mine.state === "Draft" ? "Draft · not on the card" : "", pill: p.mine.state === "Submitted" ? "Reviewed" : p.mine.state === "Draft" ? "Draft" : "Not written", tone: p.mine.state === "Submitted" ? "positive" : "attention", emptyText: `Nothing is written yet. A suggestion for this band is ready: “${p.suggestion}”`, act: unlocked && p.canReview ? (p.mine.text ? "Change your review" : "Write your review") : undefined, trigger: unlocked && p.canReview ? { drawer: review } : undefined }],
+      quotes: [{ label: "Principal's review", text: p.mine.text, by: p.mine.by ?? "You", role: p.mine.byRole ?? "Reviewer", when: p.mine.state === "Submitted" ? "On the card" : p.mine.state === "Draft" ? "Draft · not on the card" : "", pill: p.mine.state === "Submitted" ? "Reviewed" : p.mine.state === "Draft" ? "Draft" : "Not written", tone: p.mine.state === "Submitted" ? "positive" : "attention", emptyText: `Nothing is written yet. A suggestion for this band is ready: “${p.suggestion}”`, act: unlocked && p.canReview ? (p.mine.text ? "Change your review" : "Write your review") : undefined, trigger: unlocked && p.canReview ? { drawer: review } : undefined }],
     }],
   });
   rows.push({
@@ -162,7 +164,7 @@ export function remarkPage(p: RemarkPage, school: string): { content: TabContent
   return {
     content: {
       crumb: { label: "Back to reports", href: "/report-cards/remarks" },
-      title: p.student.name, desc: `${p.arm.name} · ${p.student.adm} · average ${num(s.average)} · position ${s.pos ?? "—"}. ${p.mine.state === "Submitted" ? "Reviewed." : "Awaiting your review."}`,
+      title: p.student.name, desc: `${p.arm.name} · ${p.student.adm} · average ${num(s.average)} · position ${s.pos ?? "once every sheet is in"}. ${p.mine.state === "Submitted" ? "Reviewed." : "Awaiting your review."}`,
       primary: unlocked && p.canReview ? { label: p.next ? "Submit and open the next" : "Submit the review", icon: "M5 12.5l4.5 4.5 9-10", drawer: review } : undefined,
       launchers: [
         { label: "Preview the card", drawer: cardDrawer(p.student.id, p.term.id, p.student.name) },

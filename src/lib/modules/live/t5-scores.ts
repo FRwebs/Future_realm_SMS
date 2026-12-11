@@ -1,3 +1,4 @@
+import { area as write } from "@/lib/modules/live/m7-forms";
 import { toldApart } from "@/lib/domain/namesakes";
 import { absenceWords } from "@/lib/domain/score-total";
 import { bandSpan } from "@/lib/domain/band-span";
@@ -7,7 +8,7 @@ import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
 import { schoolPermissionKey } from "@/lib/modules/school-modules";
 import { gridHref, previewHref } from "@/lib/modules/live/m5-forms";
-import { lateMarksNote, othersEnteredNote } from "@/lib/modules/live/m5-enter";
+import { closedColumnsNote, lateColumns, lateMarksNote, othersEnteredNote } from "@/lib/modules/live/m5-enter";
 import type { Grid } from "@/lib/modules/live/m5-types";
 import { teacherObservationsTab } from "@/lib/modules/live/t5-observations";
 import type { DrawerSpec, PanelFact, PanelRow, PanelTone, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
@@ -20,7 +21,7 @@ import { formatDay } from "@/lib/date-format";
  * card — the form class's broadsheet, and, for a head of department, the department's sheets, where reviewing is not editing.
  */
 
-type SheetRow = { classId: string; subjectId: string; subject: string; arm: string; state: string; roll: number; entered: number; mean: number | null; blanks: number; blankMarks?: number; returned: string | null; flagged: number; basis?: string; coverOf?: string | null; until?: string | null; regOnly?: boolean };
+type SheetRow = { classId: string; subjectId: string; subject: string; arm: string; state: string; roll: number; entered: number; mean: number | null; blanks: number; blankMarks?: number; returned: string | null; flagged: number; basis?: string; coverOf?: string | null; until?: string | null; regOnly?: boolean; window?: { closes: string | null; shut: "closed" | "late" | null } };
 type SheetsView = {
   persona: string; term: string; closes: string | null; daysLeft: number | null; pending: number; windowName: string | null;
   rows: SheetRow[];
@@ -140,12 +141,17 @@ function enterTab(v: SheetsView, me: TeacherWorkspaceView): TabContent {
   const lead = v.kpis.firstReturned ? v.rows.find((entry) => entry.classId === v.kpis.firstReturned!.classId && entry.subjectId === v.kpis.firstReturned!.subjectId) : open[0];
   const locked = (state: string) => state === "Submitted" || state === "Approved";
   // A child who joined after approval has no mark on it, and "final" would hide them.
+  // The same words the school's own screen uses for the same window.
+  const closingWords = (entry: SheetRow) => !entry.window?.closes ? "No closing date set"
+    : entry.window.shut === "closed" ? `Entry closed ${short(entry.window.closes)}`
+    : entry.window.shut === "late" ? `Closed ${short(entry.window.closes)} · late with a reason`
+    : `Closes ${short(entry.window.closes)}`;
   const approvedNote = (entry: { entered: number; roll: number }) => (entry.entered < entry.roll ? `Approved · ${plural(entry.roll - entry.entered, "child has", "children have")} no mark — open it to add them` : "Final · feeds the report cards");
   const sheets: TableRow[] = v.rows.map((entry) => {
     const lockedNow = locked(entry.state);
     const note = entry.basis === "Cover" && !lockedNow ? `Cover until ${entry.until ? shortDay(entry.until) : "the cover ends"} · attributed to you`
       : entry.state === "Submitted" ? "Locked to you · with the reviewer" : entry.state === "Approved" ? approvedNote(entry)
-      : entry.flagged ? `${entry.flagged} mark${entry.flagged === 1 ? " is" : "s are"} above the maximum` : v.closes ? `Closes ${short(v.closes)}` : "No closing date set";
+      : entry.flagged ? `${entry.flagged} mark${entry.flagged === 1 ? " is" : "s are"} above the maximum` : closingWords(entry);
     return {
       keywords: `${entry.subject} ${entry.arm}`,
       cells: [
@@ -173,7 +179,7 @@ function enterTab(v: SheetsView, me: TeacherWorkspaceView): TabContent {
     const lockedNow = locked(entry.state);
     return entry.basis === "Cover" && !lockedNow ? `Cover until ${entry.until ? shortDay(entry.until) : "the cover ends"} · attributed to you`
       : entry.state === "Submitted" ? "Locked to you · with the reviewer" : entry.state === "Approved" ? approvedNote(entry)
-      : entry.flagged ? `${entry.flagged} mark${entry.flagged === 1 ? " is" : "s are"} above the maximum` : entry.entered > 0 && entry.mean !== null ? `Average ${entry.mean} so far` : v.closes ? `Closes ${short(v.closes)}` : "No closing date set";
+      : entry.flagged ? `${entry.flagged} mark${entry.flagged === 1 ? " is" : "s are"} above the maximum` : entry.window?.shut ? closingWords(entry) : entry.entered > 0 && entry.mean !== null ? `Average ${entry.mean} so far` : entry.window?.closes ? `Closes ${short(entry.window.closes)}` : "No closing date set";
   };
   // The phone's own blocks, in the mockup's order: what came back, four figures, the sheets with how far each has got, and where a sheet can be.
   const phoneRows: Array<PanelRow | null> = [
@@ -270,7 +276,8 @@ export function teacherGridPage(g: Grid, v: SheetsView): Content {
     title: `Enter scores · ${g.subject.name} ${g.arm.name}`, desc: "Absent is not zero, and blank is not zero. Save a draft as you go — nothing leaves you until you submit it.",
     primary: { label: "Preview, then submit", icon: EYE, href: previewHref(g.arm.id, g.subject.id) },
     launchers: [{ label: "Results for this arm", href: resultHref(g.arm.id, g.subject.id) }],
-    rows: [...(othersEnteredNote(g) ? [othersEnteredNote(g)!] : []), embed("teacher-sheet", {
+    rows: [...(othersEnteredNote(g) ? [othersEnteredNote(g)!] : []), ...(closedColumnsNote(g) ? [closedColumnsNote(g)!] : []), embed("teacher-sheet", {
+      late: lateColumns(g),
       arm: g.arm.name, subject: g.subject.name, window: (v.windowName ?? "scores").toLowerCase(),
       columns: g.columns.map((column) => ({ key: column.key, id: column.id, name: column.name, short: column.short, max: column.max, weight: column.weight })),
       rows: g.rows.map((entry, index) => ({ id: entry.id, name: entry.name, adm: entry.adm, roll: entry.roll ?? index + 1, cells: entry.cells })),
@@ -320,7 +327,8 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
     ],
     commitLabel: submitLabel, commitDone: "Sheet submitted", commitDoneBody: `${g.subject.name} · ${g.arm.name} is in the review queue. You will be told if it comes back.`,
     next: { label: "Back to your sheets", href: "/score-entry-results/enter" },
-    submit: { endpoint: `/api/v1/score-results/enter/${g.arm.id}/${g.subject.id}/submit`, method: "POST" },
+    fields: g.state === "Returned" ? [write("What you changed", { span: 2, required: true, placeholder: "e.g. Entered the three missing examination marks." })] : [],
+    submit: { endpoint: `/api/v1/score-results/enter/${g.arm.id}/${g.subject.id}/submit`, method: "POST", map: { "What you changed": "note" } },
   };
   const ordered = g.rows.map((entry, index) => ({ entry, index })).sort((a, b) => ((isRanked(b.entry) ? (b.entry.total as number) : -1) - (isRanked(a.entry) ? (a.entry.total as number) : -1)));
   const comp = (value: number | "ABS" | null | undefined): TableCellKind => (value === null || value === undefined ? text("—", { tone: "neutral" }) : value === "ABS" ? pill("ABS", "withheld") : text(String(value), { mono: true }));

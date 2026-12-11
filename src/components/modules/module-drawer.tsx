@@ -683,6 +683,8 @@ function DrawerPanel({
     const to = committed ? (doneKind === "deleted" ? spec.remove?.leaveTo : spec.submit?.leaveTo) : undefined;
     onClose();
     if (to) router.replace(to as Route);
+    // Read the page again as the message is put away: a read asked for while it was still up may not have landed.
+    else if (committed) router.refresh();
   }
 
   // Anything with something to lose asks before it closes.

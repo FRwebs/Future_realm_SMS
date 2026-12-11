@@ -201,6 +201,15 @@ export function OnboardingWizard() {
   const [step, setStep] = useState(1);
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // The data processing agreement: ticked by the person signing up, and read from the platform when they ask to see it.
+  const [acceptAgreement, setAcceptAgreement] = useState(false);
+  const [agreement, setAgreement] = useState<{ version: string; body: string } | null>(null);
+  async function readAgreement() {
+    const response = await fetch("/api/v1/onboarding/agreement").catch(() => null);
+    const body = response?.ok ? ((await response.json()) as { data?: { version: string; body: string } | null }) : null;
+    if (body?.data) setAgreement(body.data);
+    else stepNotice.error("The agreement could not be loaded", "Check your connection and try again.");
+  }
 
   // The form's values live in React Hook Form, checked step by step against `lib/validation/signup`. Each value is read and set through
   // `field("name")`, which hands back the familiar [value, setter] pair so the screens below are unchanged.
@@ -454,6 +463,10 @@ export function OnboardingWizard() {
   }
 
   async function submit(startTrial = true) {
+    if (admin && !acceptAgreement) {
+      stepNotice.warning("Accept the agreement to continue", "Tick the data processing agreement before your school is created.");
+      return;
+    }
     setPending(true);
     try {
       const endpoint = admin ? "/api/v1/onboarding/schools" : "/api/v1/onboarding/teachers";
@@ -479,6 +492,7 @@ export function OnboardingWizard() {
             cacNumber: regNumber1 || undefined,
             ministryApprovalNumber: regNumber2 || undefined,
             startTrial,
+            acceptAgreement,
             levels: levelsList(),
             partnerCode: new URLSearchParams(window.location.search).get("partner") ?? undefined
           }
@@ -1310,6 +1324,16 @@ export function OnboardingWizard() {
               <div>
                 <div className="mb-[5.5px] font-(--font-heading) text-[24.5px] font-bold tracking-[-0.015em] text-[#0d2315]">Start your 1-month free trial</div>
                 <p className="mb-[25px] text-[12px] text-[#5f6e65]">Every feature unlocked. No card required. No charge at the end.</p>
+                <div className="mb-4 rounded-[13px] border border-[#e6eee9] bg-[#f7faf8] px-4 py-[14px]">
+                  <label className="flex items-start gap-[10px] text-[12px] leading-[1.55] text-[#0d2315]">
+                    <input type="checkbox" checked={acceptAgreement} onChange={(e) => setAcceptAgreement(e.target.checked)} className="mt-[3px]" />
+                    <span>I accept the data processing agreement for my school. It covers how Future Realm holds pupils&rsquo;, families&rsquo; and staff records.</span>
+                  </label>
+                  <button type="button" onClick={() => (agreement ? setAgreement(null) : void readAgreement())} className="mt-2 text-[12px] font-semibold text-[#12796a] underline">
+                    {agreement ? "Hide the agreement" : "Read the agreement"}
+                  </button>
+                  {agreement ? <textarea readOnly aria-label="Data processing agreement" rows={12} className="mt-2 w-full resize-none rounded-[9px] border border-[#e6eee9] bg-white p-3 text-[11px] leading-[1.6] text-[#435048]" value={`Version ${agreement.version}\n\n${agreement.body}`} /> : null}
+                </div>
                 <div className="grid gap-4 sm:grid-cols-[1.15fr_0.85fr]">
                   <div className="relative overflow-hidden rounded-[18px] p-[23.5px]" style={{ background: "#0d2315" }}>
                     <div className="relative">

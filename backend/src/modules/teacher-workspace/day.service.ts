@@ -1,3 +1,4 @@
+import { roleWords } from "../../../../src/lib/auth/roles";
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -71,8 +72,8 @@ export class MyDayService {
     const decisionBy = new Map<string, string>();
     const deciderIds = arms.flatMap((arm) => arm.subjects.map((subject) => subject.sheet?.decidedById ?? "")).filter(Boolean);
     if (deciderIds.length) {
-      const people = await prisma.user.findMany({ where: { id: { in: [...new Set(deciderIds)] } }, select: { id: true, firstName: true, lastName: true, role: true, jobTitle: true } });
-      for (const person of people) decisionBy.set(person.id, `${fullName(person)}|${person.jobTitle ?? person.role.replaceAll("_", " ").toLowerCase()}`);
+      const people = await prisma.user.findMany({ where: { id: { in: [...new Set(deciderIds)] } }, select: { id: true, firstName: true, lastName: true, role: true } });
+      for (const person of people) decisionBy.set(person.id, `${fullName(person)}|${roleWords(person.role)}`);
     }
     const sheets = arms.flatMap((arm) =>
       arm.subjects

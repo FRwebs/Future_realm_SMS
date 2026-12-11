@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { LateReason } from "@/components/modules/late-reason";
 
 import { isNamesake, namesakesOf } from "@/lib/domain/namesakes";
 import { absenceWords, hasTooManyDecimals, scoreTotal, type ScoreCell } from "@/lib/domain/score-total";
@@ -43,6 +44,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
   const [page, setPage] = useState(0);
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lateReason, setLateReason] = useState("");
   const locked = Boolean(panel.whyNot);
   const maxTotal = panel.columns.reduce((sum, column) => sum + column.max, 0);
 
@@ -121,7 +123,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
     }
     setBusy(true);
     try {
-      const { queued } = await sendJson(panel.saveEndpoint, "POST", { rows });
+      const { queued } = await sendJson(panel.saveEndpoint, "POST", { rows, ...(lateReason.trim() ? { lateReason: lateReason.trim() } : {}) });
       setBaseline(cells);
       if (queued) setNote({ tone: "ok", text: "No connection — these marks are held on this device and go to the school by themselves when it is back online. The sheet does not have them yet." });
       else if (!quiet) setNote({ tone: "ok", text: `Draft saved. Nothing has been submitted — the sheet stays with you until you preview and submit it.` });
@@ -172,6 +174,8 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
           <p className="mt-[4px] text-[11px] leading-[1.55]" style={{ color: "#2A5A96" }}>The rules in force when a score was entered cannot change beneath you — a framework published tomorrow does not restate this sheet.</p>
         </div>
       )}
+
+      {panel.late && !locked ? <LateReason closed={panel.late} value={lateReason} onChange={setLateReason} /> : null}
 
       {note ? (
         <div className="rounded-[12px] border px-[14px] py-[10px]" style={note.tone === "ok" ? { background: "#EAF6F0", borderColor: "#CFE4DB" } : { background: "#FDF2F2", borderColor: "#F3D2D2" }}>

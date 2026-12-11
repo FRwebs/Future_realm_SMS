@@ -1,3 +1,4 @@
+import type { ExcusedRule } from "../../../src/lib/domain/attendance-rate";
 import { prisma } from "../../../src/lib/db/prisma";
 
 /**
@@ -40,6 +41,13 @@ export const reasonRuleOfText = (value: unknown): ReasonRule => {
   const text = String(value ?? "Required for absent, optional for late");
   return /^always/i.test(text) ? "optional" : /absent and late/i.test(text) ? "absentLate" : "absent";
 };
+
+/** How an excused day counts in a percentage: the School Configuration policy "Excused days". */
+export async function excusedRuleOf(schoolId: string): Promise<ExcusedRule> {
+  const row = await prisma.configurationItem.findFirst({ where: { schoolId, resource: "school-policies", code: "excused_days", deletedAt: null }, select: { data: true } });
+  const text = String((row?.data as { values?: { mode?: unknown } } | null)?.values?.mode ?? "");
+  return /as present/i.test(text) ? "present" : /as absent/i.test(text) ? "absent" : "out";
+}
 
 /** The senior classes, where a hybrid school takes a register for each period. */
 export const isSeniorClass = (level: { name: string; schoolSection?: string | null }): boolean =>

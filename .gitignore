@@ -5,7 +5,7 @@ node_modules
 .env.db.local
 .env.db.remote
 .env.active
-coverage
+/coverage
 playwright-report
 test-results
 dist

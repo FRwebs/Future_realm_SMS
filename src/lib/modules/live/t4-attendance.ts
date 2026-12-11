@@ -37,6 +37,8 @@ type ArmHistory = {
   marked: number;
   onTime: number;
   chronic: number;
+  early?: number;
+  minDays?: number;
   today: string;
   cutoff: string;
   recent: Array<{ date: string; label: string; roll: number; present: number; absent: number; late: number; excused: number; state: string; markedBy: string; onTime: boolean | null }>;
@@ -349,7 +351,7 @@ function registerTab(h: ArmHistory | PeriodHistory): TabContent {
             { label: "Term attendance", value: h.rate === null ? "—" : `${h.rate}%`, tone: h.rate === null ? "neutral" : h.rate >= target ? "positive" : "attention" },
             { label: "Days marked", value: String(h.marked), unit: `of ${h.schoolDays}`, tone: h.marked === h.schoolDays ? "positive" : "attention" },
             { label: `Marked before ${h.cutoff}`, value: String(h.onTime), unit: `of ${h.marked}`, tone: h.onTime === h.marked ? "positive" : "attention" },
-            { label: "Below the chronic line", value: String(h.chronic), unit: h.chronic === 1 ? "child" : "children", tone: h.chronic ? "negative" : "positive" },
+            { label: "Below the chronic line", value: String(h.chronic), unit: h.early ? `plus ${h.early} with under ${h.minDays} days on record` : h.chronic === 1 ? "child" : "children", tone: h.chronic ? "negative" : h.early ? "attention" : "positive" },
           ],
         }]),
         row("1fr", [{

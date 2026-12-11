@@ -140,7 +140,7 @@ export class AttendanceService {
       },
       include: { student: true, classRoom: true }
     });
-    const lateCounts = (await loadPolicy(schoolId)).lateCounts;
+    const attendanceRule = await loadPolicy(schoolId);
     const grouped = new Map<string, typeof records>();
     for (const record of records) {
       grouped.set(record.studentId, [...(grouped.get(record.studentId) ?? []), record]);
@@ -155,14 +155,14 @@ export class AttendanceService {
         const excused = items.filter((item) => item.status === "EXCUSED").length;
         // The one attendance rule: an excused day is not counted, a late day counts under the school's policy, nothing counted is no figure.
         const tally = tallyMarks(items.map((item) => item.status));
-        const percentage = attendanceRate(tally, lateCounts) ?? 0;
+        const percentage = attendanceRate(tally, attendanceRule) ?? 0;
         return {
           studentId: first.studentId,
           studentName: `${first.student.firstName} ${first.student.lastName}`,
           admissionNumber: first.student.admissionNumber,
           classId: first.classId,
           className: formatClassName(first.classRoom),
-          totalDays: countedDays(tally),
+          totalDays: countedDays(tally, attendanceRule),
           present,
           late,
           absent,

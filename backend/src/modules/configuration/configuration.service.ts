@@ -1190,9 +1190,10 @@ export class ConfigurationService {
         endsAt,
         type: parsed.type ?? "School event",
         location: parsed.location || null,
+        // With no start time there is nothing to show but the day, so it is an all-day event.
         startTime: parsed.allDay ? null : parsed.startTime || null,
-        endTime: parsed.allDay ? null : parsed.endTime || null,
-        allDay: Boolean(parsed.allDay),
+        endTime: parsed.allDay || !parsed.startTime ? null : parsed.endTime || null,
+        allDay: Boolean(parsed.allDay) || !parsed.startTime,
         schoolClosed: Boolean(parsed.schoolClosed),
         visibleTo: parsed.visibleTo ?? [],
         reminder: parsed.reminder || null,
@@ -1212,7 +1213,8 @@ export class ConfigurationService {
     const startsAt = parsed.startsAt ? new Date(parsed.startsAt) : existing.startsAt;
     const endsAt = parsed.endsAt === undefined ? existing.endsAt : parsed.endsAt ? new Date(parsed.endsAt) : startsAt;
     if (endsAt.getTime() < startsAt.getTime()) throw new BadRequestException("An event cannot end before it starts.");
-    const allDay = parsed.allDay ?? existing.allDay;
+    const startTime = parsed.startTime === undefined ? existing.startTime : parsed.startTime;
+    const allDay = (parsed.allDay ?? existing.allDay) || !startTime;
     const updated = await prisma.calendarEvent.update({
       where: { id },
       data: {
@@ -1225,7 +1227,7 @@ export class ConfigurationService {
         location: parsed.location === undefined ? undefined : parsed.location || null,
         startTime: allDay ? null : parsed.startTime === undefined ? undefined : parsed.startTime || null,
         endTime: allDay ? null : parsed.endTime === undefined ? undefined : parsed.endTime || null,
-        allDay: parsed.allDay,
+        allDay,
         schoolClosed: parsed.schoolClosed,
         visibleTo: parsed.visibleTo,
         reminder: parsed.reminder === undefined ? undefined : parsed.reminder || null,

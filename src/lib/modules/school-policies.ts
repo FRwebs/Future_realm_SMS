@@ -121,6 +121,22 @@ export const POLICY_DEFINITIONS: PolicyDefinition[] = [
     defaults: { mode: "Required for absent, optional for late" },
   },
   {
+    code: "excused_days",
+    area: "academic",
+    label: "Excused days",
+    sub: "How an excused day counts",
+    changes: "Every attendance percentage follows this, on staff, parent and student screens.",
+    fields: [
+      {
+        key: "mode",
+        label: "Excused days",
+        kind: "select",
+        options: ["Left out of the total", "Counted as present", "Counted as absent"],
+      },
+    ],
+    defaults: { mode: "Left out of the total" },
+  },
+  {
     code: "chronic_absence_threshold",
     area: "academic",
     label: "Chronic absence threshold",

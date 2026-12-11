@@ -169,14 +169,14 @@ async function attendance(schoolId: string, term: Term | null): Promise<Section[
   }
   missing.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1])));
   const armIds = [...new Set([...arms.map((arm) => arm.id), ...byArm.keys()])];
-  const line = (label: string, roll: number | string, tally: Tally, owed: number | string, missed: number): Row => [label, roll, tally.present, tally.late, tally.absent, tally.excused, rate(tally, policy.lateCounts) ?? "", owed, missed];
+  const line = (label: string, roll: number | string, tally: Tally, owed: number | string, missed: number): Row => [label, roll, tally.present, tally.late, tally.absent, tally.excused, rate(tally, policy) ?? "", owed, missed];
   const roll = arms.reduce((total, arm) => total + arm.roll, 0);
   const byClass: Row[] = armIds.map((id) => { const arm = arms.find((entry) => entry.id === id); return line(arm?.name ?? roomName.get(id) ?? id, arm?.roll ?? 0, byArm.get(id) ?? emptyTally(), arm ? calendar.days.length : "", missedByArm.get(id) ?? 0); });
 
   const caseOf = new Map(cases.map((entry) => [entry.studentId, entry]));
   const flagged = students.filter((student) => {
     const tally = byStudent.get(student.id);
-    const value = tally ? rate(tally, policy.lateCounts) : null;
+    const value = tally ? rate(tally, policy) : null;
     return (student.status === "ACTIVE" && value !== null && Boolean(tally && enoughDays(tally, policy)) && value < policy.chronic) || caseOf.has(student.id);
   });
   const flaggedIds = new Set(flagged.map((student) => student.id));
@@ -209,12 +209,12 @@ async function attendance(schoolId: string, term: Term | null): Promise<Section[
       head: ["Arm", "On roll", "Present", "Late", "Absent", "Excused", "Attendance %", "School days", "Days without a register"],
       rows: marks.length || missing.length ? [...byClass, line("Whole school", roll, school, calendar.days.length, missing.length)] : [],
       empty: "No register has been taken this term.",
-      note: `Attendance % is worked out as on Attendance · Log: excused days are left out, and a late day ${policy.lateCounts ? "counts" : "does not count"} as present.${calendar.since ? ` Counted from ${day(calendar.since)}, the first register of the term.` : ""}`,
+      note: `Attendance % is worked out as on Attendance · Log: excused days are ${policy.excused === "present" ? "counted as present" : policy.excused === "absent" ? "counted as absent" : "left out"}, and a late day ${policy.lateCounts ? "counts" : "does not count"} as present.${calendar.since ? ` Counted from ${day(calendar.since)}, the first register of the term.` : ""}`,
     },
     {
       title: `Chronic absence cases (below ${policy.chronic}%)`,
       head: ["Admission no", "Name", "Arm", "Attendance %", "Days absent", "Case", "Opened"],
-      rows: flagged.map((student) => { const tally = byStudent.get(student.id) ?? emptyTally(); const kept = caseOf.get(student.id); return [student.admissionNumber, full(student), student.currentClassId ? roomName.get(student.currentClassId) ?? "" : "No arm", rate(tally, policy.lateCounts) ?? "", tally.absent, kept ? (kept.status === "OPEN" ? "Open" : "Closed") : "No case yet", day(kept?.openedAt)]; }),
+      rows: flagged.map((student) => { const tally = byStudent.get(student.id) ?? emptyTally(); const kept = caseOf.get(student.id); return [student.admissionNumber, full(student), student.currentClassId ? roomName.get(student.currentClassId) ?? "" : "No arm", rate(tally, policy) ?? "", tally.absent, kept ? (kept.status === "OPEN" ? "Open" : "Closed") : "No case yet", day(kept?.openedAt)]; }),
       empty: "No child is below the line and no case has been opened.",
     },
     { title: "Actions taken", head: ["Date", "Admission no", "Name", "Action", "Detail"], rows: actions, empty: "There is no case to act on." },

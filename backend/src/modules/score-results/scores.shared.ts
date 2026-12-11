@@ -117,6 +117,54 @@ export async function liveFramework(schoolId: string, termId: string, section: S
   });
 }
 
+/** `SECTION:CODE` of a component's code: the same assessment, whatever it is now worth. */
+export const componentFamily = (code: string) => code.split(":").slice(0, 2).join(":");
+
+export type EntryState = "open" | "late" | "closed" | "upcoming";
+
+/**
+ * Where one entry window stands today. The closing day itself is open. After it, entry is
+ * closed, unless the school allows late entry with a reason or has reopened the window.
+ */
+export function entryState(window: { opensAt: Date; closesAt: Date; allowLateEntry: boolean; reopenedAt: Date | null }, now = new Date()): EntryState {
+  const midnight = window.closesAt.getTime() % 86_400_000 === 0;
+  const end = window.closesAt.getTime() + (midnight ? 86_399_999 : 0);
+  if (window.reopenedAt && window.reopenedAt > window.closesAt) return "open";
+  if (now < window.opensAt) return "upcoming";
+  if (now.getTime() <= end) return "open";
+  return window.allowLateEntry ? "late" : "closed";
+}
+
+/** The one line both portals read about a sheet's windows: the next day one closes, or the last day one did. */
+export function sheetWindow(windows: Array<{ closesAt: Date; state: EntryState }>): { closes: string | null; shut: "closed" | "late" | null } {
+  const open = windows.filter((window) => window.state === "open" || window.state === "upcoming").sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime());
+  if (open.length) return { closes: open[0]!.closesAt.toISOString(), shut: null };
+  const past = [...windows].sort((a, b) => b.closesAt.getTime() - a.closesAt.getTime());
+  if (!past.length) return { closes: null, shut: null };
+  return { closes: past[0]!.closesAt.toISOString(), shut: past.some((window) => window.state === "late") ? "late" : "closed" };
+}
+
+type SheetEvent = { summary?: string; reason?: string; note?: string; marks?: Array<{ child: string; component: string; from: string; to: string }> };
+
+/**
+ * What has happened to a sheet since it was last sent back: the reviewer's comment, the teacher's
+ * reply, and each mark as it stood then beside what it is now. Null when it never went back.
+ */
+export function sinceReturn(events: Array<{ metadata: unknown }>) {
+  const meta = events.map((event) => (event.metadata ?? {}) as SheetEvent);
+  let at = -1;
+  meta.forEach((entry, index) => { if (String(entry.summary ?? "").startsWith("Score sheet sent back")) at = index; });
+  if (at < 0) return null;
+  const after = meta.slice(at + 1);
+  const net = new Map<string, { child: string; component: string; from: string; to: string }>();
+  for (const mark of after.flatMap((entry) => entry.marks ?? [])) {
+    const key = `${mark.child}|${mark.component}`;
+    net.set(key, { ...mark, from: net.get(key)?.from ?? mark.from });
+  }
+  const reply = after.filter((entry) => String(entry.summary ?? "").startsWith("Score sheet submitted")).pop()?.note ?? null;
+  return { comment: meta[at]!.reason ?? "", reply, changes: [...net.values()].filter((mark) => mark.from !== mark.to) };
+}
+
 /** Finds or creates the stored component each column is saved against. The key doubles as its code. */
 export async function ensureColumns(schoolId: string, columns: Column[]): Promise<Column[]> {
   const out: Column[] = [];

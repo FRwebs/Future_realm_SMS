@@ -1,3 +1,4 @@
+import { loadPolicy } from "../attendance-management/attendance.shared";
 import { rollNumbers } from "../../common/roll-numbers";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction } from "@prisma/client";
@@ -87,8 +88,9 @@ export class TeacherObservationsService {
       prisma.studentAttendance.groupBy({ by: ["status"], where: { schoolId: session.schoolId, studentId, termId: term.id, subjectId: null }, _count: true })
     ]);
     const tally = tallyCounts(marks.map((entry) => ({ status: entry.status, count: entry._count })));
-    const marked = countedDays(tally);
-    const here = attendanceRate(tally);
+    const attendanceRule = await loadPolicy(session.schoolId);
+    const marked = countedDays(tally, attendanceRule);
+    const here = attendanceRate(tally, attendanceRule);
     const latest: Record<string, string> = {};
     for (const entry of [...history].reverse()) for (const [area, band] of Object.entries(entry.areas as Record<string, string>)) latest[area] = band;
     const observedIds = new Set((await prisma.childObservation.findMany({ where: { schoolId: session.schoolId, classId: arm.id, termId: term.id, halfTerm: half }, select: { studentId: true } })).map((entry) => entry.studentId));

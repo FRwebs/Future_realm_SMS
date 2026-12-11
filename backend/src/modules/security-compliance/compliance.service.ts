@@ -61,6 +61,8 @@ const ENFORCERS: Record<string, { label: string; count: (before: Date) => Promis
 };
 
 const obligationSchema = z.object({
+  /** Who answers for it: a role, or the person by name. */
+  ownerRole: z.string().trim().min(2, "Say who owns this.").max(80).optional(),
   status: z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLIANT"]).optional(),
   dueAt: z.preprocess((v) => (v === "" || v === null ? null : v), z.coerce.date().nullable()).optional(),
   lastDoneAt: z.preprocess((v) => (v === "" || v === null ? null : v), z.coerce.date().nullable()).optional(),
@@ -260,6 +262,7 @@ export class ComplianceService implements OnModuleInit, OnModuleDestroy {
       where: { id },
       data: {
         ...(input.status ? { status: input.status } : {}),
+        ...(input.ownerRole ? { ownerRole: input.ownerRole } : {}),
         ...(input.dueAt !== undefined ? { dueAt: input.dueAt } : {}),
         ...(input.lastDoneAt !== undefined ? { lastDoneAt: input.lastDoneAt } : input.status === "COMPLIANT" ? { lastDoneAt: new Date() } : {}),
         ...(input.reference !== undefined ? { reference: input.reference || null } : {}),

@@ -5,6 +5,7 @@ import type { Response } from "express";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { CsrfGuard } from "../../auth/csrf.guard";
 import { CurrentSession } from "../../auth/current-session.decorator";
+import { WholePlatformGuard } from "../../common/whole-platform.guard";
 import { Roles } from "../../auth/roles.decorator";
 import { RolesGuard } from "../../auth/roles.guard";
 import { SessionGuard } from "../../auth/session.guard";
@@ -16,7 +17,7 @@ const writeRoles = ["PLATFORM_OWNER", "PLATFORM_ADMIN", "SUPER_ADMIN"] as const;
 
 @ApiTags("super-admin-analytics-bi")
 @Controller("super-admin/analytics-bi")
-@UseGuards(SessionGuard, RolesGuard)
+@UseGuards(SessionGuard, RolesGuard, WholePlatformGuard)
 @Roles(...readRoles)
 export class AnalyticsController {
   constructor(private readonly analytics: AnalyticsService) {}

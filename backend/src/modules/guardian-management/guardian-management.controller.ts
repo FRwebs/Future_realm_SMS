@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -125,7 +125,9 @@ export class GuardianManagementController {
   @Post("submissions/:id/resolve")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("parents-guardians.submissions.edit")
-  resolve(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>) {
+  resolve(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: Record<string, unknown>, @Query("outlook") outlook?: string) {
+    // Asking what it will do is not doing it: nothing is written.
+    if (outlook) return ok(this.submissions.outlook(session, id, body), "Worked out.");
     return ok(this.submissions.resolve(session, id, body), String(body.decision ?? "").startsWith("In progress") ? "Marked in progress." : "Submission closed.");
   }
 
