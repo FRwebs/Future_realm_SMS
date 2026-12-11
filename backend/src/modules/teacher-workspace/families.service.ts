@@ -15,6 +15,7 @@ import { TeacherWorkspaceService } from "./workspace.service";
 import { flag } from "../../../../src/lib/domain/flag";
 import { formatDay } from "../../../../src/lib/date-format";
 import { dayAt } from "../../../../src/lib/school-clock";
+import { bookMeeting } from "../guardian-management/meetings";
 
 /**
  * Guardians, as a form master holds them: a number to call, and what the families of their class have sent in. Contact details only —
@@ -133,9 +134,9 @@ export class TeacherFamiliesService {
       const who = (row.payload ?? {}) as { name?: string; relation?: string; phone?: string; date?: string };
       items.push({
         id: row.id, type: row.type, child: row.student ? fullName(row.student) : "—", childId: row.studentId, arm: row.student?.currentClass ? armName(row.student.currentClass) : "",
-        guardian: fullName(row.guardian), relation: row.guardian.relationship, detail: row.detail, state: open ? "New" : row.state === "DECLINED" ? "Declined" : "Resolved", open, canDecide: open && (absence || collection),
+        guardian: fullName(row.guardian), relation: row.guardian.relationship, detail: row.detail, state: open ? "New" : row.state === "DECLINED" ? "Declined" : "Resolved", open, canDecide: open && (absence || collection || row.type === "Meeting request"),
         days: daysSince(row.createdAt), outcome: row.outcome, at: row.createdAt.toISOString(), decidedAt: row.resolvedAt?.toISOString() ?? null,
-        evidence: row.evidence, claimedDates: row.dates, kind: absence ? "absence" : collection ? "collection" : "other",
+        evidence: row.evidence, claimedDates: row.dates, kind: absence ? "absence" : collection ? "collection" : row.type === "Meeting request" ? "meeting" : "other",
         collector: collection ? { name: who.name ?? "", relation: who.relation ?? "", phone: who.phone ?? "", date: who.date ?? null } : null,
         absences, claimed: claimed.map((entry) => entry.date), lapsed,
         // What accepting and declining would do, in words the form master can check before they decide.
@@ -144,8 +145,8 @@ export class TeacherFamiliesService {
           ahead.length ? `notice is recorded for ${ahead.map(inWords).join(", ")} and the child shows as excused when the register is taken` : "",
           lapsed.length ? `${lapsed.map(inWords).join(", ")} ${lapsed.length === 1 ? "has" : "have"} passed with no absence on the register, so there is nothing to excuse` : "",
           !claimed.length && !ahead.length && !lapsed.length ? "The absence becomes excused" : "",
-        ].filter(Boolean).join("; ") : collection ? `${who.name ?? "The named adult"} is added as a collector${who.date ? ` for ${inWords(who.date)} only` : ""}` : "",
-        ifDecline: absence ? "The absences stand" : collection ? "Only the usual adults may collect" : ""
+        ].filter(Boolean).join("; ") : collection ? `${who.name ?? "The named adult"} is added as a collector${who.date ? ` for ${inWords(who.date)} only` : ""}` : row.type === "Meeting request" ? "The meeting is booked and shows to the family" : "",
+        ifDecline: absence ? "The absences stand" : collection ? "Only the usual adults may collect" : row.type === "Meeting request" ? "No meeting is booked" : ""
       });
     }
     const decided = rows.filter((row) => row.resolvedAt && (!term || row.resolvedAt >= term.startDate));
@@ -183,7 +184,21 @@ export class TeacherFamiliesService {
       return this.cases.decideExplanation(session, id, body);
     }
     if (row.type === "Collection change") return this.decideCollection(session, row, body);
+    if (row.type === "Meeting request") return this.decideMeeting(session, row, body);
     throw new BadRequestException(`A ${row.type.toLowerCase()} is decided by the office, not from a class.`);
+  }
+
+  private async decideMeeting(session: SessionPayload, row: { id: string; guardianId: string; studentId: string | null; state: string; ownerUserId: string | null }, body: Record<string, unknown>) {
+    const input = z.object({ decision: z.string().min(1), date: z.string().optional(), time: z.string().optional(), place: z.string().trim().optional(), note: z.string().trim().optional(), tell: flag().default(true) }).parse(body);
+    if (row.state === "RESOLVED" || row.state === "DECLINED") throw new BadRequestException("That has already been decided.");
+    const declined = /declin/i.test(input.decision);
+    if (declined && (input.note ?? "").length < 4) throw new BadRequestException("Say why it is declined — the family is told.");
+    const booked = declined ? null : await bookMeeting(session, row, { date: input.date, time: input.time, place: input.place });
+    const outcome = [declined ? "Declined" : booked, input.note].filter(Boolean).join(" · ");
+    await prisma.guardianSubmission.update({ where: { id: row.id }, data: { state: declined ? "DECLINED" : "RESOLVED", outcome, resolvedAt: new Date(), ownerUserId: row.ownerUserId ?? session.userId } });
+    if (input.tell) await notifyGuardian(session.schoolId, row.guardianId, "About the meeting you asked for", declined ? `The school cannot meet as asked. ${input.note}` : `${outcome}.`, ["In-app", "SMS"]);
+    await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "GuardianSubmission", entityId: row.id, metadata: { summary: `Meeting request ${declined ? "declined" : "booked"}` } } });
+    return { id: row.id, state: declined ? "Declined" : "Resolved" };
   }
 
   private async decideCollection(session: SessionPayload, row: { id: string; schoolId: string; guardianId: string; studentId: string | null; detail: string; state: string; payload: Prisma.JsonValue; ownerUserId: string | null }, body: Record<string, unknown>) {

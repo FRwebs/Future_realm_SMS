@@ -11,8 +11,7 @@ import { daysSince } from "../student-records/records.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 
 import {
-  CASE_OUTCOMES, type Policy, type Tally, type TermLike, add, armName, currentTerm, dayOf, emptyTally, fullName, iso, longDay, loadPolicy, rate, shortDay, termCalendar, today
-} from "./attendance.shared";
+  CASE_OUTCOMES, type Policy, type Tally, type TermLike, add, armName, currentTerm, dayOf, emptyTally, fullName, iso, longDay, loadPolicy, rate, shortDay, termCalendar, today, enoughDays } from "./attendance.shared";
 
 /**
  * Chronic absence as a case, not a number: it opens itself below the school's threshold, someone
@@ -239,7 +238,7 @@ export class CasesService {
     return {
       student: { id: student.id, name: fullName(student), adm: student.admissionNumber, arm: student.currentClass ? armName(student.currentClass) : "No arm yet", classId: student.currentClass?.id ?? null },
       term: { id: term.id, name: term.name },
-      tally, days: rows.length, rate: value, flag: flagOf(value, policy),
+      tally, days: rows.length, rate: value, flag: value !== null && !enoughDays(tally, policy) ? "Too few days" : flagOf(value, policy),
       unexplained, longest, longestEnd: longestEnd ? iso(longestEnd) : null, longestStart: longestStart ? iso(longestStart) : null,
       case: caseRow
         ? { id: caseRow.id, status: caseRow.status === "OPEN" ? "Open" : "Closed", openedAt: iso(caseRow.openedAt), openedAtRate: caseRow.openedAtRate, automatic: caseRow.automatic, outcome: caseRow.outcome, outcomeNote: caseRow.outcomeNote, closedAt: caseRow.closedAt ? iso(caseRow.closedAt) : null, closedBy: closer ? fullName(closer) : null }

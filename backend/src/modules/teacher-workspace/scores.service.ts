@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
+import { attendanceRate, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { bandSpan } from "../../../../src/lib/domain/band-span";
 import { isRanked as rankedRow } from "../../../../src/lib/domain/score-total";
@@ -137,9 +138,8 @@ export class TeacherScoresService {
     const out = new Map<string, number>();
     for (const id of studentIds) {
       const own = marks.filter((entry) => entry.studentId === id);
-      const total = own.reduce((sum, entry) => sum + entry._count, 0);
-      const here = own.filter((entry) => entry.status === "PRESENT" || entry.status === "LATE").reduce((sum, entry) => sum + entry._count, 0);
-      if (total) out.set(id, Math.round((here / total) * 100));
+      const value = attendanceRate(tallyCounts(own.map((entry) => ({ status: entry.status, count: entry._count }))));
+      if (value !== null) out.set(id, Math.round(value));
     }
     return out;
   }

@@ -598,6 +598,8 @@ export type FormField = {
       age?: { min: number; max: number };
       /** Asked of the server as the step is left: `GET <check>?value=…` answers `{ data: { problem } }`. */
       check?: string;
+      /** What to offer when the server answers `join: true`: a form that opens with what was typed already in it. */
+      offer?: { label: string; into: string; drawer: DrawerSpec };
       /** The latest day a date may be, as YYYY-MM-DD — a payment cannot have been made tomorrow. */
       notAfter?: { day: string; says: string };
       /** The earliest day a date may be — a reply cannot be due yesterday. */

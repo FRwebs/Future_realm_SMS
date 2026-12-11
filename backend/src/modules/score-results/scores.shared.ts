@@ -13,6 +13,27 @@ export { armName, fullName, round2 };
 
 export const ABSENT = "ABS";
 
+/** The reason given for a child who reached an arm after its sheet was approved. All of that child's marks are asked for, and decided, together. */
+export const LATE_REASON = "Added after the sheet was approved";
+
+type CorrectionLike = { id: string; studentId: string; subjectId: string; termId: string; reasonCode: string; createdAt: Date; componentName: string; toScore: number };
+
+const lateKey = (row: CorrectionLike) => `${row.studentId}|${row.subjectId}|${row.termId}|${row.createdAt.getTime()}`;
+
+/** The marks of one late request read as one line, so a queue never asks for the same child four times. `marks` is set only on those. */
+export function asOne<T extends CorrectionLike>(rows: T[]): Array<T & { marks?: string }> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) if (row.reasonCode === LATE_REASON) groups.set(lateKey(row), [...(groups.get(lateKey(row)) ?? []), row]);
+  return rows.flatMap((row): Array<T & { marks?: string }> => {
+    if (row.reasonCode !== LATE_REASON) return [row];
+    const group = groups.get(lateKey(row));
+    if (!group || group[0] !== row) return [];
+    const ordered = group.slice().sort((a, b) => a.id.localeCompare(b.id));
+    const marks = ordered.every((entry) => entry.toScore < 0) ? "exempt from every assessment" : ordered.map((entry) => `${entry.componentName} ${entry.toScore < 0 ? "absent" : entry.toScore}`).join(", ");
+    return [{ ...row, componentName: "Late marks", marks }];
+  });
+}
+
 /** An exam component is recognised wherever it is stored, so every reader of a score classifies it the same way. */
 export const isExamCode = (code: string) => code === "EXAM" || /(^|:)EXAM(:|$)/.test(code);
 

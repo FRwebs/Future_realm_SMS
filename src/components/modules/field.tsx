@@ -230,7 +230,7 @@ export function Field({
     return (
       <div className={wrap}>
         {label}
-        <p className="text-pretty pt-[2px] text-[12px] font-semibold leading-normal text-[#0D2315]">
+        <p className="whitespace-pre-line text-pretty pt-[2px] text-[12px] font-semibold leading-normal text-[#0D2315]">
           {product ?? (picked?.perPart ? smsPriceLine(String(values?.[picked.perPart.field] ?? ""), picked.perPart) : picked?.value) ?? field.value}
         </p>
         {/* A value that changes with another field carries its own note; the field's general

@@ -40,6 +40,18 @@ export type DeliveryStatus = {
 
 @Injectable()
 export class DeliveryService implements OnModuleInit, OnModuleDestroy {
+  private readonly zones = new Map<string, string>();
+
+  /** The school's own time zone, which quiet hours are read on. */
+  private async zoneOf(schoolId: string) {
+    let zone = this.zones.get(schoolId);
+    if (zone === undefined) {
+      zone = (await prisma.school.findUnique({ where: { id: schoolId }, select: { timezone: true } }))?.timezone || "Africa/Lagos";
+      this.zones.set(schoolId, zone);
+    }
+    return zone;
+  }
+
   private readonly log = new Logger("Delivery");
   private timer: NodeJS.Timeout | null = null;
   private running = false;
@@ -121,7 +133,7 @@ export class DeliveryService implements OnModuleInit, OnModuleDestroy {
             chosen = ((await prisma.user.findUnique({ where: { id: row.userId }, select: { preferences: true } }))?.preferences as Preferences | null) ?? null;
             personalChoices.set(row.userId, chosen);
           }
-          const decision = decideNotice(chosen, { channel: row.channel, title: row.title, urgency: typeof meta.urgency === "string" ? meta.urgency : null });
+          const decision = decideNotice(chosen, { channel: row.channel, title: row.title, urgency: typeof meta.urgency === "string" ? meta.urgency : null }, new Date(), chosen?.quietHours && chosen.quietHours !== "None" ? await this.zoneOf(row.schoolId) : undefined);
           if (decision === "defer") continue;
           if (decision === "suppress") {
             await this.mark(row.id, meta, "SUPPRESSED", { suppressed: "The recipient chose not to receive this (Preferences)" });

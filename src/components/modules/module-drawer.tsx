@@ -661,6 +661,8 @@ function DrawerPanel({
   /** Stage 1 of a staged form: reading back exactly what will be written. */
   const [reviewing, setReviewing] = useState(false);
   const [tried, setTried] = useState(false);
+  /** Fields the person has been in and left: a required one left empty is marked then, not only at the end. */
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const router = useRouter();
   /** What a send would do and cost, asked for when the review step opens — before anything is written or charged. */
   const [outlook, setOutlook] = useState<{ state: "asking" | "ready" | "refused"; facts: PanelFact[]; canSend: boolean; note: string } | null>(null);
@@ -1174,13 +1176,19 @@ function DrawerPanel({
                 style={{ gridTemplateColumns: `repeat(${panelMax === 700 ? 2 : 1}, minmax(0,1fr))` }}
               >
                 {visibleFields.map((field) => (
-                  <div key={field.label} className={field.span === 2 ? "sm:col-span-2" : undefined}>
+                  <div
+                    key={field.label}
+                    className={field.span === 2 ? "sm:col-span-2" : undefined}
+                    onBlur={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setLeft((current) => new Set(current).add(field.label));
+                    }}
+                  >
                     <Field
                       field={field}
                       value={values[field.label]}
                       values={values}
                       setValue={(next) => setValues((current) => withSeeds(allFields, current, field, next))}
-                      missing={tried && unanswered.includes(field)}
+                      missing={(tried || left.has(field.label)) && unanswered.includes(field)}
                       problem={amountProblem(field, values[field.label])}
                     />
                   </div>

@@ -68,6 +68,19 @@ export class TeacherCalendarService {
       const kind: CalendarKind = event.schoolClosed || event.type === "Holiday" ? "Closed" : event.type === "Examination" ? "Assessment" : event.type === "Deadline" ? "Deadline" : "Event";
       add(dayOf(event.startsAt), dayOf(event.endsAt) > dayOf(event.startsAt) ? dayOf(event.endsAt) : null, event.title, kind, event.schoolClosed ? "The school is closed — no registers are expected" : event.description ?? event.location ?? "On the school calendar");
     }
+    // Meetings with families that are this person's to attend, booked by them, or about a child of their own class.
+    const meetings = await prisma.parentMeeting.findMany({
+      where: {
+        schoolId, deletedAt: null, status: { notIn: ["CANCELLED", "DECLINED"] }, scheduledAt: { gte: start },
+        OR: [{ scheduledById: session.userId }, { staff: { userId: session.userId } }, { student: { currentClassId: { in: me.formArms.map((arm) => arm.id) } } }]
+      },
+      include: { guardian: { select: { firstName: true, lastName: true } }, student: { select: { firstName: true, lastName: true } } }
+    });
+    for (const meeting of meetings) {
+      const time = meeting.scheduledAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
+      add(dayOf(meeting.scheduledAt), null, `${meeting.title}${meeting.guardian ? ` · ${meeting.guardian.firstName} ${meeting.guardian.lastName}` : ""}`, "Event",
+        [`${time}`, meeting.student ? `about ${meeting.student.firstName} ${meeting.student.lastName}` : "", meeting.notes ?? ""].filter(Boolean).join(" · "));
+    }
     dates.sort((a, b) => a.from.localeCompare(b.from));
 
     /* the window that is open, or the next to open */

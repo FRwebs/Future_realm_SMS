@@ -3,7 +3,7 @@ import { toldApart } from "@/lib/domain/namesakes";
 import { absenceWords } from "@/lib/domain/score-total";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
-import { broadsheetHref, deleteEntryDrawer, gridHref, previewHref, SR, sheetHref, submitDrawer } from "@/lib/modules/live/m5-forms";
+import { broadsheetHref, deleteEntryDrawer, gridHref, lateMarksDrawer, previewHref, SR, sheetHref, submitDrawer } from "@/lib/modules/live/m5-forms";
 import type { BroadsheetEnter, Chooser, Grid, State } from "@/lib/modules/live/m5-types";
 import { plural } from "@/lib/modules/live/m7-format";
 import { name as nameCell, pill, text, type PanelRow, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
@@ -118,10 +118,21 @@ export function othersEnteredNote(g: Grid): PanelRow | null {
   return { cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: `Some marks on this sheet were entered by ${others.join(" and ")}`, body: "They stay under that name — the calculation trace for each child says who entered every mark. They are not your own draft, and whoever entered a mark cannot approve it." }] };
 }
 
+/** On an approved sheet, who has no mark and the way to add one. Nothing when every child is answered for. */
+export function lateMarksNote(g: Grid): PanelRow | null {
+  const drawer = lateMarksDrawer(g);
+  if (!drawer) return null;
+  const missing = g.rows.filter((row) => row.blank > 0);
+  const named = toldApart(g.rows);
+  return { cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(missing.length, "child", "children")} ${missing.length === 1 ? "has" : "have"} no mark on this approved sheet`, body: `${missing.slice(0, 6).map((row) => named(row)).join(", ")}${missing.length > 6 ? ` and ${missing.length - 6} more` : ""}. Add their marks, or exempt them; their report cards wait until then.`, acts: [{ label: "Add their marks", primary: true, drawer }] }] };
+}
+
 export function gridPage(g: Grid): { content: TabContent & Crumb } {
   const rows: PanelRow[] = [];
   const entered = othersEnteredNote(g);
   if (entered) rows.push(entered);
+  const late = lateMarksNote(g);
+  if (late) rows.push(late);
   if (g.ownEntryWarning && g.editable) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: "If you save a mark here, you will not be able to approve this sheet", body: "Somebody else will have to approve it. A mark of yours that the teacher later replaces no longer counts against you." }] });
   if (g.returned) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: "This sheet was sent back", body: `${g.returned.note || "No reason was recorded."} The scores already entered are kept — correct what was named and resubmit.` }] });
   const closed = g.windows.filter((window) => !window.open);
@@ -163,6 +174,8 @@ export function previewPage(g: Grid): { content: TabContent & Crumb } {
   const maxTotal = g.columns.reduce((sum, column) => sum + column.max, 0);
   const submit = submitDrawer(g);
   const rows: PanelRow[] = [];
+  const late = lateMarksNote(g);
+  if (late) rows.push(late);
   rows.push({
     cols: "1fr",
     panels: [{
@@ -177,7 +190,7 @@ export function previewPage(g: Grid): { content: TabContent & Crumb } {
       ],
     }],
   });
-  if (blanks) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(blanks, "child")} ${blanks === 1 ? "has" : "have"} an unfinished row on this sheet`, body: `${whoIsMissing}. A blank is not a zero and it is not an absence: submitting leaves these children without a total for this subject, and their report cards stay blocked. Fill the marks in, or type A in each blank to mark the child absent.`, acts: [{ label: "Go back and fill them in", href: gridHref(g.arm.id, g.subject.id) }] }] });
+  if (blanks && !late) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(blanks, "child", "children")} ${blanks === 1 ? "has" : "have"} an unfinished row on this sheet`, body: `${whoIsMissing}. A blank is not a zero and it is not an absence: submitting leaves these children without a total for this subject, and their report cards stay blocked. Fill the marks in, or type A in each blank to mark the child absent.`, acts: [{ label: "Go back and fill them in", href: gridHref(g.arm.id, g.subject.id) }] }] });
   rows.push({
     cols: "1fr",
     panels: [{

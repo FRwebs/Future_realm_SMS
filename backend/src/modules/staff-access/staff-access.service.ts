@@ -1,4 +1,5 @@
-import { notifyStaff } from "../attendance-management/attendance.shared";
+import { dayOf, notifyStaff, schoolDaysBetween, today } from "../attendance-management/attendance.shared";
+import { withClosures } from "../../common/school-calendar";
 import { deviceLabel } from "../../../../src/lib/utils/device";
 import { createHash, randomBytes } from "crypto";
 
@@ -495,10 +496,16 @@ export class StaffAccessService {
       .map(([label, role]) => ({ label, role, teaching: TEACHING_CHOICES.has(label), template: roleTemplateFor(role as never) ?? roleTitle(role) }));
   }
 
-  async emailTaken(value: string) {
+  /** One email is one account: say whose it is as far as this school may know, and offer to bring an outside account in. */
+  async emailTaken(session: SessionPayload, value: string) {
     const email = value.trim().toLowerCase();
-    const taken = email.includes("@") && Boolean(await prisma.user.findUnique({ where: { email }, select: { id: true } }));
-    return { problem: taken ? "An account already uses this email. One email is one account: use another address, or ask Future Realm to link the existing account." : null };
+    const taken = email.includes("@") ? await prisma.user.findUnique({ where: { email }, select: { id: true, schoolId: true, deletedAt: true } }) : null;
+    if (!taken) return { problem: null, join: false };
+    if (taken.schoolId === session.schoolId) return { problem: "Someone on this school\u2019s records already uses this email. Find them under People.", join: false };
+    if (taken.deletedAt) return { problem: "A closed account used this email. Use another address.", join: false };
+    const member = await prisma.schoolMembership.findFirst({ where: { userId: taken.id, schoolId: session.schoolId, status: "ACTIVE" } });
+    if (member) return { problem: "They already have a role in this school. See \u201cFrom other schools\u201d under People.", join: false };
+    return { problem: "This email already has an account. Invite them to join: their account, password and work stay as they are.", join: true };
   }
 
   async onboard(session: SessionPayload, body: unknown) {
@@ -895,14 +902,18 @@ export class StaffAccessService {
     const now = new Date();
     const termDay = term ? Math.max(1, daysSince(term.startDate, now)) : 0;
 
+    // Counted the way the Attendance screens count them: one register for each of their form arms on each school day so far.
+    const calendar = term ? await withClosures(schoolId, term) : null;
+    const lastDay = calendar ? (today(now) < dayOf(calendar.endDate) ? today(now) : dayOf(calendar.endDate)) : null;
+    const days = calendar && lastDay ? schoolDaysBetween(calendar, dayOf(calendar.startDate), lastDay) : [];
+    const isDay = new Set(days.map((day) => day.toISOString().slice(0, 10)));
     const marked = term
-      ? await prisma.studentAttendance.groupBy({ by: ["markedById", "date"], where: { schoolId, termId: term.id, markedBy: { schoolId } }, _count: { _all: true } })
+      ? await prisma.studentAttendance.groupBy({ by: ["classId", "date"], where: { schoolId, termId: term.id, subjectId: null }, _count: { _all: true } })
       : [];
-    const registerDays = new Map<string, Set<string>>();
+    const registerDays = new Map<string, number>();
     for (const row of marked) {
-      registerDays.set(row.markedById, (registerDays.get(row.markedById) ?? new Set()).add(row.date.toISOString().slice(0, 10)));
+      if (isDay.has(row.date.toISOString().slice(0, 10))) registerDays.set(row.classId, (registerDays.get(row.classId) ?? 0) + 1);
     }
-    const schoolDays = new Set(marked.map((row) => row.date.toISOString().slice(0, 10))).size;
 
     const sheets = await prisma.resultSheet.findMany({ where: { schoolId, ...(term ? { termId: term.id } : {}) }, select: { classId: true, teacherComment: true } });
     const remarksDone = new Map<string, { written: number; roll: number }>();
@@ -925,7 +936,7 @@ export class StaffAccessService {
       const decided = approvals.filter((item) => item.decidedById === row.userId).reduce((sum, item) => sum + item._count._all, 0);
       const pending = open.find((item) => item.assigneeId === row.userId)?._count._all ?? 0;
       const remarks = remarksDone.get(row.userId);
-      const days = registerDays.get(row.userId)?.size ?? 0;
+      const ownArms = arms.filter((arm) => arm.classTeacherId === row.userId);
       return {
         id: row.id,
         userId: row.userId,
@@ -933,7 +944,7 @@ export class StaffAccessService {
         role: row.role,
         department: row.department,
         isYou: row.isYou,
-        registers: arms.some((arm) => arm.classTeacherId === row.userId) ? { marked: days, of: schoolDays } : null,
+        registers: ownArms.length ? { marked: ownArms.reduce((sum, arm) => sum + (registerDays.get(arm.id) ?? 0), 0), of: ownArms.length * days.length } : null,
         sheets: mine.length ? { total: mine.length, submitted: mine.length - states("In progress") - states("Not started"), returned: states("Returned"), inProgress: states("In progress") } : null,
         remarks: remarks ? { written: remarks.written, of: remarks.roll } : null,
         approvals: decided || pending ? { decided, open: pending } : null,

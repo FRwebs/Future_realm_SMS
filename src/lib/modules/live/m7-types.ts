@@ -124,6 +124,9 @@ export type ModuleGrant = {
 
 export type PersonAccess = {
   userId: string;
+  /** What they hold by assignment, and what each role they could move to would really open to them. */
+  duties?: { formArms: string[]; subjectArms: number };
+  afterRole?: Record<string, { slugs: string[]; fromDuties: string[] }>;
   staffId: string | null;
   name: string;
   email: string;

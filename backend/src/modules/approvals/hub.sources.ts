@@ -5,6 +5,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { armName, shortDay } from "../attendance-management/attendance.shared";
 import { reversalRequests } from "../fee-management/reversal.service";
 import { loadArm } from "../score-results/arm";
+import { LATE_REASON, asOne } from "../score-results/scores.shared";
 import { itemKey, type Decided, type Item, type Person, type RouteType, type Source } from "./hub.shared";
 import { overtaken } from "../staff-access/leave.service";
 import { frameworkChangeRows } from "../academics/framework-changes.service";
@@ -72,11 +73,11 @@ export async function loadPending(schoolId: string): Promise<Item[]> {
   const out: Item[] = [];
   const add = (source: Source, id: string, rest: Omit<Item, "key" | "source" | "id">) => out.push({ key: itemKey(source, id), source, id, ...rest });
 
-  for (const row of corrections) {
+  for (const row of asOne(corrections)) {
     const student = students.get(row.studentId);
     const from = row.fromScore === null ? "blank" : String(row.fromScore);
     const to = row.toScore < 0 ? "absent" : String(row.toScore);
-    add("SCORE_CORRECTION", row.id, { type: "SCORE_CORRECTION", title: `${subjects.get(row.subjectId) ?? "Subject"} · ${rooms.get(row.classId) ?? "Arm"} · ${student?.name ?? "A child"} ${from} → ${to}`, summary: row.explanation, requester: person(row.requestedById), raisedAt: row.createdAt, state: row.status === "IN_REVIEW" ? "In review" : "Awaiting", step: row.status === "IN_REVIEW" ? 2 : 1, blocking: row.reachedParent ? "A family has already seen this result" : "1 child's result", evidence: row.evidence?.trim() || null, href: "/score-entry-results/results", ref: {} });
+    add("SCORE_CORRECTION", row.id, { type: "SCORE_CORRECTION", title: `${subjects.get(row.subjectId) ?? "Subject"} · ${rooms.get(row.classId) ?? "Arm"} · ${student?.name ?? "A child"} ${row.marks ? `· ${row.marks}` : `${from} → ${to}`}`, summary: row.explanation, requester: person(row.requestedById), raisedAt: row.createdAt, state: row.status === "IN_REVIEW" ? "In review" : "Awaiting", step: row.status === "IN_REVIEW" ? 2 : 1, blocking: row.reachedParent ? "A family has already seen this result" : "1 child's result", evidence: row.evidence?.trim() || null, href: "/score-entry-results/results", ref: {} });
   }
   for (const row of sheets) {
     const submitted = row.submittedAt ?? row.updatedAt;
@@ -143,7 +144,7 @@ export async function loadDecided(schoolId: string, since: Date): Promise<Decide
   const add = (source: Source, id: string, type: RouteType, title: string, requesterId: string | null, requesterName: string | null, decidedById: string | null, raisedAt: Date, decidedAt: Date | null, outcome: Decided["outcome"], note: string | null) => {
     if (decidedAt) out.push({ key: itemKey(source, id), type, title, requesterId, requesterName, decidedById, decidedByName: name(decidedById), raisedAt, decidedAt, outcome, note });
   };
-  for (const row of corrections) add("SCORE_CORRECTION", row.id, "SCORE_CORRECTION", `${row.componentName} correction`, row.requestedById, name(row.requestedById), row.decidedById, row.createdAt, row.decidedAt, row.status === "APPROVED" ? "Approved" : "Declined", row.decisionNote);
+  for (const row of asOne(corrections)) add("SCORE_CORRECTION", row.id, "SCORE_CORRECTION", row.marks ? "Marks added after approval" : `${row.componentName} correction`, row.requestedById, name(row.requestedById), row.decidedById, row.createdAt, row.decidedAt, row.status === "APPROVED" ? "Approved" : "Declined", row.decisionNote);
   for (const row of sheets) add("SCORE_SHEET", row.id, "SCORE_SHEET", "Score sheet", row.submittedById, name(row.submittedById), row.decidedById, row.submittedAt as Date, row.decidedAt, row.status === "APPROVED" ? "Approved" : "Returned", row.decisionNote);
   for (const row of registers) add("ATTENDANCE_CORRECTION", row.id, "ATTENDANCE_CORRECTION", "Register correction", row.requestedById, name(row.requestedById), row.decidedById, row.createdAt, row.decidedAt, row.status === "APPLIED" ? "Approved" : "Declined", row.decisionNote);
   const reversals = (await reversalRequests(schoolId)).filter((row) => row.status !== "PENDING" && row.decidedAt && new Date(row.decidedAt) >= since);
@@ -207,9 +208,12 @@ export async function contextOf(schoolId: string, item: Item): Promise<Context> 
     const from = row.fromScore === null ? "blank" : String(row.fromScore);
     const to = row.toScore < 0 ? "absent" : String(row.toScore);
     const target = rows.find((entry) => entry.name === subject);
+    const late = row.reasonCode === LATE_REASON
+      ? asOne(await prisma.scoreCorrection.findMany({ where: { schoolId, termId: row.termId, studentId: row.studentId, subjectId: row.subjectId, reasonCode: LATE_REASON, createdAt: row.createdAt } }))[0]?.marks ?? null
+      : null;
     return {
       request: [
-        ["Request", `Change ${student?.name ?? "the child"}'s ${subject} ${row.componentName} from ${from} to ${to}`],
+        ["Request", late ? `Add ${student?.name ?? "the child"}'s ${subject} marks: ${late}` : `Change ${student?.name ?? "the child"}'s ${subject} ${row.componentName} from ${from} to ${to}`],
         ["Requester", requester],
         ["Type", row.reachedParent ? "Score correction · two steps, because a family has seen it" : "Score correction · one approver"],
         ["Reason", row.reasonCode],
@@ -219,9 +223,9 @@ export async function contextOf(schoolId: string, item: Item): Promise<Context> 
       context: [],
       downstream: [
         ["Reached a family?", row.reachedParent ? "Yes" : "No", row.reachedParent ? "Approving issues a revised report card beside the original and tells the family why" : "No card has been published, so no revision notice is needed"],
-        ["If approved", `${subject} ${row.componentName} becomes ${to}`, "The arm's totals and positions are recomputed"],
+        ["If approved", late ? `${subject}: ${late}` : `${subject} ${row.componentName} becomes ${to}`, "The arm's totals and positions are recomputed"],
         ...((row.effect as { moved?: Array<{ name: string; changes: string[] }> } | null)?.moved ?? []).map((entry): [string, string, string] => ["Card also revised", entry.name, entry.changes.join(" · ")]),
-        ["If declined", "The mark stays as it is", "The requester is told why"],
+        ["If declined", late ? "The child stays without a mark, and their report card keeps waiting" : "The mark stays as it is", "The requester is told why"],
       ],
       evidence: [["Evidence", text(row.evidence, "None attached"), row.evidence ? undefined : "A correction with nothing behind it is worth a question"], ["Subject class average", target?.mean === null || target?.mean === undefined ? "—" : String(target.mean)]],
       table: rows.length ? { title: `${student?.name ?? "The child"}'s other scores this term`, sub: "The context needed to judge it — not just the change.", head: ["Subject", "Total", "Class average", "Reading"], rows: rows.map((entry) => [entry.name === subject ? `${entry.name} · as recorded` : entry.name, entry.mine === null ? "—" : String(entry.mine), entry.mean === null ? "—" : String(entry.mean), entry.mine === null || entry.mean === null ? "No score" : entry.mine < entry.mean ? "Below the class average" : "At or above the class average"]) } : undefined,

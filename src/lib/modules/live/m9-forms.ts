@@ -318,7 +318,10 @@ export function logSubmissionDrawer(o: SubmissionOptions): DrawerSpec {
   };
 }
 
-export function resolveDrawer(item: SubmissionItem): DrawerSpec {
+const ME = "Me";
+
+export function resolveDrawer(item: SubmissionItem, attendees: Array<{ userId: string; name: string }> = []): DrawerSpec {
+  const book = { field: "Decision", equals: "Book the meeting" };
   return {
     mode: "form",
     kicker: `${item.type} · ${item.family}`,
@@ -339,8 +342,8 @@ export function resolveDrawer(item: SubmissionItem): DrawerSpec {
           commitDone: "Submission closed",
           commitDoneBody: "It is closed with its outcome, and the family has been told.",
           reviewNote: "An item cannot be closed without an outcome recorded.",
-          fields: [choice("Decision", ["Resolved", "Declined", "In progress"], { span: 2, value: "Resolved" }), area("Outcome", { span: 2, required: true, placeholder: "What was done, or why it was declined." }), ...(item.type === "Meeting request" ? [text("Meeting date", { type: "date", value: "", optional: true, hint: "Books it: the family sees it under their meetings" }), text("Time", { value: "10:00", optional: true }), text("Where", { span: 2, optional: true, placeholder: "Principal's office" })] : []), toggle("Tell the family", true, "They are told the outcome", "No notification", { span: 2 })],
-          submit: { endpoint: `${PG}/submissions/${item.id}/resolve`, method: "POST", map: { Decision: "decision", Outcome: "outcome", "Meeting date": "meetingDate", Time: "meetingTime", Where: "meetingPlace", "Tell the family": "tell" } },
+          fields: [choice("Decision", item.type === "Meeting request" ? ["Book the meeting", "Resolved", "Declined", "In progress"] : ["Resolved", "Declined", "In progress"], { span: 2, value: item.type === "Meeting request" ? "Book the meeting" : "Resolved" }), ...(item.type === "Meeting request" ? [text("Meeting date", { type: "date", value: "", required: true, when: book, hint: "The family sees it under their meetings and is reminded the day before" }), text("Time", { value: "10:00", required: true, when: book }), text("Where", { span: 2, optional: true, when: book, placeholder: "Principal's office" }), select("Who attends", [ME, ...attendees.map((person) => person.name)], { span: 2, when: book })] : []), area("Outcome", { span: 2, required: true, placeholder: item.type === "Meeting request" ? "What the meeting is for, or why it was declined." : "What was done, or why it was declined." }), toggle("Tell the family", true, "They are told the outcome", "No notification", { span: 2 })],
+          submit: { endpoint: `${PG}/submissions/${item.id}/resolve`, method: "POST", map: { Decision: "decision", Outcome: "outcome", "Meeting date": "meetingDate", Time: "meetingTime", Where: "meetingPlace", "Who attends": "attendee", "Tell the family": "tell" }, encode: { "Who attends": { [ME]: "", ...Object.fromEntries(attendees.map((person) => [person.name, person.userId])) } } },
         }
       : { readOnly: true, readOnlyNote: "A closed submission is a record." }),
   };

@@ -193,6 +193,8 @@ export type StudentPage = {
 
 export type Correction = {
   id: string;
+  /** Set when this is a child's marks added after approval, decided together: every component and its mark in words. */
+  marks?: string | null;
   classId: string;
   subjectId: string;
   studentId: string;

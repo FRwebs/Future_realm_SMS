@@ -16,7 +16,7 @@ export const loadSubmissionOptions = () => apiGet(`${PG}/submissions/options`, o
 export function submissionsTab(data: Submissions, o: SubmissionOptions): TabContent {
   const { totals } = data;
   const log = logSubmissionDrawer(o);
-  const row = (item: Submissions["items"][number]): TrackerRow => ({ unit: `${item.type} · ${item.family}${item.child ? ` · ${item.child}` : ""}`, sub: item.detail, owner: item.owner, role: item.ownerRole, state: item.state, age: item.age, overdue: item.overdue, drawer: resolveDrawer(item), act: item.open ? "Resolve" : "Review" });
+  const row = (item: Submissions["items"][number]): TrackerRow => ({ unit: `${item.type} · ${item.family}${item.child ? ` · ${item.child}` : ""}`, sub: item.detail, owner: item.owner, role: item.ownerRole, state: item.state, age: item.age, overdue: item.overdue, drawer: resolveDrawer(item, data.attendees), act: item.open ? "Resolve" : "Review" });
   const rows = data.items.map(row);
   const by = (key: (item: Submissions["items"][number]) => string) => data.items.slice().sort((a, b) => key(a).localeCompare(key(b))).map(row);
   const overdue = data.items.filter((item) => item.overdue);

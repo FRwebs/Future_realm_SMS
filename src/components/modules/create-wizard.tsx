@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Field, fieldVisible, initialValue } from "@/components/modules/field";
-import { buildBody, CommitDone, ConfirmSheet, describe, withSeeds, type CommitResult } from "@/components/modules/module-drawer";
+import { buildBody, CommitDone, ConfirmSheet, describe, ModuleDrawer, withSeeds, type CommitResult } from "@/components/modules/module-drawer";
 import { amountProblem, type DrawerSpec, type FormField } from "@/lib/modules/panels";
 import { readCookie, sendJsonForData } from "@/lib/modules/submit";
 import { INK, MUTED } from "@/lib/modules/tones";
@@ -30,6 +30,7 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
   const [index, setIndex] = useState(0);
   const [missing, setMissing] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [confirm, setConfirm] = useState<"save" | "leave" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +114,11 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
 
   // What only the server knows (an address already in use) is asked as the step is left, and holds it with the reason.
   const [served, setServed] = useState<Record<string, string>>({});
+  const [joinable, setJoinable] = useState<string | null>(null);
+  const [offered, setOffered] = useState<DrawerSpec | null>(null);
+  /** The offered form, with the answer that raised it already filled in. */
+  const openOffer = (offer: { into: string; drawer: DrawerSpec }, value: string) =>
+    setOffered({ ...offer.drawer, fields: offer.drawer.fields?.map((entry) => (entry.label === offer.into && entry.kind === "text" ? { ...entry, value } : entry)) });
   async function serverProblems(fields: FormField[]): Promise<Record<string, string>> {
     const found: Record<string, string> = {};
     for (const field of visible(fields)) {
@@ -120,8 +126,9 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
       if (field.kind !== "text" || !field.check || !value) continue;
       try {
         const response = await fetch(`${field.check}?value=${encodeURIComponent(value)}`, { credentials: "include" });
-        const problem = ((await response.json()) as { data?: { problem?: string | null } }).data?.problem;
-        if (problem) found[field.label] = problem;
+        const answer = ((await response.json()) as { data?: { problem?: string | null; join?: boolean } }).data;
+        if (answer?.problem) found[field.label] = answer.problem;
+        if (answer?.join) setJoinable(field.label);
       } catch {
         // With no answer the step is not held: the save checks it again.
       }
@@ -264,9 +271,14 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
         </header>
         <div className="grid items-start gap-x-[16px] gap-y-[14px] px-[18px] py-[16px] sm:grid-cols-2">
           {visible(step.fields).map((field) => (
-            <div key={field.label} className={field.span === 2 ? "sm:col-span-2" : undefined}>
+            <div key={field.label} className={field.span === 2 ? "sm:col-span-2" : undefined} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setLeft((current) => new Set(current).add(field.label)); }}>
               <Field field={field} value={values[field.label]} values={values} problem={field.kind === "text" ? amountProblem(field, values[field.label]) ?? served[field.label] ?? null : null} setValue={(next) => setValues((current) => withSeeds(allFields, current, field, next))} />
-              {missing.includes(field.label) ? <p className="mt-[4px] text-[11px] font-semibold" style={{ color: "#B23B3B" }}>This is required before you can go on.</p> : null}
+              {missing.includes(field.label) || (left.has(field.label) && unanswered(step.fields).includes(field)) ? <p className="mt-[4px] text-[11px] font-semibold" style={{ color: "#B23B3B" }}>This is required before you can go on.</p> : null}
+              {field.kind === "text" && field.offer && joinable === field.label && served[field.label] ? (
+                <button type="button" onClick={() => openOffer(field.offer!, String(values[field.label] ?? ""))} className="mt-[7px] rounded-[9px] border px-[12px] py-[7px] text-[12px] font-semibold" style={{ borderColor: "#CFE0D6", color: INK, background: "#fff" }}>
+                  {field.offer.label}
+                </button>
+              ) : null}
             </div>
           ))}
         </div>
@@ -331,6 +343,7 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
           />
         </div>
       ) : null}
+      {offered ? <ModuleDrawer spec={offered} onClose={() => setOffered(null)} /> : null}
     </div>
   );
 }

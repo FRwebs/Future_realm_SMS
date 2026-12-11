@@ -16,7 +16,8 @@ export const OPEN_ON = {
 export const OPEN_ON_CHOICES = Object.keys(OPEN_ON) as Array<keyof typeof OPEN_ON>;
 
 export const DENSITIES = ["Compact", "Comfortable"] as const;
-export const QUIET_HOURS = ["None", "19:00 – 07:00 WAT", "21:00 – 06:00 WAT"] as const;
+/** Read on the school's own clock, which is set in School Configuration — so no zone is written into the choice. */
+export const QUIET_HOURS = ["None", "19:00 – 07:00", "21:00 – 06:00"] as const;
 export const NOTIFY_ABOUT = [
   "An approval routed to me",
   "An item escalating past me",
@@ -37,7 +38,8 @@ export const preferencesSchema = z
     keepOffline: z.boolean(),
     notifyAbout: z.array(z.enum(NOTIFY_ABOUT)),
     notifyBy: z.array(z.enum(NOTIFY_BY)),
-    quietHours: z.enum(QUIET_HOURS),
+    // Choices saved before the zone was dropped still read.
+    quietHours: z.preprocess((value) => (typeof value === "string" ? value.replace(/ WAT$/, "") : value), z.enum(QUIET_HOURS)),
     dateFormat: z.enum(DATE_FORMATS),
     /** A parent with several children: one message to the family naming them all, or one message for each child. */
     digest: z.enum(["combine", "separate"]),

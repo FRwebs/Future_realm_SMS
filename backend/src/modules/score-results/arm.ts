@@ -9,6 +9,7 @@ import {
 import { absenceRuleFor } from "../../common/absence-rule";
 import type { AbsenceRule } from "../../../../src/lib/domain/score-total";
 import { standingOf } from "../../../../src/lib/domain/standing";
+import { TEACHING_ROLES } from "../attendance-management/attendance.shared";
 
 /**
  * One arm, read once: its children, the subjects it offers and who teaches each, every sheet and what
@@ -86,6 +87,15 @@ export type ArmData = {
 };
 
 export type Term = { id: string; name: string };
+
+/** Why this person may not type into this subject-arm, or null when they may — the subject's own teacher, its cover, or an administrator. */
+export function entryRefusal(session: { role: string; userId: string }, subject: SubjectView): string | null {
+  if (!subject.teacherId) return `Nobody teaches ${subject.name} in this arm, so nobody can enter a score for it. Name a teacher on Class & Timetable first.`;
+  if (TEACHING_ROLES.has(session.role) && subject.teacherId !== session.userId && subject.assistantId !== session.userId && !subject.coverIds.includes(session.userId)) {
+    return `${subject.name} here is entered by ${subject.teacher ?? "its own teacher"}. Ask a school administrator to enter it for them.`;
+  }
+  return null;
+}
 
 type Entry = { score: number; at: Date; by: string; componentId: string };
 

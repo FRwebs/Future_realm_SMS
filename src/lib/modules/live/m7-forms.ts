@@ -189,22 +189,34 @@ export function permTabsDrawer(
 /* ───────────────────────── changing a role ───────────────────────── */
 
 const PICK = "Choose the new role";
+const HAND_FORM = "Hand the form class to";
+const HAND_SUBJECTS = "Hand the subject classes to";
+const KEEP_DUTY = "Keep it with them";
 
 export function changeRoleDrawer(person: PersonAccess, overview: AccessOverview): DrawerSpec {
   const current = overview.people.find((item) => item.userId === person.userId);
   const nowOn = new Set(current?.moduleSlugs ?? person.modules.filter((module) => module.level > 0).map((module) => module.slug));
   const targets = overview.templates.filter((template) => template.name !== person.role && template.grantable !== false);
   const moduleName = (slug: string) => schoolModules.find((module) => module.slug === slug)?.name ?? slug;
+  const handTo = overview.people.filter((item) => item.userId !== person.userId && item.account === "Active").map((item) => ({ userId: item.userId, label: `${item.name} · ${item.role}` }));
   const cases = Object.fromEntries(
     targets.map((template) => {
-      const next = new Set(template.moduleSlugs);
-      const gained = template.moduleSlugs.filter((slug) => !nowOn.has(slug)).map(moduleName);
+      // What the server says they will hold, which is more than the template where a class duty stays with them.
+      const after = person.afterRole?.[template.name] ?? { slugs: template.moduleSlugs, fromDuties: [] };
+      const next = new Set(after.slugs);
+      const gained = after.slugs.filter((slug) => !nowOn.has(slug)).map(moduleName);
       const lost = Array.from(nowOn).filter((slug) => !next.has(slug)).map(moduleName);
+      const kept = after.fromDuties.map(moduleName);
       return [
         template.name,
         {
-          value: `${gained.length ? `${gained.length} modules gained` : "No new modules"} · ${lost.length ? `${lost.length} removed` : "nothing removed"} · ${template.moduleSlugs.length} of ${schoolModules.length} after the change`,
-          hint: `${gained.length ? `Gains: ${gained.join(", ")}. ` : ""}${lost.length ? `Loses: ${lost.join(", ")} — these become absent from their navigation, not greyed out.` : "They keep every module they can reach today."}`,
+          value: [
+            `Gains: ${gained.length ? gained.join(", ") : "nothing new"}`,
+            `Loses: ${lost.length ? lost.join(", ") : "nothing"}`,
+            ...(kept.length ? [`Kept as form master of ${person.duties?.formArms.join(", ")}: ${kept.join(", ")}`] : []),
+            `${after.slugs.length} of ${schoolModules.length} modules · data scope: ${template.scope.toLowerCase()} · can approve: ${template.approve.toLowerCase()}`,
+          ].join("\n"),
+          hint: lost.length ? "What they lose is absent from their navigation, not greyed out." : "",
         },
       ];
     }),
@@ -218,8 +230,14 @@ export function changeRoleDrawer(person: PersonAccess, overview: AccessOverview)
       span: 2,
       value: "Pick a role to see what changes",
       by: { field: "Change their role to", cases },
-      hint: "The comparison is of the two roles only. Duties they hold — form master of a class, subjects they teach — keep those registers, scores, remarks and families open until you hand them over.",
+      hint: "Scope and approvals are the new role’s own unless you choose otherwise below.",
     } as FormField,
+    ...(person.duties?.formArms.length
+      ? [select(HAND_FORM, [KEEP_DUTY, ...handTo.map((entry) => entry.label)], { span: 2, hint: `Form master of ${person.duties.formArms.join(", ")}. While it stays with them, its register, remarks and families stay open to them.` })]
+      : []),
+    ...(person.duties?.subjectArms
+      ? [select(HAND_SUBJECTS, [KEEP_DUTY, ...handTo.map((entry) => entry.label)], { span: 2, hint: `They teach ${person.duties.subjectArms} subject ${person.duties.subjectArms === 1 ? "class" : "classes"}. While these stay with them, so do the score sheets.` })]
+      : []),
     select("Data scope after the change", [KEEP, ...SCOPES], { required: true, span: 2, hint: "Seeded from the new template. Scope decides whose records every permission operates on." }),
     select("Can approve after the change", [KEEP, ...APPROVES], { required: true }),
     select("Takes effect", ["Immediately", "Tomorrow", "Start of next term", "On a date"], { required: true, hint: "Immediately ends their session: they sign in again with the new access. A dated change waits for its day, and can be cancelled until then." }),
@@ -263,8 +281,14 @@ export function changeRoleDrawer(person: PersonAccess, overview: AccessOverview)
         "Tell them": "tell",
         "Takes effect": "effective",
         "Date it takes effect": "effectiveDate",
+        [HAND_FORM]: "formTo",
+        [HAND_SUBJECTS]: "subjectsTo",
       },
-      encode: { "Change their role to": { [PICK]: "" } },
+      encode: {
+        "Change their role to": { [PICK]: "" },
+        [HAND_FORM]: { [KEEP_DUTY]: "", ...Object.fromEntries(handTo.map((entry) => [entry.label, entry.userId])) },
+        [HAND_SUBJECTS]: { [KEEP_DUTY]: "", ...Object.fromEntries(handTo.map((entry) => [entry.label, entry.userId])) },
+      },
     },
   };
 }
@@ -309,6 +333,19 @@ export function applyTemplateDrawer(overview: AccessOverview, o: { userIds?: str
     reviewNote: "Everything they hold individually on top of the template is removed — single grants and refusals, added roles and a fee level of their own — so they are exactly what the template says.",
     fields: [
       select("Template", [PICK, ...templates], { value: o.role && templates.includes(o.role) ? o.role : PICK, required: true, span: 2 }),
+      {
+        label: "What this role gives",
+        kind: "static",
+        span: 2,
+        value: "Pick a role to see what it opens",
+        by: {
+          field: "Template",
+          cases: Object.fromEntries(overview.templates.map((template) => [template.name, {
+            value: `${template.moduleSlugs.map((slug) => schoolModules.find((module) => module.slug === slug)?.name ?? slug).join(", ")}\nData scope: ${template.scope.toLowerCase()} · can approve: ${template.approve.toLowerCase()}`,
+            hint: "Anyone who is still form master of an arm also keeps that class’s pages.",
+          }])),
+        },
+      } as FormField,
       area("Why", { span: 2, required: true, placeholder: "Reset after recertification…" }),
     ],
     submit: {
@@ -1002,8 +1039,8 @@ export function addStaffDrawer(o: {
           text("Full name", { required: true, span: 2, placeholder: "Mrs Amaka Eze", hint: "As it should appear on a report card signature and in the staff directory" }),
           select("Title", ["Mrs", "Mr", "Miss", "Ms", "Dr", "Prof", "Alhaji", "Hajiya", "Rev"], { required: true }),
           choice("Gender", ["Female", "Male"]),
-          text("Mobile number", { required: true, placeholder: "+234 803 000 0000", hint: "This is their login and the number the activation link is meant for" }),
-          { ...text("Work email", { required: true, placeholder: "amaka@school.ng", hint: "Their account is made under this address" }), check: "/api/v1/staff-access/email-check" } as FormField,
+          text("Mobile number", { required: true, placeholder: "+234 803 000 0000", hint: "This is their login. The activation link goes to their email" }),
+          { ...text("Work email", { required: true, placeholder: "amaka@school.ng", hint: "Their account is made under this address" }), check: "/api/v1/staff-access/email-check", offer: { label: "Invite them to join", into: "Their account email", drawer: addExistingAccountDrawer() } } as FormField,
           text("Staff number", { value: o.nextStaffNo, hint: "Generated — change it if your school numbers differently" }),
           select("Nationality", ["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "Indian", "Other"]),
           text("Home address", { span: 2, optional: true }),
@@ -1309,6 +1346,7 @@ export function addExistingAccountDrawer(): DrawerSpec {
     mode: "form",
     kicker: "Staff · access",
     title: "Add someone who already has an account",
+    confirmTitle: "Add this person to your school?",
     sub: "They keep one login and switch between schools from the menu under their name. Their role here is separate from any other.",
     commitLabel: "Add them",
     commitDone: "Added",

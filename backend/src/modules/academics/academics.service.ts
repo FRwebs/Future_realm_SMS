@@ -2536,7 +2536,7 @@ export class AcademicsService {
 
     attendance.forEach((entry) => {
       const stats = attendanceByStudent.get(entry.studentId) ?? { present: 0, total: 0 };
-      stats.total += 1;
+      if (entry.status !== "EXCUSED") stats.total += 1; // the one attendance rule: an excused day is not counted
       if (entry.status === "PRESENT" || entry.status === "LATE") stats.present += 1;
       attendanceByStudent.set(entry.studentId, stats);
     });

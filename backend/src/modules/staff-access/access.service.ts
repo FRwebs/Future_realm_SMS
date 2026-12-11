@@ -139,6 +139,9 @@ const changeRoleSchema = z.object({
   routed: z.string().optional(),
   effective: z.string().optional(),
   effectiveDate: z.string().optional().or(z.literal("")),
+  /** Who takes over their form class and their subject classes as the role changes; blank keeps them. */
+  formTo: z.string().optional(),
+  subjectsTo: z.string().optional(),
   reason: z.string().trim().min(3, "Say why the role is changing."),
   tell: flag().optional()
 });
@@ -568,6 +571,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       addedRoles: added.map((role) => ({ ...role, sight: sightLabel(role.sight) })),
       below: below.length,
       modules,
+      ...(await this.afterRoleChange(session, found)),
       changes: audit.map((entry) => {
         const meta = (entry.metadata ?? {}) as { summary?: string; reason?: string };
         return {
@@ -885,6 +889,58 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     return { userId: user.id };
   }
 
+  /**
+   * What the person would really hold on each role they could be moved to, by the same rule that decides it afterwards: the role's
+   * template as this school has it, and the form master's grid that a teacher who is still named for an arm keeps.
+   */
+  private async afterRoleChange(session: SessionPayload, user: { id: string; role: UserRole }) {
+    const schoolId = session.schoolId;
+    const [forms, subjects, customRoles] = await Promise.all([
+      prisma.classRoom.findMany({ where: { schoolId, classTeacherId: user.id, deletedAt: null }, select: { name: true, arm: true } }),
+      prisma.classSubject.count({ where: { schoolId, teacherId: user.id, isActive: true } }),
+      prisma.role.findMany({ where: { schoolId, deletedAt: null, isSystem: false }, select: { name: true, rolePermissions: { select: { permission: { select: { key: true } } } } } })
+    ]);
+    const slugsOf = (keys: Set<string>) => schoolModules.filter((module) => this.grantsOf(keys, module).level > 0).map((module) => module.slug);
+    const formGrid = schoolPermissionKeysForRoleTemplate("Form Master");
+    const afterRole: Record<string, { slugs: string[]; fromDuties: string[] }> = {};
+    for (const [name, role] of Object.entries(ROLE_FOR_TEMPLATE)) {
+      const template = await this.roles.basePermissionSet(null, schoolId, role);
+      const keeps = forms.length && (role === "TEACHER" || role === "SUBJECT_TEACHER");
+      const alone = slugsOf(template);
+      const slugs = keeps ? slugsOf(new Set([...template, ...formGrid])) : alone;
+      afterRole[name] = { slugs, fromDuties: slugs.filter((slug) => !alone.includes(slug)) };
+    }
+    if (customRoles.length) {
+      // A role of the school's own is added on top of the job they already have.
+      const own = await this.roles.basePermissionSet(user.id, schoolId, user.role, { added: false });
+      for (const role of customRoles) afterRole[role.name] = { slugs: slugsOf(new Set([...own, ...role.rolePermissions.map((item) => item.permission.key)])), fromDuties: [] };
+    }
+    return { duties: { formArms: forms.map((room) => `${room.name}${room.arm && !room.name.endsWith(room.arm) ? ` ${room.arm}` : ""}`), subjectArms: subjects }, afterRole };
+  }
+
+  /** Move their form class and subject classes to somebody else, and say what moved. */
+  private async handOverDuties(session: SessionPayload, user: { id: string; firstName: string; lastName: string }, formTo?: string, subjectsTo?: string) {
+    const schoolId = session.schoolId;
+    const moved: string[] = [];
+    for (const [kind, toId] of [["form", formTo], ["subjects", subjectsTo]] as const) {
+      if (!toId) continue;
+      if (toId === user.id) throw new BadRequestException("Choose somebody else to hand the duty to.");
+      const to = await prisma.user.findFirst({ where: { id: toId, schoolId, deletedAt: null, isActive: true } });
+      if (!to) throw new BadRequestException("The person chosen to take the duties is not an active member of staff.");
+      const { count } = kind === "form"
+        ? await prisma.classRoom.updateMany({ where: { schoolId, classTeacherId: user.id, deletedAt: null }, data: { classTeacherId: to.id } })
+        : await prisma.classSubject.updateMany({ where: { schoolId, teacherId: user.id }, data: { teacherId: to.id } });
+      if (!count) continue;
+      const what = kind === "form" ? `${count} form ${count === 1 ? "class" : "classes"}` : `${count} subject ${count === 1 ? "class" : "classes"}`;
+      moved.push(`${what} to ${fullName(to)}`);
+      this.roles.invalidatePermissionCache(to.id, schoolId);
+      this.forgetScopes(to.id, schoolId);
+      await notifyStaff(schoolId, session.userId, [to.id], { title: "Duties handed to you", body: `You now hold ${what} that ${fullName(user)} held.`, channels: ["In-app inbox"] });
+    }
+    if (moved.length) await this.audit(session, AuditAction.UPDATE, "StaffRoleAssignment", user.id, { name: fullName(user), summary: `Duties handed over · ${moved.join(" · ")}` });
+    return moved;
+  }
+
   async changeRole(session: SessionPayload, userId: string, body: unknown) {
     const input = changeRoleSchema.parse(body);
     const schoolId = session.schoolId;
@@ -922,6 +978,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (customRole) await this.assertNoTeachingAmounts(schoolId, (await store(schoolId, "role-profiles").get<{ fees?: string }>(customRole.id))?.data?.fees, [user.id], false);
+    await this.handOverDuties(session, user, input.formTo, input.subjectsTo);
     const removing = input.individual === "Remove it with the old role";
     let removed: string[] = [];
     if (target) {

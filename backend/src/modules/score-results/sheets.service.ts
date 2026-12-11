@@ -6,8 +6,8 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { Access, TEACHING_ROLES, currentTerm, iso, notifyStaff } from "../attendance-management/attendance.shared";
-import { type ArmData, type SubjectView, armAverage, loadAll, loadArm } from "./arm";
+import { Access, currentTerm, iso, notifyStaff } from "../attendance-management/attendance.shared";
+import { type ArmData, type SubjectView, armAverage, entryRefusal, loadAll, loadArm } from "./arm";
 import { readSpreadsheet, writeXlsx, type Cell } from "../../common/xlsx";
 import { ABSENT, type CellValue, type Column, ensureColumns, fullName, liveFramework } from "./scores.shared";
 
@@ -39,15 +39,6 @@ export class SheetsService {
     const term = await currentTerm(schoolId);
     if (!term) throw new NotFoundException("No term is current, so there are no sheets to enter. Set one in School Configuration.");
     return { id: term.id, name: term.name, session: term.academicSession?.name ?? "" };
-  }
-
-  /** Whether this person may type into this subject-arm — the subject's own teacher, or an administrator. */
-  private mayEnter(session: SessionPayload, subject: SubjectView): string | null {
-    if (!subject.teacherId) return `Nobody teaches ${subject.name} in this arm, so nobody can enter a score for it. Name a teacher on Class & Timetable first.`;
-    if (TEACHING_ROLES.has(session.role) && subject.teacherId !== session.userId && subject.assistantId !== session.userId && !subject.coverIds.includes(session.userId)) {
-      return `${subject.name} here is entered by ${subject.teacher ?? "its own teacher"}. Ask a school administrator to enter it for them.`;
-    }
-    return null;
   }
 
   private locked(subject: SubjectView): string | null {
@@ -97,7 +88,7 @@ export class SheetsService {
     if (!subject) throw new NotFoundException(`${arm.room.name} does not offer that subject.`);
     const names = await prisma.user.findMany({ where: { id: { in: subject.markedByIds ?? subject.enteredByIds } }, select: { id: true, firstName: true, lastName: true } });
     const framework = subject.pinned ? subject.sheet?.frameworkAt : null;
-    const blocked = this.mayEnter(session, subject) ?? this.locked(subject);
+    const blocked = entryRefusal(session, subject) ?? this.locked(subject);
     const windows = await this.windowsFor(session.schoolId, term.id, subject.columns);
     const returnedBy = subject.state === "Returned" && subject.sheet?.decidedById ? await prisma.user.findUnique({ where: { id: subject.sheet.decidedById }, select: { firstName: true, lastName: true, role: true } }) : null;
     const others = new Map<string, number | null>();
@@ -150,7 +141,7 @@ export class SheetsService {
     const subject = arm.subjects.find((entry) => entry.subjectId === subjectId);
     if (!subject) throw new NotFoundException(`${arm.room.name} does not offer that subject.`);
     await assertSheetReadable(session, classId, subjectId);
-    const refusal = this.mayEnter(session, subject);
+    const refusal = entryRefusal(session, subject);
     if (refusal) throw new ForbiddenException(refusal);
     if (forWriting) {
       const lockedWhy = this.locked(subject);
@@ -267,7 +258,7 @@ export class SheetsService {
     if (!arm) throw new NotFoundException("That arm is not in this school.");
     const subject = arm.subjects.find((entry) => entry.subjectId === subjectId);
     if (!subject) throw new NotFoundException(`${arm.room.name} does not offer that subject.`);
-    const refusal = this.mayEnter(session, subject);
+    const refusal = entryRefusal(session, subject);
     if (refusal) throw new ForbiddenException(refusal);
     const lockedWhy = this.locked(subject);
     if (lockedWhy) throw new BadRequestException(lockedWhy);
@@ -389,7 +380,7 @@ export class SheetsService {
     if (!arm) throw new NotFoundException("That arm is not in this school.");
     const subject = arm.subjects.find((entry) => entry.subjectId === subjectId);
     if (!subject) throw new NotFoundException(`${arm.room.name} does not offer that subject.`);
-    const refusal = this.mayEnter(session, subject);
+    const refusal = entryRefusal(session, subject);
     if (refusal) throw new ForbiddenException(refusal);
     const lockedWhy = this.locked(subject);
     if (lockedWhy) throw new BadRequestException(lockedWhy);
@@ -431,7 +422,7 @@ export class SheetsService {
     if (!arm) throw new NotFoundException("That arm is not in this school.");
     const subject = arm.subjects.find((entry) => entry.subjectId === subjectId);
     if (!subject?.sheet) throw new BadRequestException("Nothing has been entered for this sheet yet.");
-    const refusal = this.mayEnter(session, subject);
+    const refusal = entryRefusal(session, subject);
     if (refusal) throw new ForbiddenException(refusal);
     const lockedWhy = this.locked(subject);
     if (lockedWhy) throw new BadRequestException(lockedWhy);
@@ -456,7 +447,7 @@ export class SheetsService {
     const arm = await loadArm(session.schoolId, term, classId);
     const subject = arm?.subjects.find((entry) => entry.subjectId === subjectId);
     if (!arm || !subject?.sheet) throw new NotFoundException("There is no entry to delete for that sheet.");
-    const refusal = this.mayEnter(session, subject);
+    const refusal = entryRefusal(session, subject);
     if (refusal) throw new ForbiddenException(refusal);
     const lockedWhy = this.locked(subject);
     if (lockedWhy) throw new BadRequestException(lockedWhy);

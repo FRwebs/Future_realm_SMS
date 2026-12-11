@@ -2,7 +2,7 @@ import { cardDrawer } from "@/lib/modules/live/m6-forms";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { type Crumb, gradeTone, num, stateTone, when } from "@/lib/modules/live/m5-enter";
-import { armReviewHref, correctionLabel, correctionTone, decideCorrectionDrawer, requestCorrectionDrawer, resultArmHref, resultStudentHref, SR, viewCorrectionDrawer } from "@/lib/modules/live/m5-forms";
+import { armReviewHref, changeOf, correctionLabel, correctionTone, decideCorrectionDrawer, requestCorrectionDrawer, resultArmHref, resultStudentHref, SR, viewCorrectionDrawer } from "@/lib/modules/live/m5-forms";
 import type { ArmBroadsheet, Correction, CorrectionOptions, ResultsOverview, StudentPage } from "@/lib/modules/live/m5-types";
 import { plural } from "@/lib/modules/live/m7-format";
 import { name as nameCell, pill, text, type DrawerSpec, type ListItem, type PanelRow, type TabContent, type TableRow } from "@/lib/modules/panels";
@@ -21,7 +21,7 @@ const DOWNLOAD = "M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 19.5h15";
 
 const correctionItems = (rows: Correction[]): ListItem[] =>
   rows.slice(0, 8).map((row) => ({
-    label: `${row.subject} ${row.arm} · ${row.student}, ${row.from ?? "blank"} → ${row.to < 0 ? "absent" : row.to}`,
+    label: `${row.subject} ${row.arm} · ${row.student}, ${changeOf(row)}`,
     sub: `${row.requestedBy} · ${row.reason}${row.evidence ? " · evidence described" : ""}${row.reachedParent ? " · already reached a family" : ""}`,
     pill: correctionLabel(row.status), tone: correctionTone(row.status), viewLabel: row.open ? "Decide" : "View", drawer: row.open ? decideCorrectionDrawer(row) : viewCorrectionDrawer(row),
   }));

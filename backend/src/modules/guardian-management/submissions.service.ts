@@ -1,5 +1,5 @@
 import { acceptedWords, admitCollector, type CollectorRequest } from "../../common/collectors";
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { TEACHING_ROLES, refuseTeaching } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { currentTerm, daysSince, fullName } from "../student-records/records.shared";
 import { notifyGuardian } from "./guardians.shared";
+import { bookMeeting, remindMeetings } from "./meetings";
 import { openSubmission, submissionTypes } from "./submission-intake";
 import { flag } from "../../../../src/lib/domain/flag";
 
@@ -26,7 +27,7 @@ export const SUBMISSION_DEFAULTS: SubmissionType[] = [
   { name: "Record correction", target: 5, reviewer: "Registrar", accepted: true },
   { name: "Result query", target: 3, reviewer: "Exam Officer", accepted: true },
   { name: "Fee query", target: 5, reviewer: "Bursar", accepted: true },
-  { name: "Meeting request", target: 5, reviewer: "Principal", accepted: true },
+  { name: "Meeting request", target: 5, reviewer: "Form master", accepted: true },
   { name: "Data copy request", target: 10, reviewer: "Registrar", accepted: true },
   { name: "Consent action", target: 0, reviewer: "Handled in person", accepted: false },
   { name: "Withdrawal notice", target: 0, reviewer: "Handled in person", accepted: false }
@@ -41,12 +42,23 @@ const logSchema = z.object({
   owner: z.string().optional()
 });
 
-const resolveSchema = z.object({ decision: z.string().default("Resolved"), outcome: z.string().trim().min(4, "Record the outcome — an item cannot be closed without one."), tell: flag().default(true), meetingDate: z.string().optional(), meetingTime: z.string().optional(), meetingPlace: z.string().trim().optional() });
+const resolveSchema = z.object({ decision: z.string().default("Resolved"), outcome: z.string().trim().min(4, "Record the outcome — an item cannot be closed without one."), tell: flag().default(true), meetingDate: z.string().optional(), meetingTime: z.string().optional(), meetingPlace: z.string().trim().optional(), attendee: z.string().optional() });
 
 const stateLabel = (state: string) => (state === "IN_PROGRESS" ? "In progress" : state.charAt(0) + state.slice(1).toLowerCase());
 
 @Injectable()
-export class SubmissionsService {
+export class SubmissionsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(SubmissionsService.name);
+  private timer?: NodeJS.Timeout;
+
+  onModuleInit() {
+    this.timer = setInterval(() => void remindMeetings().catch((error) => this.logger.error(error)), Number(process.env.MEETING_REMINDER_SECONDS || 900) * 1000);
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
   private types(schoolId: string) {
     return new ConfigStore(schoolId, "submission-types");
   }
@@ -92,12 +104,18 @@ export class SubmissionsService {
         resolvedAt: row.resolvedAt?.toISOString() ?? null
       };
     });
+    const attendees = await prisma.user.findMany({
+      where: { schoolId, deletedAt: null, isActive: true, staffProfile: { isNot: null } },
+      select: { id: true, firstName: true, lastName: true },
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+    });
     const open = items.filter((item) => item.open);
     const resolved = rows.filter((row) => row.resolvedAt && (!term || row.resolvedAt >= term.startDate));
     const spans = resolved.map((row) => ((row.resolvedAt as Date).getTime() - row.createdAt.getTime()) / 86_400_000).sort((a, b) => a - b);
     const median = spans.length ? spans[Math.floor(spans.length / 2)] : null;
     return {
       items,
+      attendees: attendees.map((person) => ({ userId: person.id, name: fullName(person) })),
       totals: { open: open.length, overdue: open.filter((item) => item.overdue).length, resolved: resolved.length, median: median === null ? null : Math.round(median * 10) / 10, all: items.length },
       levels: types.map((type) => ({ ...type, open: open.filter((item) => item.type === type.name).length, overdue: open.filter((item) => item.type === type.name && item.overdue).length })),
       types: types.filter((type) => type.accepted).map((type) => type.name)
@@ -140,11 +158,8 @@ export class SubmissionsService {
       outcome = `${input.outcome} · ${acceptedWords(who, admitted.added && admitted.photographOnFile)}`;
     }
     // A meeting that is agreed is booked, not only written down: it shows to the family under their meetings.
-    if (state === "RESOLVED" && row.type === "Meeting request" && input.meetingDate) {
-      const when = new Date(`${input.meetingDate}T${/^\d{2}:\d{2}$/.test(input.meetingTime ?? "") ? input.meetingTime : "10:00"}:00+01:00`);
-      if (Number.isNaN(when.getTime()) || when.getTime() < Date.now()) throw new BadRequestException("Give a meeting date and time still to come.");
-      await prisma.parentMeeting.create({ data: { schoolId, studentId: row.studentId, guardianId: row.guardianId, scheduledById: session.userId, title: "Meeting with the school", scheduledAt: when, status: "SCHEDULED", notes: input.meetingPlace || null } });
-      outcome = `${input.outcome} · Meeting on ${when.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long", timeZone: "Africa/Lagos" })} at ${when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" })}${input.meetingPlace ? `, ${input.meetingPlace}` : ""}`;
+    if (state === "RESOLVED" && row.type === "Meeting request" && (input.meetingDate || input.decision.startsWith("Book"))) {
+      outcome = `${input.outcome} · ${await bookMeeting(session, row, { date: input.meetingDate, time: input.meetingTime, place: input.meetingPlace, attendee: input.attendee })}`;
     }
     // Whoever closes it is who had it, so the family reads a name and never "not yet with anyone" beside a closed request.
     const closer = row.ownerUserId ? null : await prisma.user.findUnique({ where: { id: session.userId }, select: { firstName: true, lastName: true, role: true } });

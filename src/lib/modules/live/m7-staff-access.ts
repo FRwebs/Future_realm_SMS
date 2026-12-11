@@ -1,5 +1,7 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
+import { formatDay } from "@/lib/date-format";
+import type { PanelRow } from "@/lib/modules/panels";
 import {
   addStaffDrawer,
   API,
@@ -358,12 +360,45 @@ export function activityTab(activity: Activity): TabContent {
   };
 }
 
+/* ───────────────────────────── from other schools ───────────────────────────── */
+
+type Joined = { id: string; name: string; email: string; home: string; role: string; expiresAt: string | null };
+
+const loadJoined = () => apiGet(`/api/v1/memberships/school`, observe<Joined[]>(localContracts["src/lib/modules/live/m7-staff-access.ts#j0in3d01"]));
+
+/** People who keep the account they have elsewhere and hold a role here. They are not on this school's staff records, so they are listed apart. */
+export function joinedPanel(rows: Joined[]): PanelRow {
+  const words = (role: string) => role.replaceAll("_", " ").toLowerCase().replace(/^./, (letter) => letter.toUpperCase());
+  return {
+    cols: "1fr",
+    panels: [{
+      type: "table", title: "From other schools", sub: "One account, used here too. Each switches in from the menu under their name.", noun: "person", nounPlural: "people",
+      head: ["Name", "Role here", "Their school", "Until", ""],
+      rows: rows.map((row) => ({
+        cells: [
+          nameCell(row.name, row.email),
+          text(words(row.role)),
+          text(row.home),
+          text(row.expiresAt ? formatDay(new Date(row.expiresAt), { day: "numeric", month: "short", year: "numeric" }) : "No end date"),
+          { kind: "action" as const, label: "Remove", drawer: {
+            mode: "commit" as const, kicker: "Staff · access", title: `Remove ${row.name}`, sub: "Their account and their own school are not touched.",
+            commitLabel: "Remove from this school", commitDone: "Removed", commitDoneBody: `${row.name} can no longer open this school, and is signed out of it.`,
+            facts: [["Role here", words(row.role)], ["Their school", row.home]] as Array<[string, string]>,
+            submit: { endpoint: `/api/v1/memberships/${row.id}/remove`, method: "POST" as const, map: {} },
+          } },
+        ],
+      })),
+    }],
+  };
+}
+
 /* ───────────────────────────── the module ───────────────────────────── */
 
 export async function staffAccessLiveTab(tabSlug: string, query?: Record<string, string | undefined>): Promise<TabContent | undefined> {
   if (tabSlug === "directory") {
-    const [directory, overview, context] = await Promise.all([loadDirectory(), loadOverview().catch(() => null), loadDirectoryContext()]);
-    const tab = peopleTab(directory, overview, addStaffFor(directory, context), query?.status);
+    const [directory, overview, context, joined] = await Promise.all([loadDirectory(), loadOverview().catch(() => null), loadDirectoryContext(), loadJoined().catch(() => [] as Joined[])]);
+    const listed = peopleTab(directory, overview, addStaffFor(directory, context), query?.status);
+    const tab = joined.length ? { ...listed, rows: [...listed.rows, joinedPanel(joined)] } : listed;
     // A person opens beside the list rather than in place of it: the address names them, so the list is where it was.
     const panel = query?.person ? await personPanel(query.person) : null;
     if (!panel) return tab;

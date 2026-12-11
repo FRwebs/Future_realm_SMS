@@ -131,6 +131,8 @@ export type Submissions = {
   totals: { open: number; overdue: number; resolved: number; median: number | null; all: number };
   levels: Array<{ name: string; target: number; reviewer: string; accepted: boolean; open: number; overdue: number }>;
   types: string[];
+  /** Staff who can be named as attending a meeting that is booked. */
+  attendees?: Array<{ userId: string; name: string }>;
 };
 
 export type SubmissionOptions = { guardians: Array<{ id: string; name: string; phone: string; children: Array<{ id: string; name: string }> }>; types: string[] };

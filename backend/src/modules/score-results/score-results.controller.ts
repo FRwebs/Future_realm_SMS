@@ -161,6 +161,8 @@ export class ScoreResultsController {
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("score-entry-results.enter.create")
   submit(@CurrentSession() session: SessionPayload, @Param("classId") classId: string, @Param("subjectId") subjectId: string, @Body() body: Record<string, unknown>) {
+    // A body naming one child is that child's marks sent in after the sheet was approved: the same hand-in, for one row.
+    if (body && "student" in body) return ok(this.corrections.requestLate(session, { ...body, classId, subject: subjectId }), "Sent for approval.");
     return ok(this.sheets.submit(session, classId, subjectId, body), "Submitted for approval.");
   }
 

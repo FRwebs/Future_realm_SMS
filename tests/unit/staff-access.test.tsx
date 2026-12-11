@@ -279,8 +279,17 @@ describe("M07 access forms", () => {
     const drawer = changeRoleDrawer({ ...access([module("m4", "Attendance")]), department: "Sciences", sensitive: [], above: 0 } as PersonAccess, base);
     const summary = drawer.fields?.find((field) => field.label === "What changes for them");
     const bursar = summary && summary.kind === "static" ? summary.by?.cases.Bursar : undefined;
-    expect(bursar?.value).toContain("modules gained");
-    expect(bursar?.hint).toContain("Loses");
+    expect(bursar?.value).toContain("Gains: ");
+    expect(bursar?.value).toContain("Loses: m4");
+    expect(bursar?.value).toContain("data scope:");
+  });
+
+  it("counts what a class duty keeps open on the new role", () => {
+    const held = { ...access([module("m4", "Attendance")]), department: "Sciences", sensitive: [], above: 0, duties: { formArms: ["JSS 2 Gold"], subjectArms: 2 }, afterRole: { Bursar: { slugs: ["attendance"], fromDuties: ["attendance"] } } } as unknown as PersonAccess;
+    const drawer = changeRoleDrawer(held, overview([person()]));
+    const summary = drawer.fields?.find((field) => field.label === "What changes for them");
+    expect(summary && summary.kind === "static" ? summary.by?.cases.Bursar?.value : "").toContain("Kept as form master of JSS 2 Gold");
+    expect(drawer.fields?.map((field) => field.label)).toEqual(expect.arrayContaining(["Hand the form class to", "Hand the subject classes to"]));
   });
 
   it("lists every tab of every module as a row, grouped by the module", () => {

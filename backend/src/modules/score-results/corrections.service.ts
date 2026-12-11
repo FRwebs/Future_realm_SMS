@@ -1,15 +1,15 @@
 import { peopleHolding, sayWhoDecides } from "../../common/who-decides";
 import { assertSubmission } from "../approvals/hub.shared";
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { LEADER_ROLES, currentTerm, iso, notifyStaff } from "../attendance-management/attendance.shared";
-import { type ArmData, loadArm, loadStaffNames, placesOf, studentResults, withMark } from "./arm";
+import { type ArmData, entryRefusal, loadArm, loadStaffNames, placesOf, studentResults, withMark } from "./arm";
 import { CardService } from "../report-cards/card.service";
-import { ABSENT, fullName, ordinal, readFramework } from "./scores.shared";
+import { ABSENT, LATE_REASON, asOne, fullName, ordinal, readFramework } from "./scores.shared";
 import { syncResultSheets } from "./sync";
 import { assertMayDecideOwn } from "../../common/self-approval";
 
@@ -29,6 +29,15 @@ const requestSchema = z.object({
   reason: z.string().min(1, "Choose the reason."),
   explanation: z.string().trim().min(8, "Say what happened — it stays beside both marks."),
   evidence: z.string().trim().optional()
+});
+const lateSchema = z.object({
+  student: z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value[0] : value)),
+  classId: z.string().min(1),
+  subject: z.string().min(1),
+  /** One mark, or A for absent, for each component the child has nothing in, keyed by the sheet's column. */
+  marks: z.record(z.string(), z.string()).default({}),
+  exempt: z.union([z.boolean(), z.string(), z.array(z.string())]).optional(),
+  explanation: z.string().trim().min(8, "Say when the child joined, or why they have no mark — it stays on the record.")
 });
 const movedLine = (moved: Moved[]) => (moved.length ? `${moved.slice(0, 4).map((entry) => `${entry.name} (${entry.changes[0]})`).join(", ")}${moved.length > 4 ? ` and ${moved.length - 4} more` : ""}` : "None — no other child’s place moves");
 const decideSchema = z.object({ decision: z.string().min(1), note: z.string().trim().optional() });
@@ -102,7 +111,8 @@ export class ScoreCorrectionsService {
     /* a sheet keeps the components it was begun under, so those count too — they may not be today's */
     const pinned = await prisma.scoreSheet.findMany({ where: { schoolId: session.schoolId, termId: term.id }, select: { framework: true } });
     const components = [...live.map((entry) => entry.name), ...pinned.flatMap((sheet) => readFramework(sheet.framework).map((column) => column.name))];
-    const students = await prisma.student.findMany({ where: { schoolId: session.schoolId, status: "ACTIVE", currentClassId: { not: null }, resultSheets: { some: { termId: term.id } } }, select: { id: true, firstName: true, lastName: true, admissionNumber: true, currentClass: { select: { name: true, arm: true } } }, orderBy: [{ lastName: "asc" }], take: 800 });
+    // A child who joined after approval has no result sheet yet, and is exactly who may need a mark added.
+    const students = await prisma.student.findMany({ where: { schoolId: session.schoolId, status: "ACTIVE", currentClassId: { not: null } }, select: { id: true, firstName: true, lastName: true, admissionNumber: true, currentClass: { select: { name: true, arm: true } } }, orderBy: [{ lastName: "asc" }], take: 800 });
     return {
       reasons: REASONS, subjects: Array.from(new Set(subjects.map((entry) => entry.subject.name))).sort(), components: Array.from(new Set(components)),
       students: students.map((student) => ({ id: student.id, name: fullName(student), adm: student.admissionNumber, arm: student.currentClass ? `${student.currentClass.name}${student.currentClass.arm && !student.currentClass.name.endsWith(student.currentClass.arm) ? ` ${student.currentClass.arm}` : ""}` : "No arm yet" })),
@@ -125,18 +135,59 @@ export class ScoreCorrectionsService {
     const roomOf = new Map(rooms.map((room) => [room.id, `${room.name}${room.arm && !room.name.endsWith(room.arm) ? ` ${room.arm}` : ""}`]));
     return {
       term,
-      rows: rows.map((row) => {
+      rows: asOne(rows).map((row) => {
         const student = studentOf.get(row.studentId);
         const open = row.status === "AWAITING" || row.status === "IN_REVIEW";
         return {
           id: row.id, classId: row.classId, subjectId: row.subjectId, studentId: row.studentId, arm: roomOf.get(row.classId) ?? "—", subject: subjectOf.get(row.subjectId) ?? "—", student: student ? fullName(student) : "—", adm: student?.admissionNumber ?? "",
-          component: row.componentName, from: row.fromScore, to: row.toScore, reason: row.reasonCode, explanation: row.explanation, evidence: row.evidence, status: row.status, open, reachedParent: row.reachedParent,
+          component: row.componentName, from: row.fromScore, to: row.toScore, marks: row.marks ?? null, reason: row.reasonCode, explanation: row.explanation, evidence: row.evidence, status: row.status, open, reachedParent: row.reachedParent,
           requestedBy: people.get(row.requestedById) ?? "—", requestedById: row.requestedById, requestedAt: iso(row.createdAt), stepOneBy: row.stepOneById ? people.get(row.stepOneById) ?? null : null, decidedBy: row.decidedById ? people.get(row.decidedById) ?? null : null, decidedAt: row.decidedAt ? iso(row.decidedAt) : null,
           note: row.decisionNote, effect: row.effect as null | { avgBefore: number | null; avgAfter: number | null; posBefore: number | null; posAfter: number | null; moved?: Moved[] }, revision: row.revision, steps: row.reachedParent ? 2 : 1,
           nextStep: row.status === "AWAITING" ? 1 : row.status === "IN_REVIEW" ? 2 : null
         };
       })
     };
+  }
+
+  /**
+   * Marks for a child who was not on the arm when its sheet was approved. Only blank components are filled — a mark already there is
+   * changed by an ordinary correction — and every blank one must be answered, with a mark or an absence, so the child ends complete.
+   */
+  async requestLate(session: SessionPayload, body: unknown) {
+    const input = lateSchema.parse(body);
+    const term = await this.term(session.schoolId);
+    const arm = await loadArm(session.schoolId, term, input.classId);
+    const subject = arm?.subjects.find((entry) => entry.subjectId === input.subject);
+    if (!arm || !subject) throw new NotFoundException("That sheet is not in this school.");
+    const refusal = entryRefusal(session, subject);
+    if (refusal) throw new ForbiddenException(refusal);
+    if (subject.state !== "Approved") throw new BadRequestException(`${subject.name} is not approved yet, so enter the marks on the sheet itself.`);
+    const row = subject.rows.find((entry) => entry.id === input.student);
+    if (!row) throw new BadRequestException("Choose a child on this arm's roll.");
+    const blank = subject.columns.filter((column) => row.cells[column.key] === null);
+    if (!blank.length) throw new BadRequestException(`${row.name} already has a mark or an absence in every component. Change one with a score correction.`);
+    if (blank.some((column) => !column.id)) throw new BadRequestException("This sheet's components were never saved, so there is nothing to add a mark to.");
+    const exempt = Array.isArray(input.exempt) ? input.exempt.length > 0 : Boolean(input.exempt) && input.exempt !== "false";
+    const asked = blank.map((column) => {
+      const typed = exempt ? "A" : (input.marks[column.key] ?? "").trim().toUpperCase();
+      if (!typed) throw new BadRequestException(`Give ${column.name} for ${row.name}, or A for absent.`);
+      if (typed === "A" || typed === "ABS") return { column, to: -1 };
+      if (!/^\d+(\.\d+)?$/.test(typed) || Number(typed) > column.max) throw new BadRequestException(`${typed} is not a mark from 0 to ${column.max} for ${column.name}, and not an A for absent.`);
+      return { column, to: Number(typed) };
+    });
+    const pending = await prisma.scoreCorrection.findFirst({ where: { schoolId: session.schoolId, studentId: row.id, subjectId: subject.subjectId, termId: term.id, status: { in: ["AWAITING", "IN_REVIEW"] } } });
+    if (pending) throw new BadRequestException(`A correction for ${row.name} in ${subject.name} is already waiting for a decision.`);
+    const published = await prisma.resultSheet.count({ where: { schoolId: session.schoolId, studentId: row.id, termId: term.id, OR: [{ status: "PUBLISHED" }, { publishedAt: { not: null } }] } });
+    // One moment for all of them: it is what marks them as one request.
+    const createdAt = new Date();
+    const created = await prisma.$transaction(asked.map(({ column, to }) => prisma.scoreCorrection.create({
+      data: { schoolId: session.schoolId, termId: term.id, classId: input.classId, subjectId: subject.subjectId, studentId: row.id, sheetId: subject.sheet?.id ?? null, componentId: column.id as string, componentName: column.name, fromScore: null, toScore: to, reasonCode: LATE_REASON, explanation: input.explanation, status: "AWAITING", reachedParent: published > 0, requestedById: session.userId, createdAt }
+    })));
+    const line = exempt ? "exempt from every assessment" : asked.map(({ column, to }) => `${column.name} ${to < 0 ? "absent" : to}`).join(", ");
+    await this.audit(session, AuditAction.CREATE, created[0]!.id, { summary: `Marks added after approval requested · ${subject.name} · ${row.name}: ${line}` });
+    const approvers = await peopleHolding(session.schoolId, ["EXAM_OFFICER", "EXAMINATION_OFFICER", ...LEADER_ROLES], session.userId);
+    if (approvers.length) await notifyStaff(session.schoolId, session.userId, approvers.map((entry) => entry.id), { title: "Score review · late marks are waiting", body: `${subject.name} · ${arm.room.name}: ${row.name}, ${line}.`, channels: ["In-app inbox"], link: "/score-entry-results/results" });
+    return { id: created[0]!.id, steps: published ? 2 : 1, reachedParent: published > 0, fields: [["Child", row.name], ["Subject", `${subject.name} · ${arm.room.name}`], ["Asked for", line], ["Until it is approved", "The sheet and the report card keep waiting for this child"]] };
   }
 
   async request(session: SessionPayload, body: unknown) {
@@ -188,6 +239,12 @@ export class ScoreCorrectionsService {
     const approve = /approve|accept|agree/i.test(input.decision);
     if (!approve && (input.note ?? "").length < 4) throw new BadRequestException("Say why it is declined — the person who asked is told.");
     const second = row.status === "IN_REVIEW";
+    // A child's late marks were asked for together and are decided together.
+    const group = row.reasonCode === LATE_REASON
+      ? await prisma.scoreCorrection.findMany({ where: { schoolId: session.schoolId, termId: row.termId, studentId: row.studentId, subjectId: row.subjectId, reasonCode: LATE_REASON, createdAt: row.createdAt, status: row.status }, orderBy: { id: "asc" } })
+      : [row];
+    const ids = group.map((entry) => entry.id);
+    const asked = asOne(group)[0]?.marks ?? `${row.fromScore ?? "blank"} → ${row.toScore < 0 ? "absent" : row.toScore}`;
     let selfPass = false;
     if (row.requestedById === session.userId) {
       await assertMayDecideOwn(session.schoolId, await this.otherApprover(session.schoolId, [session.userId]), "You asked for this correction");
@@ -199,13 +256,13 @@ export class ScoreCorrectionsService {
     }
     const stamp = new Date();
     if (!approve) {
-      await prisma.scoreCorrection.update({ where: { id }, data: { status: "DECLINED", decidedById: session.userId, decidedAt: stamp, decisionNote: input.note } });
+      await prisma.scoreCorrection.updateMany({ where: { id: { in: ids } }, data: { status: "DECLINED", decidedById: session.userId, decidedAt: stamp, decisionNote: input.note } });
       await this.audit(session, AuditAction.REJECT, id, { summary: "Score correction declined", reason: input.note ?? "" });
-      await notifyStaff(session.schoolId, session.userId, [row.requestedById], { title: "Score review · correction declined", body: `Your correction to ${row.componentName} was declined: ${input.note}`, channels: ["In-app inbox"] });
+      await notifyStaff(session.schoolId, session.userId, [row.requestedById], { title: "Score review · correction declined", body: `${row.reasonCode === LATE_REASON ? "The marks you asked to add were declined" : `Your correction to ${row.componentName} was declined`}: ${input.note}`, channels: ["In-app inbox"] });
       return { state: "Declined", fields: [["Decision", "Declined"], ["The mark", "Unchanged"]] };
     }
     if (row.reachedParent && !second) {
-      await prisma.scoreCorrection.update({ where: { id }, data: { status: "IN_REVIEW", stepOneById: session.userId, stepOneAt: stamp, stepOneNote: input.note ?? null } });
+      await prisma.scoreCorrection.updateMany({ where: { id: { in: ids } }, data: { status: "IN_REVIEW", stepOneById: session.userId, stepOneAt: stamp, stepOneNote: input.note ?? null } });
       await this.audit(session, AuditAction.APPROVE, id, { summary: `Score correction · first step agreed${selfPass ? " · self-approved under exception" : ""}`, selfPass, ...(input.note ? { reason: input.note } : {}) });
       return { state: "In review", fields: [["First step", "Agreed"], ["Next", "The Principal decides — the result has already reached a family"]] };
     }
@@ -214,21 +271,28 @@ export class ScoreCorrectionsService {
     const subject = arm?.subjects.find((entry) => entry.subjectId === row.subjectId);
     if (!arm || !subject) throw new BadRequestException("The sheet this correction was about no longer exists.");
     const before = personAverage(arm, row.studentId);
-    const resultSheet = await prisma.resultSheet.findFirst({ where: { schoolId: session.schoolId, studentId: row.studentId, termId: row.termId } });
-    if (!resultSheet) throw new BadRequestException("That child has no result sheet to correct.");
-    const column = subject.columns.find((entry) => entry.id === row.componentId);
-    const existing = await prisma.scoreEntry.findFirst({ where: { schoolId: session.schoolId, studentId: row.studentId, subjectId: row.subjectId, assessmentComponentId: row.componentId, resultSheetId: resultSheet.id } });
+    // A child who joined late may have no result sheet yet; the marks need one to belong to.
+    const resultSheet = await prisma.resultSheet.upsert({ where: { studentId_termId: { studentId: row.studentId, termId: row.termId } }, create: { schoolId: session.schoolId, studentId: row.studentId, termId: row.termId, classId: row.classId, createdById: session.userId, status: "DRAFT" }, update: {} });
     const absences = { ...((subject.sheet?.absences ?? {}) as Record<string, string[]>) };
-    const absent = row.toScore < 0;
-    await prisma.$transaction([
-      ...(absent
-        ? [...(existing ? [prisma.scoreEntry.delete({ where: { id: existing.id } })] : []), prisma.scoreSheet.update({ where: { id: subject.sheet?.id as string }, data: { absences: { ...absences, [row.studentId]: Array.from(new Set([...(absences[row.studentId] ?? []), column?.key ?? ""])) } as Prisma.InputJsonValue } })]
-        : [
-            ...(existing ? [prisma.scoreEntry.update({ where: { id: existing.id }, data: { score: row.toScore, recordedAt: stamp } })] : [prisma.scoreEntry.create({ data: { schoolId: session.schoolId, studentId: row.studentId, resultSheetId: resultSheet.id, subjectId: row.subjectId, assessmentComponentId: row.componentId, enteredById: row.requestedById, score: row.toScore, maxScore: column?.max ?? 100, isDraft: false, submittedAt: stamp } })]),
-            ...(column && (absences[row.studentId] ?? []).includes(column.key) ? [prisma.scoreSheet.update({ where: { id: subject.sheet?.id as string }, data: { absences: { ...absences, [row.studentId]: absences[row.studentId].filter((key) => key !== column.key) } as Prisma.InputJsonValue } })] : [])
-          ]),
-      prisma.scoreCorrection.update({ where: { id }, data: { status: "APPROVED", decidedById: session.userId, decidedAt: stamp, decisionNote: input.note ?? null } })
-    ]);
+    let gone = new Set(absences[row.studentId] ?? []);
+    const writes: Prisma.PrismaPromise<unknown>[] = [];
+    for (const entry of group) {
+      const column = subject.columns.find((candidate) => candidate.id === entry.componentId);
+      const existing = await prisma.scoreEntry.findFirst({ where: { schoolId: session.schoolId, studentId: entry.studentId, subjectId: entry.subjectId, assessmentComponentId: entry.componentId, resultSheetId: resultSheet.id } });
+      if (entry.toScore < 0) {
+        if (existing) writes.push(prisma.scoreEntry.delete({ where: { id: existing.id } }));
+        gone.add(column?.key ?? "");
+        continue;
+      }
+      writes.push(existing
+        ? prisma.scoreEntry.update({ where: { id: existing.id }, data: { score: entry.toScore, recordedAt: stamp } })
+        : prisma.scoreEntry.create({ data: { schoolId: session.schoolId, studentId: entry.studentId, resultSheetId: resultSheet.id, subjectId: entry.subjectId, assessmentComponentId: entry.componentId, enteredById: entry.requestedById, score: entry.toScore, maxScore: column?.max ?? 100, isDraft: false, submittedAt: stamp } }));
+      if (column) gone = new Set([...gone].filter((key) => key !== column.key));
+    }
+    const nowAbsent = [...gone];
+    if (nowAbsent.join("|") !== (absences[row.studentId] ?? []).join("|")) writes.push(prisma.scoreSheet.update({ where: { id: subject.sheet?.id as string }, data: { absences: { ...absences, [row.studentId]: nowAbsent } as Prisma.InputJsonValue } }));
+    writes.push(prisma.scoreCorrection.updateMany({ where: { id: { in: ids } }, data: { status: "APPROVED", decidedById: session.userId, decidedAt: stamp, decisionNote: input.note ?? null } }));
+    await prisma.$transaction(writes);
     await syncResultSheets(session.schoolId, term, row.classId, session.userId);
     const after = await loadArm(session.schoolId, term, row.classId);
     const now = after ? personAverage(after, row.studentId) : before;
@@ -236,10 +300,10 @@ export class ScoreCorrectionsService {
     let issued: number | null = null;
     if (row.reachedParent) {
       /* the card the family holds is revised beside the original, never replaced, and they are told why */
-      const reissued = await this.cards.reissue(session.schoolId, session.userId, row.studentId, row.termId, `${subject.name} · ${row.componentName} corrected — ${row.explanation}`);
+      const reissued = await this.cards.reissue(session.schoolId, session.userId, row.studentId, row.termId, `${subject.name} · ${row.reasonCode === LATE_REASON ? "marks added" : `${row.componentName} corrected`} — ${row.explanation}`);
       told = reissued?.told ?? 0;
       issued = reissued?.revision ?? null;
-      if (issued) await prisma.scoreCorrection.update({ where: { id }, data: { revision: issued } });
+      if (issued) await prisma.scoreCorrection.updateMany({ where: { id: { in: ids } }, data: { revision: issued } });
     }
     /* every other card whose places this moved is revised too, so no two cards of the class contradict each other */
     const revised: Moved[] = [];
@@ -254,8 +318,8 @@ export class ScoreCorrectionsService {
         told += result.told;
       }
     }
-    await prisma.scoreCorrection.update({ where: { id }, data: { effect: { avgBefore: before.average, avgAfter: now.average, posBefore: before.pos, posAfter: now.pos, moved: revised } as unknown as Prisma.InputJsonValue } });
-    await this.audit(session, AuditAction.APPROVE, id, { summary: `Score correction approved · ${subject.name} · ${row.fromScore ?? "blank"} → ${absent ? "absent" : row.toScore}`, revision: issued, selfPass, ...(input.note ? { reason: input.note } : {}) });
-    return { state: "Approved", fields: [["The mark", `${row.fromScore ?? "blank"} → ${absent ? "absent" : row.toScore}`], ["Average", `${before.average ?? "—"} → ${now.average ?? "—"}`], ["Position", `${before.pos ? ordinal(before.pos) : "—"} → ${now.pos ? ordinal(now.pos) : "—"}`], ...(row.reachedParent ? [["Revision", `Revision ${issued ?? "—"} issued · ${told} ${told === 1 ? "family" : "families"} told · the earlier version is kept`]] : []), ...(revised.length ? [["Other cards revised", `${revised.length} · places moved: ${movedLine(revised)}`]] : [])] };
+    await prisma.scoreCorrection.updateMany({ where: { id: { in: ids } }, data: { effect: { avgBefore: before.average, avgAfter: now.average, posBefore: before.pos, posAfter: now.pos, moved: revised } as unknown as Prisma.InputJsonValue } });
+    await this.audit(session, AuditAction.APPROVE, id, { summary: `Score correction approved · ${subject.name} · ${asked}`, revision: issued, selfPass, ...(input.note ? { reason: input.note } : {}) });
+    return { state: "Approved", fields: [["The mark", asked], ["Average", `${before.average ?? "—"} → ${now.average ?? "—"}`], ["Position", `${before.pos ? ordinal(before.pos) : "—"} → ${now.pos ? ordinal(now.pos) : "—"}`], ...(row.reachedParent ? [["Revision", `Revision ${issued ?? "—"} issued · ${told} ${told === 1 ? "family" : "families"} told · the earlier version is kept`]] : []), ...(revised.length ? [["Other cards revised", `${revised.length} · places moved: ${movedLine(revised)}`]] : [])] };
   }
 }

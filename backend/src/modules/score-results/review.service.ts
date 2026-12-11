@@ -8,7 +8,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { Access, currentTerm, iso, notifyStaff } from "../attendance-management/attendance.shared";
 import { daysSince } from "../student-records/records.shared";
 import { type SubjectView, armAverage, loadAll, loadArm, loadStaffNames, studentResults } from "./arm";
-import { FLAG_OUTCOMES, type FlagOutcome } from "./scores.shared";
+import { asOne, FLAG_OUTCOMES, type FlagOutcome } from "./scores.shared";
 import { reopenResultSheets, syncResultSheets } from "./sync";
 import { timeAt, dayAt } from "../../../../src/lib/school-clock";
 import { flag } from "../../../../src/lib/domain/flag";
@@ -193,7 +193,7 @@ export class ReviewService {
     const sheet = subject.sheet;
     const people = await loadStaffNames(session.schoolId, [subject.teacherId ?? "", sheet?.decidedById ?? "", sheet?.submittedById ?? "", ...(sheet?.enteredByIds ?? [])]);
     const teacher = subject.teacherId ? await prisma.user.findFirst({ where: { id: subject.teacherId }, select: { phone: true, role: true, staffProfile: { select: { employeeNo: true, department: { select: { name: true } } } } } }) : null;
-    const corrections = await prisma.scoreCorrection.findMany({ where: { schoolId: session.schoolId, classId, subjectId, termId: term.id }, select: { id: true, status: true } });
+    const corrections = await prisma.scoreCorrection.findMany({ where: { schoolId: session.schoolId, classId, subjectId, termId: term.id }, select: { id: true, status: true, studentId: true, subjectId: true, termId: true, reasonCode: true, createdAt: true, componentName: true, toScore: true } });
     const decidedAt = sheet?.decidedAt ?? null;
     const reversible = subject.state === "Approved" && decidedAt ? Date.now() - decidedAt.getTime() < REVERSIBLE_HOURS * 3_600_000 : false;
     const published = await prisma.resultSheet.count({ where: { schoolId: session.schoolId, student: { currentClassId: classId }, termId: term.id, status: "PUBLISHED", scoreEntries: { some: { subjectId } } } });
@@ -220,7 +220,7 @@ export class ReviewService {
       rows: subject.rows, stats: { scored: subject.scored, roll: subject.roll, mean: subject.mean, high: subject.high, low: subject.low, passed: subject.passed, failed: subject.failed, armMean: armAverage(arm) }, distribution,
       flags: subject.flags.map((flag) => ({ ...flag, outcome: subject.outcomes[flag.key] ?? null })), outcomes: FLAG_OUTCOMES, openFlags: subject.openFlags,
       decision: { submittedAt: sheet?.submittedAt?.toISOString() ?? null, submittedBy: sheet?.submittedById ? people.get(sheet.submittedById) ?? null : null, decidedAt: decidedAt?.toISOString() ?? null, decidedBy: sheet?.decidedById ? people.get(sheet.decidedById) ?? null : null, note: sheet?.decisionNote ?? null, returnedAt: sheet?.returnedAt?.toISOString() ?? null },
-      enteredBy: (sheet?.enteredByIds ?? []).map((id) => people.get(id)).filter(Boolean), corrections: { all: corrections.length, open: corrections.filter((entry) => entry.status === "AWAITING" || entry.status === "IN_REVIEW").length, changedSince },
+      enteredBy: (sheet?.enteredByIds ?? []).map((id) => people.get(id)).filter(Boolean), corrections: { all: asOne(corrections).length, open: asOne(corrections).filter((entry) => entry.status === "AWAITING" || entry.status === "IN_REVIEW").length, changedSince },
       mine, canDecide: subject.state === "Submitted" && (!mine || mayOwn), canReturn: subject.state === "Submitted", reversible, reverseUntil: decidedAt ? new Date(decidedAt.getTime() + REVERSIBLE_HOURS * 3_600_000).toISOString() : null, published: published > 0,
       cardsWaiting: arm.students.length,
       history

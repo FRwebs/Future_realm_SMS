@@ -196,14 +196,44 @@ export function requestCorrectionDrawer(o: CorrectionOptions, preset: { student?
   };
 }
 
+/** What a correction asks to change, in words. A child's late marks are listed; anything else is the old mark and the new one. */
+export const changeOf = (c: Correction) => c.marks ?? `${c.from ?? "blank"} → ${c.to < 0 ? "absent" : c.to}`;
+
+const GIVE = "Give their marks";
+const EXEMPT = "Exempt — nothing to mark this term";
+
+/** The route for a child who reached the arm after its sheet was approved: their marks, or an exemption, sent for one approval. */
+export function lateMarksDrawer(g: Grid): DrawerSpec | null {
+  const missing = g.state === "Approved" ? g.rows.filter((row) => row.blank > 0) : [];
+  if (!missing.length) return null;
+  const markLabel = (column: Grid["columns"][number]) => `${column.name} (of ${column.max})`;
+  return {
+    mode: "form", kicker: `${g.subject.name} · ${g.arm.name}`, title: "Add marks after approval", sub: "For a child with no mark on this approved sheet. It counts once an approver agrees.",
+    confirmTitle: "Send these marks for approval?",
+    commitLabel: "Send for approval", commitDone: "Sent for approval", commitDoneBody: "The marks count once they are approved.",
+    reviewNote: "Marks already on the sheet are not changed here. Only components the child has nothing in are added.",
+    fields: [
+      picker("Child", missing.map((row) => ({ value: row.id, label: row.name, sub: row.adm })), { required: true, checked: missing.length === 1 ? [missing[0]!.id] : [], placeholder: "Search by name or admission number", noun: "child", nounPlural: "children" }),
+      choice("What to record", [GIVE, EXEMPT], { value: GIVE }),
+      ...g.columns.map((column) => ({ label: markLabel(column), kind: "text", placeholder: "Mark, or A for absent", when: { field: "What to record", equals: GIVE } }) as FormField),
+      area("What happened", { span: 2, required: true, placeholder: "e.g. Joined from another school on 3 December and sat the examination." }),
+    ],
+    submit: {
+      endpoint: `${SR}/enter/${g.arm.id}/${g.subject.id}/submit`, method: "POST",
+      map: { Child: "student", "What to record": "exempt", "What happened": "explanation", ...Object.fromEntries(g.columns.map((column) => [markLabel(column), `marks.${column.key}`])) },
+      encode: { "What to record": { [GIVE]: "false", [EXEMPT]: "true" } },
+    },
+  };
+}
+
 export function decideCorrectionDrawer(c: Correction): DrawerSpec {
   const step = c.nextStep ?? 1;
   const effect = c.effect;
   return {
-    mode: "decide", kicker: `Score correction · ${c.arm}`, title: `${c.subject} · ${c.student}, ${c.from ?? "blank"} → ${c.to < 0 ? "absent" : c.to}`,
+    mode: "decide", kicker: `Score correction · ${c.arm}`, title: `${c.subject} · ${c.student}, ${changeOf(c)}`,
     sub: c.reachedParent ? `Step ${step} of 2 · this result has already reached the family.` : "One approval · this result has not reached the family.",
     facts: [
-      ["Subject", `${c.subject} · ${c.arm}`, c.component], ["Child", c.student, c.adm], ["Change", `${c.from ?? "blank"} → ${c.to < 0 ? "absent" : c.to}`, c.to >= 0 && c.from !== null ? `${c.to - c.from > 0 ? "+" : ""}${c.to - c.from} marks` : ""],
+      ["Subject", `${c.subject} · ${c.arm}`, c.component], ["Child", c.student, c.adm], ["Change", changeOf(c), !c.marks && c.to >= 0 && c.from !== null ? `${c.to - c.from > 0 ? "+" : ""}${c.to - c.from} marks` : ""],
       ["Reason", c.reason, c.evidence ?? "No evidence described"], ["What happened", c.explanation, ""], ["Requested by", c.requestedBy, c.requestedAt],
       ["Effect if approved", effect ? `Average ${effect.avgBefore ?? "—"} → ${effect.avgAfter ?? "—"}` : "Worked out when decided", effect ? `Position ${effect.posBefore ?? "—"} now` : ""],
       ["Reached a family?", c.reachedParent ? "Yes" : "No", c.reachedParent ? "Revision issued and the family told if approved" : "The result has not been published"],
@@ -221,9 +251,9 @@ export function decideCorrectionDrawer(c: Correction): DrawerSpec {
 
 export function viewCorrectionDrawer(c: Correction): DrawerSpec {
   return {
-    mode: "view", kicker: `Score correction · ${c.arm}`, title: `${c.subject} · ${c.student}, ${c.from ?? "blank"} → ${c.to < 0 ? "absent" : c.to}`, sub: `${c.status === "APPROVED" ? "Approved" : "Declined"}${c.decidedBy ? ` by ${c.decidedBy}` : ""}.`, readOnly: true,
+    mode: "view", kicker: `Score correction · ${c.arm}`, title: `${c.subject} · ${c.student}, ${changeOf(c)}`, sub: `${c.status === "APPROVED" ? "Approved" : "Declined"}${c.decidedBy ? ` by ${c.decidedBy}` : ""}.`, readOnly: true,
     facts: [
-      ["Subject", `${c.subject} · ${c.arm}`, c.component], ["Child", c.student, c.adm], ["Change", `${c.from ?? "blank"} → ${c.to < 0 ? "absent" : c.to}`, ""], ["Reason", c.reason, c.evidence ?? ""], ["What happened", c.explanation, ""],
+      ["Subject", `${c.subject} · ${c.arm}`, c.component], ["Child", c.student, c.adm], ["Change", changeOf(c), ""], ["Reason", c.reason, c.evidence ?? ""], ["What happened", c.explanation, ""],
       ["Requested by", c.requestedBy, c.requestedAt], ["Decided by", c.decidedBy ?? "—", c.decidedAt ?? ""], ...(c.note ? ([["Decision note", c.note, ""]] as PanelFact[]) : []),
       ["Effect", c.effect ? `Average ${c.effect.avgBefore ?? "—"} → ${c.effect.avgAfter ?? "—"}` : "—", c.effect ? `Position ${c.effect.posBefore ?? "—"} → ${c.effect.posAfter ?? "—"}` : ""],
       ["Reached a family?", c.reachedParent ? "Yes" : "No", c.revision ? `Revision ${c.revision} issued · the earlier version is kept` : ""],

@@ -4,6 +4,7 @@ import { AuditAction } from "@prisma/client";
 import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
+import { attendanceRate, countedDays, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { fullName } from "../fee-management/fees.shared";
 import { store } from "../staff-access/staff-access.shared";
@@ -85,8 +86,9 @@ export class TeacherObservationsService {
       prisma.student.findMany({ where: { schoolId: session.schoolId, currentClassId: arm.id, status: "ACTIVE" }, select: { id: true, firstName: true, lastName: true }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
       prisma.studentAttendance.groupBy({ by: ["status"], where: { schoolId: session.schoolId, studentId, termId: term.id, subjectId: null }, _count: true })
     ]);
-    const marked = marks.reduce((sum, entry) => sum + entry._count, 0);
-    const present = marks.filter((entry) => entry.status === "PRESENT" || entry.status === "LATE").reduce((sum, entry) => sum + entry._count, 0);
+    const tally = tallyCounts(marks.map((entry) => ({ status: entry.status, count: entry._count })));
+    const marked = countedDays(tally);
+    const here = attendanceRate(tally);
     const latest: Record<string, string> = {};
     for (const entry of [...history].reverse()) for (const [area, band] of Object.entries(entry.areas as Record<string, string>)) latest[area] = band;
     const observedIds = new Set((await prisma.childObservation.findMany({ where: { schoolId: session.schoolId, classId: arm.id, termId: term.id, halfTerm: half }, select: { studentId: true } })).map((entry) => entry.studentId));
@@ -99,7 +101,7 @@ export class TeacherObservationsService {
       student: { id: student.id, name: fullName(student), adm: student.admissionNumber, position: at + 1, of: roster.length },
       peers: roster.map((entry, index) => ({ id: entry.id, name: fullName(entry), observed: observedIds.has(entry.id), now: entry.id === studentId, index })),
       nextUnseen: nextUnseen ? { id: nextUnseen.id, name: fullName(nextUnseen) } : null,
-      observedThisHalf: observedIds.has(studentId), bands: latest, attendance: marked ? { pct: Math.round((present / marked) * 100), days: marked } : null,
+      observedThisHalf: observedIds.has(studentId), bands: latest, attendance: here === null ? null : { pct: Math.round(here), days: marked },
       history: history.map((entry) => ({ id: entry.id, at: entry.observedAt.toISOString(), half: entry.halfTerm, areas: entry.areas as Record<string, string>, note: entry.note, by: nameOf.get(entry.observedById) ?? "", photos: entry.photos.length }))
     };
   }

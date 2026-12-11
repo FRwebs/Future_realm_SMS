@@ -7,7 +7,7 @@ import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
 import { schoolPermissionKey } from "@/lib/modules/school-modules";
 import { gridHref, previewHref } from "@/lib/modules/live/m5-forms";
-import { othersEnteredNote } from "@/lib/modules/live/m5-enter";
+import { lateMarksNote, othersEnteredNote } from "@/lib/modules/live/m5-enter";
 import type { Grid } from "@/lib/modules/live/m5-types";
 import { teacherObservationsTab } from "@/lib/modules/live/t5-observations";
 import type { DrawerSpec, PanelFact, PanelRow, PanelTone, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
@@ -140,7 +140,7 @@ function enterTab(v: SheetsView, me: TeacherWorkspaceView): TabContent {
   const lead = v.kpis.firstReturned ? v.rows.find((entry) => entry.classId === v.kpis.firstReturned!.classId && entry.subjectId === v.kpis.firstReturned!.subjectId) : open[0];
   const locked = (state: string) => state === "Submitted" || state === "Approved";
   // A child who joined after approval has no mark on it, and "final" would hide them.
-  const approvedNote = (entry: { entered: number; roll: number }) => (entry.entered < entry.roll ? `Approved · ${plural(entry.roll - entry.entered, "child has", "children have")} no mark — ask for a correction` : "Final · feeds the report cards");
+  const approvedNote = (entry: { entered: number; roll: number }) => (entry.entered < entry.roll ? `Approved · ${plural(entry.roll - entry.entered, "child has", "children have")} no mark — open it to add them` : "Final · feeds the report cards");
   const sheets: TableRow[] = v.rows.map((entry) => {
     const lockedNow = locked(entry.state);
     const note = entry.basis === "Cover" && !lockedNow ? `Cover until ${entry.until ? shortDay(entry.until) : "the cover ends"} · attributed to you`
@@ -312,7 +312,7 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
     sub: blanks ? `${plural(blanks, "child has", "children have")} an unfinished row: ${whoIsMissing}. They will have no total for this subject.` : "Every child has a mark.",
     facts: [
       ["Sheet", `${g.subject.name} · ${g.arm.name}`, `${g.term.name} ${g.term.session}`],
-      ["Scored", `${ranked.length} of ${g.rows.length}`, blanks ? `${blanks} unfinished${absentAll ? ` · ${absentAll} absent for every assessment` : ""}` : absentAll ? `${plural(absentAll, "child")} absent for every assessment — no total, never a zero` : "Every child has a total"],
+      ["Scored", `${ranked.length} of ${g.rows.length}`, blanks ? `${blanks} unfinished${absentAll ? ` · ${absentAll} absent for every assessment` : ""}` : absentAll ? `${plural(absentAll, "child", "children")} absent for every assessment — no total, never a zero` : "Every child has a total"],
       ["Class average", meanRanked === null ? "—" : String(meanRanked), `${ranked.length - failed} of ${ranked.length} at the pass mark or above`],
       ["Absent", plural(absMarks, "mark"), absenceWords(g.absence)],
       ["Goes to", "The review queue", "An Exam Officer, who decides it — because you entered it, you cannot approve it"],
@@ -340,6 +340,7 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
   });
   const ratings = unique(ordered.map(({ entry }) => bandWord(entry.rating, isRanked(entry), entry.absent > 0))).sort();
   const panels: Array<PanelRow | null> = [
+    own ? lateMarksNote(g) : null,
     row("1fr", [{
       type: "kpi", per: 6, title: locked ? "This sheet" : "What you are about to submit",
       cards: [

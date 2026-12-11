@@ -6,6 +6,7 @@ import { ResultWorkflowStatus } from "@prisma/client";
 import { endOfDay, startOfDay } from "date-fns";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
+import { attendanceRate, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { closedDays } from "../../common/school-calendar";
 import { currentTerm, isSchoolDay, today } from "../attendance-management/attendance.shared";
@@ -182,7 +183,8 @@ export class CommandCenterService {
     return {
       students: { active: activeStudents, joinedThisTerm, withdrawnTotal },
       attendance: {
-        ratePct: marked > 0 ? Math.round((present / marked) * 1000) / 10 : null,
+        // The one attendance rule: an excused day is neither here nor missed.
+        ratePct: attendanceRate(tallyCounts(attendanceToday.map((row) => ({ status: row.status, count: row._count._all })))),
         present,
         marked,
         classesTotal,

@@ -421,9 +421,9 @@ function preferencesTab(session: SessionUser, schoolName: string, profile: MyPro
             {
               kind: "select",
               label: "Quiet hours",
-              value: saved.quietHours ?? QUIET_HOURS[1],
+              value: (saved.quietHours ?? QUIET_HOURS[1]).replace(/ WAT$/, ""),
               options: [...QUIET_HOURS],
-              hint: "Emergency broadcasts ignore quiet hours, by design.",
+              hint: "On your school’s clock. Emergency broadcasts ignore quiet hours, by design.",
             },
           ],
           submit: submit({ "Notify me about": "preferences.notifyAbout", By: "preferences.notifyBy", "Quiet hours": "preferences.quietHours" }, "Saved to your account."),

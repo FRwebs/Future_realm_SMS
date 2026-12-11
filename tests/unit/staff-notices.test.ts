@@ -32,14 +32,14 @@ describe("what a staff member asked to hear about", () => {
   });
 
   it("never holds back an emergency or a safeguarding alert, whatever was chosen", () => {
-    const chosen = { notifyAbout: [], notifyBy: [], quietHours: "19:00 – 07:00 WAT" as const };
+    const chosen = { notifyAbout: [], notifyBy: [], quietHours: "19:00 – 07:00" as const };
     expect(decideNotice(chosen, { channel: "SMS", title: "Emergency broadcast" }, at("22:00"))).toBe("deliver");
     expect(decideNotice(chosen, { channel: "EMAIL", title: "A safeguarding concern has been raised" }, at("22:00"))).toBe("deliver");
     expect(decideNotice(chosen, { channel: "EMAIL", title: "Reminder", urgency: "Urgent" }, at("22:00"))).toBe("deliver");
   });
 
   it("keeps quiet hours in Lagos time, across midnight, for the messages that interrupt", () => {
-    const chosen = { quietHours: "19:00 – 07:00 WAT" as const };
+    const chosen = { quietHours: "19:00 – 07:00" as const };
     // 18:30 UTC is 19:30 in Lagos: inside. 05:30 UTC is 06:30 in Lagos: still inside. 07:00 UTC is 08:00 in Lagos: over.
     expect(inPersonalQuietHours(chosen, at("18:30"))).toBe(true);
     expect(inPersonalQuietHours(chosen, at("05:30"))).toBe(true);
@@ -48,5 +48,12 @@ describe("what a staff member asked to hear about", () => {
     expect(decideNotice(chosen, { channel: "EMAIL", title: "A leave is waiting" }, at("18:30"))).toBe("defer");
     expect(decideNotice(chosen, { channel: "IN_APP", title: "A leave is waiting" }, at("18:30"))).toBe("deliver");
     expect(decideNotice(chosen, { channel: "EMAIL", title: "A leave is waiting" }, at("07:00"))).toBe("deliver");
+  });
+
+  it("reads quiet hours on the school's own clock", () => {
+    const chosen = { quietHours: "19:00 – 07:00" as const };
+    // 18:30 UTC is 21:30 in Nairobi (inside) and 18:30 in Accra (not yet).
+    expect(inPersonalQuietHours(chosen, at("18:30"), "Africa/Nairobi")).toBe(true);
+    expect(inPersonalQuietHours(chosen, at("18:30"), "Africa/Accra")).toBe(false);
   });
 });

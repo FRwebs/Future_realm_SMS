@@ -6,7 +6,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { attendanceRate, countedDays, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
 import { currentTerm, iso, loadPolicy, longDay } from "../attendance-management/attendance.shared";
 import { type ArmData, armAverage, loadAll, loadArm, loadStaffNames, schoolAverage, studentResults } from "./arm";
-import { CREDIT_MARK, gradeOf, mean, ordinal, rank, ratingOf, round2 } from "./scores.shared";
+import { asOne, CREDIT_MARK, gradeOf, mean, ordinal, rank, ratingOf, round2 } from "./scores.shared";
 
 /**
  * Results begin at the school, because a head teacher's first question is never "how did SSS 2A do" —
@@ -151,7 +151,7 @@ export class ResultsService {
       session: { name: term.session, terms: termsList, average: sessionAverage === null ? null : round2(sessionAverage), direction: previous && theirs?.average != null ? Math.round((theirs.average - previous.average) * 10) / 10 : null },
       attendance: attRate !== null ? { pct: attRate, days: countedDays(attTally) } : null,
       card: card ? { status: card.status, published: card.publishedAt?.toISOString() ?? null } : null,
-      corrections: corrections.map((entry) => ({ id: entry.id, subjectId: entry.subjectId, component: entry.componentName, from: entry.fromScore, to: entry.toScore, status: entry.status })),
+      corrections: asOne(corrections).map((entry) => ({ id: entry.id, subjectId: entry.subjectId, component: entry.componentName, from: entry.fromScore, to: entry.toScore, status: entry.status })),
       generated: longDay(new Date(iso(new Date()))), bands: arm.bands.map((band) => ({ label: band.label, min: band.min, max: band.max, remark: band.remark, gpa: band.gpa }))
     };
   }

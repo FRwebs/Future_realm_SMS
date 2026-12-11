@@ -1,7 +1,7 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
-import { area, checks, choice, toggle } from "@/lib/modules/live/m7-forms";
+import { area, checks, choice, text as input, toggle } from "@/lib/modules/live/m7-forms";
 import type { DrawerSpec, PanelFact, PanelRow, PanelTone, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { pill, row, text } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
@@ -23,7 +23,7 @@ type GuardiansView = {
 };
 type SubmissionsView = {
   arms: Array<{ id: string; name: string; roll: number }>;
-  items: Array<{ id: string; type: string; child: string; childId: string | null; arm: string; guardian: string; relation: string; detail: string; state: string; open: boolean; canDecide: boolean; days: number; outcome: string | null; at: string; decidedAt: string | null; absences: Array<{ date: string; label: string; reason: string | null }>; evidence: string | null; claimedDates: string[]; claimed: string[]; lapsed?: string[]; kind: "absence" | "collection" | "other"; collector: { name: string; relation: string; phone: string; date: string | null } | null; ifAccept: string; ifDecline: string }>;
+  items: Array<{ id: string; type: string; child: string; childId: string | null; arm: string; guardian: string; relation: string; detail: string; state: string; open: boolean; canDecide: boolean; days: number; outcome: string | null; at: string; decidedAt: string | null; absences: Array<{ date: string; label: string; reason: string | null }>; evidence: string | null; claimedDates: string[]; claimed: string[]; lapsed?: string[]; kind: "absence" | "collection" | "meeting" | "other"; collector: { name: string; relation: string; phone: string; date: string | null } | null; ifAccept: string; ifDecline: string }>;
   kpis: { waiting: number; decided: number; accepted?: number; declined?: number; median: number | null; withoutEvidence: number; collections?: number };
   oldest: number;
 };
@@ -150,7 +150,27 @@ function guardiansTab(v: GuardiansView, me: TeacherWorkspaceView, held: Set<stri
 
 const tone = (state: string): PanelTone => (state === "New" ? "attention" : state === "Resolved" ? "positive" : "neutral");
 
+function meetingDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
+  const book = { field: "Decision", equals: "Book the meeting" };
+  return {
+    mode: "form", kicker: "Guardian submission", title: `${item.child} · meeting request`, sub: "The family sees the meeting you book, and is reminded the day before.",
+    commitLabel: "Record the decision", commitDone: "Decision recorded", commitDoneBody: `${item.guardian} has been told.`,
+    reviewNote: "Booking puts the meeting on the family’s calendar and on yours. Declining needs a reason, and the guardian reads it.",
+    facts: [["Child", item.child, item.arm], ["Asked by", item.guardian, item.relation], ["What they say", item.detail, ""]],
+    fields: [
+      choice("Decision", ["Book the meeting", "Decline"], { span: 2, value: "Book the meeting" }),
+      input("Meeting date", { type: "date", value: "", required: true, when: book }),
+      input("Time", { value: "14:30", required: true, when: book }),
+      input("Where", { span: 2, optional: true, placeholder: "Your classroom", when: book }),
+      area("Your note — the guardian will read it", { span: 2, placeholder: "Required if you decline." }),
+      toggle("Tell the guardian", true, "In-app and SMS, with your note", "Do not tell them", { span: 2 }),
+    ],
+    submit: { endpoint: `${API}/submissions/${item.id}/decide`, method: "POST", map: { Decision: "decision", "Meeting date": "date", Time: "time", Where: "place", "Your note — the guardian will read it": "note", "Tell the guardian": "tell" } },
+  };
+}
+
 function decideDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
+  if (item.kind === "meeting") return meetingDrawer(item);
   const inWords = (day: string) => formatDay(new Date(`${day}T00:00:00Z`), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   // The days the family named that are still to come are offered too, as notice given in advance. A day that has gone by with no absence on
   // the register is not offered: there is nothing there to excuse.

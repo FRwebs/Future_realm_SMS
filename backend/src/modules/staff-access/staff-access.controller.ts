@@ -38,8 +38,8 @@ export class StaffAccessController {
   /** Asked as the first step of Add staff is left, so a used address is not discovered at the last. */
   @Get("email-check")
   @RequirePermission("staff-access.directory.create")
-  async emailCheck(@Query("value") value?: string) {
-    return this.staff.ok(this.staff.emailTaken(value ?? ""));
+  async emailCheck(@CurrentSession() session: SessionPayload, @Query("value") value?: string) {
+    return this.staff.ok(this.staff.emailTaken(session, value ?? ""));
   }
 
   /** The shell's search box. */

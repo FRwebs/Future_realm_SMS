@@ -147,7 +147,7 @@ function kpiCards(data: ApiToday): KpiCard[] {
     },
     {
       label: "Attendance today",       // Nothing marked is not 0% — it is a register nobody has opened.
-      value: attendance.closed === "Not a school day" ? "Not a school day" : attendance.closed ? "School closed" : attendance.ratePct === null ? "Not marked" : `${attendance.ratePct}%`,
+      value: attendance.closed === "Not a school day" ? "Not a school day" : attendance.closed ? "School closed" : attendance.ratePct === null ? (attendance.marked ? "All excused" : "Not marked") : `${attendance.ratePct}%`,
       tone: attendance.classesUnmarked > 0 ? "attention" : undefined,
       link: attendance.closed ? "Open the register" : "See unmarked",
       href: "/attendance/register",

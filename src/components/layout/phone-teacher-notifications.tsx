@@ -36,7 +36,7 @@ export function PhoneNotificationSheet({
   onReadAll?: () => void;
 }) {
   const heading = unread ? `${unread} ${unread === 1 ? "thing needs" : "things need"} you` : notices.length ? "Nothing new" : "You are all caught up";
-  const quiet = quietHours === null ? null : quietHours === "None" ? "Quiet hours are off. Every notification reaches you as it happens." : `Quiet hours are ${quietHours}. Non-urgent notifications wait until morning; an emergency never does.`;
+  const quiet = quietHours === null ? null : quietHours === "None" ? "Quiet hours are off. Every notification reaches you as it happens." : `Quiet hours are ${quietHours.replace(/ WAT$/, "")}. Non-urgent notifications wait until morning; an emergency never does.`;
   // Drawn on the page itself: the bar it is opened from clips and filters what sits inside it.
   if (typeof document === "undefined") return null;
   return createPortal(

@@ -137,7 +137,7 @@ export function completionArmPage(a: CompletionArmPage, school: string): { conte
     id: child.id,
     keywords: `${child.name} ${child.adm} state:${child.state} portal:${child.portal} fee:${child.fee}`,
     cells: [
-      nameCell(child.name, child.revision > 1 ? `Revision ${child.revision}` : a.arm.name), text(child.adm, { mono: true }), text(num(child.average), { mono: true, strong: true }), text(child.pos === null ? "—" : String(child.pos), { mono: true }),
+      nameCell(child.name, !child.scores && child.blockedBy.length ? `Waiting on ${child.blockedBy[0]}${child.blockedBy.length > 1 ? ` and ${child.blockedBy.length - 1} more` : ""}` : child.revision > 1 ? `Revision ${child.revision}` : a.arm.name), text(child.adm, { mono: true }), text(num(child.average), { mono: true, strong: true }), text(child.pos === null ? "—" : String(child.pos), { mono: true }),
       child.grade ? pill(child.grade, gradeTone(child.grade)) : text("—"), pill(child.scores ? "Approved" : "Blocked", child.scores ? "positive" : "negative"), pill(child.remark === "Submitted" ? "Written" : "Not written", child.remark === "Submitted" ? "positive" : "attention"),
       pill(child.review ? "Reviewed" : child.scores && child.remark === "Submitted" ? "Awaiting" : "Not yet", child.review ? "positive" : "attention"), pill(child.state, cardTone(child.state)), pill(child.portal, child.portal === "Active" ? "positive" : "negative"),
       { kind: "action" as const, label: child.state === "Ready" ? "Preview · publish" : child.published ? "Open the card" : "Preview draft", drawer: cardDrawer(child.id, a.term.id, child.name) },

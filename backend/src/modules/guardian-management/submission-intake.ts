@@ -48,20 +48,24 @@ export async function openSubmission(schoolId: string, input: Intake) {
   const guardian = await prisma.guardian.findFirst({ where: { id: input.guardianId, schoolId } });
   if (!guardian) throw new BadRequestException("That family is not in this school.");
   let owner = input.owner ? await prisma.user.findFirst({ where: { schoolId, id: input.owner }, select: { id: true, firstName: true, lastName: true, role: true } }) : null;
+  let formMaster: string | null = null;
   if (!owner) {
-    const roles = REVIEWER_ROLES[type.reviewer] ?? [];
+    let roles = REVIEWER_ROLES[type.reviewer] ?? [];
     if (type.reviewer === "Form master" && input.childId) {
       const child = await prisma.student.findFirst({ where: { id: input.childId, schoolId }, select: { currentClass: { select: { classTeacherId: true } } } });
       const teacher = child?.currentClass?.classTeacherId;
+      formMaster = teacher ?? null;
       if (teacher) owner = await prisma.user.findFirst({ where: { id: teacher }, select: { id: true, firstName: true, lastName: true, role: true } });
     }
+    // A meeting with no form master to take it goes to the head, never to whichever class teacher comes first.
+    if (!owner && type.name === "Meeting request" && type.reviewer === "Form master") roles = ["PRINCIPAL"];
     if (!owner && roles.length) owner = await prisma.user.findFirst({ where: { schoolId, isActive: true, role: { in: roles as never[] } }, select: { id: true, firstName: true, lastName: true, role: true } });
     // A role the school has not filled is not a dead end: it falls to the owner, who is then the one the family is told has it.
     if (!owner) owner = await prisma.user.findFirst({ where: { schoolId, isActive: true, deletedAt: null, role: { in: ["PROPRIETOR", "SCHOOL_OWNER"] as never[] } }, orderBy: { createdAt: "asc" }, select: { id: true, firstName: true, lastName: true, role: true } });
   }
   const created = await prisma.guardianSubmission.create({
     data: {
-      schoolId, guardianId: guardian.id, studentId: input.childId || null, type: type.name, detail: input.detail, state: owner ? "ASSIGNED" : "NEW", ownerUserId: owner?.id, ownerName: owner ? fullName(owner) : null, ownerRole: owner && !(REVIEWER_ROLES[type.reviewer] ?? []).includes(String(owner.role)) && type.reviewer !== "Form master" ? "Proprietor" : type.reviewer,
+      schoolId, guardianId: guardian.id, studentId: input.childId || null, type: type.name, detail: input.detail, state: owner ? "ASSIGNED" : "NEW", ownerUserId: owner?.id, ownerName: owner ? fullName(owner) : null, ownerRole: owner && type.name === "Meeting request" && type.reviewer === "Form master" && owner.id !== formMaster ? (owner.role === "PRINCIPAL" ? "Principal" : "Proprietor") : owner && !(REVIEWER_ROLES[type.reviewer] ?? []).includes(String(owner.role)) && type.reviewer !== "Form master" ? "Proprietor" : type.reviewer,
       channel: input.channel, evidence: input.evidence || null, dates: input.dates ?? [], payload: input.payload, deliveryId: input.deliveryId || null,
     },
   });
