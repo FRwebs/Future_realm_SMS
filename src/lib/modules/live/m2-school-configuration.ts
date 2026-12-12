@@ -93,7 +93,7 @@ type SchoolRecord = {
   stampUrl: string | null;
   showMottoUnderLogo: boolean;
   brandingAppliesTo: string[];
-  dpaStatus: string;
+  dpaStatus?: string;
   lastEdited: { at: string; by: string | null; byYou: boolean } | null;
 };
 

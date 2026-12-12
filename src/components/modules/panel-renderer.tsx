@@ -1398,9 +1398,10 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
                     key={absolute}
                     className={cn(
                       "transition-colors duration-150 hover:bg-[#F7FAF8]",
-                      rowSelected && "bg-[#F1F8F4]",
+                      (rowSelected || tableRow.current) && "bg-[#F1F8F4]",
                       opens && "cursor-pointer",
                     )}
+                    aria-current={tableRow.current ? "true" : undefined}
                     style={{ borderBottom: "1px solid #EDF3EF" }}
                     onClick={
                       opens

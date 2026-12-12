@@ -112,6 +112,16 @@ describe("M07 People", () => {
     expect(status?.options).toEqual(["All", "Active", "Needs attention", "Invite pending", "Dormant", "Suspended"]);
   });
 
+  it("keeps the row whose page is open beside the list tinted, and no other", () => {
+    const rows = [row(), row({ id: "sp-2", userId: "u-2", name: "Second Person" })];
+    const tab = peopleTab(directory(rows), null, {} as DrawerSpec, undefined, "sp-2");
+    const table = tab.rows.flatMap((item) => item.panels).find((panel) => panel.type === "table");
+    const listed = table && table.type === "table" ? table.rows : [];
+    expect(listed.map((entry) => Boolean(entry.current))).toEqual([false, true]);
+    const none = peopleTab(directory(rows), null, {} as DrawerSpec).rows.flatMap((item) => item.panels).find((panel) => panel.type === "table");
+    expect(none && none.type === "table" ? none.rows.some((entry) => entry.current) : null).toBe(false);
+  });
+
   it("opens the wizard as a page of its own, and offboarding as a way out", () => {
     const tab = peopleTab(directory([row()]), null, {} as DrawerSpec);
     expect(tab.title).toBe("People");

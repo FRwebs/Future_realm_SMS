@@ -337,6 +337,8 @@ export type TableRow = {
   /** Opened when the row itself is clicked. */
   drawer?: DrawerSpec;
   href?: string;
+  /** This is the row whose page is open beside the list, so it stays tinted while that page is read. */
+  current?: boolean;
   /** Free text the table's search box matches against, beyond the visible cells. */
   keywords?: string;
   /** When this row happened (an ISO time), for a filter that narrows by how recent it is. */

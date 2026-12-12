@@ -152,7 +152,7 @@ export const STATUS_FILTERS = ["Active", "Needs attention", "Invite pending", "D
  * "Needs attention · Review" both narrow this very list, so each is a link back to the tab carrying the
  * status it counts, which the Status filter then starts on.
  */
-export function peopleTab(directory: Directory, overview: AccessOverview | null, addStaff: DrawerSpec, chosen?: string): TabContent {
+export function peopleTab(directory: Directory, overview: AccessOverview | null, addStaff: DrawerSpec, chosen?: string, open?: string): TabContent {
   const status = STATUS_FILTERS.find((option) => option === chosen);
   const keepFilter = status ? `&status=${encodeURIComponent(status)}` : "";
   const showing = (value: (typeof STATUS_FILTERS)[number]) => `/staff-access/directory?status=${encodeURIComponent(value)}`;
@@ -197,6 +197,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
     const stat = [...state, ...(note || row.safeguardingMissing ? ["Needs attention"] : [])].map((value) => token("stat", value)).join("");
     return {
       id: row.userId,
+      ...(open && open === row.id ? { current: true } : {}),
       cells: [
         nameCell(row.isYou ? `${row.name} (you)` : row.name, `${row.department} · ${row.userCode ?? row.staffNo ?? "no staff ID"}`),
         {
@@ -397,7 +398,7 @@ export function joinedPanel(rows: Joined[]): PanelRow {
 export async function staffAccessLiveTab(tabSlug: string, query?: Record<string, string | undefined>): Promise<TabContent | undefined> {
   if (tabSlug === "directory") {
     const [directory, overview, context, joined] = await Promise.all([loadDirectory(), loadOverview().catch(() => null), loadDirectoryContext(), loadJoined().catch(() => [] as Joined[])]);
-    const listed = peopleTab(directory, overview, addStaffFor(directory, context), query?.status);
+    const listed = peopleTab(directory, overview, addStaffFor(directory, context), query?.status, query?.person);
     const tab = joined.length ? { ...listed, rows: [...listed.rows, joinedPanel(joined)] } : listed;
     // A person opens beside the list rather than in place of it: the address names them, so the list is where it was.
     const panel = query?.person ? await personPanel(query.person) : null;
