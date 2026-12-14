@@ -277,7 +277,9 @@ export class FamiliesService {
       const stats = marked.get(student.id);
       // A sheet opened with nothing on it reads as nought; that is no marks, not a failed term.
       const held = sheetOf.get(student.id);
-      const sheet = held && (held._count.scoreEntries > 0 || held.averageScore > 0) ? held : undefined;
+      // A grade is only shown where a mark was actually entered. A sheet opened for a child and never
+      // marked used to read "0 · F9", which is a fail the child never sat — the worst kind of wrong figure.
+      const sheet = held && held._count.scoreEntries > 0 ? held : undefined;
       return {
         id: student.id,
         name: fullName(student),

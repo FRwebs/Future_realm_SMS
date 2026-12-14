@@ -265,7 +265,8 @@ export class ParentPortalService {
       : new Map<string, string>();
     const schemeRows = term
       ? await prisma.schemeOfWork.findMany({
-          where: { schoolId: schoolId, classId, termId: term.id },
+          // A scheme a teacher is still drafting is not the school's plan yet: families read only what was approved.
+          where: { schoolId: schoolId, classId, termId: term.id, status: "APPROVED" },
           include: {
             topics: { select: { weekType: true, isCovered: true } }
           }
@@ -357,7 +358,8 @@ export class ParentPortalService {
     if (!term) throw new NotFoundException("No active term configured for this school.");
 
     const sow = await prisma.schemeOfWork.findFirst({
-      where: { schoolId: schoolId, classId, subjectId, termId: term.id },
+      // Only the approved scheme is the school's word to a family.
+      where: { schoolId: schoolId, classId, subjectId, termId: term.id, status: "APPROVED" },
       include: {
         subject: true,
         classRoom: { include: { classLevel: true } },

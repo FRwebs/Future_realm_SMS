@@ -5,6 +5,8 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+
+import { useHoldingUnsaved } from "@/lib/offline/unsaved";
 import { LateReason } from "@/components/modules/late-reason";
 
 import { isNamesake, namesakesOf } from "@/lib/domain/namesakes";
@@ -88,6 +90,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
 
   const twins = useMemo(() => namesakesOf(panel.rows.map((row) => row.name)), [panel.rows]);
   const dirty = useMemo(() => panel.rows.some((row) => panel.columns.some((column) => (cells[row.id]?.[column.key] ?? "") !== (baseline[row.id]?.[column.key] ?? ""))), [baseline, cells, panel.columns, panel.rows]);
+  useHoldingUnsaved(dirty);
   useEffect(() => {
     if (!dirty || locked) return;
     const warn = (event: BeforeUnloadEvent) => { if (readDevicePreferences().confirmLeave) event.preventDefault(); };

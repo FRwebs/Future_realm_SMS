@@ -67,11 +67,21 @@ function readable(value: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** What an entry is about, in words: the kind of record, and the person or thing it names. The stored id stays in the entry's facts. */
+/**
+ * What an entry is about, in words: the kind of record, and the person or thing it names. The stored id stays
+ * in the entry's facts.
+ *
+ * Where the writer stored no name, the entry's own summary usually carries one after its first segment
+ * ("Message sent · Resumption notice"), so the row says which record it was rather than only its kind.
+ */
 function recordLabel(entry: { entityType: string; metadata?: unknown }): string {
-  const name = (entry.metadata as { name?: unknown } | null | undefined)?.name;
+  const meta = entry.metadata && typeof entry.metadata === "object" ? (entry.metadata as Record<string, unknown>) : {};
   const kind = readable(entry.entityType.replace(/-/g, " "));
-  return typeof name === "string" && name ? `${kind} · ${name}` : kind;
+  const named = namedIn(meta);
+  if (named) return `${kind} · ${named}`;
+  const summary = typeof meta.summary === "string" ? meta.summary : "";
+  const fromSummary = summary.split(" · ").slice(1).find((part) => part.trim() && part.trim().length <= 60);
+  return fromSummary ? `${kind} · ${fromSummary.trim()}` : kind;
 }
 
 function actionTone(action: string): PanelTone {
@@ -89,6 +99,16 @@ function whenLabel(iso: string | null): string {
 }
 
 /** A value as a person would read it in a "was → now" line: dates as dates, yes/no, nothing as a dash. */
+/**
+ * Capitals that are a name rather than a state, and are left exactly as they are: an exam board, a currency, a
+ * grade. Everything else in capitals is the database's own word for a state and is put into English.
+ */
+const KEPT_AS_WRITTEN = new Set([
+  "WAEC", "NECO", "NABTEB", "JAMB", "IGCSE", "BECE", "NGN", "USD", "GBP", "EUR",
+  "SMS", "PDF", "CSV", "API", "URL", "PIN", "OTP", "MFA", "NIN", "BVN", "PTA",
+  "ICT", "HOD", "NDPR", "NDPA", "CBT", "JSS", "SSS", "ID", "IP", "CA"
+]);
+
 function shown(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -96,8 +116,11 @@ function shown(value: unknown): string {
     const date = new Date(value);
     if (!Number.isNaN(date.getTime())) return date.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   }
-  // A stored code ("PRIOR_DAY") is shown in words.
-  if (typeof value === "string" && /^[A-Z]+(_[A-Z]+)+$/.test(value)) return CORRECTION_KIND[value] ?? roleWords(value);
+  // A stored code is shown in words, whether or not it has an underscore in it: "FINANCIALLY_CLEARED" and
+  // "ACCEPTED" are both the machine's word for a state, and neither is what a person reading the log calls it.
+  if (typeof value === "string" && /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/.test(value) && !KEPT_AS_WRITTEN.has(value)) {
+    return CORRECTION_KIND[value] ?? roleWords(value);
+  }
   if (Array.isArray(value) && value.every((item) => typeof item === "string" || typeof item === "number")) return value.length ? value.join(", ") : "—";
   if (typeof value === "object") {
     const text = JSON.stringify(value);
@@ -152,11 +175,21 @@ function actionName(entry: { action: string; metadata?: unknown }): string {
   return said && said.length <= 48 ? said : readable(entry.action);
 }
 
+/** What the entry calls the record it is about, under whichever name the writer stored it. */
+const NAME_KEYS = ["name", "student", "child", "family", "person", "title"];
+function namedIn(meta: Record<string, unknown>): string | null {
+  for (const key of NAME_KEYS) {
+    const value = meta[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return null;
+}
+
 type MarkMove = { child: string; component: string; from: string; to: string };
 const isMarkMove = (value: unknown): value is MarkMove => Boolean(value) && typeof value === "object" && "child" in (value as object) && "component" in (value as object);
 
 /** Who, what, when, where, why — and, for a change, each field as it was and as it is now. */
-function entryFacts(entry: AuditEntry): PanelFact[] {
+export function entryFacts(entry: AuditEntry): PanelFact[] {
   const meta = entry.metadata && typeof entry.metadata === "object" && !Array.isArray(entry.metadata) ? (entry.metadata as Record<string, unknown>) : {};
   if (entry.action.toUpperCase() === "IMPERSONATE" && !meta.blocked) return impersonationFacts(entry, meta);
   const was = entry.oldValue && typeof entry.oldValue === "object" ? (entry.oldValue as Record<string, unknown>) : {};
@@ -171,7 +204,7 @@ function entryFacts(entry: AuditEntry): PanelFact[] {
   const marks = Array.isArray(meta.marks) ? meta.marks.filter(isMarkMove).map((mark) => [`${mark.child} · ${mark.component}`, `${mark.from} → ${mark.to}`, "Was → now"] as PanelFact) : [];
   // What the entry says beyond the lines above, in the words it was written with.
   const rest = Object.entries(meta)
-    .filter(([key]) => !["reason", "device", "name", ...(marks.length ? ["marks"] : []), ...(why ? [whyKey] : [])].includes(key))
+    .filter(([key]) => !["reason", "device", ...NAME_KEYS, ...(marks.length ? ["marks"] : []), ...(why ? [whyKey] : [])].includes(key))
     .slice(0, 6)
     .map(([key, value]) => [readable(key), shown(value)] as PanelFact);
   const where = [entry.ipAddress, typeof meta.device === "string" ? meta.device : null].filter(Boolean).join(" · ");
@@ -179,7 +212,8 @@ function entryFacts(entry: AuditEntry): PanelFact[] {
   return [
     ["Action", actionName(entry)],
     ["Record type", readable(entry.entityType.replace(/-/g, " "))],
-    ["Record", typeof meta.name === "string" && meta.name ? `${meta.name}` : entry.entityId ?? "—", typeof meta.name === "string" && entry.entityId ? entry.entityId : undefined] as PanelFact,
+    // The id is a reference, not a name: it goes under the line, and never stands in as the record's title.
+    ["Record", namedIn(meta) ?? "Not recorded by name", entry.entityId ? `Reference ${entry.entityId}` : undefined] as PanelFact,
     ["Who", entry.actor ?? "system"],
     ["Role", entry.actorRole ? roleWords(entry.actorRole) : "—"],
     ["Email", entry.actorEmail ?? "—"],

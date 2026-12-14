@@ -26,6 +26,13 @@ const leftOf = (payment: { amount: unknown; metadata: unknown; allocations: Arra
  * What one bill has received. A school fee payment belongs to the bill it was recorded against. Admission money can be more than one bill
  * and spill onto the next, so it counts by the part put on this one. Select with `RECEIVED_ON`.
  */
+/**
+ * The money the school has actually taken: a payment that went through and was not reversed. Every screen that
+ * says "collected" counts this same set, or two screens quote two figures for one morning's takings — which is
+ * what Collections and History did, because one excluded reversals and the other did not.
+ */
+export const COUNTS_AS_COLLECTED = { status: "SUCCESS", isReversed: false } as const;
+
 export const RECEIVED_ON = {
   payments: { where: { status: "SUCCESS", isReversed: false }, select: { id: true, amount: true, admissionApplicationId: true } },
   allocations: { where: { payment: { status: "SUCCESS", isReversed: false, admissionApplicationId: { not: null } } }, select: { amount: true } },

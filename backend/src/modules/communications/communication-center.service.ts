@@ -533,6 +533,20 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
         thresholdAt: Number.isFinite(threshold) ? threshold : null, recipientCount: plan.reach, createdById: session.userId
       }
     });
+    // A send writes its own entry when it goes out. A message put on a clock, or held for a leader to
+    // approve, goes out later or not at all, so without this nothing records that it was set up at all.
+    if (campaign.status !== MessageCampaignStatus.DRAFT) {
+      await prisma.auditLog.create({
+        data: {
+          schoolId: session.schoolId, actorId: session.userId, action: AuditAction.CREATE, entityType: "MessageCampaign", entityId: campaign.id,
+          metadata: {
+            name: campaign.name,
+            summary: at ? `Message scheduled · ${campaign.name} · ${at.toISOString()}` : `Message held for approval · ${campaign.name}`,
+            channel: campaign.channel, recipients: plan.reach, ...(at ? { scheduledFor: at.toISOString() } : {})
+          }
+        }
+      });
+    }
     let credits = 0;
     if (campaign.status === MessageCampaignStatus.DRAFT) {
       try {
@@ -568,6 +582,13 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
    * A message put aside to finish or hand over: its words, its channel and who it was meant for, kept as criteria. Nothing is counted,
    * charged or sent, so it needs only a name. Saving again over the same draft replaces it.
    */
+  /** One line in the log for something done to a message that never leaves: scheduled, drafted, deleted. */
+  private async wrote(session: SessionPayload, id: string, action: AuditAction, summary: string, name: string) {
+    await prisma.auditLog.create({
+      data: { schoolId: session.schoolId, actorId: session.userId, action, entityType: "MessageCampaign", entityId: id, metadata: { name, summary } }
+    });
+  }
+
   private async saveDraft(session: SessionPayload, payload: unknown, to?: string) {
     const input = draftSchema.parse(payload);
     const audience = { key: input.audience ?? to ?? "Guardians", savedDraft: true, consent: input.requireConsent, people: input.people ?? [], staffIds: input.staffIds ?? [] } as Prisma.InputJsonObject;
@@ -576,10 +597,12 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
       const row = await prisma.messageCampaign.findFirst({ where: { id: input.draftId, schoolId: session.schoolId, status: MessageCampaignStatus.DRAFT, audience: { path: ["savedDraft"], equals: true } }, select: { id: true } });
       if (row) {
         await prisma.messageCampaign.update({ where: { id: row.id }, data });
+        await this.wrote(session, row.id, AuditAction.UPDATE, `Message draft saved · ${data.name}`, data.name);
         return { id: row.id, status: "DRAFT" as const, draft: true };
       }
     }
     const made = await prisma.messageCampaign.create({ data: { ...data, schoolId: session.schoolId, status: MessageCampaignStatus.DRAFT, createdById: session.userId } });
+    await this.wrote(session, made.id, AuditAction.CREATE, `Message draft started · ${data.name}`, data.name);
     return { id: made.id, status: "DRAFT" as const, draft: true };
   }
 
@@ -594,7 +617,9 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
   async deleteDraft(session: SessionPayload, id: string) {
     const row = await prisma.messageCampaign.findFirst({ where: { id, schoolId: session.schoolId, status: MessageCampaignStatus.DRAFT, audience: { path: ["savedDraft"], equals: true } }, select: { id: true } });
     if (!row) throw new NotFoundException("That draft is already gone.");
+    const gone = await prisma.messageCampaign.findUnique({ where: { id: row.id }, select: { name: true } });
     await prisma.messageCampaign.delete({ where: { id: row.id } });
+    await this.wrote(session, row.id, AuditAction.DELETE, `Message draft deleted · ${gone?.name ?? "untitled"}`, gone?.name ?? "untitled");
     return { id: row.id };
   }
 

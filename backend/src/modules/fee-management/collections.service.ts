@@ -12,7 +12,7 @@ import { prisma } from "../../../../src/lib/db/prisma";
 import { getInvoiceStatus, toMoney } from "../../../../src/lib/domain/finance";
 import { FinanceService } from "../finance/finance.service";
 import { flag } from "../../../../src/lib/domain/flag";
-import { admissionCredit, unbilledAdmissionMoney, payerOf } from "../../common/admission-money";
+import { COUNTS_AS_COLLECTED, admissionCredit, payerOf, unbilledAdmissionMoney } from "../../common/admission-money";
 import { adjustmentMeta, runsOn } from "../../common/fee-adjustments";
 import { feeSightFor } from "../../common/fee-sight";
 import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
@@ -153,7 +153,7 @@ export class CollectionsService {
       loadFamilies(schoolId),
       loadFamilies(schoolId, { includeSettled: true }),
       prisma.payment.findMany({
-        where: { schoolId, status: "SUCCESS", isReversed: false },
+        where: { schoolId, ...COUNTS_AS_COLLECTED },
         include: { student: { include: { currentClass: true } }, recordedBy: { select: { firstName: true, lastName: true } }, invoice: { select: { invoiceNumber: true, total: true, balance: true, status: true } }, receipts: { select: { receiptNumber: true } } },
         orderBy: [{ paidAt: "desc" }, { id: "desc" }]
       }),
@@ -349,7 +349,7 @@ export class CollectionsService {
     const waiting = new Set((await reversalRequests(schoolId)).filter((row) => row.status === "PENDING").map((row) => row.paymentId));
     const [payments, plans, settings, adjustments] = await Promise.all([
       prisma.payment.findMany({
-        where: { schoolId, studentId: { in: studentIds }, status: "SUCCESS", isReversed: false },
+        where: { schoolId, studentId: { in: studentIds }, ...COUNTS_AS_COLLECTED },
         include: { student: { include: { currentClass: true } }, recordedBy: { select: { firstName: true, lastName: true } }, invoice: { select: { invoiceNumber: true, total: true, balance: true, status: true } }, receipts: { select: { receiptNumber: true } } },
         orderBy: [{ paidAt: "desc" }]
       }),
@@ -486,19 +486,30 @@ export class CollectionsService {
         paidAt: input.date,
         paymentChannel: input.channel || undefined,
         note: [input.note, input.payer ? `Paid by ${input.payer}` : ""].filter(Boolean).join(" · ") || undefined
-      });
+      }, { quiet: true });
       const payment = await prisma.payment.findFirst({ where: { schoolId, reference: ref } });
       if (payment) {
         let receipt: string | null = null;
         if (input.issueReceipt) {
-          const issued = await this.finance.generateReceipt(schoolId, session.userId, payment.id, input.sendBy).catch(() => null);
+          const issued = await this.finance.generateReceipt(schoolId, session.userId, payment.id, input.sendBy, { quiet: true }).catch(() => null);
           receipt = issued?.receiptNumber ?? null;
         }
         created.push({ id: payment.id, receipt });
       }
       remaining = toMoney(remaining - portion);
     }
-    await this.audit(session, AuditAction.CREATE, "Payment", created[0]?.id ?? student.id, { summary: `Payment recorded · ${fullName(student)} · ₦${Math.round(input.amount).toLocaleString("en-NG")}`, reference, mode: input.mode });
+    // One entry for one act: who it was for, what they typed as the reason, and the receipts it produced.
+    const issuedReceipts = created.map((item) => item.receipt).filter(Boolean) as string[];
+    await this.audit(session, AuditAction.CREATE, "Payment", created[0]?.id ?? student.id, {
+      summary: `Payment recorded · ${fullName(student)} · ₦${Math.round(input.amount).toLocaleString("en-NG")}`,
+      name: fullName(student),
+      amount: toMoney(input.amount),
+      reference,
+      mode: input.mode,
+      ...(input.payer ? { payer: input.payer } : {}),
+      ...(issuedReceipts.length ? { receipts: issuedReceipts } : {}),
+      ...(input.note ? { reason: input.note } : {})
+    });
     return { payments: created, receipts: created.map((item) => item.receipt).filter(Boolean), applied: toMoney(input.amount), balanceAfter: toMoney(owing - input.amount) };
   }
 

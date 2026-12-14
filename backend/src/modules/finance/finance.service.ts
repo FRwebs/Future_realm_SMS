@@ -1338,7 +1338,12 @@ export class FinanceService {
     return checkout;
   }
 
-  async recordManualPayment(schoolId: string, recordedById: string, payload: unknown) {
+  /**
+   * `quiet` is for a caller that writes the audit entry itself. One act by one person belongs in one entry: the
+   * bursary recording a payment wrote three — the payment, its receipt, and the bursary's own summary — so the
+   * log read as three separate things happening.
+   */
+  async recordManualPayment(schoolId: string, recordedById: string, payload: unknown, options?: { quiet?: boolean }) {
     const parsed = paymentSchema.parse(payload);
     if (parsed.method === "ONLINE") throw new BadRequestException("Use online verification for ONLINE payments.");
     const invoice = await this.ensureInvoiceForPayment(schoolId, parsed.invoiceId);
@@ -1360,7 +1365,7 @@ export class FinanceService {
         chequeDate: parsed.chequeDate || undefined
       },
       note: parsed.note
-    });
+    }, options);
   }
 
   async verifyOnlinePayment(schoolId: string, actorId: string | undefined, reference: string) {
@@ -1433,7 +1438,7 @@ export class FinanceService {
     return prisma.paymentAllocation.findMany({ where: { schoolId, paymentId: payment.id } });
   }
 
-  async generateReceipt(schoolId: string, issuedById: string | undefined, paymentId: string, channels?: string[]): Promise<ReceiptView> {
+  async generateReceipt(schoolId: string, issuedById: string | undefined, paymentId: string, channels?: string[], options?: { quiet?: boolean }): Promise<ReceiptView> {
     const payment = await prisma.payment.findFirst({ where: { schoolId, id: paymentId }, include: { invoice: true, receipts: true } });
     if (!payment?.invoice) throw new NotFoundException("Payment or invoice not found.");
     if (payment.status !== "SUCCESS") throw new BadRequestException("Receipt can only be issued for successful payments.");
@@ -1452,7 +1457,7 @@ export class FinanceService {
       }
     });
     await prisma.payment.update({ where: { id: payment.id }, data: { receiptNumber: receipt.receiptNumber } });
-    await this.audit(schoolId, issuedById, "CREATE", "Receipt", receipt.id, { receiptNumber: receipt.receiptNumber });
+    if (!options?.quiet) await this.audit(schoolId, issuedById, "CREATE", "Receipt", receipt.id, { receiptNumber: receipt.receiptNumber });
     if (payment.studentId) await this.notifyStudentGuardians(schoolId, payment.studentId, "Receipt available", `Receipt ${receipt.receiptNumber} is ready.`, channels);
     return this.mapReceipt(receipt, payment.invoice.invoiceNumber);
   }
@@ -2478,7 +2483,8 @@ export class FinanceService {
       schoolBankReference?: string;
       metadata?: Record<string, unknown>;
       note?: string;
-    }
+    },
+    options?: { quiet?: boolean }
   ) {
     const existing = await prisma.payment.findFirst({ where: { schoolId, reference: input.reference } });
     if (existing) throw new BadRequestException("Payment reference already exists.");
@@ -2502,9 +2508,9 @@ export class FinanceService {
       }
     });
     await this.allocatePayment(schoolId, payment.id);
-    await this.audit(schoolId, recordedById, "PAYMENT", "Payment", payment.id, { amount: input.amount, method: input.method });
+    if (!options?.quiet) await this.audit(schoolId, recordedById, "PAYMENT", "Payment", payment.id, { amount: input.amount, method: input.method });
     await this.notifyStudentGuardians(schoolId, invoice.studentId, "Payment received", `${familyMoney(input.amount)} was recorded for ${invoice.invoiceNumber}.`);
-    return this.generateReceipt(schoolId, recordedById, payment.id);
+    return this.generateReceipt(schoolId, recordedById, payment.id, undefined, options);
   }
 
   private async ensureInvoiceForPayment(schoolId: string, invoiceId: string, session?: SessionPayload) {

@@ -33,6 +33,17 @@ export const VISIBILITY = ["Results and report cards", "Attendance", "Fee amount
 export const RELATIONS = ["Mother", "Father", "Grandparent", "Aunt", "Uncle", "Sponsor", "Legal guardian", "Sibling over 18"];
 
 /**
+ * What to tell the person who pressed the button: the channels that actually carried the message, and the ones
+ * that could not. A screen that repeats the channels that were *asked for* tells a teacher an SMS went when none
+ * was queued and no credit was taken — so the answer to "was the guardian texted?" comes from here, not from the
+ * tick boxes on the form.
+ */
+export function reached(told: { sent: string[]; skipped: string[] } | null): { toldBy: string[]; notToldBy: string[] } {
+  if (!told) return { toldBy: [], notToldBy: [] };
+  return { toldBy: told.sent, notToldBy: told.sent.length ? [] : told.skipped };
+}
+
+/**
  * Queue a message on every channel that reaches a family, and say which did.
  *
  * This sender is for one family, about their own child or their own account: an absence alert, a published card, a

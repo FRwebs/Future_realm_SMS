@@ -1,4 +1,5 @@
 import type { AttendanceRule } from "../../../../src/lib/domain/attendance-rate";
+import { familyReason } from "../../../../src/lib/domain/attendance-reason";
 import { STUDENT_ACCOUNT_REFUSAL, studentAccountAllowed } from "../../common/student-account";
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
@@ -58,7 +59,7 @@ function isStudentAudience(audience: string, className?: string) {
   );
 }
 
-function buildAttendanceView(records: Array<{ id: string; date: Date; status: string; reason?: string | null }>, attendanceRule: AttendanceRule = true): StudentPortalAttendanceView {
+function buildAttendanceView(records: Array<{ id: string; date: Date; status: string; reason?: string | null; reasonCode?: string | null }>, attendanceRule: AttendanceRule = true): StudentPortalAttendanceView {
   const present = records.filter((item) => item.status === "PRESENT").length;
   const absent = records.filter((item) => item.status === "ABSENT").length;
   const late = records.filter((item) => item.status === "LATE").length;
@@ -80,7 +81,8 @@ function buildAttendanceView(records: Array<{ id: string; date: Date; status: st
       id: item.id,
       date: item.date.toISOString(),
       status: item.status as StudentPortalAttendanceView["records"][number]["status"],
-      reason: item.reason ?? undefined
+      // Internal note stays internal: the student is told the reason the school chose, never what was typed beside it.
+      reason: familyReason(item) || undefined
     })),
     chart: [
       { label: "Present", value: present },
@@ -159,7 +161,8 @@ export class StudentPortalService {
       : new Map<string, string>();
     const schemeRows = term
       ? await prisma.schemeOfWork.findMany({
-          where: { schoolId: session.schoolId, classId, termId: term.id },
+          // A scheme a teacher is still drafting is not the school's plan yet: students read only what was approved.
+          where: { schoolId: session.schoolId, classId, termId: term.id, status: "APPROVED" },
           include: {
             topics: {
               select: { weekType: true, isCovered: true }
@@ -253,7 +256,8 @@ export class StudentPortalService {
     if (!term) throw new NotFoundException("No active term configured for this school.");
 
     const sow = await prisma.schemeOfWork.findFirst({
-      where: { schoolId: session.schoolId, classId, subjectId, termId: term.id },
+      // Only the approved scheme is the school's word to a student.
+      where: { schoolId: session.schoolId, classId, subjectId, termId: term.id, status: "APPROVED" },
       include: {
         subject: true,
         classRoom: { include: { classLevel: true } },

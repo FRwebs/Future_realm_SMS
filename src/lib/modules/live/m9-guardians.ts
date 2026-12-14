@@ -24,6 +24,12 @@ export const PORTAL_TONE: Record<string, PanelTone> = { Active: "positive", Invi
 export const DELIVERY_TONE: Record<string, PanelTone> = { Reachable: "positive", Failing: "negative", "No number": "negative" };
 export const CONSENT_TONE: Record<string, PanelTone> = { Complete: "positive", Gaps: "attention", None: "negative" };
 
+/**
+ * A child who has left. Their term figures are not this term's: a sheet opened and never marked read as
+ * "0 · F9" on the family's record, which is a failed term the child never sat.
+ */
+const left = (child: { state: string }) => child.state === "Withdrawn";
+
 const kids = (row: Pick<FamilyRow, "children">) => row.children.map((child) => `${child.name.split(" ")[0]} · ${child.arm}`).join("  ·  ");
 
 export function guardiansTab(data: Families, addSpec: DrawerSpec): TabContent {
@@ -135,9 +141,9 @@ export function guardiansTab(data: Families, addSpec: DrawerSpec): TabContent {
 export type FamilyPage = { content: TabContent & { crumb: { label: string; href: string } } };
 
 export function familyPage(f: Family, o: GuardianOptions, rows: FamilyRow[]): FamilyPage {
-  const owing = f.children.filter((child) => child.owing > 0);
   // A withdrawn child stays on the record, labelled, but is not counted as one of the family's children now.
   const present = f.children.filter((child) => child.state !== "Withdrawn");
+  const owing = present.filter((child) => child.owing > 0);
   const gone = f.children.length - present.length;
   const counted = `${plural(present.length, "child", "children")}${gone ? ` · ${gone} withdrawn` : ""}`;
   const phoneOnly = phoneOnlyDrawer(rows.map((row) => ({ id: row.id, name: row.name, phone: row.phone })), { id: f.id, name: f.name, phone: f.phone });
@@ -146,7 +152,7 @@ export function familyPage(f: Family, o: GuardianOptions, rows: FamilyRow[]): Fa
 
   const children: TableRow[] = f.children.map((child) => ({
     href: studentHref(child.id),
-    cells: [nameCell(child.name, `${child.gender} · ${child.boarding}`), text(child.adm, { mono: true }), child.state === "Withdrawn" ? pill("Withdrawn", "withheld") : text(child.arm), text(child.att === null ? "—" : `${child.att}%`, { mono: true, strong: true, tone: attTone(child.att) }), text(child.avg === null ? "—" : String(child.avg), { mono: true }), pill(child.grade, gradeTone(child.avg)), text(child.pos === null ? "—" : String(child.pos), { mono: true }), pill(child.fee, FEE_TONE[child.fee as FeeState] ?? "neutral"), { kind: "action" as const, label: "Open", href: studentHref(child.id) }],
+    cells: [nameCell(child.name, `${child.gender} · ${child.boarding}`), text(child.adm, { mono: true }), child.state === "Withdrawn" ? pill("Withdrawn", "withheld") : text(child.arm), text(child.att === null ? "—" : `${child.att}%`, { mono: true, strong: true, tone: attTone(child.att) }), text(left(child) || child.avg === null ? "—" : String(child.avg), { mono: true }), left(child) ? text("—") : pill(child.grade, gradeTone(child.avg)), text(left(child) || child.pos === null ? "—" : String(child.pos), { mono: true }), pill(child.fee, FEE_TONE[child.fee as FeeState] ?? "neutral"), { kind: "action" as const, label: "Open", href: studentHref(child.id) }],
   }));
   const balances: TableRow[] = owing.map((child) => ({ href: studentHref(child.id, "/fees"), cells: [nameCell(child.name, child.boarding), text(child.arm), text(naira(child.billed), { mono: true }), text(naira(child.paid), { mono: true }), text(naira(child.owing), { mono: true, strong: true, tone: "attention" }), pill(child.fee, FEE_TONE[child.fee as FeeState] ?? "neutral"), { kind: "action" as const, label: "Open", href: studentHref(child.id, "/fees") }] }));
 
@@ -174,7 +180,7 @@ export function familyPage(f: Family, o: GuardianOptions, rows: FamilyRow[]): Fa
             { type: "list", title: "Consent on file", sub: "Each records who gave it, when and by what means.", items: [...f.consents.map((entry) => ({ label: entry.name, sub: entry.status === "GIVEN" ? `Given${entry.on ? ` ${dayLabel(entry.on)}` : ""}${entry.means ? `, ${entry.means === "PORTAL" ? "in the portal" : entry.means === "PAPER" ? "on paper" : "in person"}` : ""}` : entry.status === "WITHDRAWN" ? "Withdrawn — never chased" : `Not recorded — ${entry.blocks.toLowerCase()}`, pill: entry.status === "GIVEN" ? "Given" : entry.status === "WITHDRAWN" ? "Withdrawn" : "Missing", tone: (entry.status === "GIVEN" ? "positive" : entry.status === "WITHDRAWN" ? "withheld" : entry.required ? "negative" : "attention") as PanelTone })), ...(given < f.consents.length ? [{ label: "Request what is missing", sub: "One message covering every gap for this family.", pill: "Request", tone: "neutral" as PanelTone, viewLabel: "Request", href: "/parents-guardians/consent" }] : [])] },
           ],
         },
-        ...(owing.length ? [{ cols: "1fr", panels: [{ type: "table" as const, title: "What this family owes", tag: naira(f.amount), tagTone: "attention" as PanelTone, sub: "One balance across every child — a family pays once, not per child.", meta: `${owing.length} of ${f.children.length} children carry a balance · ${naira(f.amount)} in total`, acts: [{ label: "Open the family in Fee Management", primary: true, href: f.familyHref ?? "/fee-management/collections" }], head: ["Child", "Arm", "Billed", "Paid", "Outstanding", "State", ""], noun: "balance", nounPlural: "balances", noRowOpen: true, rows: balances }] }] : []),
+        ...(owing.length ? [{ cols: "1fr", panels: [{ type: "table" as const, title: "What this family owes", tag: naira(f.amount), tagTone: "attention" as PanelTone, sub: "One balance across every child — a family pays once, not per child.", meta: `${owing.length} of ${present.length} children carry a balance · ${naira(f.amount)} in total`, acts: [{ label: "Open the family in Fee Management", primary: true, href: f.familyHref ?? "/fee-management/collections" }], head: ["Child", "Arm", "Billed", "Paid", "Outstanding", "State", ""], noun: "balance", nounPlural: "balances", noRowOpen: true, rows: balances }] }] : []),
         { cols: "1fr", panels: [{ type: "list", title: "Everything the school has sent this family", sub: "Every send against every child, newest first.", items: f.sent.length ? f.sent.map((entry) => ({ label: entry.label, sub: entry.sub, pill: entry.pill, tone: (/Accepted|Delivered/.test(entry.pill) ? "positive" : "attention") as PanelTone })) : [{ label: "Nothing has been sent yet", sub: "Invitations, reminders and consent requests appear here.", pill: "None", tone: "neutral" as PanelTone }] }] },
       ],
     },

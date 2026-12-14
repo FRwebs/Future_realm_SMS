@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+
+import { useHoldingUnsaved } from "@/lib/offline/unsaved";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -62,6 +64,7 @@ export function NoteDocument({ data }: { data: NoteData }) {
 
   useEffect(() => { form.reset(seeded(data.text)); setVersion(data.updatedAt); setStale(false); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.text, data.planId, data.state, data.updatedAt]);
+  useHoldingUnsaved(dirty);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { if (readDevicePreferences().confirmLeave) event.preventDefault(); };

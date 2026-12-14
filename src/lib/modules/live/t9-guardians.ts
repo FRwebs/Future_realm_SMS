@@ -163,7 +163,7 @@ function meetingDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
       input("Time", { value: "14:30", required: true, when: book }),
       input("Where", { span: 2, optional: true, placeholder: "Your classroom", when: book }),
       area("Your note — the guardian will read it", { span: 2, placeholder: "Required if you decline." }),
-      toggle("Tell the guardian", true, "In-app and SMS, with your note", "Do not tell them", { span: 2 }),
+      toggle("Tell the guardian", true, "In their portal, with your note — and by SMS where their number can take one", "Do not tell them", { span: 2 }),
     ],
     submit: { endpoint: `${API}/submissions/${item.id}/decide`, method: "POST", map: { Decision: "decision", "Meeting date": "date", Time: "time", Where: "place", "Your note — the guardian will read it": "note", "Tell the guardian": "tell" } },
   };
@@ -199,7 +199,7 @@ function decideDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
       choice("Decision", cannot ? ["Decline"] : ["Accept", "Decline"], { span: 2, value: cannot ? "Decline" : "Accept" }),
       ...(!collection && options.length ? [checks("Days it covers", options.map((option) => option.label), ticked.map((option) => option.label), { span: 2, hint: asked.length ? "The days the family named are ticked. A day already marked absent is excused; a day still to come is accepted as notice and the child shows as excused when that register is taken." : "Only days marked absent can be excused", when: { field: "Decision", equals: "Accept" } })] : []),
       area("Your note — the guardian will read it", { span: 2, required: Boolean(cannot), placeholder: "Required if you decline." }),
-      toggle("Tell the guardian", true, "In-app and SMS, with your note", "Do not tell them", { span: 2 }),
+      toggle("Tell the guardian", true, "In their portal, with your note — and by SMS where their number can take one", "Do not tell them", { span: 2 }),
     ],
     submit: { endpoint: `${API}/submissions/${item.id}/decide`, method: "POST", map: { Decision: "decision", "Days it covers": "dates", "Your note — the guardian will read it": "note", "Tell the guardian": "tell" }, encode: { "Days it covers": pair(options) } },
   };

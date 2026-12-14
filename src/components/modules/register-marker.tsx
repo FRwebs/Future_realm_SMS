@@ -6,6 +6,8 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useHoldingUnsaved } from "@/lib/offline/unsaved";
+
 import type { DrawerSpec, MarkerPanel, PanelFact } from "@/lib/modules/panels";
 import { sendJson } from "@/lib/modules/submit";
 import { INK, MUTED, toneOf } from "@/lib/modules/tones";
@@ -80,6 +82,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
 
   // A page that still has unsaved marks says so before it is left.
   const touched = useMemo(() => panel.students.some((student) => (marks[student.id]?.status ?? null) !== student.status), [marks, panel.students]);
+  useHoldingUnsaved(touched);
   useEffect(() => {
     if (!touched || locked) return;
     const warn = (event: BeforeUnloadEvent) => {

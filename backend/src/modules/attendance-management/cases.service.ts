@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { notifyGuardian } from "../guardian-management/guardians.shared";
+import { notifyGuardian, reached } from "../guardian-management/guardians.shared";
 import { daysSince } from "../student-records/records.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 
@@ -179,9 +179,9 @@ export class CasesService {
     const parts = [excused ? `${excused} ${excused === 1 ? "day" : "days"} now excused` : "", noticed ? `notice recorded for ${noticed} ${noticed === 1 ? "day" : "days"} to come — the child will show as excused when that day's register is taken` : ""].filter(Boolean).join(" · ");
     const outcome = accepted ? `Accepted · ${parts}${input.note ? ` · ${input.note}` : ""}` : `Declined · ${input.note}`;
     await prisma.guardianSubmission.update({ where: { id }, data: { state: accepted ? "RESOLVED" : "DECLINED", outcome, resolvedAt: new Date(), ownerUserId: submission.ownerUserId ?? session.userId } });
-    if (input.tell) await notifyGuardian(schoolId, submission.guardianId, "About your absence explanation", `The school has ${accepted ? "accepted" : "declined"} your explanation. ${outcome}`, ["In-app", "SMS"]);
+    const told = input.tell ? await notifyGuardian(schoolId, submission.guardianId, "About your absence explanation", `The school has ${accepted ? "accepted" : "declined"} your explanation. ${outcome}`, ["In-app", "SMS"]) : null;
     await this.audit(session, AuditAction.UPDATE, "GuardianSubmission", id, { summary: `Absence explanation ${accepted ? "accepted" : "declined"}`, excused });
-    return { id, excused, state: accepted ? "Resolved" : "Declined" };
+    return { id, excused, state: accepted ? "Resolved" : "Declined", ...reached(told) };
   }
 
   /* ───────────────────────── cases ───────────────────────── */

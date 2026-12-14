@@ -1,4 +1,5 @@
 import type { AttendanceRule } from "../../../../src/lib/domain/attendance-rate";
+import { familyReason } from "../../../../src/lib/domain/attendance-reason";
 import { planItems } from "../../common/plan-instalments";
 import { familyAlerts } from "../../common/read-together";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -261,7 +262,7 @@ export class ParentWorkspaceService {
       }),
       prisma.studentAttendance.findMany({
         where: { studentId: { in: ids }, status: "ABSENT", OR: thisTerm },
-        select: { studentId: true, date: true, reason: true },
+        select: { studentId: true, date: true, reason: true, reasonCode: true },
         orderBy: { date: "desc" },
         take: 40,
       }),
@@ -323,7 +324,7 @@ export class ParentWorkspaceService {
         items.push({
           kind: "absence", childId: row.studentId, child: firstOf.get(row.studentId) ?? "",
           label: `Away on ${longDay(date)}`,
-          sub: row.reason ? `Marked absent. The school noted: ${row.reason}` : "Marked absent on the morning register. No explanation yet.",
+          sub: familyReason(row) ? `Marked absent · ${familyReason(row)}` : "Marked absent on the morning register. No explanation yet.",
           pill: "Not explained", tone: "attention",
           action: "Explain", href: `/portals/parent/attendance?child=${row.studentId}`, due: date,
         });
@@ -797,8 +798,8 @@ export class ParentWorkspaceService {
         termId: mark.termId,
         date: isoDay(mark.date),
         status: mark.status,
-        reason: mark.reason,
-        code: mark.reasonCode,
+        reason: familyReason(mark),
+        code: familyReason(mark),
         by: mark.markedBy ? `${mark.markedBy.firstName} ${mark.markedBy.lastName}` : "",
         at: mark.markedAt ? mark.markedAt.toISOString() : null,
         /** The family has written in about this one; the school has not changed the mark yet. */

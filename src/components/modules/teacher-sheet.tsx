@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { useEffect, useMemo, useRef, useState } from "react";
+
+import { useHoldingUnsaved } from "@/lib/offline/unsaved";
 import { LateReason } from "@/components/modules/late-reason";
 
 import { PanelView } from "@/components/modules/panel-renderer";
@@ -128,6 +130,7 @@ export function TeacherSheet(props: TeacherSheetProps) {
       .map((row) => ({ studentId: row.id, cells: Object.fromEntries(columns.filter((column) => (cells[row.id]?.[column.key] ?? "") !== (baseline[row.id]?.[column.key] ?? "")).map((column) => [column.key, cells[row.id]?.[column.key] ?? ""])) }))
       .filter((entry) => Object.keys(entry.cells).length);
   const dirty = changes().length > 0;
+  useHoldingUnsaved(dirty && !locked);
   useEffect(() => {
     if (!dirty || locked) return;
     // Whether to ask before leaving is the person's own choice (Preferences).

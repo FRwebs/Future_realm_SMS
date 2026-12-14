@@ -67,6 +67,7 @@ import { membershipsContract, myProfileContract, notificationsContract } from "@
 import { PhoneNotificationSheet } from "@/components/layout/phone-teacher-notifications";
 import { roleLabels } from "@/lib/auth/roles";
 import { useDeviceSync } from "@/lib/offline/use-held";
+import { useUnsavedHere } from "@/lib/offline/unsaved";
 import type {
   SessionUser,
   StudentPortalNotificationView,
@@ -686,8 +687,15 @@ function canBroadcast(session: SessionUser) {
 function SyncPill({ href }: { href: string }) {
   const t = useTranslations("shell");
   const { online, queued: waiting } = useDeviceSync();
+  /*
+   * The pill counts what this device is holding rather than the school. The outbox is one way work is held;
+   * an editor with marks typed into it and not yet saved is another, and it was not counted — so the pill
+   * read "All work saved" at the moment leaving the page would have thrown the marks away.
+   */
+  const typing = useUnsavedHere();
+  const held = waiting + (typing ? 1 : 0);
 
-  const tone = waiting
+  const tone = held
     ? { bg: "#FBF3E4", fg: "#8A5A0B", dot: "#D08A12", bd: "#F1DFB8" }
     : online
       ? { bg: "#EAF6F0", fg: "#17714F", dot: "#22A06B", bd: "#CFE4DB" }
@@ -704,7 +712,7 @@ function SyncPill({ href }: { href: string }) {
         className="h-[6px] w-[6px] flex-none rounded-full"
         style={{ background: tone.dot }}
       />
-      <span>{waiting ? (online ? t("waitingToSend", { count: waiting }) : t("offlineKept", { count: waiting })) : online ? t("allWorkSaved") : t("offlineClear")}</span>
+      <span>{held ? (online ? t("waitingToSend", { count: held }) : t("offlineKept", { count: held })) : online ? t("allWorkSaved") : t("offlineClear")}</span>
     </Link>
   );
 }

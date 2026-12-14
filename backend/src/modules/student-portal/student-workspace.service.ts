@@ -16,6 +16,7 @@ import { resolveGradeLabel } from "../../../../src/lib/domain/grading";
 import { formatNigeriaClassName } from "../../../../src/lib/school-options";
 import { isScoreReleased, schoolsShowingScoresEarly } from "../../common/score-release";
 import { countedDays, daysHere, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
+import { familyReason } from "../../../../src/lib/domain/attendance-reason";
 import { loadPolicy } from "../attendance-management/attendance.shared";
 import { componentsOfSection } from "../score-results/scores.shared";
 import { ensureUserCode } from "../../../../src/lib/auth/user-code";
@@ -367,7 +368,8 @@ export class StudentWorkspaceService {
       excused: await excusedRuleOf(session.schoolId),
       terms: heldTerms.map((row) => ({ id: row.id, name: row.name, session: row.academicSession.name, start: isoDay(row.startDate), end: isoDay(row.endDate), arm: classByTerm.get(row.id) ?? armName(student.currentClass?.name, student.currentClass?.arm), days: row.schoolDays })),
       records: records.map((record) => ({
-        date: isoDay(record.date), status: record.status, term: record.termId, reason: record.reason ?? null, code: record.reasonCode ?? null, by: fullName(record.markedBy), at: record.markedAt?.toISOString() ?? null
+        // The box beside the reason is a note between colleagues — it has named a test and a correction — so a student is told the reason chosen, not what was typed.
+        date: isoDay(record.date), status: record.status, term: record.termId, reason: familyReason(record) || null, code: familyReason(record) || null, by: fullName(record.markedBy), at: record.markedAt?.toISOString() ?? null
       })),
       closed: closed.map((row) => ({ from: isoDay(row.startsAt), to: isoDay(row.endsAt), title: row.title }))
     };

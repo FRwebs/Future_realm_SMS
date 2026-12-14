@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { PAYMENT_MODE, armName, currentTerm, fullName, isoDay, loadFamilies, num } from "./fees.shared";
-import { payerOf, RECEIVED_ON, receivedOn } from "../../common/admission-money";
+import { COUNTS_AS_COLLECTED, payerOf, RECEIVED_ON, receivedOn } from "../../common/admission-money";
 
 /**
  * History: the ledger. Every term, every section, every receipt — and a statement a school can
@@ -55,11 +55,18 @@ export class HistoryService {
   async overview(session: SessionPayload) {
     const schoolId = session.schoolId;
     const current = await currentTerm(schoolId);
-    const [terms, invoices, receipts, reversed, sessionRow] = await Promise.all([
+    const [terms, invoices, receipts, reversed, admissions, sessionRow] = await Promise.all([
       prisma.term.findMany({ where: { schoolId }, include: { academicSession: true }, orderBy: { startDate: "desc" } }),
       prisma.invoice.findMany({ where: { schoolId, status: { not: "VOID" } }, include: { ...RECEIVED_ON, student: { select: { currentClass: { select: { classLevel: { select: { schoolSection: true, section: true } } } } } } } }),
-      prisma.receipt.findMany({ where: { schoolId, status: "ISSUED" }, include: { payment: { include: { student: { include: { currentClass: true } }, recordedBy: { select: { firstName: true, lastName: true } } } }, invoice: { select: { invoiceNumber: true } } }, orderBy: { issuedAt: "desc" }, take: 300 }),
+      prisma.receipt.findMany({ where: { schoolId, status: "ISSUED", payment: COUNTS_AS_COLLECTED }, include: { payment: { include: { student: { include: { currentClass: true } }, recordedBy: { select: { firstName: true, lastName: true } } } }, invoice: { select: { invoiceNumber: true } } }, orderBy: { issuedAt: "desc" }, take: 300 }),
       prisma.payment.aggregate({ where: { schoolId, isReversed: true }, _count: { id: true }, _sum: { amount: true } }),
+      // Admission money is receipted on the payment itself, with no Receipt row behind it, so the archive
+      // never saw it and History quoted a smaller morning's takings than Collections did.
+      prisma.payment.findMany({
+        where: { schoolId, ...COUNTS_AS_COLLECTED, admissionApplicationId: { not: null }, receiptNumber: { not: null } },
+        include: { student: { include: { currentClass: true } }, recordedBy: { select: { firstName: true, lastName: true } } },
+        orderBy: { paidAt: "desc" }, take: 300
+      }),
       prisma.academicSession.findFirst({ where: { schoolId, isCurrent: true } })
     ]);
     const received = (invoice: (typeof invoices)[number]) => receivedOn(invoice);
@@ -93,14 +100,14 @@ export class HistoryService {
         collectedSession,
         collectedTerm: termNow?.collected ?? 0,
         expectedTerm: termNow?.expected ?? 0,
-        receipts: await prisma.receipt.count({ where: { schoolId, status: "ISSUED" } }),
+        receipts: (await prisma.receipt.count({ where: { schoolId, status: "ISSUED", payment: COUNTS_AS_COLLECTED } })) + admissions.length,
         reversals: reversed._count.id,
         reversalValue: num(reversed._sum.amount),
         outstanding: inSession.reduce((sum, invoice) => sum + num(invoice.balance), 0)
       },
       terms: termRows,
       sections: Array.from(sections.entries()).map(([name, value]) => ({ name, students: value.students.size, expected: value.expected, collected: value.collected, rate: value.expected ? Math.round((value.collected / value.expected) * 100) : null })),
-      receipts: receipts.map((receipt) => ({
+      receipts: [...receipts.map((receipt) => ({
         id: receipt.paymentId ?? receipt.id,
         ref: receipt.receiptNumber,
         student: receipt.payment ? fullName(receipt.payment.student) : "—",
@@ -111,7 +118,18 @@ export class HistoryService {
         bankRef: receipt.payment?.schoolBankReference ?? null,
         by: receipt.payment?.recordedBy ? fullName(receipt.payment.recordedBy) : "—",
         at: receipt.issuedAt.toISOString()
-      })),
+      })), ...admissions.map((payment) => ({
+        id: payment.id,
+        ref: payment.receiptNumber ?? payment.reference,
+        student: fullName(payerOf(payment)),
+        adm: payerOf(payment).admissionNumber,
+        arm: armName(payerOf(payment).currentClass),
+        amount: num(payment.amount),
+        mode: PAYMENT_MODE[String(payment.method)] ?? String(payment.method),
+        bankRef: payment.schoolBankReference ?? null,
+        by: payment.recordedBy ? fullName(payment.recordedBy) : "—",
+        at: (payment.paidAt ?? new Date()).toISOString()
+      }))].sort((a, b) => b.at.localeCompare(a.at)),
       recorders: Array.from(people.keys()),
       options: { sessions: Array.from(new Set(terms.map((term) => term.academicSession?.name ?? ""))).filter(Boolean) }
     };
@@ -127,7 +145,7 @@ export class HistoryService {
     const from = input.period === "This term" ? term?.startDate : input.period === "This session" ? sessionRow?.startDate : input.period === "A date range" && input.from ? new Date(input.from) : undefined;
     const to = input.period === "A date range" && input.to ? new Date(`${input.to}T23:59:59`) : now;
     const payments = await prisma.payment.findMany({
-      where: { schoolId, status: "SUCCESS", ...(from ? { paidAt: { gte: from, lte: to } } : {}) },
+      where: { schoolId, ...COUNTS_AS_COLLECTED, ...(from ? { paidAt: { gte: from, lte: to } } : {}) },
       include: { student: { include: { currentClass: { include: { classLevel: true } }, guardians: { include: { guardian: true } } } }, recordedBy: { select: { firstName: true, lastName: true } }, invoice: { select: { invoiceNumber: true } }, receipts: { select: { receiptNumber: true } } },
       orderBy: { paidAt: "desc" }
     });
