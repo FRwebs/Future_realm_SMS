@@ -42,10 +42,13 @@ export function resultsTab(r: ResultsOverview, corrections: Correction[], option
       cards: [
         { label: "Students computed", value: String(k.computed), unit: `of ${k.total}`, tone: blocked ? "attention" : "positive" },
         { label: blocked ? "Average of approved marks so far" : "School average", value: num(k.average), },
-        { label: "Pass rate", value: k.pass === null ? "—" : `${k.pass}%`, tone: "positive" },
-        { label: "Credit rate", value: k.credit === null ? "—" : `${k.credit}%`, },
-        { label: "Best arm", value: num(k.best?.average), tone: "positive" },
-        { label: "Weakest arm", value: num(k.weakest?.average), tone: "attention" },
+        // These two count children by their overall average. The table below counts marks in one subject, so the two are different figures
+        // and each says so — a school can have every child pass overall while a subject still has marks below the pass mark.
+        { label: "Children passing overall", value: k.pass === null ? "—" : `${k.pass}%`, unit: "average at or above the pass mark", tone: "positive" },
+        { label: "Children with a credit overall", value: k.credit === null ? "—" : `${k.credit}%`, unit: "average at credit level" },
+        // An arm is named, with its average beside it — a bare number says which arm only to the person who already knows.
+        { label: "Best arm", value: k.best?.name ?? "—", unit: k.best ? `average ${num(k.best.average)}` : undefined, tone: "positive" },
+        { label: "Weakest arm", value: k.weakest?.name ?? "—", unit: k.weakest ? `average ${num(k.weakest.average)}` : undefined, tone: "attention" },
       ],
     }],
   });
@@ -77,7 +80,7 @@ export function resultsTab(r: ResultsOverview, corrections: Correction[], option
     cols: "1.1fr 1fr",
     panels: [
       {
-        type: "table", title: "By subject, across the school", sub: "Where the school is strong, and where it is not.", meta: `${r.subjects.length} subjects · approved sheets only`, head: ["Subject", "Average", "Pass", "Credit", "Highest", "Weakest arm"], noun: "subject", nounPlural: "subjects", per: 10, noRowOpen: true,
+        type: "table", title: "By subject, across the school", sub: "Where the school is strong, and where it is not.", meta: `${r.subjects.length} subjects · approved sheets only`, head: ["Subject", "Average", "Marks passing", "Marks at credit", "Highest", "Weakest arm"], noun: "subject", nounPlural: "subjects", per: 10, noRowOpen: true,
         rows: r.subjects.map((subject) => ({ cells: [text(subject.name, { strong: true }), text(String(subject.average), { strong: subject.average >= 70, tone: subject.average >= 70 ? "positive" : subject.average < 55 ? "attention" : undefined }), text(`${subject.pass}%`), text(`${subject.credit}%`), text(String(subject.high), { mono: true }), text(subject.weakest)] })),
         empty: "No sheet has been approved yet.",       },
       {

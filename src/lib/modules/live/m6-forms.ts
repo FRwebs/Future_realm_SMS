@@ -153,11 +153,12 @@ export function reissueDrawer(a: ArchiveOverview, pre?: { id: string; name: stri
     commitLabel: "Reissue", commitDone: "Card reissued", commitDoneBody: "The reissue is on the history. A corrected result adds a revision beside the original.",
     reviewNote: "Lost or damaged copies are printed again as they were. A corrected result issues a new revision and tells the family why.",
     fields: [
-      picker("Child", students.map((row) => ({ value: row.studentId, label: row.name, sub: row.adm, group: row.arm })), { required: true, checked: pre ? [pre.id] : [], placeholder: "Search by name or admission number", noun: "child", nounPlural: "children" }),
+      picker("Child", students.map((row) => ({ value: row.studentId, label: `${row.name} · ${row.adm}`, sub: row.adm, group: row.arm })), { required: true, checked: pre ? [pre.id] : [], placeholder: "Search by name or admission number", noun: "child", nounPlural: "children" }),
       select("Term", a.terms.map((term) => `${term.name} ${term.session}`), { required: true, value: (() => { const chosen = pre ? a.terms.find((term) => term.id === pre.termId) : a.terms.find((term) => term.current) ?? a.terms[0]; return chosen ? `${chosen.name} ${chosen.session}` : undefined; })() }),
       select("Reason", ["Lost", "Damaged", "Corrected result", "Never delivered"], { required: true }),
+      area("What was corrected", { span: 2, placeholder: "Required for a corrected result — the family is told it, and the revision keeps it on record.", hint: "Only for a corrected result." }),
       choice("Delivery", ["Print", "Portal", "Both"], { span: 2, value: "Both" }),
     ],
-    submit: { endpoint: `${RC}/archive/reissue`, method: "POST", map: { Child: "student", Term: "term", Reason: "reason", Delivery: "delivery" }, encode: { Term: pair(a.terms.map((term) => ({ value: term.id, label: `${term.name} ${term.session}` }))) } },
+    submit: { endpoint: `${RC}/archive/reissue`, method: "POST", map: { Child: "student", Term: "term", Reason: "reason", "What was corrected": "note", Delivery: "delivery" }, encode: { Term: pair(a.terms.map((term) => ({ value: term.id, label: `${term.name} ${term.session}` }))) } },
   };
 }

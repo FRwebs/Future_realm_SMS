@@ -8,7 +8,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { AdmissionsService } from "../admissions/admissions.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
-import { recordEnrolmentConsent } from "./consent.shared";
+import { consentMeansOf, recordEnrolmentConsent } from "./consent.shared";
 import { daysSince, fullName, genderLabel, nextAdmissionNumber } from "./records.shared";
 import { formatDay } from "../../common/date-format";
 import { flag } from "../../../../src/lib/domain/flag";
@@ -97,6 +97,7 @@ const stepSchema = z.object({
   step: z.string(),
   // Taken when an applicant becomes a student, as it is when a child is added directly.
   consent: z.preprocess((value) => (value === undefined || value === "" ? [] : Array.isArray(value) ? value : [value]), z.array(z.string())),
+  consentMeans: z.string().optional(),
   note: z.string().optional(),
   reference: z.string().optional(),
   waived: flag().default(false),
@@ -301,7 +302,9 @@ export class AdmissionsBoardService {
     };
     const screening = row.screenings[0];
     const placesLeft = row.desiredClass ? Math.max(0, row.desiredClass.capacity - (await prisma.student.count({ where: { schoolId, currentClassId: row.desiredClassId, status: "ACTIVE" } }))) : null;
-    const sameGuardian = await prisma.student.count({ where: { schoolId, guardians: { some: { guardian: { phone: row.guardianPhone } } } } });
+    // A sibling is another child of the family already at the school. The applicant's own student record, once they are converted, is
+    // linked to the same guardian, so it must not count — it turned "No" into "Yes" the moment a child was enrolled.
+    const sameGuardian = await prisma.student.count({ where: { schoolId, status: "ACTIVE", ...(row.registeredStudentId ? { id: { not: row.registeredStudentId } } : {}), guardians: { some: { guardian: { phone: row.guardianPhone } } } } });
     const siblings = await prisma.admissionApplication.count({ where: { schoolId, guardianPhone: row.guardianPhone, id: { not: id } } });
 
     return {
@@ -441,10 +444,11 @@ export class AdmissionsBoardService {
         break;
       case "enrol": {
         if (!input.consent.some((entry) => entry.startsWith("Core record processing"))) throw new BadRequestException("Core record processing cannot be waived — it is the basis for holding the record.");
+        const means = consentMeansOf(input.consentMeans);
         const className = input.className || (await this.defaultClass(schoolId, id));
         const student = await this.admissions.enrollApplicant(schoolId, actor, id, { className, guardianRelationship: input.relation || "Parent", admissionNumber: input.admission || (await nextAdmissionNumber(schoolId)), portalAccountsCreated: false });
         const link = await prisma.studentGuardian.findFirstOrThrow({ where: { studentId: student.id }, orderBy: { isPrimary: "desc" }, select: { guardianId: true } });
-        await recordEnrolmentConsent(prisma, { schoolId, guardianId: link.guardianId, studentId: student.id, labels: input.consent, userId: session.userId });
+        await recordEnrolmentConsent(prisma, { schoolId, guardianId: link.guardianId, studentId: student.id, labels: input.consent, userId: session.userId, means });
         await this.audit(session, AuditAction.CREATE, id, { summary: `Converted to a student record · ${student.admissionNumber}`, consent: input.consent });
         return { id, student: student.id, adm: student.admissionNumber };
       }

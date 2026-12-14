@@ -49,7 +49,9 @@ export function completionTab(o: CompletionOverview, school: string): TabContent
     keywords: `${arm.name} ${arm.level} ${arm.master ?? ""} state:${arm.state}`,
     cells: [
       text(arm.name, { strong: true }), arm.master ? nameCell(arm.master, "Form master") : text("Nobody named", { tone: "negative", strong: true }), text(String(arm.roll), { mono: true }),
-      text(`${arm.ready + arm.published} of ${arm.roll}`, { strong: true, tone: arm.ready + arm.published === arm.roll ? "positive" : "attention" }),
+      // Ready means can be published now, of the cards not yet out — the same figure the arm's own page gives. A card already published is
+      // not "ready" (the list once added them in and read 30 of 34 over an arm whose page said 0 of 4); it has its own state, below.
+      arm.roll === arm.published ? text("All published", { strong: true, tone: "positive" }) : text(`${arm.ready} of ${arm.roll - arm.published}`, { strong: true, tone: arm.ready === arm.roll - arm.published ? "positive" : "attention" }),
       arm.blocked ? text(String(arm.blocked), { tone: "negative", strong: true }) : text("—"), arm.owed ? text(String(arm.owed), { tone: "attention", strong: true }) : text("—"), arm.inReview ? text(String(arm.inReview), { mono: true }) : text("—"),
       text(num(arm.average), { mono: true }), pill(arm.state, cardTone(arm.state)),
       { kind: "action" as const, label: arm.state === "Ready" ? "Open · publish" : arm.state === "Published" ? "Open" : "Open the arm", href: completionHref(arm.id) },

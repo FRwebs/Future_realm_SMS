@@ -47,7 +47,7 @@ export function insightsTab(d: Insights): TabContent {
         type: "note", tone: best?.average !== null && next?.average !== null && best?.average !== undefined && (best.average ?? 0) > ((next?.average ?? 0)) ? "positive" : "neutral", icon: CHART,
         title: "Attendance and performance",
         body: d.correlation.some((bucket) => bucket.students) ? d.correlation.filter((bucket) => bucket.students).map((bucket) => `Students at ${bucket.label.toLowerCase()} attendance average ${bucket.average} (${plural(bucket.students, "student")})`).join(". ") + ". Read it with the weekday pattern below." : "There are not yet attendance marks and results for the same children to compare.",
-        acts: [{ label: "See students below 75%", href: "/attendance/compliance" }, { label: "Open the registers", href: "/attendance/register" }],
+        acts: [{ label: "See students below 75%", href: "/attendance/log#attention" }, { label: "Open the registers", href: "/attendance/register" }],
       },
     ],
   });

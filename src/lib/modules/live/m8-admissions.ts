@@ -258,7 +258,7 @@ export function applicantPage(a: Applicant, o: AdmissionOptions, arms: Array<{ n
             { type: "table", title: "Documents", sub: "What the family has uploaded, and what is still owed.", meta: `${a.documents.filter((doc) => doc.received).length} of ${a.documents.length} received`, acts: [{ label: "Request the missing ones", primary: true, drawer: requestDocumentsDrawer(a) }], head: ["Document", "Source", "Received", ""], noun: "document", nounPlural: "documents", noRowOpen: true, rows: docs },
           ],
         },
-        { cols: "1fr", panels: [{ type: "list", title: "Everything said to this family", sub: "Every message about this application, in order.", items: a.said.length ? a.said.map((entry) => ({ label: entry.label, sub: entry.sub, pill: "Logged", tone: "positive" as PanelTone })) : [{ label: "Nothing has been recorded yet", sub: "Messages and decisions appear here in order.", pill: "None", tone: "neutral" as PanelTone }] }] },
+        { cols: "1fr", panels: [{ type: "list", title: "What has happened on this application", sub: "In order, newest first. A line says whether the family was messaged; where it says not, the school told them itself.", items: a.said.length ? a.said.map((entry) => ({ label: entry.label, sub: entry.sub, pill: "Logged", tone: "positive" as PanelTone })) : [{ label: "Nothing has been recorded yet", sub: "Messages and decisions appear here in order.", pill: "None", tone: "neutral" as PanelTone }] }] },
       ],
     },
   };

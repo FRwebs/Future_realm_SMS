@@ -1,3 +1,4 @@
+import { BadRequestException } from "@nestjs/common";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { RETIRED_CHANNEL_BLOCKS, WITHOUT_CHANNEL_CONSENT } from "../../common/duty-to-tell";
 
@@ -78,8 +79,19 @@ export function familyAnswer(rows: Array<{ status: string }>, children: number):
  * What a guardian signs at enrolment, however the child is enrolled. It is signed for this child: a sibling already at the school keeps
  * the answer, and the date, it already had, and the guardian's own notification channels are asked once and never rewritten by a later child.
  */
-export async function recordEnrolmentConsent(db: Pick<typeof prisma, "familyConsent">, entry: { schoolId: string; guardianId: string; studentId: string; labels: string[]; userId: string }) {
-  const { schoolId, guardianId, userId } = entry;
+/** How the person at the desk was given consent, as the form words it, and as the record keeps it. */
+export const CONSENT_MEANS: Record<string, string> = { "In person": "IN_PERSON", "On a signed form": "PAPER", "By phone, noted here": "PHONE" };
+export const CONSENT_MEANS_CHOICES = Object.keys(CONSENT_MEANS);
+
+/** The means a form named, or a refusal saying it must be named: consent is never recorded as given "in person" because nobody was asked. */
+export function consentMeansOf(value: string | undefined | null): string {
+  const means = value ? CONSENT_MEANS[value] : undefined;
+  if (!means) throw new BadRequestException("Say how the guardian gave consent — in person, on a signed form, or by phone.");
+  return means;
+}
+
+export async function recordEnrolmentConsent(db: Pick<typeof prisma, "familyConsent">, entry: { schoolId: string; guardianId: string; studentId: string; labels: string[]; userId: string; means: string }) {
+  const { schoolId, guardianId, userId, means } = entry;
   const code = (label: string) =>
     label.startsWith("Core record") ? "core" : label.startsWith("Health") ? "health" : label.startsWith("Photography") ? "photo" : label.startsWith("Result publication") ? "third-party" : label.startsWith("Notification") ? "channels" : label.toLowerCase().replace(/[^a-z]+/g, "-");
   const types = await loadConsentTypes(schoolId);
@@ -91,8 +103,8 @@ export async function recordEnrolmentConsent(db: Pick<typeof prisma, "familyCons
     if (studentId === FAMILY_LEVEL && (await db.familyConsent.findUnique({ where: key }))?.status === "GIVEN") continue;
     await db.familyConsent.upsert({
       where: key,
-      update: { status: "GIVEN", means: "IN_PERSON", recordedById: userId, recordedAt: new Date(), noticeVersion: type?.version ?? "standard" },
-      create: { schoolId, guardianId, typeCode, studentId, status: "GIVEN", means: "IN_PERSON", recordedById: userId, noticeVersion: type?.version ?? "standard" }
+      update: { status: "GIVEN", means, recordedById: userId, recordedAt: new Date(), noticeVersion: type?.version ?? "standard" },
+      create: { schoolId, guardianId, typeCode, studentId, status: "GIVEN", means, recordedById: userId, noticeVersion: type?.version ?? "standard" }
     });
   }
 }

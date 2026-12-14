@@ -49,7 +49,7 @@ export function archiveTab(a: ArchiveOverview): TabContent {
     id: `${row.studentId}|${row.termId}`,
     keywords: `${row.name} ${row.adm} ${row.arm} ${row.term} state:${row.state} delivery:${row.delivery}`,
     cells: [
-      nameCell(row.name, row.arm), text(row.adm, { mono: true }), text(row.term), text(row.published ? day(row.published) : "—"), text(row.reference ?? "—", { mono: true }),
+      nameCell(row.name, row.arm), text(row.adm, { mono: true }), text(row.term), text(row.published ? `${day(row.published)}${row.revisedAt ? ` · revised ${day(row.revisedAt)}` : ""}` : "—"), text(row.reference ?? "—", { mono: true }),
       pill(row.revision > 1 ? `Revision ${row.revision}` : "Original", row.revision > 1 ? "attention" : "neutral"), pill(row.delivery, DELIVERY[row.delivery] ?? "neutral"),
       { kind: "action" as const, label: "Open the card", drawer: cardDrawer(row.studentId, row.termId, row.name) },
     ],

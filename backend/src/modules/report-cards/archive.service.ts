@@ -21,6 +21,8 @@ const reissueSchema = z.object({
   student: z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value[0] : value)),
   term: z.string().optional(),
   reason: z.string().min(1, "Choose the reason."),
+  /** What was corrected, in words. Required when the reason is a corrected result: the family is told it, and the revision keeps it. */
+  note: z.string().trim().optional(),
   delivery: z.string().default("Both")
 });
 
@@ -39,7 +41,7 @@ export class ArchiveService {
       orderBy: { publishedAt: "desc" }, take: 400
     });
     const [cards, revisions, batches, withheld] = await Promise.all([
-      prisma.reportCard.findMany({ where: { schoolId, studentId: { in: sheets.map((sheet) => sheet.studentId) } }, select: { studentId: true, termId: true, revision: true, deliveryState: true, reference: true, data: true } }),
+      prisma.reportCard.findMany({ where: { schoolId, studentId: { in: sheets.map((sheet) => sheet.studentId) } }, select: { studentId: true, termId: true, revision: true, deliveryState: true, reference: true, data: true, lockedAt: true } }),
       prisma.reportCardRevision.findMany({ where: { schoolId, kind: { not: "ISSUE" } }, orderBy: { createdAt: "desc" }, take: 30 }),
       prisma.cardBatch.findMany({ where: { schoolId, kind: { in: ["PRINT", "SEND", "PUBLISH", "UNPUBLISH"] } }, orderBy: { createdAt: "desc" }, take: 30 }),
       prisma.reportCard.count({ where: { schoolId, withheldAt: { not: null } } })
@@ -53,7 +55,7 @@ export class ArchiveService {
       const reachable = sheet.student.guardians.some((link) => link.guardian.userId);
       const delivery = card?.deliveryState === "NOT_SENT" ? "Not sent" : card?.deliveryState === "UNDELIVERED" || (!card?.deliveryState && !reachable) ? "Undelivered" : "Delivered";
       const snapshot = readCard(card?.data ?? null);
-      return { avg: snapshot?.average ?? null, grade: snapshot?.grade ?? null, studentId: sheet.studentId, name: fullName(sheet.student), adm: sheet.student.admissionNumber, classId: sheet.student.currentClass?.id ?? null, arm: sheet.student.currentClass ? armName(sheet.student.currentClass) : "No arm", termId: sheet.termId, term: termName.get(sheet.termId) ?? "", revision: card?.revision ?? 1, state: (card?.revision ?? 1) > 1 ? "Revised" : "Published", delivery, reference: card?.reference ?? cardReference(sheet.student.admissionNumber, terms.find((term) => term.id === sheet.termId)?.name ?? ""), published: sheet.publishedAt ? iso(sheet.publishedAt) : null };
+      return { avg: snapshot?.average ?? null, grade: snapshot?.grade ?? null, studentId: sheet.studentId, name: fullName(sheet.student), adm: sheet.student.admissionNumber, classId: sheet.student.currentClass?.id ?? null, arm: sheet.student.currentClass ? armName(sheet.student.currentClass) : "No arm", termId: sheet.termId, term: termName.get(sheet.termId) ?? "", revision: card?.revision ?? 1, revisedAt: card && card.revision > 1 && card.lockedAt ? card.lockedAt.toISOString() : null, state: (card?.revision ?? 1) > 1 ? "Revised" : "Published", delivery, reference: card?.reference ?? cardReference(sheet.student.admissionNumber, terms.find((term) => term.id === sheet.termId)?.name ?? ""), published: sheet.publishedAt ? iso(sheet.publishedAt) : null };
     });
     const people = await loadStaffNames(schoolId, batches.map((batch) => batch.byId));
     const students = await prisma.student.findMany({ where: { id: { in: revisions.map((entry) => entry.studentId) } }, select: { id: true, firstName: true, lastName: true } });
@@ -81,7 +83,9 @@ export class ArchiveService {
     let revision: number | null = null;
     let told = 0;
     if (/corrected/i.test(input.reason)) {
-      const result = await this.cards.reissue(schoolId, session.userId, student.id, term.id, "Reissued after a corrected result", "REISSUE");
+      // A corrected card says what was corrected. Without it the family is told a card was revised and not why.
+      if (!input.note || input.note.length < 8) throw new BadRequestException("Say what was corrected — the family is told it, and the revision keeps it on record.");
+      const result = await this.cards.reissue(schoolId, session.userId, student.id, term.id, input.note, "REISSUE");
       revision = result?.revision ?? null;
       told = result?.told ?? 0;
     } else if (/delivered/i.test(input.reason) || /portal|both/i.test(input.delivery)) {
@@ -92,7 +96,7 @@ export class ArchiveService {
       }
     }
     await prisma.cardBatch.create({ data: { schoolId, termId: term.id, kind: /print|both/i.test(input.delivery) ? "PRINT" : "SEND", scope: `${fullName(student)} · ${input.reason}`, cards: 1, byId: session.userId, cardIds: [] } });
-    await prisma.auditLog.create({ data: { schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "ReportCard", entityId: student.id, metadata: { summary: `Report card reissued · ${fullName(student)} · ${input.reason}`, delivery: input.delivery, revision } } });
+    await prisma.auditLog.create({ data: { schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "ReportCard", entityId: student.id, metadata: { summary: `Report card reissued · ${fullName(student)} · ${input.reason}`, delivery: input.delivery, revision, ...(input.note ? { reason: input.note } : {}) } } });
     return { revision, told, href: /print|both/i.test(input.delivery) ? `/print/cards?students=${student.id}&term=${term.id}` : null, fields: [["Child", fullName(student)], ["Reason", input.reason], ["Revision", revision ? `Revision ${revision} · the earlier version is kept` : "The same card — nothing in it changed"], ["Families told", String(told)]] };
   }
 }

@@ -6,7 +6,7 @@ import { refuseTeaching } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { checkContacts, emailText, phoneText } from "../../common/contact-check";
-import { recordEnrolmentConsent } from "./consent.shared";
+import { consentMeansOf, recordEnrolmentConsent } from "./consent.shared";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -71,6 +71,8 @@ const enrolSchema = z.object({
   phone: phoneText().optional(),
   email: emailText().optional(),
   consent: z.array(z.string()).default([]),
+  /** How the guardian gave it: in person, on a signed form, or by phone. Required — it is never assumed. */
+  consentMeans: z.string().optional(),
   /** Set after the person has seen a likely duplicate and says the child is someone else. */
   allowDuplicate: z.union([z.boolean(), z.string()]).optional(),
   /** Set after the person has been told the age does not fit the class and says it is right. */
@@ -215,6 +217,7 @@ export class RegistryService {
     if (!input.consent.some((entry) => entry.startsWith("Core record processing"))) {
       throw new BadRequestException("Core record processing cannot be waived — it is the basis for holding the record.");
     }
+    const means = consentMeansOf(input.consentMeans);
     const parts = input.name.trim().split(/\s+/);
     if (parts.length < 2) throw new BadRequestException("Give the child's first name and surname.");
     const [firstName, ...rest] = parts;
@@ -305,7 +308,7 @@ export class RegistryService {
           guardians: { create: { guardianId: guardianId as string, isPrimary: true, relation: input.relation, visibility: ["Results and report cards", "Attendance", "Fee amounts", "Announcements"] } }
         }
       });
-      await recordEnrolmentConsent(tx, { schoolId, guardianId: guardianId as string, studentId: student.id, labels: input.consent, userId: session.userId });
+      await recordEnrolmentConsent(tx, { schoolId, guardianId: guardianId as string, studentId: student.id, labels: input.consent, userId: session.userId, means });
       return student;
     });
     await this.audit(session, AuditAction.CREATE, "Student", created.id, { summary: `Student enrolled · ${admission} · ${armName(picked)}`, boarding: input.boarding });

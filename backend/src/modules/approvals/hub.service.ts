@@ -82,7 +82,10 @@ export class HubService {
 
   /* ───────────────────────── what a person may decide ───────────────────────── */
 
-  private canDecide(session: SessionPayload, item: Item, route: Route, dept: { sheets: Set<string>; users: Set<string> } | null = null, holders: Holder[] = [], excepted = false): boolean {
+  private canDecide(session: SessionPayload, item: Item, route: Route, dept: { sheets: Set<string>; users: Set<string> } | null = null, holders: Holder[] = [], excepted = false, typed: Set<string> = new Set()): boolean {
+    // Nobody decides a score sheet they put marks on themselves: the sheet's own review refuses them, three steps in. The queue says so
+    // up front instead — it only lists as "waiting on me" what this person may actually decide.
+    if (item.type === "SCORE_SHEET" && item.ref.classId && item.ref.subjectId && typed.has(`${item.ref.classId}:${item.ref.subjectId}`)) return false;
     // Whoever asked does not decide — unless nobody else in the school could and the standing exception is recorded (the service that
     // owns each kind of request enforces the same rule and labels the decision).
     if (item.requester?.id === session.userId) return mayDecide(session, route, item.step) && !anotherDecider(holders, route, item.step, session.userId) && excepted;
@@ -98,6 +101,19 @@ export class HubService {
     return mayDecide(session, route, item.step);
   }
 
+  /** The score sheets in the queue that this person put marks on or submitted, as "classId:subjectId". They may not decide those. */
+  private async sheetsTypedBy(session: SessionPayload, pending: Item[]): Promise<Set<string>> {
+    const sheets = pending.filter((item) => item.type === "SCORE_SHEET" && item.ref.classId && item.ref.subjectId);
+    if (!sheets.length) return new Set();
+    const classIds = [...new Set(sheets.map((item) => item.ref.classId as string))];
+    const entered = await prisma.scoreEntry.findMany({
+      where: { schoolId: session.schoolId, enteredById: session.userId, student: { currentClassId: { in: classIds } } },
+      select: { subjectId: true, student: { select: { currentClassId: true } } },
+      distinct: ["subjectId", "studentId"],
+    });
+    return new Set(entered.flatMap((row) => (row.student.currentClassId ? [`${row.student.currentClassId}:${row.subjectId}`] : [])));
+  }
+
   private async frame(session: SessionPayload) {
     const [routes, pending, holders] = await Promise.all([loadRoutes(session.schoolId), loadPending(session.schoolId), loadHolders(session.schoolId)]);
     const byType = new Map(routes.map((route) => [route.type, route]));
@@ -107,6 +123,7 @@ export class HubService {
     const escalated = new Set((await prisma.approvalMessage.findMany({ where: { schoolId: session.schoolId, itemKey: { in: keys }, kind: "SYSTEM", body: { startsWith: "Escalated" } }, select: { itemKey: true } })).map((row) => row.itemKey));
     const now = Date.now();
     const excepted = Boolean(await standingException(session.schoolId));
+    const typed = await this.sheetsTypedBy(session, pending);
     const views = pending.map((item) => {
       const route = byType.get(item.type) as Route;
       const dueAt = item.raisedAt.getTime() + route.escalateDays * DAY;
@@ -118,11 +135,11 @@ export class HubService {
         overdue: dueAt < now,
         escalated: escalated.has(item.key),
         holders,
-        mine: this.canDecide(session, item, route, dept, holders, excepted),
+        mine: this.canDecide(session, item, route, dept, holders, excepted, typed),
         raisedByMe: item.requester?.id === session.userId,
       };
     });
-    return { routes, byType, views, dept, holders };
+    return { routes, byType, views, dept, holders, typed };
   }
 
   private present(view: Awaited<ReturnType<HubService["frame"]>>["views"][number]) {
@@ -292,12 +309,15 @@ export class HubService {
   async decide(session: SessionPayload, key: string, body: unknown) {
     const input = decideSchema.parse(body);
     const { source, id } = parseKey(key);
-    const { byType, views, dept, holders } = await this.frame(session);
+    const { byType, views, dept, holders, typed } = await this.frame(session);
     const view = views.find((entry) => entry.item.key === key);
     if (!view) throw new BadRequestException("That decision is no longer waiting — somebody else has already decided it.");
     const route = byType.get(view.item.type) as Route;
     const excepted = Boolean(await standingException(session.schoolId));
     if (!this.canDecide(session, view.item, route, dept, holders, excepted)) {
+      if (view.item.type === "SCORE_SHEET" && view.item.ref.classId && view.item.ref.subjectId && typed.has(`${view.item.ref.classId}:${view.item.ref.subjectId}`)) {
+        throw new ForbiddenException("You put marks on this sheet, so someone else must decide it.");
+      }
       if (view.item.requester?.id === session.userId) {
         throw new ForbiddenException(anotherDecider(holders, route, view.item.step, session.userId) ? "You raised this yourself, so someone else must decide it." : "You raised this, and nobody else here can decide it. The Proprietor can record a standing exception under Approvals & Workflow › Workflow, or give another person the right to approve.");
       }

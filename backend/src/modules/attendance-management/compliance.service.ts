@@ -6,8 +6,8 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { enoughDays,
-  type ArmRow, type Tally, add, addDays, armName, currentTerm, dayOf, emptyTally, focusDay, fullName, iso, lagosClock,
-  closureOn, loadArms, loadPolicy, longDay, rate, shortDay, termCalendar, today, weekStart
+  type ArmRow, type Tally, type TermLike, add, armName, currentTerm, dayOf, emptyTally, focusDay, fullName, iso, lagosClock,
+  closureOn, loadArms, loadPolicy, longDay, rate, schoolDaysBetween, shortDay, termCalendar, today, weekStart
 } from "./attendance.shared";
 import { buildLedger, entryFor, isBreach, teacherRecord } from "./ledger";
 import { CasesService } from "./cases.service";
@@ -256,13 +256,10 @@ export class ComplianceService {
   }
 }
 
-function schoolDaysPlanned(term: { startDate: Date; endDate: Date; breakStart: Date | null; breakEnd: Date | null; schoolDays: string[]; id: string; name: string }) {
-  let count = 0;
-  const names = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-  for (let day = dayOf(term.startDate); day <= dayOf(term.endDate); day = addDays(day, 1)) {
-    if (!term.schoolDays.includes(names[day.getUTCDay()])) continue;
-    if (term.breakStart && term.breakEnd && day >= dayOf(term.breakStart) && day <= dayOf(term.breakEnd)) continue;
-    count += 1;
-  }
-  return count;
+/**
+ * How many days the school sits across the whole term. It is the calendar's own rule (`isSchoolDay`) — closures and holidays are not days —
+ * so the "planned" figure cannot count a day the register page says is shut. It used to count every weekday outside the break.
+ */
+function schoolDaysPlanned(term: TermLike) {
+  return schoolDaysBetween(term, dayOf(term.startDate), dayOf(term.endDate)).length;
 }

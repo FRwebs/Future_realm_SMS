@@ -385,8 +385,9 @@ export class AdmissionsService {
         channel: application.guardianEmail ? "EMAIL" : "SMS",
         title,
         body,
-        status: "MOCK_SENT",
-        sentAt: new Date(),
+        // What happened, not what was meant to: a message nothing carried is NOT_SENT, so the log never says a family was told when they were not.
+        status: sent?.delivered ? "SENT" : "NOT_SENT",
+        sentAt: sent?.delivered ? new Date() : null,
         metadata: {
           applicationId: application.id,
           applicationNo: application.applicationNo
@@ -753,7 +754,7 @@ export class AdmissionsService {
   async submitApplication(schoolId: string, actorId: string | undefined, applicationId: string) {
     const application = await this.getAdmission(schoolId, applicationId);
     ensureStatus(application, ["DRAFT"], "Submit application");
-    return this.setStatus(schoolId, actorId, applicationId, "SUBMITTED", "Application submitted.");
+    return this.setStatus(schoolId, actorId, applicationId, "SUBMITTED", "Application form marked as given to the family — nothing was sent from here; hand or send it yourself.");
   }
 
   private async setStatus(schoolId: string, actorId: string | undefined, applicationId: string, status: AdmissionStatus, note: string, extra: Record<string, unknown> = {}) {
@@ -860,8 +861,8 @@ export class AdmissionsService {
         venue: parsed.venue || null
       }
     });
-    const updated = await this.setStatus(schoolId, actorId, applicationId, "SCREENING_SCHEDULED", parsed.note || "Screening scheduled.");
-    await this.notify(schoolId, updated, "Screening scheduled", `Screening is scheduled for ${new Date(parsed.scheduledAt).toLocaleString("en-NG")}.`);
+    const told = await this.notify(schoolId, application, "Screening scheduled", `Screening is scheduled for ${new Date(parsed.scheduledAt).toLocaleString("en-NG")}.`);
+    const updated = await this.setStatus(schoolId, actorId, applicationId, "SCREENING_SCHEDULED", `${(parsed.note || "Screening scheduled.").replace(/[.!?\s]+$/, "")}. ${told ? "The family was emailed the date." : "The family was not messaged — tell them the date yourself."}`);
     return updated;
   }
 

@@ -1,5 +1,3 @@
-import { excusedRuleOf } from "../../common/attendance-mode";
-import { countsMark, hereMark } from "../../../../src/lib/domain/attendance-rate";
 import { roleWords } from "../../../../src/lib/auth/roles";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { assertClassReadable, classScope } from "../../common/teaching-scope";
@@ -75,22 +73,19 @@ export class RemarksService {
     const attendance = await prisma.studentAttendance.groupBy({ by: ["studentId", "status"], where: { schoolId, termId: term.id, subjectId: null, studentId: { in: inScope.flatMap((arm) => arm.students.map((student) => student.id)) } }, _count: { _all: true } });
     // What a form master flagged beside a submitted remark: the reviewer sees it on the list, not only if they happen to open the child.
     const flagged = new Map((await prisma.reportRemark.findMany({ where: { schoolId, termId: term.id, author: "FORM_MASTER", state: "SUBMITTED", studentId: { in: inScope.flatMap((arm) => arm.students.map((student) => student.id)) }, NOT: { flags: { isEmpty: true } } }, select: { studentId: true, flags: true } })).map((row) => [row.studentId, row.flags]));
-    const excused = await excusedRuleOf(schoolId);
-    const att = new Map<string, { counted: number; ok: number }>();
-    for (const row of attendance) {
-      if (!countsMark(row.status, excused)) continue;
-      const entry = att.get(row.studentId) ?? { counted: 0, ok: 0 };
-      entry.counted += row._count._all;
-      if (hereMark(row.status, excused)) entry.ok += row._count._all;
-      att.set(row.studentId, entry);
-    }
+    // Each child's rate is worked out by the one attendance rule, with the school's own choices for late and excused days — the same rule the
+    // child's page and the printed card use. This list once kept a rule of its own that always counted a late day as present, so a child
+    // read 83.3% here and 75% on the card.
+    const attendanceRule = await loadAttendancePolicy(schoolId);
+    const marks = new Map<string, Array<{ status: string; count: number }>>();
+    for (const row of attendance) marks.set(row.studentId, [...(marks.get(row.studentId) ?? []), { status: row.status, count: row._count._all }]);
+    const rateOf = (studentId: string) => attendanceRate(tallyCounts(marks.get(studentId) ?? []), attendanceRule);
     const students: Array<{ id: string; classId: string; arm: string; name: string; adm: string; average: number | null; band: string; attendance: number | null; teacher: string; reviewed: boolean; state: string; flags: string[] }> = [];
     const tracker: Array<{ classId: string; arm: string; owner: string | null; ownerId: string | null; written: number; roll: number; state: string }> = [];
     for (const arm of inScope) {
       const cards = await childCards(schoolId, term.id, arm, undefined, policy);
       for (const card of cards) {
-        const a = att.get(card.id);
-        students.push({ id: card.id, classId: arm.room.id, arm: arm.room.name, name: card.name, adm: card.adm, average: card.average, band: bandOf(card.average), attendance: a?.counted ? Math.round((a.ok / a.counted) * 1000) / 10 : null, teacher: card.remark, reviewed: card.review, state: card.state, flags: flagged.get(card.id) ?? [] });
+        students.push({ id: card.id, classId: arm.room.id, arm: arm.room.name, name: card.name, adm: card.adm, average: card.average, band: bandOf(card.average), attendance: rateOf(card.id), teacher: card.remark, reviewed: card.review, state: card.state, flags: flagged.get(card.id) ?? [] });
       }
       const written = cards.filter((card) => card.remark === "Submitted").length;
       tracker.push({ classId: arm.room.id, arm: arm.room.name, owner: arm.room.classTeacherId ? names.get(arm.room.classTeacherId) ?? null : null, ownerId: arm.room.classTeacherId, written, roll: cards.length, state: written === cards.length ? "Complete" : written ? "In progress" : "Not started" });

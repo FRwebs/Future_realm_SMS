@@ -71,10 +71,16 @@ describe("M8 enrolment and record forms", () => {
     expect(spec.page?.back.href).toBe("/student-records/registry");
   });
 
-  it("will not enrol without core record processing ticked by default", () => {
+  it("starts consent unticked and asks how it was given, so nobody is recorded as having consented by default", () => {
     const spec = enrolDrawer(enrol);
-    const consent = spec.steps?.flatMap((step) => step.fields).find((field) => field.label === "Consent recorded");
-    expect(consent && "checked" in consent ? consent.checked : []).toEqual(["Core record processing"]);
+    const fields = spec.steps?.flatMap((step) => step.fields) ?? [];
+    const consent = fields.find((field) => field.label === "Consent recorded");
+    // SA-251: a box already ticked records a consent nobody gave. Core record processing is still required — the server refuses without it.
+    expect(consent && "checked" in consent ? consent.checked : []).toEqual([]);
+    expect(consent && "required" in consent ? consent.required : false).toBe(true);
+    const how = fields.find((field) => field.label === "How it was given");
+    expect(how && "options" in how ? how.options : []).toEqual(["In person", "On a signed form", "By phone, noted here"]);
+    expect(how && "value" in how ? how.value : "").toBeFalsy();
     expect(spec.submit?.endpoint).toBe("/api/v1/student-records/registry/enrol");
     expect(spec.steps?.length).toBe(4);
   });
