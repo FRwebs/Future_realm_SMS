@@ -160,7 +160,8 @@ function markTab(view: RegistersView, me: TeacherWorkspaceView, held: Set<string
   const v: RegistersView = view.schoolDay ? view : { ...view, registers: [] };
   const live = v.registers.filter((entry) => entry.state !== "Not due" || entry.kind === "daily");
   const open = live.filter((entry) => entry.state === "Not started" || entry.state === "In progress");
-  const waiting = open.reduce((sum, entry) => sum + entry.roll, 0);
+  // A class with a daily register and a period register is one set of children, counted once.
+  const waiting = [...new Map(open.map((entry) => [entry.arm, entry.roll])).values()].reduce((sum, roll) => sum + roll, 0);
   const first = open[0] ?? v.registers.find((entry) => entry.kind === "daily");
   const median = v.medianSeconds;
 

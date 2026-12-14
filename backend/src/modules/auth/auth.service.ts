@@ -1,5 +1,5 @@
 import { EMAIL_MFA_ROLES, emailMfaWorks } from "../../common/two-step";
-import { STUDENT_ACCOUNT_REFUSAL, studentAccountAllowed } from "../../common/student-account";
+import { STUDENT_ACCOUNT_REFUSAL, studentAccountBlock } from "../../common/student-account";
 import { createHash, randomBytes } from "crypto";
 
 import { BadRequestException, Injectable } from "@nestjs/common";
@@ -61,7 +61,7 @@ function hashResetToken(token: string) {
 }
 
 const REFUSED_WORDS: Record<string, string> = {
-  INVALID_PASSWORD: "wrong password", ACCOUNT_INACTIVE: "the account is switched off", LOCKED_OUT: "locked after repeated failures", CONSENT_PENDING: "no guardian consent yet",
+  INVALID_PASSWORD: "wrong password", ACCOUNT_INACTIVE: "the account is switched off", LOCKED_OUT: "locked after repeated failures", CONSENT_PENDING: "no guardian consent yet", CONSENT_WITHDRAWN: "a guardian withdrew consent for the student account",
   SCHOOL_SUSPENDED: "the school is suspended", MAINTENANCE_MODE: "maintenance in progress",
   IP_BLOCKED: "not from a permitted network", MFA_INVALID: "wrong sign-in code",
 };
@@ -172,8 +172,9 @@ export class AuthService {
     // A student under 18 signs in only once a guardian has agreed to the account.
     if (String(user.role) === "STUDENT") {
       const student = await prisma.student.findFirst({ where: { userId: user.id }, select: { id: true, dateOfBirth: true } });
-      if (student && !(await studentAccountAllowed(student))) {
-        await recordAttempt(false, "CONSENT_PENDING");
+      const blocked = student ? await studentAccountBlock(student) : null;
+      if (student && blocked !== null) {
+        await recordAttempt(false, /withdrawn/i.test(blocked) ? "CONSENT_WITHDRAWN" : "CONSENT_PENDING");
         throw new Error(STUDENT_ACCOUNT_REFUSAL);
       }
     }

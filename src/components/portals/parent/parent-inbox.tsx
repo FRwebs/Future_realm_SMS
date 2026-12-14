@@ -41,6 +41,8 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
   const [only, setOnly] = useState<string>("All");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  // A reply goes to the school as written and cannot be recalled, so the first press asks to confirm it.
+  const [checking, setChecking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   const query = search.trim().toLowerCase();
@@ -70,7 +72,7 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
     setNote(null);
     try {
       await sendJsonForData(`${API}/${id}/${kind}`, "POST", kind === "reply" ? { text: draft } : {});
-      if (kind === "reply") setDraft("");
+      if (kind === "reply") { setDraft(""); setChecking(false); }
       router.refresh();
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "That did not go through.");
@@ -186,8 +188,9 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
                   ))}
                   <div className="grid gap-[8px] rounded-[20px] bg-white px-[16px] py-[14px]" style={{ boxShadow: "0 1px 2px rgba(13,35,21,0.05), 0 8px 22px -16px rgba(13,35,21,0.22)" }}>
                     <label htmlFor="parent-reply-phone" className="text-[14px] font-extrabold" style={{ color: "#0D2315" }}>Reply to the school</label>
-                    <textarea id="parent-reply-phone" rows={3} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Your reply goes to the school office." className="rounded-[14px] border-0 bg-[#F1F5F3] px-[14px] py-[12px] text-[16px]" />
-                    <button type="button" disabled={busy || draft.trim().length < 2} onClick={() => void call(open.id, "reply")} className="h-[48px] rounded-[14px] text-[15px] font-extrabold disabled:opacity-50" style={{ background: "#EEF4F0", color: "#0D2315" }}>Send reply</button>
+                    <textarea id="parent-reply-phone" rows={3} value={draft} onChange={(event) => { setDraft(event.target.value); setChecking(false); }} placeholder="Your reply goes to the school office." className="rounded-[14px] border-0 bg-[#F1F5F3] px-[14px] py-[12px] text-[16px]" />
+                    <button type="button" disabled={busy || draft.trim().length < 2} onClick={() => (checking ? void call(open.id, "reply") : setChecking(true))} className="h-[48px] rounded-[14px] text-[15px] font-extrabold disabled:opacity-50" style={{ background: checking ? "#12796A" : "#EEF4F0", color: checking ? "#fff" : "#0D2315" }}>{checking ? "Yes, send it to the school" : "Send reply"}</button>
+                    {checking ? <p className="text-[13px]" style={{ color: "#5E6D64" }}>It goes to the school office as written and cannot be taken back. <button type="button" onClick={() => setChecking(false)} className="font-bold underline">Keep editing</button></p> : null}
                     {note ? <p className="rounded-[12px] px-[12px] py-[8px] text-[13px]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>{note}</p> : null}
                   </div>
                   <div className="sticky bottom-0 z-[30] -mx-4 -mb-4 mt-[6px] flex gap-[10px] rounded-t-[24px] bg-white px-[14px] pb-[12px] pt-[10px]" style={{ boxShadow: "0 -12px 30px -22px rgba(13,35,21,0.45)" }}>
@@ -230,10 +233,10 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
               ) : null}
               <div className="mt-[14px] grid gap-[6px]">
                 <label htmlFor="parent-reply" className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: "#5E6D64" }}>Reply to the school</label>
-                <textarea id="parent-reply" rows={3} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Your reply goes to the school office." className="rounded-[9px] border px-[11px] py-[8px] text-[13px]" style={{ borderColor: "#CFDDD5" }} />
+                <textarea id="parent-reply" rows={3} value={draft} onChange={(event) => { setDraft(event.target.value); setChecking(false); }} placeholder="Your reply goes to the school office." className="rounded-[9px] border px-[11px] py-[8px] text-[13px]" style={{ borderColor: "#CFDDD5" }} />
                 <div className="flex items-center justify-between gap-[10px]">
-                  <span className="text-[11px]" style={{ color: "#5E6D64" }}>Replies reach the office, not a teacher’s phone.</span>
-                  <button type="button" disabled={busy || draft.trim().length < 2} onClick={() => void call(open.id, "reply")} className="rounded-[9px] border bg-white px-[14px] py-[7px] text-[12px] font-semibold disabled:opacity-50" style={{ borderColor: "#CFDDD5", color: "#0D2315" }}>Send reply</button>
+                  <span className="text-[11px]" style={{ color: "#5E6D64" }}>{checking ? <>It goes to the office as written and cannot be taken back. <button type="button" onClick={() => setChecking(false)} className="font-bold underline">Keep editing</button></> : "Replies reach the office, not a teacher’s phone."}</span>
+                  <button type="button" disabled={busy || draft.trim().length < 2} onClick={() => (checking ? void call(open.id, "reply") : setChecking(true))} className="rounded-[9px] border bg-white px-[14px] py-[7px] text-[12px] font-semibold disabled:opacity-50" style={{ borderColor: "#CFDDD5", color: "#0D2315" }}>{checking ? "Yes, send it to the school" : "Send reply"}</button>
                 </div>
                 {note ? <p className="rounded-[9px] px-[10px] py-[7px] text-[12px]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>{note}</p> : null}
               </div>

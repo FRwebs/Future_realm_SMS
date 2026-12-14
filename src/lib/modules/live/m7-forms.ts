@@ -1075,7 +1075,7 @@ export function addStaffDrawer(o: {
           select("Employment type", ["Full time", "Part time", "Contract", "Locum · cover", "Volunteer", "National Youth Service"], { required: true }),
           text("Start date", { type: "date", value: "", required: true, hint: "Recorded as the day they join. Their link works as soon as you hand it over." }),
           select("Reports to", ["Select…", ...reportsTo], { value: "Select…", required: true, hint: "Where approvals and escalations about them go" }),
-          checks("Documents on file", DOCUMENTS, ["Signed contract", "Means of identification"], { span: 2, hint: "A safeguarding check missing on a staff member who works with children stays flagged on their record until it is on file." }),
+          checks("Documents on file", DOCUMENTS, [], { span: 2, hint: "A safeguarding check missing on a staff member who works with children stays flagged on their record until it is on file." }),
         ],
       },
       {
@@ -1171,7 +1171,7 @@ export function addStaffDrawer(o: {
             ],
           } as FormField,
           fixed("What happens when you create this", "The account exists, the access is live, and an activation link is issued", { span: 2, hint: "Until they use that link they cannot sign in, and anything routed to their role waits unread — which is why the link is resendable from their record." }),
-          fixed("The link", "Emailed to them", { span: 2, hint: "It is shown to you only where email cannot reach them. That is written to the audit and the Proprietor is told." }),
+          fixed("The link", "Emailed to them where the school's email is connected; otherwise shown to you once", { span: 2, hint: "It is shown to you only where email cannot reach them. That is written to the audit and the Proprietor is told." }),
           fixed("Link valid for", "72 hours · 24 for the Proprietor and Principal"),
           toggle("Announce them to the staff directory", true, "Existing staff are told who joined and in what role", "No announcement", { span: 2 }),
         ],

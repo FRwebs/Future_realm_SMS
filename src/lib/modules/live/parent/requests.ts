@@ -59,7 +59,7 @@ export async function requestsPage(child: string, query: Record<string, string |
         type: "kpi", bare: true, per: 4,
         cards: [
           { label: "Open", value: String(open.length), tone: (open.length ? "progress" : "positive") as PanelTone, icon: "listCheck" },
-          { label: "Answered", value: String(closed.filter((item) => item.state === "Resolved").length), tone: "positive" as PanelTone, icon: "person" },
+          { label: "Answered", value: String(closed.filter((item) => item.state === "Resolved" || (item.state === "Declined" && item.outcome)).length), tone: "positive" as PanelTone, icon: "person" },
           { label: "Typical answer time", value: data.typical === null ? "—" : `${data.typical} ${data.typical === 1 ? "day" : "days"}`, tone: "neutral" as PanelTone, icon: "clock" },
           { label: "Past its promised date", value: String(late), tone: (late ? "negative" : "positive") as PanelTone, icon: "calendar" },
         ],

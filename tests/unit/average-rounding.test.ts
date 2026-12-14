@@ -25,4 +25,16 @@ describe("averages are rounded once", () => {
     // The printed total is still the sum of the printed subject totals.
     expect(result!.total).toBe(589.56);
   });
+
+  it("ranks on the unrounded average, so two children are tied only when really equal", () => {
+    // 70.004 and 69.996 both print as 70, but one is ahead.
+    const pair = {
+      students: [{ id: "a", name: "A", adm: "1" }, { id: "b", name: "B", adm: "2" }],
+      bands: [],
+      subjects: [{ subjectId: "x", name: "X", counts: true, state: "Approved", rows: [{ id: "a", total: 70, exact: 70.004 }, { id: "b", total: 70, exact: 69.996 }] }],
+    } as unknown as ArmData;
+    const [first, second] = studentResults(pair);
+    expect(first!.average).toBe(second!.average);
+    expect([first!.pos, second!.pos]).toEqual([1, 2]);
+  });
 });

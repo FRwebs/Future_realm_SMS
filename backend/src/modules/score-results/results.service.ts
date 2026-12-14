@@ -115,7 +115,7 @@ export class ResultsService {
     // A class position is given only among children whose results are complete, as the arm position is: a child still waiting on a sheet
     // is out of the ranking, so the page never says "1 of 3" beside "position in arm —".
     const levelResults = level.flatMap((entry) => studentResults(entry, true).filter((result) => result.average !== null && result.ready));
-    const levelRanks = rank(levelResults.map((result) => ({ id: result.id, value: result.average as number })));
+    const levelRanks = rank(levelResults.map((result) => ({ id: result.id, value: result.exactAverage ?? (result.average as number) })));
     const staff = await loadStaffNames(session.schoolId, arm.subjects.flatMap((subject) => [subject.teacherId ?? ""]));
     // Passes and credits are counted on approved sheets only, like the average they sit beside.
     const approvedSubjects = arm.subjects.filter((subject) => subject.state === "Approved");

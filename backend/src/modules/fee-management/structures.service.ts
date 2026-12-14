@@ -355,7 +355,7 @@ export class StructuresService {
     if (!input.items.length) throw new BadRequestException("A structure charges at least one item.");
     const schoolId = session.schoolId;
     const term = await this.termFor(schoolId, input.from);
-    const ref = input.ref || `FS-${input.name.split(/\s+/).map((word) => word[0]).join("").toUpperCase().slice(0, 6)}-${Math.floor(Math.random() * 90 + 10)}`;
+    const ref = input.ref || `FS-${input.name.split(/\s+/).map((word) => word.replace(/[^A-Za-z0-9]/g, "")[0] ?? "").join("").toUpperCase().slice(0, 6) || "FEE"}-${Math.floor(Math.random() * 90 + 10)}`;
     if (await prisma.feeStructure.findFirst({ where: { schoolId, ref, deletedAt: null } })) throw new BadRequestException(`The reference ${ref} is already in use.`);
     const created = await prisma.feeStructure.create({
       data: {

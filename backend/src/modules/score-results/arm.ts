@@ -231,6 +231,8 @@ export type StudentResult = {
   blockedBy: string[];
   ready: boolean;
   total: number;
+  /** The average before it is rounded for display: positions are worked from this, so a tie is a real tie. */
+  exactAverage: number | null;
 };
 
 /**
@@ -260,11 +262,12 @@ export function studentResults(arm: ArmData, approvedOnly = true): StudentResult
       else if (!row || row.total === null) blockedBy.push(`${subject.name} · ${row?.held === "Withheld" ? "withheld until a make-up" : "no score for this child"}`);
     }
     const average = mean(exacts);
-    return { id: student.id, name: student.name, adm: student.adm, average: average === null ? null : round2(average), scored: totals.length, expected, grade: gradeOf(arm.bands, average === null ? null : round2(average))?.label ?? null, pos: null, blockedBy, ready: expected > 0 && blockedBy.length === 0, total: round2(totals.reduce((sum, value) => sum + value, 0)) };
+    return { id: student.id, name: student.name, adm: student.adm, average: average === null ? null : round2(average), exactAverage: average, scored: totals.length, expected, grade: gradeOf(arm.bands, average === null ? null : round2(average))?.label ?? null, pos: null, blockedBy, ready: expected > 0 && blockedBy.length === 0, total: round2(totals.reduce((sum, value) => sum + value, 0)) };
   });
   // A position is only given to a child whose results are complete: a child still waiting on a sheet is out of the ranking, never placed on part of their marks.
   // A screen that says plainly it is showing work in progress (approvedOnly false) ranks everyone who has an average.
-  const ranks = rank(out.filter((entry) => entry.average !== null && (!approvedOnly || entry.ready)).map((entry) => ({ id: entry.id, value: entry.average as number })));
+  // Ranked on the unrounded average: two children are tied only when their averages really are equal, not when they round to the same figure.
+  const ranks = rank(out.filter((entry) => entry.average !== null && (!approvedOnly || entry.ready)).map((entry) => ({ id: entry.id, value: entry.exactAverage ?? (entry.average as number) })));
   for (const entry of out) entry.pos = ranks.get(entry.id) ?? null;
   return out;
 }
