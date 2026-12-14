@@ -343,7 +343,7 @@ export class TimetableVersionsService {
     let meta: {
       id: string; name: string; state: string; note: string | null; term: string | null; termId: string | null;
       periodsPerDay: number; periodMinutes: number; firstStarts: string; breakAfter: number | null;
-      schoolDays: string[]; appliesTo: string; checkClashes: boolean; builtBy: string | null;
+      schoolDays: string[]; day?: { starts: string; ends: string }; appliesTo: string; checkClashes: boolean; builtBy: string | null;
       updatedAt: string; publishedAt: string | null; scheduledFor: string | null; live: boolean;
     };
     let grid: Grid;
@@ -388,7 +388,7 @@ export class TimetableVersionsService {
       meta = {
         id: version.id, name: version.name, state: version.state, note: version.note,
         term: version.term?.name ?? null, termId: version.termId,
-        ...settings, appliesTo: version.appliesTo, checkClashes: version.checkClashes,
+        ...settings, day: await schoolDay(schoolId), appliesTo: version.appliesTo, checkClashes: version.checkClashes,
         builtBy: builder ? fullName(builder) : null,
         updatedAt: version.updatedAt.toISOString(), publishedAt: version.publishedAt?.toISOString() ?? null, scheduledFor: version.scheduledFor?.toISOString() ?? null, live: version.state === "RUNNING"
       };

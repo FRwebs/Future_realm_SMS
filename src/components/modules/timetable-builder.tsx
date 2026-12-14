@@ -292,6 +292,12 @@ export function TimetableBuilder({
           <Labelled label="First period starts">
             <input className={INPUT} value={firstStarts} disabled={!editable} onChange={(event) => setFirstStarts(event.target.value)} placeholder="08:00" />
           </Labelled>
+          {version.day && lessonPeriods.length ? (() => {
+            const first = periods[0]?.start ?? firstStarts;
+            const last = periods[periods.length - 1]?.end ?? firstStarts;
+            const problem = first < version.day.starts ? `The first period starts at ${first}, before the school day opens at ${version.day.starts}.` : last > version.day.ends ? `The last period ends at ${last}, after the school day closes at ${version.day.ends}.` : null;
+            return problem ? <p role="alert" className="col-span-full text-[12px] font-medium text-[#B23B3B]">{problem} It cannot be saved like this: shorten the day, or change the school day under Policies.</p> : null;
+          })() : null}
           <Labelled label="Break after period">
             <input className={INPUT} value={breakAfter} disabled={!editable} onChange={(event) => setBreakAfter(event.target.value)} placeholder="No break" inputMode="numeric" />
           </Labelled>

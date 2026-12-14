@@ -162,8 +162,8 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
   const scheduledBy = new Map((overview?.people ?? []).map((person) => [person.userId, person.scheduled ?? null]));
   const attention = new Map(rows.map((row) => [row.userId, attentionOf(row, extraBy.get(row.userId) ?? 0)]));
   const unchecked = rows.filter((row) => row.safeguardingMissing);
-  // Things to look at, not people: one person waiting on an invitation with no check on file is two.
-  const needs = rows.filter((row) => attention.get(row.userId)).length + unchecked.length;
+  // People, the ones the "Needs attention" filter lists: somebody with two things to look at is still one person.
+  const needs = rows.filter((row) => attention.get(row.userId) || row.safeguardingMissing).length;
 
   const cards: KpiCard[] = [
     { label: "Staff", value: String(counts.total) },

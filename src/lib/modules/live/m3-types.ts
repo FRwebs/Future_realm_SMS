@@ -239,6 +239,8 @@ export type TimetableDetail = {
     firstStarts: string;
     breakAfter: number | null;
     schoolDays: string[];
+    /** When the school's day opens and closes (Policies › School day). */
+    day?: { starts: string; ends: string };
     appliesTo: string;
     checkClashes: boolean;
     builtBy: string | null;

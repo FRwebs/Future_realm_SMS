@@ -1,7 +1,7 @@
 /** The shapes `/api/v1/subscription-billing` answers with, as the Plan, Credits and Account tabs read them. */
 
 export type TierKey = "STANDARD" | "PREMIUM" | "ELITE";
-export type InvoiceState = "Paid" | "Outstanding" | "Overdue";
+export type InvoiceState = "Paid" | "Outstanding" | "Overdue" | "Covered by trial";
 
 export type InvoiceRow = { id: string; no: string; kind: "TERMLY" | "TOPUP" | "ONE_OFF"; kindLabel: string; period: string; amount: number; tax: number; total: number; issued: string; due: string; paidAt: string | null; state: InvoiceState; termLabel: string | null };
 

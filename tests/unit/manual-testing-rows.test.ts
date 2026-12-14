@@ -123,5 +123,9 @@ describe("a term's weeks", () => {
     expect(countryFitProblem("Kenya", null, "FCT Secondary Education Board")).toContain("does not regulate schools in Kenya");
     expect(countryFitProblem("Chad", "Anywhere", "Anyone")).toBeNull();
     expect(countryFitProblem("Nigeria", "Lagos", "State Ministry of Education")).toBeNull();
+    // The FCT board belongs to the Federal Capital Territory, and a state ministry to a state.
+    expect(countryFitProblem("Nigeria", "Abia", "FCT Secondary Education Board")).toContain("not in Abia");
+    expect(countryFitProblem("Nigeria", "Federal Capital Territory", "State Ministry of Education")).toContain("FCT Secondary Education Board");
+    expect(countryFitProblem("Nigeria", "Federal Capital Territory", "FCT Secondary Education Board")).toBeNull();
   });
 });

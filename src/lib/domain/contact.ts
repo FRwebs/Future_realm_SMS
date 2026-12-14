@@ -6,6 +6,8 @@
  * set of words, and the rule reads the country's format from configuration (Country Settings › phone pattern) when the school has one.
  */
 
+import { REGIONS } from "./country-regions";
+
 export type PhoneKind = "mobile" | "line";
 export type PhoneRule = {
   /** The country's pattern from Country Settings, as a regular expression source. Without one the Nigerian mobile format is the default. */
@@ -45,7 +47,11 @@ export function phoneProblem(value: string | null | undefined, rule: PhoneRule =
     if (kind === "line") return null;
     return `That is not a valid ${adjective(rule.country)} mobile number — check the digits.`;
   }
-  if (rule.country && rule.country !== "Nigeria") return null; // another country with no pattern configured: shape is all that can be checked
+  if (rule.country && rule.country !== "Nigeria") {
+    // Another country with no pattern configured: the shape is all that can be checked, except that a Nigerian mobile is plainly not theirs.
+    if (kind !== "line" && Object.hasOwn(REGIONS, rule.country) && NIGERIAN_MOBILE.test(plain)) return `That looks like a Nigerian mobile number, and this school is in ${rule.country}. Write it the way ${rule.country} numbers are written.`;
+    return null;
+  }
   if (kind === "line") return null;
   if (NIGERIAN_MOBILE.test(plain)) return null;
   return "That is not a valid Nigerian mobile number — write it like 0803 123 4567 or +234 803 123 4567.";

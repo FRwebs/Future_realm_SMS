@@ -132,7 +132,8 @@ export function auditSentence(entry: ApiToday["activity"][number]): string {
     .toLowerCase()
     .trim();
   const subject = CALLED[stored] ?? stored;
-  const verb = DID[entry.action] ?? entry.action.replace(/_/g, " ").toLowerCase();
+  // A setting is what a settings change touches, so it reads "changed a setting", not "changed the settings for a setting".
+  const verb = entry.action === "SETTINGS_UPDATE" && subject === "setting" ? "changed" : (DID[entry.action] ?? entry.action.replace(/_/g, " ").toLowerCase());
   const many = /(s|x|ch|sh)$/.test(subject) ? `${subject}es` : /[^aeiou]y$/.test(subject) ? `${subject.slice(0, -1)}ies` : `${subject}s`;
   // One record touched more than once is still one record: "changed a term twice", never "changed 2 terms".
   const again = entry.count === 1 && entries > 1 ? (entries === 2 ? " twice" : ` ${entries} times`) : "";

@@ -203,6 +203,11 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
       ],
     }],
   });
+  // An approved sheet says "Final", so a child it holds no total for is said, by name, rather than left out of the count.
+  const unscored = s.rows.filter((row) => row.total === null);
+  if (s.state === "Approved" && unscored.length) {
+    rows.push({ cols: "1fr", panels: [{ type: "note", tone: "attention", icon: WARN, title: `${plural(unscored.length, "child", "children")} on the roll ${unscored.length === 1 ? "has" : "have"} no mark on this approved sheet`, body: `${unscored.slice(0, 8).map((row) => row.name).join(", ")}${unscored.length > 8 ? ` and ${unscored.length - 8} more` : ""}. They were not scored when it was approved, or joined the arm after. Their marks go in through a score correction, and until they do the report card for each is held.` }] });
+  }
   const ranked = s.rows.slice().sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
   rows.push({
     cols: "1fr",

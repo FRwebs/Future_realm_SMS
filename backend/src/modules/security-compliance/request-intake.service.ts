@@ -39,7 +39,7 @@ export class RequestIntakeService {
   private async tellSchool(school: { id: string; ownerEmail: string | null }, requestId: string, who: string, type: string, reference: string, due: Date) {
     const owners = await prisma.user.findMany({ where: { schoolId: school.id, isActive: true, deletedAt: null, role: { in: [...OWNER_ROLES] } }, select: { id: true, email: true } });
     const title = "A data request needs your response";
-    const body = `${who} sent a ${type.toLowerCase()} request about their data (${reference}). The law gives a response within ${RESPONSE_WINDOW_DAYS} days, by ${due.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Future Realm has logged it; please reply to the person directly and record the outcome in Data requests.`;
+    const body = `${who} sent ${/^[aeiou]/i.test(type) ? "an" : "a"} ${type.toLowerCase()} request about their data (${reference}). The law gives a response within ${RESPONSE_WINDOW_DAYS} days, by ${due.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Future Realm has logged it; please reply to the person directly and record the outcome in Data requests.`;
     if (owners.length) await prisma.notificationLog.createMany({ data: owners.map((owner) => ({ schoolId: school.id, userId: owner.id, channel: "IN_APP" as const, title, body, status: "SENT", sentAt: new Date(), metadata: { kind: "DIRECT_DATA_REQUEST", requestId } })) });
     const recipients = new Set([...(school.ownerEmail ? [school.ownerEmail] : []), ...owners.map((owner) => owner.email)]);
     for (const to of recipients) await sendEmail({ to, subject: title, text: body }).catch(() => undefined);

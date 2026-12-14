@@ -431,7 +431,7 @@ export class RegisterService {
       below: rated.filter((week) => (week.rate as number) < policy.target).length,
       missed: list.reduce((total, week) => total + week.missed, 0),
       students, roll: roster.length,
-      counts: { chronic: students.filter((student) => student.flag === "Chronic").length, falling: students.filter((student) => student.flag === "Falling").length, strong: students.filter((student) => (student.rate ?? 0) > 95).length },
+      counts: { chronic: students.filter((student) => student.flag === "Chronic").length, tooFew: students.filter((student) => student.flag === "Too few days").length, falling: students.filter((student) => student.flag === "Falling").length, strong: students.filter((student) => (student.rate ?? 0) > 95).length },
       policy
     };
   }

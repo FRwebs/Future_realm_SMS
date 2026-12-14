@@ -989,7 +989,7 @@ export class ConfigurationService {
       const problem = countryFitProblem(parsed.country || now?.country || "Nigeria", parsed.state ?? (parsed.country ? now?.state : null), parsed.regulatingAuthority ?? (parsed.country ? now?.regulatingAuthority : null));
       if (problem) throw new BadRequestException(problem);
     }
-    await checkContacts(session.schoolId, [{ field: "School phone", phone: parsed.mainPhone, kind: "line" }, { field: "Owner's mobile", phone: parsed.ownerPhone, email: parsed.ownerEmail }]);
+    await checkContacts(session.schoolId, [{ field: "School phone", phone: parsed.mainPhone, kind: "line" }, { field: "Owner's mobile", phone: parsed.ownerPhone, email: parsed.ownerEmail }], parsed.country || undefined);
 
     // A PATCH patches. Previously every optional field was written on every
     // save, so a caller that sent only the name silently nulled the address,

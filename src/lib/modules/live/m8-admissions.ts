@@ -240,7 +240,7 @@ export function applicantPage(a: Applicant, o: AdmissionOptions, arms: Array<{ n
         ...(closed || a.student ? [] : [{ label: "Decline with a reason", drawer: declineDrawer(a) }]),
       ],
       rows: [
-        ...(needsDate ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "negative" as PanelTone, title: "No screening date has been booked for this child", body: a.feeCleared ? "They cannot be assessed, offered or enrolled until they sit the entrance assessment." : "Before a seat can be held the application fee must be verified or waived — start with “Verify the application fee”.", acts: [{ label: a.next?.label ?? "Book a seat", drawer: advance ?? scheduleDrawer(o, [{ id: a.id, name: a.name, ref: a.ref, forClass: a.forClass }], a.id) }] }] }] : []),
+        ...(needsDate ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "negative" as PanelTone, title: "No screening date has been booked for this child", body: a.feeCleared ? "They cannot be assessed, offered or enrolled until they sit the entrance assessment." : `Before a seat can be held the application fee must be verified or waived${a.next?.step === "fee" ? " — start with “Verify the application fee”" : " — that comes after the earlier steps here"}.`, acts: [{ label: a.next?.label ?? "Book a seat", drawer: advance ?? scheduleDrawer(o, [{ id: a.id, name: a.name, ref: a.ref, forClass: a.forClass }], a.id) }] }] }] : []),
         ...(a.duplicate ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "attention" as PanelTone, title: "Possible duplicate", body: a.duplicate }] }] : []),
         { cols: "1fr", panels: [{ type: "kpi", title: "Where this application stands", per: 5, cards }] },
         { cols: "1fr", panels: [{ type: "steps", steps }] },

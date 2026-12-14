@@ -1,9 +1,9 @@
 import { loadPolicy } from "../attendance-management/attendance.shared";
+import { loadAll } from "../score-results/arm";
 import { moneyWords, paymentWords } from "../../../../src/lib/domain/activity-words";
 import { unbilledAdmissionMoney } from "../../common/admission-money";
 import { Injectable } from "@nestjs/common";
 import { refuseTeaching } from "../../common/teaching-scope";
-import { ResultWorkflowStatus } from "@prisma/client";
 import { endOfDay, startOfDay } from "date-fns";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -94,7 +94,6 @@ export class CommandCenterService {
       markedClasses,
       classesTotal,
       invoiceAgg,
-      resultCounts,
       wallet,
       pendingSync,
       lastSynced,
@@ -125,13 +124,6 @@ export class CommandCenterService {
         where: { schoolId, status: { not: "VOID" } },
         _sum: { total: true, balance: true },
       }),
-      term
-        ? prisma.resultSheet.groupBy({
-            by: ["status"],
-            where: { schoolId, termId: term.id },
-            _count: { _all: true },
-          })
-        : Promise.resolve([] as Array<{ status: ResultWorkflowStatus; _count: { _all: number } }>),
       prisma.notificationWallet.findUnique({ where: { schoolId } }),
       prisma.syncDraft.count({ where: { schoolId, userId: session.userId, syncedAt: null } }),
       prisma.syncDraft.findFirst({
@@ -171,15 +163,13 @@ export class CommandCenterService {
     const total = Number(invoiceAgg._sum.total ?? 0);
     const balance = Number(invoiceAgg._sum.balance ?? 0);
 
-    const countOf = (...statuses: ResultWorkflowStatus[]) =>
-      resultCounts
-        .filter((row) => statuses.includes(row.status))
-        .reduce((sum, row) => sum + row._count._all, 0);
-
-    // "Submitted" is anything that has left the teacher's hands, which is every
-    // state but DRAFT and RETURNED — a returned sheet is back with them.
-    const expected = resultCounts.reduce((sum, row) => sum + row._count._all, 0);
-    const submitted = expected - countOf(ResultWorkflowStatus.DRAFT, ResultWorkflowStatus.RETURNED);
+    // A sheet is one subject in one arm, counted as Review counts it. The rows underneath are one per child, which made the same school read
+    // "30 of 35" here and "9 of 16" there.
+    const sheetTerm = calendar ? { id: calendar.id, name: calendar.name, session: calendar.academicSession?.name ?? "" } : null;
+    const sheets = sheetTerm ? (await loadAll(schoolId, sheetTerm)).flatMap((arm) => arm.subjects) : [];
+    const expected = sheets.length;
+    const submitted = sheets.filter((sheet) => sheet.state === "Submitted" || sheet.state === "Approved").length;
+    const returnedSheets = sheets.filter((sheet) => sheet.state === "Returned").length;
 
     return {
       students: { active: activeStudents, joinedThisTerm, withdrawnTotal },
@@ -196,7 +186,7 @@ export class CommandCenterService {
       results: {
         submitted,
         expected,
-        returned: countOf(ResultWorkflowStatus.RETURNED),
+        returned: returnedSheets,
       },
       credits: {
         sms: wallet?.smsBalance ?? 0,

@@ -337,10 +337,13 @@ export class AdmissionsBoardService {
         return { label, source: match ? "Guardian upload" : "—", received: match ? match.uploadedAt.toISOString() : null, verified: match?.isVerified ?? false };
       }),
       missingDocuments: required.filter((label) => !have.has(label.toLowerCase())),
+      // Everything that happened, newest first. A review's words are written both as the step and as an internal comment; they are one event.
       said: [
-        ...row.history.slice(-6).reverse().map((entry) => ({ label: (entry.note === "Admission offer sent." ? "Place offered." : entry.note) ?? `Moved to ${entry.toStatus.replace(/_/g, " ").toLowerCase()}`, sub: `${formatDay(entry.createdAt, { day: "numeric", month: "long" })}${entry.changedBy ? ` · ${fullName(entry.changedBy)}` : ""}` })),
-        ...row.comments.slice(0, 4).map((comment) => ({ label: comment.body.slice(0, 90), sub: `${formatDay(comment.createdAt, { day: "numeric", month: "long" })}${comment.author ? ` · ${fullName(comment.author)}` : ""}` }))
-      ],
+        ...row.history.map((entry) => ({ at: entry.createdAt, words: (entry.note === "Admission offer sent." ? "Place offered." : entry.note) ?? `Moved to ${entry.toStatus.replace(/_/g, " ").toLowerCase()}`, by: entry.changedBy })),
+        ...row.comments.filter((comment) => !row.history.some((entry) => entry.note === comment.body)).map((comment) => ({ at: comment.createdAt, words: comment.body, by: comment.author }))
+      ]
+        .sort((x, y) => y.at.getTime() - x.at.getTime())
+        .map((entry) => ({ label: entry.words.slice(0, 90), sub: `${formatDay(entry.at, { day: "numeric", month: "long" })}${entry.by ? ` · ${fullName(entry.by)}` : ""}` })),
       placesLeft,
       siblingInSchool: sameGuardian > 0,
       otherApplications: siblings,

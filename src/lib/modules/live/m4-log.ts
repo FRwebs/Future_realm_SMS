@@ -168,10 +168,11 @@ export function trendPage(t: Trend, options: Options): TrendPage {
   rows.push({
     cols: "1fr",
     panels: [{
-      type: "kpi", title: "Who is behind the number", sub: "The same term, read by person rather than by week.", per: 4,
+      type: "kpi", title: "Who is behind the number", sub: "The same term, read by person rather than by week.", per: 5,
       cards: [
         { label: "Roll", value: String(t.roll), },
         { label: `Below ${policy.chronic}%`, value: String(t.counts.chronic), tone: t.counts.chronic ? "negative" : "positive" },
+        { label: "Too few days to judge", value: String(t.counts.tooFew), tone: "neutral" },
         { label: "Falling", value: String(t.counts.falling), tone: t.counts.falling ? "attention" : "positive" },
         { label: "Above 95%", value: String(t.counts.strong), tone: "positive" },
       ],

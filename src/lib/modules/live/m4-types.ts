@@ -142,7 +142,7 @@ export type Trend = {
   missed: number;
   students: TrendStudent[];
   roll: number;
-  counts: { chronic: number; falling: number; strong: number };
+  counts: { chronic: number; tooFew: number; falling: number; strong: number };
   policy: Policy;
 };
 

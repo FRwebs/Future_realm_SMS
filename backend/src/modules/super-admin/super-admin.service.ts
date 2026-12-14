@@ -1625,8 +1625,8 @@ export class SuperAdminService {
         data: owners.map((owner) => ({
           schoolId, userId: owner.id, channel: "IN_APP" as const, status: "SENT" as const, sentAt: new Date(),
           title: "Future Realm exported your school's records",
-          body: `${why.basis === "CLOSURE" ? "For your school's closure" : "On your request"}: ${why.reason}. The file holds your students, staff, invoices and payments.`,
-          metadata: { link: "/settings" }
+          body: `${why.basis === "CLOSURE" ? "For your school's closure" : "On your request"}: ${why.reason.replace(/[.\s]+$/, "")}. The file holds your students, staff, invoices and payments.`,
+          metadata: { link: "/audit-security/audit-log" }
         }))
       });
     }

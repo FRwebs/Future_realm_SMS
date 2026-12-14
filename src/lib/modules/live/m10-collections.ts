@@ -298,7 +298,7 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
   const aged = (bucket: string) => (family.bucket === bucket && owing > 0 ? naira(owing) : naira(0));
   const conversation = [
     ...detail.contacts.map((contact) => ({ label: contact.summary, sub: `${dayLong(contact.at)}${contact.channel ? ` · ${contact.channel}` : ""}${contact.meetingAt ? ` · meeting ${dayLong(contact.meetingAt)}` : ""}`, pill: contact.kind === "REMINDER" ? "Sent" : contact.kind === "MEETING" ? "Awaiting" : contact.kind === "PLAN" ? "Agreed" : "Recorded", tone: (contact.kind === "MEETING" ? "attention" : "neutral") as PanelTone })),
-    ...children.flatMap((child) => child.invoices.map((invoice) => ({ label: `Invoice ${invoice.number}`, sub: `${dayLong(invoice.issuedOn)} · ${naira(invoice.total)} · ${invoice.structure}`, pill: "Issued", tone: "neutral" as PanelTone }))),
+    ...children.flatMap((child) => child.invoices.map((invoice) => ({ label: `Invoice ${invoice.number}`, sub: `${dayLong(invoice.issuedOn)} · ${naira(invoice.total)} · ${invoice.structure}${invoice.items.length ? ` · ${invoice.items.map((item) => `${item.description} ${naira(item.amount)}`).join(", ")}` : ""}`, pill: "Issued", tone: "neutral" as PanelTone }))),
   ];
 
   const facts: PanelFact[] = [

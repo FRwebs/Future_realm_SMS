@@ -141,6 +141,13 @@ export function useLocalTable(rows: TableRow[], filters: TableFilter[] | undefin
   const [query, setQuery] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string>>(() => Object.fromEntries((filters ?? []).map((filter) => [filter.label, filter.value])));
   const [pageIndex, setPageIndex] = useState(0);
+  // A link that names somebody (a bell item about a family's reply) arrives with `?find=`: the table that lists them opens narrowed to them.
+  useEffect(() => {
+    const find = new URLSearchParams(window.location.search).get("find")?.trim();
+    if (find && rows.some((row) => JSON.stringify(row).toLowerCase().includes(find.toLowerCase()))) setQuery(find);
+    // Read once, as the table opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const narrowing = useMemo<Narrowing>(() => ({ filters, needle: query, values: filterValues }), [filters, query, filterValues]);
   // Twelve rows, on every table in the product, exactly as the mockup pages them: a page that
   // chose its own number made two tables side by side end at different depths for no reason a

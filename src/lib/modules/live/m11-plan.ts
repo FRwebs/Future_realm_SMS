@@ -41,12 +41,12 @@ const LEDGER_KIND: Record<string, string> = {
   MIDTERM_DOWNGRADE_CREDIT: "Mid-term credit",
 };
 
-export const STATE_TONE: Record<string, PanelTone> = { Paid: "positive", Outstanding: "attention", Overdue: "negative", Active: "positive", Low: "attention", "No wallet": "negative", "Not included": "neutral", Completed: "neutral", ACTIVE: "positive", TRIAL: "attention" };
+export const STATE_TONE: Record<string, PanelTone> = { Paid: "positive", "Covered by trial": "positive", Outstanding: "attention", Overdue: "negative", Active: "positive", Low: "attention", "No wallet": "negative", "Not included": "neutral", Completed: "neutral", ACTIVE: "positive", TRIAL: "attention" };
 const accountTone = (state: string): PanelTone => (state === "Paid and current" ? "positive" : state === "Overdue" ? "negative" : "attention");
 
 export function planTab(p: Plan, credits: Credits, ledger?: BillingLedger): TabContent {
   const renew = renewDrawer(p);
-  const open = p.invoices.filter((invoice) => invoice.state !== "Paid");
+  const open = p.invoices.filter((invoice) => invoice.state !== "Paid" && invoice.state !== "Covered by trial");
   const latest = p.invoices[0];
   const payNow = open[0] ? payOneDrawer(open[0], p) : undefined;
   const trial = p.school.billingStatus === "TRIAL";

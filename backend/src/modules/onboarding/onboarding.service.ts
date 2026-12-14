@@ -817,7 +817,11 @@ export class OnboardingService {
     const policy = await platformPolicy.get();
     if (!school || school.isPersonalWorkspace || school.billingStatus !== "TRIAL") return { state: "none" as const };
     if (!school.trialStartedAt) return { state: "not-started" as const, days: policy.trial.days };
-    const left = Math.max(0, Math.ceil(((school.trialEndsAt?.getTime() ?? 0) - Date.now()) / 86_400_000));
+    // Counted in the school's calendar days, so the banner agrees with the date beside it: a trial ending in seven days and a few hours is "7 days", not "8".
+    // On the last day it still runs until the hour it ends.
+    const lagosDay = (at: number) => Math.floor((at + 3_600_000) / 86_400_000);
+    const endsAtTime = school.trialEndsAt?.getTime() ?? 0;
+    const left = endsAtTime > Date.now() ? Math.max(1, lagosDay(endsAtTime) - lagosDay(Date.now())) : 0;
     if (school.status === "GRACE_PERIOD") {
       const lockOn = new Date((school.trialEndsAt?.getTime() ?? Date.now()) + policy.trial.readOnlyDays * 86_400_000);
       return { state: "read-only" as const, lockOn: lockOn.toISOString(), daysToLock: Math.max(0, Math.ceil((lockOn.getTime() - Date.now()) / 86_400_000)) };

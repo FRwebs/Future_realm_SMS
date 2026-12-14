@@ -32,7 +32,7 @@ export function decideDrawer(item: Deciding, decision: "approve" | "return" | "d
     fields: [
       fixed("Decision", item.title, { span: 2, hint: `${item.typeName}${item.requester ? ` · raised by ${item.requester.name}` : ""}` }),
       // Leave that needs cover cannot be granted without a name, so the name is asked for here, where it is approved.
-      ...(approve && item.blocking === "Cover has not been arranged" ? [text("Who covers the classes", { span: 2, optional: true, placeholder: "Mrs Amaka Eze takes 7B and 7C", hint: "Needed for leave that is granted only with cover." })] : []),
+      ...(approve && item.blocking === "Cover has not been arranged" ? [text("Who covers the classes", { span: 2, required: true, placeholder: "Mrs Amaka Eze takes 7B and 7C", hint: "Needed for leave that is granted only with cover." })] : []),
       area(approve ? "Comment" : "What you want them to know", { span: 2, required: true, placeholder: approve ? "Why it is approved — kept with the decision." : "Written to them in your own words." }),
     ],
     next: next ? { label: "Open the next decision", href: itemHref(next) } : { label: "Back to the queue", href: "/approvals-workflow/queue" },

@@ -85,15 +85,17 @@ function formDrawer(form: SchoolForm, today: string, only?: { id: string; first:
   const closed = !form.open;
   const mine = only ? form.answers.find((entry) => entry.childId === only.id)?.answer ?? null : form.answers.find((entry) => entry.answer)?.answer ?? null;
   const unanswered = form.answers.filter((entry) => !entry.answer).map((entry) => entry.first);
+  // With every child answered, a change starts from the children who gave the answer shown, not from all of them: another child's different answer is left alone.
+  const sameAsMine = form.answers.filter((entry) => entry.answer && mine && entry.answer.decision === mine.decision).map((entry) => entry.first);
   const choose = !only && form.children.length > 1;
   const fields: FormField[] = [
     ...form.facts.map(([label, value, hint]): FormField => ({ kind: "static", label, value, ...(hint ? { hint } : {}) })),
     { kind: "static", label: "From", value: form.by, hint: `Sent ${dLong(form.sentOn)}${form.due ? ` · reply by ${dLong(form.due)}` : ""}` },
     ...(closed || !choose ? [] : [
-      { kind: "checks", label: "This answer is for", required: true, options: form.children.map((kid) => kid.first), checked: unanswered.length ? unanswered : form.children.map((kid) => kid.first), span: 2, hint: "Choose the children this answer covers. Answer again for the others if theirs is different." } as FormField,
+      { kind: "checks", label: "This answer is for", required: true, options: form.children.map((kid) => kid.first), checked: unanswered.length ? unanswered : sameAsMine.length ? sameAsMine : form.children.map((kid) => kid.first), span: 2, hint: "Choose the children this answer covers. Answer again for the others if theirs is different." } as FormField,
     ]),
     ...(closed ? [] : [
-      { kind: "choice", label: "Your answer", required: true, value: mine ? (mine.decision === "YES" ? form.yes : form.no) : "", options: [form.yes, form.no] } as FormField,
+      { kind: "choice", label: "Your answer", required: true, value: mine && !(choose && unanswered.length) ? (mine.decision === "YES" ? form.yes : form.no) : "", options: [form.yes, form.no] } as FormField,
       ...(form.ask ? [{ kind: "text", label: form.ask, required: true, value: mine?.text ?? "", when: { field: "Your answer", equals: form.yes } } as FormField] : []),
     ]),
   ];

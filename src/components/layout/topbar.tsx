@@ -78,6 +78,7 @@ import type { ParentChrome } from "@/lib/api/parent-workspace";
 import type { StudentChrome } from "@/lib/api/student-workspace";
 import { useUiText } from "@/hooks/use-ui-text";
 import { cn } from "@/lib/utils/cn";
+import { stampAt } from "@/lib/school-clock";
 
 type TopbarProps = {
   session: SessionUser;
@@ -334,6 +335,8 @@ export function NotificationBell({
     staleTime: 15_000,
   });
   const notifications = feed.data ?? [];
+  // Until the first answer is in, the bell has not found nothing: it is still looking, and says that instead of "0 unread".
+  const looking = Boolean(endpoint) && feed.isPending;
   // A teacher's phone says what the person's own quiet hours are under the list, so it reads the setting only there.
   const quiet = useQuery({
     queryKey: ["profile", "me", "quiet-hours"],
@@ -436,7 +439,7 @@ export function NotificationBell({
               {ui("Notifications")}
             </p>
             <p className="text-xs text-(--color-text-secondary)">
-              {t("unreadSummary", { count })}
+              {looking ? ui("Checking what is waiting…") : t("unreadSummary", { count })}
             </p>
             {count ? <button type="button" onClick={() => markRead(null)} className="mt-1 text-[11px] font-semibold text-[#12796A] hover:underline">Mark all read</button> : null}
           </div>
@@ -454,6 +457,7 @@ export function NotificationBell({
                     <p className="mt-1 line-clamp-2 text-xs leading-5 text-(--color-text-secondary)">
                       {notification.body}
                     </p>
+                    {notification.sentAt ? <p className="mt-0.5 text-[11px] text-(--color-text-secondary)">{stampAt(notification.sentAt)}</p> : null}
                   </>
                 );
                 return href ? (
@@ -469,7 +473,7 @@ export function NotificationBell({
             ) : (
               <div className="px-3 py-6 text-center">
                 <p className="text-xs text-(--color-text-secondary)">
-                  {t("nothingRouted")}
+                  {looking ? ui("Checking what is waiting…") : t("nothingRouted")}
                 </p>
                 {!endpoint ? (
                   <Link

@@ -54,9 +54,13 @@ export class RemarksService {
     const windows = await prisma.assessmentWindow.findMany({ where: { schoolId, termId }, select: { releaseAt: true }, orderBy: { releaseAt: "desc" }, take: 1 });
     const date = windows[0]?.releaseAt ?? null;
     if (!date) return null;
-    // A date that has passed reads as published only where something was; otherwise it is overdue.
-    const published = await prisma.resultSheet.count({ where: { schoolId, termId, status: "PUBLISHED" } });
-    return { iso: iso(date), days: Math.ceil((date.getTime() - Date.now()) / 86_400_000), published };
+    // A date that has passed reads as published only when every card has gone out. While any is still held, publication is overdue — the
+    // 30 that did go out do not make the 7 that did not any less late.
+    const [out, held] = await Promise.all([
+      prisma.resultSheet.count({ where: { schoolId, termId, status: "PUBLISHED" } }),
+      prisma.resultSheet.count({ where: { schoolId, termId, status: { not: "PUBLISHED" } } }),
+    ]);
+    return { iso: iso(date), days: Math.ceil((date.getTime() - Date.now()) / 86_400_000), published: held ? 0 : out };
   }
 
   async overview(session: SessionPayload, query: { level?: string; arm?: string }) {

@@ -50,6 +50,8 @@ import { CAMPUS_SCOPE, DEPARTMENT_SCOPE } from "@/lib/domain/data-scope";
 import { FEE_CHOICE, TEMPLATE_FEES, feeSightOf } from "@/lib/domain/fee-sight";
 
 export const SCOPES: string[] = [...SCOPE_CHOICES];
+/** The five scopes (BRD 7.4), offered the same on every screen that sets one. A department or a campus is refused by the server unless the person has one on record. */
+export const ALL_SCOPES: string[] = [...SCOPE_CHOICES, DEPARTMENT_SCOPE, CAMPUS_SCOPE];
 export const APPROVES: string[] = [...APPROVE_CHOICES];
 export const KEEP = KEEP_CHOICE;
 
@@ -101,7 +103,7 @@ export function permMapDrawer(target: { kind: "person"; person: PersonAccess } |
     mode: "edit",
     kicker: `${isTemplate ? "Role template" : "Permissions"} · ${isTemplate ? target.grid.name : target.person.role}`,
     title: isTemplate ? `The ${target.grid.name} template` : `The access map — ${target.person.name}`,
-    sub: "Sixteen modules down, six actions across. Open a module to set its tabs.",
+    sub: `${modules.length} modules down, six actions across. Open a module to set its tabs.`,
     commitDone: isTemplate ? `${target.grid.name} template saved` : `Access saved · ${target.person.name}`,
     commitDoneBody: isTemplate
       ? "Everybody on this template has it from their next screen. Anything granted to a person individually stays as it was."
@@ -238,7 +240,7 @@ export function changeRoleDrawer(person: PersonAccess, overview: AccessOverview)
     ...(person.duties?.subjectArms
       ? [select(HAND_SUBJECTS, [KEEP_DUTY, ...handTo.map((entry) => entry.label)], { span: 2, hint: `They teach ${person.duties.subjectArms} subject ${person.duties.subjectArms === 1 ? "class" : "classes"}. While these stay with them, so do the score sheets.` })]
       : []),
-    select("Data scope after the change", [KEEP, ...SCOPES], { required: true, span: 2, hint: "Seeded from the new template. Scope decides whose records every permission operates on." }),
+    select("Data scope after the change", [KEEP, ...ALL_SCOPES], { required: true, span: 2, hint: "Seeded from the new template. Scope decides whose records every permission operates on." }),
     select("Can approve after the change", [KEEP, ...APPROVES], { required: true }),
     select("Takes effect", ["Immediately", "Tomorrow", "Start of next term", "On a date"], { required: true, hint: "Immediately ends their session: they sign in again with the new access. A dated change waits for its day, and can be cancelled until then." }),
     text("Date it takes effect", { type: "date", value: "", optional: true, hint: "Only used for “On a date”" }),
@@ -306,7 +308,7 @@ export function scopeDrawer(person: PersonAccess): DrawerSpec {
     reviewNote:
       "Scope decides WHOSE records are read, and the server applies it. A teacher is narrowed to their own subject-arms, or to their form class and subject-arms. Limiting someone else to their department or a campus makes them view-only: they open just the screens filtered for it, and can change nothing but their own account.",
     fields: [
-      select("Scope", withCurrent([...SCOPES, ...(person.scopesOpen ?? [])], person.scope), { value: person.scope, required: true, span: 2, hint: person.scopesOpen?.length ? "A department opens Staff · People and the Registry list. A campus also opens attendance, guardians and collections." : "A department or a campus can be chosen once one is on their record." }),
+      select("Scope", withCurrent(ALL_SCOPES, asChoice(person.scope)), { value: asChoice(person.scope), required: true, span: 2, hint: person.scopesOpen?.length ? "A department opens Staff · People and the Registry list. A campus also opens attendance, guardians and collections." : "A department or a campus can be chosen once one is on their record." }),
       select("Fee amounts", withCurrent(FEES, person.ownFees ?? person.fees), { value: person.ownFees ?? person.fees, required: true, span: 2, hint: person.addedRoles?.length ? `Their own level. A role added on top can show them more: in force now, ${person.fees.toLowerCase()}.` : "Independent of scope — a teacher scoped to their own class still should not see what that family owes." }),
       select("Can approve", withCurrent(APPROVES, person.approve), { value: person.approve, span: 2 }),
       select("Historic data", ["This term only", "This session", "Every session since they joined", "All history"], { value: "This session" }),
@@ -1138,7 +1140,7 @@ export function addStaffDrawer(o: {
             ],
             hint: "Tick a module above and its tabs appear here, already set the way the role’s template sets them — then adjust any tick. A tab with no View tick is absent from that module for them.",
           } as FormField,
-          select("Data scope", [...SCOPES, DEPARTMENT_SCOPE, ...(o.campuses?.length ? [CAMPUS_SCOPE] : [])], { required: true, span: 2, hint: "Scope is the strongest control here. A teacher scoped to their own arms cannot be shown another arm’s results. “Their whole department” needs a department chosen on the Role step." }),
+          select("Data scope", ALL_SCOPES, { required: true, span: 2, hint: "Scope is the strongest control here. A teacher scoped to their own arms cannot be shown another arm’s results. “Their whole department” needs a department chosen on the Role step." }),
           select("Fee amounts", [ROLE_FEES, ...FEES], { value: ROLE_FEES, required: true, hint: "The single most common mistake in a school system is showing a class teacher what a family owes." }),
           select("Can approve", APPROVES, { required: true, hint: "Nobody can approve their own submission, whatever is set here." }),
           o.groups.length

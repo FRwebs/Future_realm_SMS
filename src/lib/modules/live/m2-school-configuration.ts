@@ -500,7 +500,7 @@ function addressDrawer(school: SchoolRecord) {
       {
         label: "Regulating authority",
         kind: "select" as const,
-        value: school.regulatingAuthority ?? (AUTHORITIES[country] ?? [])[0] ?? "",
+        value: school.regulatingAuthority ?? (country === "Nigeria" ? (school.state === "Federal Capital Territory" ? "FCT Secondary Education Board" : "State Ministry of Education") : (AUTHORITIES[country] ?? [])[0]) ?? "",
         options: withCurrent(AUTHORITIES[country] ?? [], school.regulatingAuthority),
         optionsBy: { field: "Country", options: Object.fromEntries(COUNTRY_LIST.map((name) => [name, AUTHORITIES[name] ?? []])) },
         required: true,
@@ -1393,7 +1393,7 @@ function eventFields(event: CalendarRecord | null): FormField[] {
       kind: "toggle",
       on: event?.allDay ?? false,
       onLabel: "All day — no times shown",
-      offLabel: "No — it becomes all day if no start time is given",
+      offLabel: "No — give a start time below",
     },
     { label: "Location", kind: "text", value: event?.location ?? "", placeholder: "School hall", optional: true, span: 2 },
     {

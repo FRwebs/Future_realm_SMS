@@ -142,12 +142,12 @@ export class MyDayService {
     if (remarks && remarks.written < remarks.roll) {
       queue.push({ work: `Remarks · ${remarks.arm}`, what: me.persona === "early-years" ? "A short paragraph for each child" : "One paragraph for each child", due: remarks.due ? shortDate(new Date(remarks.due)) : "This term", rank: 20 + Math.max(0, remarks.days ?? 20), urgent: false, state: remarks.written ? "In progress" : "Not started", href: "/report-cards/remarks", action: `${remarks.written ? "Continue" : "Start"} the ${remarks.arm} remarks`, kind: "remarks" });
     }
-    /* families: what the class's guardians have sent in that only their form master can decide */
+    /* families: what the class's guardians have sent in that only their form master can decide, and whatever else has been put in this person's name — the same items Submissions holds for them */
     if (me.formArms.length) {
-      const waiting = await prisma.guardianSubmission.findMany({ where: { schoolId, state: { in: ["NEW", "ASSIGNED", "IN_PROGRESS"] }, type: { in: ["Absence explanation", "Collection change"] }, student: { currentClassId: { in: me.formArms.map((arm) => arm.id) } } }, select: { createdAt: true } });
+      const waiting = await prisma.guardianSubmission.findMany({ where: { schoolId, state: { in: ["NEW", "ASSIGNED", "IN_PROGRESS"] }, OR: [{ type: { in: ["Absence explanation", "Collection change"] }, student: { currentClassId: { in: me.formArms.map((arm) => arm.id) } } }, { ownerUserId: session.userId }] }, select: { createdAt: true } });
       if (waiting.length) {
         const oldest = Math.max(...waiting.map((row) => Math.floor((now.getTime() - row.createdAt.getTime()) / 86_400_000)));
-        queue.push({ work: "Families waiting on you", what: `${waiting.length} submission${waiting.length === 1 ? "" : "s"} from ${me.formArms.map((arm) => arm.name).join(" and ")} families · the oldest is ${oldest} day${oldest === 1 ? "" : "s"} old`, due: oldest > 2 ? "Overdue" : "Today", rank: oldest > 2 ? 4 : 9, urgent: oldest > 2, state: "Waiting on you", href: "/parents-guardians/submissions", action: "Decide the oldest", kind: "family" });
+        queue.push({ work: "Families waiting on you", what: `${waiting.length} submission${waiting.length === 1 ? "" : "s"} from families · the oldest is ${oldest} day${oldest === 1 ? "" : "s"} old`, due: oldest > 2 ? "Overdue" : "Today", rank: oldest > 2 ? 4 : 9, urgent: oldest > 2, state: "Waiting on you", href: "/parents-guardians/submissions", action: "Decide the oldest", kind: "family" });
       }
     }
     /* students: questions put to this person that nobody has answered yet */

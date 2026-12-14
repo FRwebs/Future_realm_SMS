@@ -315,6 +315,11 @@ export function describe(field: FormField, value: unknown): string {
   }
   // A switch that was labelled "Available now" / "From next term" reads back in those words, as it did on the form.
   if (field.kind === "toggle" && typeof value === "boolean") return value ? (field.onLabel ?? "Yes") : (field.offLabel ?? "No");
+  // An amount typed beside a naira sign reads back as money, with its thousands marked, not as the digits that were typed.
+  if (field.kind === "text" && field.unit === "₦") {
+    const typed = asText(value).replace(/[,\s]/g, "");
+    if (/^\d+(\.\d+)?$/.test(typed)) return `₦${Number(typed).toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+  }
   return asText(value);
 }
 
@@ -774,10 +779,14 @@ function DrawerPanel({
   // person to open the record can see what changed and what it was before.
   const needsReason = Boolean(submit?.reasonKey) || isEdit;
   const reasonMissing = (Boolean(submit?.reasonRequired) || isEdit) && !reason.trim();
+  // A grid of ticks left as it opened has nothing to save: it is said so, instead of asking why and then writing a log entry for no change.
+  const gridUntouched = isEdit && allFields.some((field) => field.kind === "matrix") && allFields.every((field) => asText(values[field.label]) === before[field.label]);
 
   const changeFacts: PanelFact[] = allFields
-    .filter((field) => field.kind !== "static" && fieldVisible(field, values))
+    .filter((field) => (field.kind !== "static" || Boolean(field.by?.cases[String(values[field.by.field] ?? "")])) && fieldVisible(field, values))
     .map((field) => {
+      // What a choice brings with it (the areas a new role gains and loses) is read back beside the choice, as the screen showed it.
+      if (field.kind === "static" && field.by) return [field.label, field.by.cases[String(values[field.by.field] ?? "")]!.value, ""];
       const now = describe(field, values[field.label]);
       // A grid of ticks is read back in the words the screen uses — what is gained and what is lost — never as the keys it is stored under.
       if (field.kind === "matrix" && isEdit) return [field.label, now || "—", matrixChange(field, initialValue(field), values[field.label])];
@@ -786,7 +795,7 @@ function DrawerPanel({
     });
 
   /** What the done screen repeats back: the first few answers a person actually gave. */
-  const doneLines: PanelFact[] = changeFacts.filter(([, value]) => value !== "—").slice(0, 4);
+  const doneLines: PanelFact[] = changeFacts.filter(([, value]) => value !== "—" && !String(value).includes("\n")).slice(0, 4);
 
   const noun = String(spec.remove?.noun ?? spec.title)
     .replace(/^(add|create|new|edit)\s+(an?\s+)?/i, "")
@@ -1324,7 +1333,8 @@ function DrawerPanel({
                   type="button"
                   onClick={() => {
                     if (blocked) { stop(); return; }
-                    if (reasonMissing) { setTried(true); setError("Say why before you send this."); return; }
+                    if (gridUntouched) { setError("Nothing has changed, so there is nothing to save. Tick or clear something, or close this."); return; }
+                    if (reasonMissing) { setTried(true); setError("Say why first: give the reason above."); return; }
                     // An action that names its own question (taking a request back) is asked it, form or no form.
                     if (staged || spec.confirmTitle) setConfirm("save"); else void commit();
                   }}

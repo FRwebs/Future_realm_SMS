@@ -328,7 +328,7 @@ export class HubService {
     const sentOn = result.state.startsWith("Sent on to ");
     const stillOpen = result.state === "In review" || sentOn;
     if (input.note) await prisma.approvalMessage.create({ data: { schoolId: session.schoolId, itemKey: key, authorId: session.userId, kind: "COMMENT", body: `${result.state}: ${input.note}` } });
-    await this.audit(session, input.decision === "approve" ? AuditAction.APPROVE : AuditAction.UPDATE, "Approval", id, { summary: `Decision from the queue · ${typeName(view.item.type)} · ${result.state.toLowerCase()}`, source, key, note: input.note ?? null });
+    await this.audit(session, input.decision === "approve" ? AuditAction.APPROVE : AuditAction.UPDATE, "Approval", id, { summary: `${input.decision === "approve" ? "Approved" : input.decision === "return" ? "Returned for rework" : "Declined"} · ${view.item.title}`, name: view.item.title, kind: typeName(view.item.type), outcome: result.state, source, key, note: input.note ?? null });
     const queue = views.filter((entry) => entry.mine && entry.item.key !== key).sort((a, b) => Number(b.overdue) - Number(a.overdue) || b.age - a.age);
     const next = stillOpen ? null : queue[0]?.item.key ?? null;
     return { state: result.state, fields: result.fields, next, remaining: queue.length, ...(sentOn ? { done: { title: "Sent on", body: `${result.state}. It is not approved yet.` } } : {}) };

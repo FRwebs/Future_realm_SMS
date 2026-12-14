@@ -103,7 +103,7 @@ export function requestItem(item: Item, withChild: boolean, data: Requests): Lis
 function detailDrawer(item: Item, data: Requests): DrawerSpec {
   const facts: PanelFact[] = [
     ["With", item.owner ?? (item.closed ? "Answered by the school" : "Not yet with anyone"), item.role ?? ""],
-    ["Sent", dLong(item.opened), item.closed ? `${age(item.opened, item.closed)} from sent to closed` : age(item.opened, data.today) === "today" ? "Today" : `${age(item.opened, data.today)} ago`],
+    ["Sent", dLong(item.opened), item.closed ? (age(item.opened, item.closed) === "today" ? "Closed the same day" : `${age(item.opened, item.closed)} from sent to closed`) : age(item.opened, data.today) === "today" ? "Today" : `${age(item.opened, data.today)} ago`],
     item.closed
       ? ["Closed", dLong(item.closed), item.state]
       : ["Answer promised by", item.due ? dLong(item.due) : "No date promised", item.late ? "That date has passed" : "The school’s own reply time", item.late ? "negative" : ""],

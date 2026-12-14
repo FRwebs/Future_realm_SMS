@@ -938,6 +938,7 @@ export function registerSubjectsDrawer(
       {
         label: "Offer to",
         kind: "checks",
+        hint: "Only arms in the stage the subject is for are accepted — the subject above names it. Any other arm is refused when you register.",
         options: labels(armPairs),
         checked: armIds.map((id) => armPairs.find((item) => item.id === id)?.label).filter((value): value is string => Boolean(value)),
         required: true,

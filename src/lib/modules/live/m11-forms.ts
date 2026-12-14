@@ -82,7 +82,7 @@ export function cancelSwitchDrawer(p: Plan): DrawerSpec {
 }
 
 export function payInvoiceDrawer(p: Plan, pre?: InvoiceRow): DrawerSpec {
-  const open = p.invoices.filter((invoice) => invoice.state !== "Paid");
+  const open = p.invoices.filter((invoice) => invoice.state !== "Paid" && invoice.state !== "Covered by trial");
   const labels = open.map((invoice) => `${invoice.no} · ${naira(invoice.total)} · ${invoice.period}`);
   const chosen = pre ? labels[open.findIndex((invoice) => invoice.id === pre.id)] : labels[0];
   return {

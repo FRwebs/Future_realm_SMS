@@ -95,7 +95,8 @@ function whenLabel(iso: string | null): string {
   if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
-  return stampAt(date);
+  // An audit log is read across years, so its entries carry one.
+  return stampAt(date, { long: true });
 }
 
 /** A value as a person would read it in a "was → now" line: dates as dates, yes/no, nothing as a dash. */

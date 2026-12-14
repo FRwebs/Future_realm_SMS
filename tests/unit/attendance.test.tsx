@@ -192,7 +192,7 @@ describe("M4 arm term and week", () => {
     arm: { id: "a1", name: "JSS 1 A", master: "Paul Onyeka", masterId: "u1" }, term: { id: "t1", name: "Second Term" }, since: "2026-03-23",
     weeks: [{ n: 1, key: "2026-03-23", label: "Week 1", dates: "23 Mar – 27 Mar", days: 5, rate: 88, absent: 4, late: 1, excused: 0, missed: 1, markers: ["Paul Onyeka"] }], rate: 88, schoolDays: 5,
     best: { label: "Week 1", dates: "23 Mar – 27 Mar", rate: 88 }, worst: { label: "Week 1", dates: "23 Mar – 27 Mar", rate: 88 }, below: 1, missed: 1,
-    students: [{ id: "s1", name: "Ada Obi", adm: "GFC/1", days: 5, absent: 2, late: 0, excused: 0, rate: 60, flag: "Chronic", case: "OPEN" }], roll: 20, counts: { chronic: 1, falling: 0, strong: 0 }, policy,
+    students: [{ id: "s1", name: "Ada Obi", adm: "GFC/1", days: 5, absent: 2, late: 0, excused: 0, rate: 60, flag: "Chronic", case: "OPEN" }], roll: 20, counts: { chronic: 1, tooFew: 0, falling: 0, strong: 0 }, policy,
   });
 
   it("warns that a term below target rests on registers that were never marked", () => {

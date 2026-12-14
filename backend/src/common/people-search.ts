@@ -16,13 +16,13 @@ export async function findStudents(session: SessionPayload, query: string) {
     where: {
       schoolId: session.schoolId,
       ...(only ? { currentClassId: { in: only } } : {}),
-      AND: words(query).map((word) => ({ OR: [{ firstName: has(word) }, { lastName: has(word) }, { admissionNumber: has(word) }, { guardians: { some: { guardian: { OR: [{ firstName: has(word) }, { lastName: has(word) }, { phone: has(word) }] } } } }] })),
+      AND: words(query).map((word) => ({ OR: [{ firstName: has(word) }, { middleName: has(word) }, { lastName: has(word) }, { admissionNumber: has(word) }, { guardians: { some: { guardian: { OR: [{ firstName: has(word) }, { lastName: has(word) }, { phone: has(word) }] } } } }] })),
     },
-    select: { id: true, firstName: true, lastName: true, admissionNumber: true, status: true, currentClass: { select: { name: true, arm: true } } },
+    select: { id: true, firstName: true, middleName: true, lastName: true, admissionNumber: true, status: true, currentClass: { select: { name: true, arm: true } } },
     orderBy: [{ status: "asc" }, { lastName: "asc" }],
     take: 8,
   });
-  return rows.map((row) => ({ id: row.id, name: `${row.firstName} ${row.lastName}`, detail: [row.admissionNumber, row.currentClass ? `${row.currentClass.name} ${row.currentClass.arm ?? ""}`.trim() : "", row.status === "ACTIVE" ? "" : row.status.toLowerCase()].filter(Boolean).join(" · ") }));
+  return rows.map((row) => ({ id: row.id, name: [row.firstName, row.middleName, row.lastName].filter(Boolean).join(" "), detail: [row.admissionNumber, row.currentClass ? `${row.currentClass.name} ${row.currentClass.arm ?? ""}`.trim() : "", row.status === "ACTIVE" ? "" : row.status.toLowerCase()].filter(Boolean).join(" · ") }));
 }
 
 export async function findStaff(session: SessionPayload, query: string) {

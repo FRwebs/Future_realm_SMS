@@ -36,6 +36,12 @@ export function countryFitProblem(country: string, region: string | null | undef
   const regions = REGIONS[country];
   const authorities = AUTHORITIES[country];
   if (regions && region && !regions.includes(region)) return `“${region}” is not a ${country === "United Kingdom" ? "nation" : "state or region"} of ${country}. Choose one from the list for ${country}.`;
+  // In Nigeria the FCT board regulates the Federal Capital Territory and the state ministries regulate the states: a pair that crosses is a mistake.
+  if (country === "Nigeria" && region && authority) {
+    const inFct = region === "Federal Capital Territory";
+    if (authority === "FCT Secondary Education Board" && !inFct) return `The FCT Secondary Education Board regulates schools in the Federal Capital Territory, not in ${region}. Choose the State Ministry of Education, or change the state.`;
+    if (authority === "State Ministry of Education" && inFct) return "The Federal Capital Territory is regulated by the FCT Secondary Education Board, not a State Ministry of Education.";
+  }
   if (authorities && authority && !authorities.includes(authority)) return `“${authority}” does not regulate schools in ${country}. Choose one from the list for ${country}.`;
   return null;
 }

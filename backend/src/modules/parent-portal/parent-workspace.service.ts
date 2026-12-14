@@ -1081,6 +1081,14 @@ export class ParentWorkspaceService {
     const at = new Date().toISOString();
     for (const child of targets) {
       const answer = { decision: input.decision, text: input.text ?? "", at, by: `${guardian.firstName} ${guardian.lastName}`, formId: id, guardianId: form.guardianId, childId: child.id };
+      const before = (await new ConfigStore(form.schoolId, ANSWERS).get<{ decision?: string }>(answerCode(id, form.guardianId, child.id)))?.data?.decision ?? null;
+      await prisma.auditLog.create({
+        data: {
+          schoolId: form.schoolId, actorId: session.userId, action: "UPDATE", entityType: "FormAnswer", entityId: id,
+          oldValue: { answer: before } as Prisma.InputJsonValue, newValue: { answer: input.decision } as Prisma.InputJsonValue,
+          metadata: { summary: `${before ? "Answer changed" : "Answered"} by the family · ${form.data.title} · ${child.first}`, name: child.first, by: "portal" } as Prisma.InputJsonValue,
+        },
+      });
       await new ConfigStore(form.schoolId, ANSWERS).put(answerCode(id, form.guardianId, child.id), `${form.data.title} · ${guardian.firstName} ${guardian.lastName} · ${child.first}`, answer);
     }
     return { id, decision: input.decision, children: targets.length };

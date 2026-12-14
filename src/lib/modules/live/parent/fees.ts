@@ -498,8 +498,11 @@ function childFees(entry: FeeChild, data: Fees, query: Record<string, string | u
 
   if (owedNow && !reports.length) {
     rows.push(row("1fr", [{
-      type: "note", tone: "neutral", title: "Three ways to pay",
-      body: "Pay now by card, transfer or USSD. Paid another way? Tell the bursar so it is matched. Or ask for a payment plan if the whole bill at once is difficult.",
+      type: "note", tone: "neutral", title: pay ? "Three ways to pay" : "How to pay",
+      // Only what this school has switched on is offered: with no online payment, the family pays another way and tells the bursar.
+      body: pay
+        ? "Pay now by card, transfer or USSD. Paid another way? Tell the bursar so it is matched. Or ask for a payment plan if the whole bill at once is difficult."
+        : "This school does not take payment through the portal. Pay the bursar as the school has told you, then tell the bursar so it is matched. Or ask for a payment plan if the whole bill at once is difficult.",
       acts: [
         ...(pay ? [{ label: `Pay ${money(entry.payAmount)}`, primary: true, drawer: pay }] : []),
         { label: "I have paid", drawer: reportPaid([entry], entry) },

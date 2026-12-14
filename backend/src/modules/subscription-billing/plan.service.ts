@@ -134,7 +134,10 @@ export class PlanService {
       const total = round2(num(invoice.amount) + num(invoice.taxAmount));
       return { units: typeof meta.units === "number" ? meta.units : null, unitRate: typeof meta.rate === "number" ? meta.rate : null, id: invoice.id, no: invoice.invoiceNo, kind: KIND(meta), kindLabel: KIND_LABEL[KIND(meta)], period: meta.description ?? (meta.plan ? `Plan · ${String(meta.billingCycle ?? "")}`.trim() : "Invoice"), amount: num(invoice.amount), tax: num(invoice.taxAmount), total, issued: invoice.issuedAt.toISOString(), due: invoice.dueAt.toISOString(), paidAt: invoice.paidAt?.toISOString() ?? null, state: invoice.status === "PAID" ? "Paid" : new Date(invoice.dueAt) < new Date() ? "Overdue" : "Outstanding", termLabel: meta.termLabel ?? null };
     });
-    const outstanding = rows.filter((row) => row.state !== "Paid");
+    // The trial pays for the term it covers: an unpaid subscription invoice for that very term is not owed, and is not shown as overdue beside a page that says nothing is due.
+    const coveredTerm = String(school.billingStatus) === "TRIAL" && renewal.trialCovers && current ? `${current.name} ${current.academicSession?.name ?? ""}`.trim() : null;
+    for (const row of rows) if (coveredTerm && row.kind === "TERMLY" && row.state !== "Paid" && row.termLabel === coveredTerm) (row as { state: string }).state = "Covered by trial";
+    const outstanding = rows.filter((row) => row.state !== "Paid" && row.state !== "Covered by trial");
     const termly = rows.filter((row) => row.kind === "TERMLY");
     const lastPaid = rows.filter((row) => row.state === "Paid").sort((a, b) => (b.paidAt ?? "").localeCompare(a.paidAt ?? ""))[0] ?? null;
     const thisTerm = current ? termly.find((row) => row.termLabel === `${current.name} ${current.academicSession?.name ?? ""}`.trim()) ?? null : null;
