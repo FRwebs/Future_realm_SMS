@@ -579,7 +579,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
         {
           cols: "1.5fr 1fr",
           panels: [
-            moduleGridTable(access, { limit: 16 }),
+            moduleGridTable(access),
             {
               type: "list",
               title: "What they cannot do",
@@ -633,7 +633,7 @@ function aboveFrom(person: PersonAccess): string {
 
 export function moduleGridTable(person: PersonAccess, o: { limit?: number; editable?: boolean } = {}) {
   const person_ = person;
-  const rows: TableRow[] = person_.modules.slice(0, o.limit ?? 16).map((module) => {
+  const rows: TableRow[] = person_.modules.slice(0, o.limit ?? person_.modules.length).map((module) => {
     const href = `${personHref(person_.userId)}/${module.slug}`;
     return {
       id: module.slug,

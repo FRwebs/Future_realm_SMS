@@ -1277,7 +1277,7 @@ export class ClassStructureService {
         const meta = (entry.metadata ?? {}) as { summary?: string; detail?: string; name?: string };
         return {
           id: entry.id,
-          label: meta.summary ?? `${entry.action.toLowerCase()} · ${entry.entityType}`,
+          label: meta.summary ?? (entry.action === "CREATE" ? "Class arm created" : entry.action === "DELETE" ? "Class arm removed" : "Class arm details changed"),
           detail: `${fullName(entry.actor) || "Someone"} · ${entry.createdAt.toISOString().slice(0, 10)}${meta.detail ? ` · ${meta.detail}` : ""}`
         };
       })

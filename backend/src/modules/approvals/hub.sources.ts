@@ -1,14 +1,13 @@
 import { countsMark, hereMark } from "../../../../src/lib/domain/attendance-rate";
 import { excusedRuleOf } from "../../common/attendance-mode";
 import { CORRECTION_KIND } from "../../../../src/lib/domain/attendance-words";
-import { roleWords } from "../../../../src/lib/auth/roles";
 import { platformRoles } from "../../../../src/lib/navigation/registry";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { armName, shortDay } from "../attendance-management/attendance.shared";
 import { reversalRequests } from "../fee-management/reversal.service";
 import { loadArm } from "../score-results/arm";
 import { sinceReturn, LATE_REASON, asOne } from "../score-results/scores.shared";
-import { itemKey, type Decided, type Item, type Person, type RouteType, type Source } from "./hub.shared";
+import { itemKey, type Decided, type Item, type Person, type RouteType, type Source, labelOfRole } from "./hub.shared";
 import { overtaken } from "../staff-access/leave.service";
 import { frameworkChangeRows } from "../academics/framework-changes.service";
 
@@ -177,7 +176,7 @@ export async function loadDecided(schoolId: string, since: Date): Promise<Decide
 /** What a person needs in front of them to decide — not just the change, but what surrounds it. */
 export async function contextOf(schoolId: string, item: Item): Promise<Context> {
   const empty: Context = { request: [], context: [], downstream: [], evidence: [] };
-  const requester = item.requester ? `${item.requester.name} · ${roleWords(item.requester.role)}` : "Not recorded";
+  const requester = item.requester ? `${item.requester.name} · ${labelOfRole(item.requester.role)}` : "Not recorded";
 
   if (item.source === "PAYMENT_REVERSAL") {
     const row = (await reversalRequests(schoolId)).find((entry) => entry.code === item.id);

@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { PANEL_SHELL, PanelHeader } from "@/components/modules/panel-renderer";
-import { MERGE_FIELDS, joinNames, mergeBody, reachOf, smsSegments, unknownFields, type Channel } from "@/lib/messaging/merge";
+import { MERGE_FIELDS, joinNames, mergeBody, reachOf, smsSegments, unknownAsWritten, type Channel } from "@/lib/messaging/merge";
 import type { DrawerSpec, PanelTone } from "@/lib/modules/panels";
 import { sendJsonForData } from "@/lib/modules/submit";
 import { CARD_BORDER, INK, MUTED, toneOf } from "@/lib/modules/tones";
@@ -75,7 +75,7 @@ export function MessageComposer({ arms, families, wallet, whatsappWallet = 0, wh
   const reach = plan.filter((row) => row.reachable).length;
   const left = plan.filter((row) => !row.reachable);
   const credits = plan.reduce((sum, row) => sum + row.segments, 0);
-  const unknown = unknownFields(body);
+  const unknown = unknownAsWritten(body);
   const held = threshold !== null && reach > threshold;
   const balance = channel === "WHATSAPP" ? whatsappWallet : wallet;
   const short = credits > balance;
@@ -220,7 +220,7 @@ export function MessageComposer({ arms, families, wallet, whatsappWallet = 0, wh
               </span>
               <textarea {...bodyField} ref={(node) => { bodyField.ref(node); box.current = node; }} aria-invalid={Boolean(bodyProblem)} rows={5} placeholder="Dear {Guardian}, …" aria-label="Message" className="min-h-[110px] w-full min-w-0 resize-y rounded-[10px] border-[1.5px] bg-white px-[11.5px] py-[10px] text-[12px] font-medium leading-[1.55] outline-hidden focus:border-[#12796A]" style={{ borderColor: CARD_BORDER, color: INK }} />
               <span className="flex flex-wrap items-center justify-between gap-[6px] text-[11px]" style={{ color: unknown.length ? "#B23B3B" : MUTED }}>
-                <span>{bodyProblem && body.length > 0 ? bodyProblem : unknown.length ? `${unknown.map((name) => `{${name}}`).join(", ")} ${unknown.length === 1 ? "is not a merge field" : "are not merge fields"} — use {"{Guardian}"}, {"{Child}"} or {"{Class}"}.` : "Families see this from the school, and replies reach the office."}</span>
+                <span>{bodyProblem && body.length > 0 ? bodyProblem : unknown.length ? `${unknown.join(", ")} ${unknown.length === 1 ? "is not a merge field" : "are not merge fields"} — use {"{Guardian}"}, {"{Child}"} or {"{Class}"}.` : "Families see this from the school, and replies reach the office."}</span>
                 <span>{[...body].length} characters{channel === "SMS" && parts > 1 ? ` · ${parts} parts` : ""}</span>
               </span>
             </div>

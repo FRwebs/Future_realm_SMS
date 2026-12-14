@@ -1,4 +1,4 @@
-import { apiGet, observe } from "@/lib/api/server";
+import { ApiRequestError, apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
 import { LN_API, type AddOptions, type Letterhead, type NoteData, type Overview, type SchemeData, type Section, type SubjectNotesData, type ThreadEntry } from "@/lib/modules/lesson-notes-types";
@@ -169,12 +169,14 @@ export function phoneScheme(overview: Overview, scheme: SchemeData | null, chose
 }
 
 export async function addSubjectPage(): Promise<Page> {
-  const options = await loadAddOptions();
-  return {
-    crumb: { label: "Back to Curriculum", href: "/lesson-notes/curriculum" },
-    title: "Add a subject", desc: "Plan a subject the school has not given you. The school office is told, so it can go on the timetable.",
-    rows: [embed("add-subject", { options })],
-  };
+  const page = { crumb: { label: "Back to Curriculum", href: "/lesson-notes/curriculum" }, title: "Add a subject", desc: "Plan a subject the school has not given you. The school office is told, so it can go on the timetable." };
+  try {
+    return { ...page, rows: [embed("add-subject", { options: await loadAddOptions() })] };
+  } catch (error) {
+    // A refusal is an answer (an early-years class has no subject to add, or no term is running), not a broken page.
+    if (!(error instanceof ApiRequestError) || (error.status !== 403 && error.status !== 404)) throw error;
+    return { ...page, rows: [row("1fr", [{ type: "note", tone: "neutral", icon: EYE, title: "A subject cannot be added from here", body: error.message }])] };
+  }
 }
 
 /* ───────────────────────── Notes ───────────────────────── */

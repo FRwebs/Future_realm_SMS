@@ -93,6 +93,8 @@ export type GroupRow = { id: string; slug: string; name: string; holders: string
 export type AccessOverview = {
   people: Person[];
   templates: TemplateRow[];
+  /** Roles held by staff that no template covers. */
+  otherRoles?: Array<{ name: string; people: number }>;
   groups: GroupRow[];
   delegations: DelegationRow[];
   recertification: { last: { by: string; at: string; people: number; note?: string } | null; dueOn: string | null };

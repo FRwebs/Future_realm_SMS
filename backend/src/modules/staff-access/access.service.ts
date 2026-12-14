@@ -431,12 +431,17 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       });
     }
 
+    const owners = await this.owners(schoolId);
+    /* Roles staff hold that no template covers: they are on the school's books, so the Roles list names them. */
+    const without = new Map<string, number>();
+    for (const person of people.filter((item) => !item.hasTemplate)) without.set(person.role, (without.get(person.role) ?? 0) + 1);
+
     const templates = [
       ...schoolRoleTemplates.map((template) => ({
         name: template.name,
         custom: false,
         id: null as string | null,
-        people: people.filter((person) => person.role === template.name).length,
+        people: people.filter((person) => person.role === template.name).length + (template.name === "Proprietor" ? owners.length : 0),
         reach: schoolModules.filter((module) => this.templateReach(template.name, module) > 0).length,
         moduleSlugs: schoolModules.filter((module) => this.templateReach(template.name, module) > 0).map((module) => module.slug),
         scope: template.dataScope,
@@ -471,6 +476,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     return {
       people,
       templates,
+      otherRoles: Array.from(without, ([name, count]) => ({ name, people: count })).sort((a, b) => a.name.localeCompare(b.name)),
       groups: groups.map((group) => ({
         id: group.id,
         slug: group.slug,
@@ -495,6 +501,12 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
   private templateReach(template: string, module: SchoolModule): number {
     const keys = new Set(schoolPermissionKeysForRoleTemplate(template));
     return module.tabs.some((tab) => keys.has(schoolPermissionKey(module.slug, tab.slug, "View"))) ? 1 : 0;
+  }
+
+  /** Whoever owns the school has no staff record, but is on the Proprietor role all the same. */
+  private async owners(schoolId: string) {
+    const users = await prisma.user.findMany({ where: { schoolId, deletedAt: null, isActive: true, staffProfile: { is: null } }, select: { id: true, firstName: true, lastName: true, role: true } });
+    return users.filter((user) => isOwnerRole(user.role));
   }
 
   /* ───────────────────────── one person ───────────────────────── */
@@ -830,6 +842,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
         const k = await this.keysFor(user, schoolId);
         people.push({ userId: user.id, name: fullName(user), department: user.staffProfile?.department?.name ?? "No department", above: k.above.length, below: k.below.length });
       }
+      if (template.name === "Proprietor") people.push(...(await this.owners(schoolId)).map((user) => ({ userId: user.id, name: fullName(user), department: "Owner’s account", above: 0, below: 0 })));
     }
     const modules = schoolModules.map((module) => {
       const grant = this.grantsOf(keys, module);

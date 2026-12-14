@@ -70,7 +70,8 @@ export const OWNERS = new Set(["SCHOOL_OWNER", "PROPRIETOR", "SUPER_ADMIN", "PRI
 /** Who sees every decision in flight, not only their own. */
 export const OVERSIGHT = new Set([...OWNERS, "ADMINISTRATOR", "VICE_PRINCIPAL_ACADEMICS", "VICE_PRINCIPAL_ADMINISTRATION"]);
 
-export const roleLabel = (role: string) => roleLabels[role as Role] ?? role.toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+/** A school calls whoever owns it the Proprietor, whichever of the two records the account holds. */
+export const roleLabel = (role: string) => role === "SCHOOL_OWNER" || role === "PROPRIETOR" ? "Proprietor" : roleLabels[role as Role] ?? role.toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 /** A person is shown by their own role, never by the approver group their role belongs to. */
 export const labelOfRole = (role: string) => roleLabel(role);
 

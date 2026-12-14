@@ -1,6 +1,6 @@
 import { loadPolicy } from "../attendance-management/attendance.shared";
 import { loadAll } from "../score-results/arm";
-import { moneyWords, paymentWords } from "../../../../src/lib/domain/activity-words";
+import { moneyWords, paymentWords, returnWords, studentWords } from "../../../../src/lib/domain/activity-words";
 import { unbilledAdmissionMoney } from "../../common/admission-money";
 import { Injectable } from "@nestjs/common";
 import { refuseTeaching } from "../../common/teaching-scope";
@@ -211,22 +211,46 @@ export class CommandCenterService {
   }
 
   /**
-   * Money is said in full: whose and how much. A payment recorded at the bursary writes two entries — the money itself and the note
-   * of it — and only one of them is shown.
+   * Entries that name someone say who. Money is said in full: whose and how much. A payment recorded at the bursary writes the money
+   * itself, the note of it and its receipt, and only one of them is shown.
    */
   private async sayMoney<T extends { id: string; action: string; entityType: string; entityId: string; metadata: unknown }>(schoolId: string, rows: T[]): Promise<Array<T & { said?: string }>> {
+    const meta = (row: T) => (row.metadata ?? {}) as { summary?: unknown; studentId?: unknown };
+    const summaryOf = (row: T) => String(meta(row).summary ?? "");
+    /** The pupil a new record is about, where the entry is about one. */
+    const pupilOf = (row: T) => row.action !== "CREATE" ? null
+      : row.entityType === "Student" ? row.entityId
+      : row.entityType === "Invoice" && typeof meta(row).studentId === "string" ? String(meta(row).studentId)
+      : null;
     const money = rows.filter((row) => row.entityType === "Payment");
-    if (!money.length) return rows;
-    const payments = await prisma.payment.findMany({
-      where: { schoolId, id: { in: money.map((row) => row.entityId) } },
-      select: { id: true, amount: true, student: { select: { firstName: true, lastName: true } } },
-    });
+    const receipts = rows.filter((row) => row.entityType === "Receipt" && row.action === "CREATE");
+    const [payments, pupils, issued] = await Promise.all([
+      money.length ? prisma.payment.findMany({
+        where: { schoolId, id: { in: money.map((row) => row.entityId) } },
+        select: { id: true, amount: true, student: { select: { firstName: true, lastName: true } } },
+      }) : [],
+      rows.some(pupilOf) ? prisma.student.findMany({
+        where: { schoolId, id: { in: rows.map(pupilOf).filter((id): id is string => Boolean(id)) } },
+        select: { id: true, firstName: true, lastName: true },
+      }) : [],
+      receipts.length ? prisma.receipt.findMany({ where: { schoolId, id: { in: receipts.map((row) => row.entityId) } }, select: { id: true, paymentId: true } }) : [],
+    ]);
     const paid = new Map(payments.map((payment) => [payment.id, payment]));
+    const named = new Map(pupils.map((pupil) => [pupil.id, `${pupil.firstName} ${pupil.lastName}`]));
     const received = new Set(money.filter((row) => row.action === "PAYMENT" && paid.has(row.entityId)).map((row) => row.entityId));
+    // A receipt made with a payment in the same list is part of that payment, not a second act.
+    const inList = new Set(money.map((row) => row.entityId));
+    const folded = new Set(issued.filter((receipt) => receipt.paymentId !== null && inList.has(receipt.paymentId)).map((receipt) => receipt.id));
 
     return rows.flatMap((row) => {
-      if (row.entityType !== "Payment") return [row];
-      const summary = String((row.metadata as { summary?: unknown } | null)?.summary ?? "");
+      const summary = summaryOf(row);
+      if (row.entityType === "Receipt" && folded.has(row.entityId)) return [];
+      if (row.entityType !== "Payment") {
+        const id: string | null = pupilOf(row);
+        const name = id ? named.get(id) : undefined;
+        const said = returnWords(summary) ?? (!name ? null : row.entityType === "Invoice" ? `raised an invoice for ${name}` : studentWords(summary, name));
+        return [said ? { ...row, said } : row];
+      }
       if (received.has(row.entityId) && summary.startsWith("Payment recorded")) return [];
       const payment = paid.get(row.entityId);
       const child = payment?.student ? `${payment.student.firstName} ${payment.student.lastName}` : null;

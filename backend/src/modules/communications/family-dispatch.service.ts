@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 
 import { prisma } from "../../../../src/lib/db/prisma";
 import { familyAllows, whatsappChosen, type FamilyChoices } from "../../../../src/lib/messaging/family-choices";
-import { joinNames, mergeBody, reachOf, smsSegments, unknownFields, whatsappText, type Channel } from "../../../../src/lib/messaging/merge";
+import { joinNames, mergeBody, reachOf, smsSegments, unknownAsWritten, whatsappText, type Channel } from "../../../../src/lib/messaging/merge";
 import { plansFeatures } from "../plans-features/plans-features.service";
 
 import { armName, fullName } from "../fee-management/fees.shared";
@@ -13,7 +13,7 @@ import { armName, fullName } from "../fee-management/fees.shared";
 export const SMS_NAIRA = 3.8;
 /** Why a family was left out of a send that needs the guardian's agreement. Shown beside them, and counted before the cost. */
 export const NO_CONSENT = "Has not agreed to notifications";
-const bad = (body: string) => { const names = unknownFields(body); return names.length ? `${names.map((name) => `{${name}}`).join(", ")} ${names.length === 1 ? "is not a merge field" : "are not merge fields"} — use {Guardian}, {Child} or {Class}.` : null; };
+const bad = (body: string) => { const names = unknownAsWritten(body); return names.length ? `${names.join(", ")} ${names.length === 1 ? "is not a merge field" : "are not merge fields"} — use {Guardian}, {Child} or {Class}.` : null; };
 
 /** One line in the audit log for every send that goes: who wrote it, to whom, by what, and who let it through if it was held. */
 function sent(campaign: { id: string; schoolId: string; name: string; channel: NotificationChannel; createdById: string | null }, names: string[], approvedById?: string): Prisma.AuditLogUncheckedCreateInput {
@@ -72,8 +72,8 @@ export class FamilyDispatchService {
 
   /** What each family would read and what it would cost, before anything is sent. */
   plan(channel: Channel, body: string, families: Family[], name = "", options: { requireConsent?: boolean; emergency?: boolean } = {}): { rows: PlannedRow[]; credits: number; reach: number; noConsent: number } {
-    const bad = unknownFields(body);
-    if (bad.length) throw new BadRequestException(`${bad.map((name) => `{${name}}`).join(", ")} ${bad.length === 1 ? "is not a merge field" : "are not merge fields"} — use {Guardian}, {Child} or {Class}.`);
+    const bad = unknownAsWritten(body);
+    if (bad.length) throw new BadRequestException(`${bad.join(", ")} ${bad.length === 1 ? "is not a merge field" : "are not merge fields"} — use {Guardian}, {Child} or {Class}.`);
     // A family that asked for one message per child is written to child by child: the same words, each with that child's own name and class.
     const addressed = families.flatMap((family) =>
       family.choices?.digest === "separate" && (family.kids?.length ?? 0) > 1
@@ -174,8 +174,8 @@ export class FamilyDispatchService {
 
   /** What a send to staff would reach and cost, worked out exactly as `dispatchStaff` will, without writing anything. */
   async planStaff(schoolId: string, channel: Channel, body: string, only?: string[]) {
-    const bad = unknownFields(body);
-    if (bad.length) throw new BadRequestException(`${bad.map((name) => `{${name}}`).join(", ")} ${bad.length === 1 ? "is not a merge field" : "are not merge fields"} — use {Guardian}, {Child} or {Class}.`);
+    const bad = unknownAsWritten(body);
+    if (bad.length) throw new BadRequestException(`${bad.join(", ")} ${bad.length === 1 ? "is not a merge field" : "are not merge fields"} — use {Guardian}, {Child} or {Class}.`);
     // Named people only when the send is to them alone ("Message them" on a form master); otherwise every member of staff.
     const people = await prisma.staffProfile.findMany({ where: { schoolId, ...(only?.length ? { userId: { in: only } } : {}) }, take: 500, include: { user: { select: { firstName: true, lastName: true, phone: true, email: true, accountStatus: true, passwordResetRequired: true, lastLoginAt: true } } } });
     const rows = people.map((person) => {

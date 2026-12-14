@@ -37,7 +37,16 @@ function expr(node, ctx = null) {
   }
   if (ts.isParenthesizedTypeNode(node)) return expr(node.type, ctx);
   if (ts.isArrayTypeNode(node)) return `z.array(${expr(node.elementType, ctx)})`;
-  if (ts.isTupleTypeNode(node)) return `z.tuple([${node.elements.map((e) => expr(ts.isNamedTupleMember(e) ? e.type : e, ctx)).join(", ")}])`;
+  if (ts.isTupleTypeNode(node)) {
+    // `[string, string, string?]`: the last place may be left out, so the check must not ask for it.
+    const element = (e) => {
+      const named = ts.isNamedTupleMember(e) ? e : null;
+      const type = named ? named.type : e;
+      if (ts.isOptionalTypeNode(type)) return `${expr(type.type, ctx)}.optional()`;
+      return named?.questionToken ? `${expr(type, ctx)}.optional()` : expr(type, ctx);
+    };
+    return `z.tuple([${node.elements.map(element).join(", ")}])`;
+  }
   if (ts.isUnionTypeNode(node)) {
     const parts = node.types.map((t) => expr(t, ctx));
     return parts.length === 1 ? parts[0] : `z.union([${parts.join(", ")}])`;

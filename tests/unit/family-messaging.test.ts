@@ -1,4 +1,4 @@
-import { joinNames, mergeBody, reachOf, smsSegments, unknownFields, whatsappText } from "@/lib/messaging/merge";
+import { joinNames, mergeBody, reachOf, smsSegments, unknownAsWritten, unknownFields, whatsappText } from "@/lib/messaging/merge";
 
 const family = { Guardian: "Mrs Kemi Adeyemi", Child: "Ayomide", Class: "JSS 2 Gold" };
 
@@ -74,6 +74,7 @@ describe("WhatsApp reach", () => {
 describe("merge codes never reach a family as written", () => {
   it("refuses a code the school does not have, with one brace or two", () => {
     expect(unknownFields("Dear {{guardian_title}} {{guardian_surname}}, {term} results are out")).toEqual(["guardian_title", "guardian_surname", "term"]);
+    expect(unknownAsWritten("Dear {{guardian_title}}, {term} results are out")).toEqual(["{{guardian_title}}", "{term}"]);
   });
 
   it("fills a known code written with two braces, leaving no braces behind", () => {

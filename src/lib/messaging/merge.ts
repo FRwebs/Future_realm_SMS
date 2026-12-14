@@ -23,6 +23,17 @@ export function unknownFields(body: string): string[] {
   return found;
 }
 
+/** The same unknown fields, each with the braces it was typed with, so a refusal quotes what is on the screen. */
+export function unknownAsWritten(body: string): string[] {
+  const names = new Set(unknownFields(body));
+  const found = new Map<string, string>();
+  for (const match of body.matchAll(FIELD)) {
+    const name = (match[1] ?? match[2]) as string;
+    if (names.has(name) && !found.has(name)) found.set(name, match[0]);
+  }
+  return [...found.values()];
+}
+
 /** The text one family reads: every known field replaced with their own words. */
 export function mergeBody(body: string, context: MergeContext): string {
   // "{Child} has a quiz" for a family with two children reads "Ada and Chidi have a quiz".

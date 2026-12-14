@@ -47,13 +47,15 @@ export function rolesTab(overview: AccessOverview, grid?: TemplateGrid | null, c
     .map((template) => ({ template, group: roleGroupOf(template) }))
     .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
   const present = order.filter((group) => sorted.some((entry) => entry.group === group));
+  /* A role with no template has no switches of its own, so its name opens the people who hold it. */
+  const others = overview.otherRoles ?? [];
   const selected = grid?.name ?? null;
 
   const detail = grid ? roleDetail(overview, grid) : null;
 
   return {
     title: "Roles",
-    desc: `${plural(templates.length, "role")} · ${plural(groups.length, "protected record group")}`,
+    desc: `${plural(templates.length + others.length, "role")} · ${plural(groups.length, "protected record group")}`,
     primary: { label: "New role", drawer: customRoleDrawer(overview) },
     rows: [
       {
@@ -63,10 +65,13 @@ export function rolesTab(overview: AccessOverview, grid?: TemplateGrid | null, c
             type: "embed",
             component: "roles-workspace",
             props: {
-              groups: present.map((name) => ({
-                name,
-                roles: sorted.filter((entry) => entry.group === name).map(({ template }) => ({ name: template.name, people: template.people, href: `/staff-access/permissions?role=${encodeURIComponent(template.name)}` })),
-              })),
+              groups: [
+                ...present.map((name) => ({
+                  name,
+                  roles: sorted.filter((entry) => entry.group === name).map(({ template }) => ({ name: template.name, people: template.people, href: `/staff-access/permissions?role=${encodeURIComponent(template.name)}` })),
+                })),
+                ...(others.length ? [{ name: "Without a template", roles: others.map((role) => ({ name: role.name, people: role.people, href: `/staff-access/directory?find=${encodeURIComponent(role.name)}` })) }] : []),
+              ],
               selected,
               chosen: chosen && Boolean(grid),
               protectedGroups: groups.map((group) => ({ name: group.name, holders: group.holders.length, drawer: sensitiveGroupDrawer(overview, group) })),
@@ -103,7 +108,7 @@ function roleDetail(overview: AccessOverview, grid: TemplateGrid) {
   }
   return {
     name: grid.name,
-    summary: `${plural(grid.people.length, "person", "people")} · opens ${open} of ${areas} areas${always ? " · always has every area" : ""}`,
+    summary: `${plural(grid.people.length, "person", "people")} · opens ${open} of ${areas} areas${always ? " · fixed, cannot be changed" : ""}`,
     custom: grid.custom,
     always,
     rename: editable ? editRoleDrawer(editable) : null,
