@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { seededFixtures, sessionFor, type SeededFixtures } from "./fixtures";
 
@@ -22,6 +22,23 @@ describe("service flows", () => {
     fx = await seededFixtures();
   });
 
+  /**
+   * What the admissions tests made, so it can be taken away again. The lifecycle test enrols a real child into a real class; run against a
+   * database that is kept, every run added one more "Lifecycle Candidate" to the school — three hundred of them, two hundred and fifty-nine
+   * in a single class — and every roll, fee count and per-student bill read against that school was wrong.
+   */
+  const madeApplications: string[] = [];
+  afterAll(async () => {
+    if (!madeApplications.length) return;
+    const { prisma } = await import("../../src/lib/db/prisma");
+    const made = await prisma.admissionApplication.findMany({ where: { id: { in: madeApplications } }, select: { registeredStudentId: true } });
+    const children = made.flatMap((row) => (row.registeredStudentId ? [row.registeredStudentId] : []));
+    const accounts = children.length ? (await prisma.student.findMany({ where: { id: { in: children } }, select: { userId: true } })).flatMap((row) => (row.userId ? [row.userId] : [])) : [];
+    await prisma.admissionApplication.deleteMany({ where: { id: { in: madeApplications } } });
+    if (children.length) await prisma.student.deleteMany({ where: { id: { in: children } } });
+    if (accounts.length) await prisma.user.deleteMany({ where: { id: { in: accounts } } });
+  });
+
   it("authenticates a seeded account", async () => {
     const { AuthService } = await import("../../backend/src/modules/auth/auth.service");
     const session = await new AuthService().authenticateUser(
@@ -38,7 +55,7 @@ describe("service flows", () => {
     const service = new AdmissionsService();
     const before = (await service.listAdmissions(fx.schoolId)).length;
 
-    await service.createAdmission(fx.schoolId, {
+    const peace = await service.createAdmission(fx.schoolId, {
       firstName: "Peace",
       lastName: "Ibe",
       guardianName: "Chika Ibe",
@@ -47,6 +64,7 @@ describe("service flows", () => {
       gender: "FEMALE",
     });
 
+    madeApplications.push(peace.id);
     expect((await service.listAdmissions(fx.schoolId)).length).toBe(before + 1);
   });
 
@@ -74,6 +92,7 @@ describe("service flows", () => {
       desiredClass: "JSS 1",
       gender: "MALE",
     });
+    madeApplications.push(applicant.id);
     const studentsBefore = (await students.listStudents(fx.schoolId)).length;
 
     const reviewed = await admissions.reviewAdmission(

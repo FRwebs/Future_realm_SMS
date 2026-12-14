@@ -4,6 +4,7 @@ import { name as nameCell, pill, row, text } from "@/lib/modules/panels";
 import type { DocumentSpec, DrawerSpec, FormField, KpiCard, ListItem, Panel, PanelRow, PanelTone, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { PW, currencyName, dLong, dShort, loadMe, money as fmt, symbolOf } from "@/lib/modules/live/parent/shared";
 import type { ParentContent, ParentMe } from "@/lib/modules/live/parent/shared";
+import { dayAt } from "@/lib/school-clock";
 
 type FeeChild = {
   id: string; name: string; first: string; arm: string; invoiceNo: string; invoiceId: string | null; payInvoiceId: string | null; payAmount: number; term: string;
@@ -35,7 +36,7 @@ export type Fees = { children: FeeChild[]; invoices: FeeInvoice[]; payments: Fee
 const TABS = ["This term", "Payments and receipts", "Earlier terms"];
 const METHOD: Record<string, string> = { CASH: "Cash", TRANSFER: "Bank transfer", BANK_TRANSFER: "Bank transfer", POS: "POS", ONLINE: "Online", USSD: "USSD", CHEQUE: "Cheque", SCHOLARSHIP: "Scholarship", WAIVER: "Waiver" };
 const word = (method: string) => METHOD[method] ?? method;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayAt(new Date());
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**

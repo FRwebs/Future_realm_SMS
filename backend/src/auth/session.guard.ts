@@ -5,6 +5,7 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException
 } from "@nestjs/common";
 import type { Request } from "express";
@@ -20,6 +21,7 @@ import { memberships } from "../modules/memberships/memberships.service";
 import { schoolIdleMinutes } from "../common/idle-limit";
 import { dataScopeFor, refusal } from "../common/data-scope";
 import { limitRequestTo } from "../common/request-origin";
+import { PORTAL_REFUSAL, portalMayCall } from "../common/portal-boundary";
 
 type AuthenticatedRequest = Request & {
   user?: Awaited<ReturnType<typeof verifySessionToken>>;
@@ -140,6 +142,11 @@ export class SessionGuard implements CanActivate {
 
     request.user = session;
     request.sessionTokenHash = tokenHash;
+    // A family's session reaches its own portal and account, whatever a controller forgot to ask for.
+    if (portalMayCall(String(session.role), request.method, request.originalUrl ?? request.url ?? "") === false) {
+      new Logger("PortalBoundary").warn(`${session.role} ${request.method} ${request.originalUrl ?? request.url} refused: not part of the portal`);
+      throw new ForbiddenException(PORTAL_REFUSAL);
+    }
     await holdToScope(session, request);
     await holdToAuthenticator(session, request);
     // Fire-and-forget so request latency is unaffected; keeps "online now" widgets and

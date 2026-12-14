@@ -8,6 +8,9 @@ import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { linkIsOpen, switchedOffSlugs } from "@/lib/api/platform-sync";
 import { getServerSession } from "@/lib/auth/session";
+import { getServerPermissions } from "@/lib/auth/server-access";
+import { canOpenHref } from "@/lib/modules/link-access";
+import { isSchoolStaffRole } from "@/lib/modules/school-access";
 import { loadOverview as loadClassOverview } from "@/lib/modules/live/m3-class-timetable";
 import type { Overview } from "@/lib/modules/live/m3-types";
 import type { KpiCard, Panel, PanelFact, TabContent } from "@/lib/modules/panels";
@@ -196,7 +199,8 @@ function queueTable(queue: ApiApproval[]): Panel {
       type: "note",
       title: "My actions",
       body: "Nothing is waiting on you. Decisions routed to you or to a role you hold will appear here.",
-      icon: "check",
+      // A note's icon is the path of its drawing, not a name for one: the word "check" was handed to the browser as a path and logged an error on every page view.
+      icon: "M5 12.5l4.5 4.5L19 7",
     };
   }
 
@@ -258,7 +262,7 @@ function activityList(data: ApiToday): Panel {
       type: "note",
       title: "Activity",
       body: "Nothing has been recorded against this school yet.",
-      icon: "info",
+      icon: "M12 11v5M12 7.8h.02M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z",
     };
   }
 
@@ -311,13 +315,13 @@ type ReportCardRow = { id: string; studentName: string; className: string; statu
  * already returns.
  */
 /** SA-030: the four things most often started from Today. One that is switched off for this school is not offered. */
-function quickActions(off: Set<string>): Panel | null {
+function quickActions(open: (href: string) => boolean): Panel | null {
   const tiles = [
     { label: "Mark attendance", sub: "Today’s register", href: "/attendance/mark", icon: "M4 5h16v15H4zM4 9.5h16M8 14l2.5 2.5L16 11" },
     { label: "Review submissions", sub: "Score sheets handed in", href: "/score-entry-results/review", icon: "M5 12.5l4.5 4.5L19 7" },
     { label: "Generate report cards", sub: "Where each arm stands", href: "/report-cards/completion", icon: "M6.5 3.5h8L18.5 8v12.5h-12zM9 12.5h6M9 16h4" },
     { label: "Send a message", sub: "To families or staff", href: "/communication-center/compose", icon: "M4 5.5h16v10.5H9l-5 4z" },
-  ].filter((tile) => linkIsOpen(off, tile.href));
+  ].filter((tile) => open(tile.href));
   return tiles.length ? { type: "tiles", title: "Quick actions", per: 4, tiles } : null;
 }
 
@@ -343,7 +347,8 @@ export function oversightTab(
   cards: ReportCardRow[],
   queue: ApiApproval[],
   term: ApiToday["term"],
-  off: Set<string>,
+  /** The modules switched off for the school, or — for a page built for a particular person — whether a link is one they may follow. */
+  open: Set<string> | ((href: string) => boolean),
   structure: Overview | null,
   /** Report-card completion's own figures, so "blocked" means the same here as it does there. */
   completion: { blocked: number; blockedArms: string[]; rows?: CompletionArm[] } | null = null,
@@ -424,7 +429,7 @@ export function oversightTab(
     launchers: [
       { label: "Report cards", href: "/report-cards/completion" },
       { label: "Open the queue", href: "/approvals-workflow/queue" },
-    ].filter((launcher) => linkIsOpen(off, launcher.href)),
+    ].filter((launcher) => (typeof open === "function" ? open(launcher.href) : linkIsOpen(open, launcher.href))),
     rows: [
       row("1fr", [
         {
@@ -563,6 +568,9 @@ export async function commandCenterLiveTab(
   const session = await getServerSession();
 
   const off = session ? await switchedOffSlugs(session.schoolId) : new Set<string>();
+  // A shortcut is offered only to somebody who can open where it goes: the module is on for the school and their own permissions reach it.
+  const held = session && isSchoolStaffRole(session.role) ? new Set(await getServerPermissions(session)) : null;
+  const open = (href: string) => linkIsOpen(off, href) && canOpenHref(held, href);
 
   if (tabSlug === "today") {
     const [data, queue, trial, sample] = await Promise.all([
@@ -577,16 +585,16 @@ export async function commandCenterLiveTab(
       desc: data.term
         ? `The decisions waiting on you, and how ${data.term.name} is tracking.`
         : "The decisions waiting on you, and how the term is tracking.",
-      ...(linkIsOpen(off, "/score-entry-results/review") ? { primary: { label: "Review submissions", href: "/score-entry-results/review" } } : {}),
-      launchers: [{ label: "Open the queue", href: "/approvals-workflow/queue" }],
+      ...(open("/score-entry-results/review") ? { primary: { label: "Review submissions", href: "/score-entry-results/review" } } : {}),
+      launchers: [{ label: "Open the queue", href: "/approvals-workflow/queue" }].filter((launcher) => open(launcher.href)),
       rows: [
         ...(trial ? [trial] : []),
         ...(sample ? [sample] : []),
         row("1fr", [
-          { type: "kpi", title: "Where the school stands today", per: 6, cards: kpiCards(data).filter((card) => !card.href || linkIsOpen(off, card.href)) },
+          { type: "kpi", title: "Where the school stands today", per: 6, cards: kpiCards(data).filter((card) => !card.href || open(card.href)) },
         ]),
         row("1.55fr 1fr", [queueTable(queue), activityList(data)]),
-        ...[quickActions(off), termProgress(data.term)].flatMap((panel) => (panel ? [row("1fr", [panel])] : [])),
+        ...[quickActions(open), termProgress(data.term)].flatMap((panel) => (panel ? [row("1fr", [panel])] : [])),
       ],
     };
   }
@@ -600,7 +608,7 @@ export async function commandCenterLiveTab(
       loadClassOverview().catch(() => null),
     ]);
     const completion = await loadCompletion().then((view) => ({ ...view.kpis, rows: view.arms })).catch(() => null);
-    return oversightTab(sheets ?? [], cards ?? [], queue ?? [], data?.term ?? null, off, structure, completion);
+    return oversightTab(sheets ?? [], cards ?? [], queue ?? [], data?.term ?? null, open, structure, completion);
   }
 
   return undefined;

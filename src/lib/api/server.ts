@@ -39,6 +39,17 @@ export class ApiRequestError extends Error {
 /** Whether a failed read was a refusal rather than a fault — the caller may choose to live without it. */
 export const isRefusal = (error: unknown) => error instanceof ApiRequestError && (error.status === 403 || error.status === 404);
 
+/**
+ * For a read whose absence is a real answer — a record that was deleted, or one this person may not see — and whose failure is not.
+ * `.catch(orNone)` gives null for a refusal and lets anything else (a fault, a timeout) reach the page's error boundary, which says the
+ * page could not be shown and offers another go. A bare `.catch(() => null)` answers both the same way, so a read that merely failed
+ * was drawn as "not found" or as an empty list.
+ */
+export const orNone = (error: unknown): null => {
+  if (isRefusal(error)) return null;
+  throw error;
+};
+
 /** The API never answered, as opposed to answering with a refusal or a fault. A page that fails this way may try again by itself. */
 export const NOT_ANSWERING = "ServiceNotAnswering";
 const notAnswering = (message: string) => Object.assign(new Error(message), { name: NOT_ANSWERING });

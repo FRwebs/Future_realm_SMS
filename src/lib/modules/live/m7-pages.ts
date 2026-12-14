@@ -1,7 +1,7 @@
 import { schoolModules } from "@/lib/modules/school-modules";
 import { scopeShown } from "@/lib/domain/access-choices";
 import { missingCheck } from "@/lib/domain/safeguarding-check";
-import { apiGet, observe } from "@/lib/api/server";
+import { apiGet, observe, orNone } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import {
   ACTIONS,
@@ -242,7 +242,7 @@ export type PersonPanelProps = {
  * head would want at a glance, and what they have done this term. Read from the places the record's own tabs read.
  */
 export async function personPanel(staffId: string): Promise<PersonPanelProps | null> {
-  const record = await loadRecord(staffId).catch(() => null);
+  const record = await loadRecord(staffId).catch(orNone);
   if (!record) return null;
   const [directory, person, overview, activity] = await Promise.all([
     loadDirectory(),
@@ -323,7 +323,7 @@ export async function personPanel(staffId: string): Promise<PersonPanelProps | n
 }
 
 export async function staffRecordPage(id: string, section: RecordSection): Promise<StaffRecordPage | null> {
-  const record = await loadRecord(id).catch(() => null);
+  const record = await loadRecord(id).catch(orNone);
   if (!record) return null;
   const [directory, context] = await Promise.all([loadDirectory(), loadDirectoryContext()]);
   const people = (directory.supervisors ?? directory.rows.map((row) => ({ id: row.userId, name: row.name }))).filter((person) => person.id !== record.userId).map((person) => ({ id: person.id, name: person.name }));
@@ -664,7 +664,7 @@ export function moduleGridTable(person: PersonAccess, o: { limit?: number; edita
 export type PersonPage = { content: PageContent; person: PersonAccess };
 
 export async function personPage(userId: string): Promise<PersonPage | null> {
-  const person = await loadPerson(userId).catch(() => null);
+  const person = await loadPerson(userId).catch(orNone);
   if (!person) return null;
   const overview = await loadOverview();
   const first = person.name.split(" ")[0];
@@ -779,7 +779,7 @@ export async function personPage(userId: string): Promise<PersonPage | null> {
 /* ───────────────────────── one module of a person's access ───────────────────────── */
 
 export async function modulePage(userId: string, slug: string): Promise<{ content: PageContent; person: PersonAccess } | null> {
-  const person = await loadPerson(userId).catch(() => null);
+  const person = await loadPerson(userId).catch(orNone);
   const module = person?.modules.find((item) => item.slug === slug);
   if (!person || !module) return null;
   const overview = await loadOverview();
@@ -870,7 +870,7 @@ export async function modulePage(userId: string, slug: string): Promise<{ conten
 /* ───────────────────────── a role template ───────────────────────── */
 
 export async function rolePage(name: string): Promise<{ content: PageContent; grid: TemplateGrid } | null> {
-  const grid = await loadTemplate(name).catch(() => null);
+  const grid = await loadTemplate(name).catch(orNone);
   if (!grid) return null;
   const overview = await loadOverview();
   const open = grid.modules.filter((module) => module.level > 0);
@@ -999,7 +999,7 @@ export async function offboardChooser(): Promise<PageContent> {
 }
 
 export async function offboardingPage(id: string): Promise<{ content: PageContent; plan: OffboardingPlan } | null> {
-  const plan = await apiGet(`${API}/staff/${id}/offboarding`, observe<OffboardingPlan>(localContracts["src/lib/modules/live/m7-pages.ts#2a638795"])).catch(() => null);
+  const plan = await apiGet(`${API}/staff/${id}/offboarding`, observe<OffboardingPlan>(localContracts["src/lib/modules/live/m7-pages.ts#2a638795"])).catch(orNone);
   if (!plan) return null;
   const first = plan.name.split(" ")[0];
   const drawer = offboardDrawer(plan);

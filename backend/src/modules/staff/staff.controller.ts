@@ -10,13 +10,18 @@ import { SessionGuard } from "../../auth/session.guard";
 import { StaffService } from "./staff.service";
 
 @ApiTags("staff")
+/**
+ * The older staff records API. No screen calls it any more — Staff & Access has its own, with its own permissions — so it is held to
+ * the strict ones: it answers with emergency contacts, HR notes, leave reasons and payroll, which "staff.view" (held by a librarian
+ * and a security officer so they can look a colleague up) was never meant to open.
+ */
 @Controller("v1/staff")
 @UseGuards(SessionGuard, PermissionsGuard)
 export class StaffController {
   constructor(private readonly staffService: StaffService) {}
 
   @Get()
-  @RequirePermission("staff.view")
+  @RequirePermission("staff.view_sensitive_fields")
   list(@CurrentSession() session: SessionPayload, @Query() query: Record<string, string | undefined>) {
     return this.staffService.ok(this.staffService.listStaff(session, query));
   }
@@ -42,7 +47,7 @@ export class StaffController {
   }
 
   @Get("appraisals")
-  @RequirePermission("staff.view")
+  @RequirePermission("staff.view_sensitive_fields")
   appraisals(@CurrentSession() session: SessionPayload) {
     return this.staffService.ok(this.staffService.listAppraisals(session));
   }
@@ -72,19 +77,19 @@ export class StaffController {
   }
 
   @Get("leave")
-  @RequirePermission("staff.view")
+  @RequirePermission("staff_leave.view")
   leave(@CurrentSession() session: SessionPayload) {
     return this.staffService.ok(this.staffService.listLeave(session));
   }
 
   @Get("payroll")
-  @RequirePermission("staff.view")
+  @RequirePermission("staff.view_sensitive_fields")
   payroll(@CurrentSession() session: SessionPayload) {
     return this.staffService.ok(this.staffService.listPayroll(session));
   }
 
   @Get(":staffId")
-  @RequirePermission("staff.view")
+  @RequirePermission("staff.view_sensitive_fields")
   detail(@CurrentSession() session: SessionPayload, @Param("staffId") staffId: string) {
     return this.staffService.ok(this.staffService.getStaff(session, staffId));
   }

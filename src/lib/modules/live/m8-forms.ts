@@ -3,6 +3,7 @@ import { dayLong, plural, waited } from "@/lib/modules/live/m7-format";
 import type { Applicant, AdmissionOptions, AttendanceSession, ChangeItem, Changes, Dossier, EnrolOptions, Registry } from "@/lib/modules/live/m8-types";
 import type { DrawerSpec, FormField, PickerOption } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
+import { dayAt } from "@/lib/school-clock";
 
 /** Every modal in Student Records, as data. */
 
@@ -243,7 +244,7 @@ export function noteDrawer(d: Pick<Dossier, "id" | "name">): DrawerSpec {
     reviewNote: "A guidance note is never visible to a subject teacher, and never printed on a report card.",
     fields: [
       select("Kind", ["Guidance", "Conduct", "Commendation", "Health", "Safeguarding concern"], { required: true }),
-      text("Date", { type: "date", required: true, value: new Date().toISOString().slice(0, 10) }),
+      text("Date", { type: "date", required: true, value: dayAt(new Date()) }),
       area("What happened, in plain language", { span: 2, required: true, placeholder: "Factual. The next person to open this record reads exactly this." }),
       area("Action taken", { span: 2, optional: true }),
       select("Outcome", ["Closed", "Resolved", "Monitoring", "Escalated"], { required: true }),
@@ -643,7 +644,7 @@ export const dayOf = dayLong;
 /** Write or revise a child's learning support plan: the strategies every teacher reads, and the background only its writers hold. */
 export function supportPlanDrawer(d: Pick<Dossier, "id" | "name" | "support">): DrawerSpec {
   const plan = d.support?.plan ?? null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayAt(new Date());
   const inThreeMonths = new Date(Date.now() + 92 * 86_400_000).toISOString().slice(0, 10);
   return {
     mode: "form", kicker: d.name, title: plan ? "Revise the learning support plan" : "Write a learning support plan", sub: "Strategies are what every teacher of this child reads and applies. The background is held by you and the leadership — a teacher never sees it.",

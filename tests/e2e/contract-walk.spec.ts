@@ -39,6 +39,8 @@ async function walk(page: Page, email: string, paths: string[]) {
       continue;
     }
     const text = await page.locator("body").innerText({ timeout: 10_000 }).catch(() => "");
+    // A read that failed used to be drawn as an empty page; it now stops the page at its boundary, and a screen the person is meant to see must not.
+    if (/This page could not be shown|We could not find that page|not part of your portal/.test(text)) broken.push(`${path}: ${text.match(/This page could not be shown|We could not find that page|not part of your portal/)?.[0]}`);
     if (/differs from its type|shape the page does not expect/.test(text)) broken.push(`${path}: ${(text.match(/.*(differs from its type|shape the page does not expect).*/)?.[0] ?? "").slice(0, 200)}`);
   }
   expect(broken).toEqual([]);

@@ -25,6 +25,7 @@ import { accountState, daysSince, fullName, monthYear, roleTitle, store, templat
 import { flag } from "../../../../src/lib/domain/flag";
 import { ensureUserCode, issueSchoolUserCode } from "../../../../src/lib/auth/user-code";
 import { canHandOver, linkHours, mailAccessLink, maskedEmail } from "../../common/access-link";
+import { dayAt } from "../../../../src/lib/school-clock";
 
 /**
  * The staff directory, the record behind each name, and the three things that happen to a
@@ -407,7 +408,7 @@ export class StaffAccessService {
         kind: input.kind,
         where: input.where ?? "The whole school",
         load: input.load ?? "Standing",
-        since: input.startDate ?? new Date().toISOString().slice(0, 10),
+        since: input.startDate ?? dayAt(new Date()),
         state: "Active",
         endsOn: input.ends === "On a date I choose" ? input.endDate ?? null : null
       });

@@ -26,6 +26,7 @@ import { flag } from "../../../../src/lib/domain/flag";
 import { feeSightOf, FEE_CHOICE, ownSight, sightLabel, TEMPLATE_FEES, widestSight } from "../../../../src/lib/domain/fee-sight";
 import { isOwnRole } from "../../common/added-roles";
 import { addedRoleSights, feeSightFor } from "../../common/fee-sight";
+import { dayAt } from "../../../../src/lib/school-clock";
 
 /**
  * Who can reach what — read from the permission keys themselves.
@@ -1300,7 +1301,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     const people = (input.userIds?.length ? staff.filter((user) => input.userIds!.includes(user.id)) : staff).map((user) => user.id);
     const actor = await prisma.user.findUnique({ where: { id: session.userId } });
     const id = `r${Date.now().toString(36)}`;
-    await store(session.schoolId, "recertifications").put(id, `Recertified ${new Date().toISOString().slice(0, 10)}`, { by: fullName(actor), at: new Date().toISOString(), people, note: input.note });
+    await store(session.schoolId, "recertifications").put(id, `Recertified ${dayAt(new Date())}`, { by: fullName(actor), at: new Date().toISOString(), people, note: input.note });
     await this.audit(session, AuditAction.APPROVE, "AccessGrant", people[0] ?? id, { summary: `Access confirmed for ${people.length} ${people.length === 1 ? "person" : "people"}`, note: input.note });
     return { people: people.length };
   }

@@ -8,6 +8,7 @@ import { plural } from "@/lib/modules/live/m7-format";
 import { name as nameCell, pill, text, type DrawerSpec, type KpiCard, type PanelRow, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
 import type { Compliance } from "@/lib/modules/live/m4-types";
 import { formatDay } from "@/lib/date-format";
+import { dayAt } from "@/lib/school-clock";
 
 /** The Register tab — the whole school's day — and one arm's day behind it. */
 
@@ -256,13 +257,13 @@ export function dayPage(d: Day, options: Options, correction: CorrectionOptions)
   };
 
   // Why there is no register to take on this day, where there is none: said once, in the header and the note, with nothing offering to mark it.
-  const unmarkable = d.taken ? null : d.closed ? `School closed — ${d.closed}.` : d.date > new Date().toISOString().slice(0, 10) ? "This day has not come yet." : !d.isSchoolDay ? "This is not a school day." : null;
+  const unmarkable = d.taken ? null : d.closed ? `School closed — ${d.closed}.` : d.date > dayAt(new Date()) ? "This day has not come yet." : !d.isSchoolDay ? "This is not a school day." : null;
 
   const rows: PanelRow[] = [];
   rows.push(dayStrip(d.days.map((entry) => entry.date), d.date, (iso) => dayHref(d.arm.id, iso), "Pick another day", Object.fromEntries(d.days.map((entry) => [entry.date, entry.state === "MISSING" ? "No register" : entry.state === "DRAFT" ? "Draft" : "Marked"]))));
   if (!d.taken && d.closed) {
     rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: `School closed — ${d.closed}`, body: `No register was due for ${d.arm.name}, and this day is not counted for or against anybody.` }] });
-  } else if (!d.taken && d.date > new Date().toISOString().slice(0, 10)) {
+  } else if (!d.taken && d.date > dayAt(new Date())) {
     rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: "This day has not come yet", body: `A register for ${d.arm.name} can be taken on the day itself, not before.` }] });
   } else if (!d.taken && !d.isSchoolDay) {
     rows.push({ cols: "1fr", panels: [{ type: "note", tone: "progress", icon: WARN, title: `${d.label} is not a school day`, body: `No register was due for ${d.arm.name}, and this day is not counted for or against anybody.` }] });

@@ -2,6 +2,7 @@ import { area, checks, choice, fixed, select, text, toggle } from "@/lib/modules
 import { plural } from "@/lib/modules/live/m7-format";
 import type { ConsentOverview, ConsentTypeRow, Families, Family, FamilyRow, GuardianOptions, SubmissionItem, SubmissionOptions } from "@/lib/modules/live/m9-types";
 import type { DrawerSpec, FormField, PickerOption } from "@/lib/modules/panels";
+import { dayAt } from "@/lib/school-clock";
 
 /** Every modal in Parents & Guardians, as data. */
 
@@ -261,7 +262,7 @@ export function familyConsentDrawer(f: Pick<FamilyRow, "id" | "name" | "relation
     fields: [
       fixed("Children", f.children.map((child) => `${child.name.split(" ")[0]} · ${child.arm}`).join("  ·  "), { span: 2, hint: "One guardian answers once, however many children." }),
       ...types.map((type) => select(type.name, OPTIONS, { required: type.required, value: f.consents[type.code] === "GIVEN" ? "Given · in person" : f.consents[type.code] === "WITHDRAWN" ? "Withdrawn" : "Not given", hint: f.consents[type.code] === "GIVEN" ? "" : type.blocks })),
-      text("Date recorded", { type: "date", span: 2, value: new Date().toISOString().slice(0, 10) }),
+      text("Date recorded", { type: "date", span: 2, value: dayAt(new Date()) }),
       toggle("Tell this family in the app", missing.length > 0, "They are told what changed, and asked for anything still missing", "No notification", { span: 2 }),
       area("Note", { span: 2, optional: true, placeholder: "Who handed it in, and how." }),
     ],

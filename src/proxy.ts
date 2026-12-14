@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 
 import { canAccessPath, getDefaultPathForRole, isPlatformRole, normalizeRole } from "@/lib/auth/roles";
 import type { Role } from "@/lib/domain/types";
+import { schoolModulesBySlug } from "@/lib/modules/school-modules";
 
 const protectedPrefixes = ["/super-admin", "/dashboard", "/admissions", "/students", "/parents", "/teachers", "/attendance", "/academics", "/finance", "/communications", "/analytics", "/operations", "/settings", "/school", "/portals"];
 
@@ -152,7 +153,13 @@ async function decideAccess(request: NextRequest): Promise<NextResponse | null> 
     return redirectWithNotice(request, session.role, pathname);
   }
 
-  if (!canAccessPath(session.role, pathname)) {
+  // A school module's page decides for itself, on the person's own permissions — the school's grid, which can give a role more than the
+  // role was hired with and take some away. This door only knows what each role is given to begin with, so on a module page it turned away
+  // someone the grid had let in (a sidebar item, drawn from their real permissions, opened "Not authorised"). It still holds everything
+  // else: the Back Office, the portals, and what a family or a person without a module page may reach.
+  const staff = !platformUser && session.role !== "PARENT" && session.role !== "STUDENT";
+  const modulePage = staff && Boolean(schoolModulesBySlug[pathname.split("/")[1] ?? ""]);
+  if (!modulePage && !canAccessPath(session.role, pathname)) {
     return redirectWithNotice(request, session.role, pathname);
   }
 
