@@ -139,9 +139,8 @@ const suggest: DrawerSpec = {
 const FOR_YOU_PHONE = { title: "Learn in ten-minute pieces", desc: "Required courses first, then what you started, then what fits the work in front of you." };
 const CATALOGUE_PHONE = { title: "Every course you can take", desc: "Tick several to buy together. Free courses start straight away." };
 
-function noCourses(title: string, desc: string, phone?: { title: string; desc: string }): TabContent {
-  return { title, desc, phoneTitle: phone?.title, phoneDesc: phone?.desc, launchers: [{ label: "Suggest a course", drawer: suggest }], rows: [row("1fr", [{ type: "note", tone: "neutral", icon: EYE, title: "Your school has not published a course for your work yet", body: "Courses are written by the school and fitted to the work its staff do. When one is published for you, it appears here with what it earns. You can suggest one now." }])] };
-}
+/** What a school with nothing published says, in the place the mockup puts its first notice: the page keeps its shape around it. */
+const NOTHING_PUBLISHED: Panel = { type: "note", tone: "neutral", icon: EYE, title: "Your school has not published a course for your work yet", body: "Courses are written by the school and fitted to the work its staff do. When one is published for you, it appears here with what it earns. You can suggest one now." };
 
 /* ───────────────────────── For you ───────────────────────── */
 
@@ -174,7 +173,6 @@ const CAP_ICON = "M12 4 2.5 8.5 12 13l9.5-4.5zM6 10.8v4.4c0 1.6 2.7 3 6 3s6-1.4 
 const phoneOnly = (panel: Panel): PanelRow => ({ ...row("1fr", [panel]), show: "phone" as const });
 
 export function forYouTab(v: Home): TabContent {
-  if (!v.total) return noCourses("Training", "Courses that fit the work you already do, and certificates your school recognises.", FOR_YOU_PHONE);
   const next = v.required[0] ?? v.inProgress[0] ?? v.recommended[0]?.course ?? null;
   const due = v.required[0] ?? null;
   const L = v.cpd.target;
@@ -195,6 +193,7 @@ export function forYouTab(v: Home): TabContent {
           cta: { label: next.done ? "Continue the course" : "Open the course", href: courseHref(next.id) },
         },
       }) : null,
+      !v.total ? phoneOnly(NOTHING_PUBLISHED) : null,
       phoneOnly({ type: "kpi", bare: true, cards: [
         { label: "Required, still open", value: String(v.required.length), tone: v.required.length ? "attention" : "positive" },
         { label: "CPD this year", value: String(v.cpd.hours), unit: L !== null ? `of ${L} h` : "hours", tone: L !== null && v.cpd.hours >= L ? "positive" : "progress" },
@@ -221,13 +220,14 @@ export function forYouTab(v: Home): TabContent {
           { label: "Certificates", value: String(v.certificates), tone: v.expiring ? "attention" : "positive", link: "View them", href: "/training/certificates" },
         ],
       }]) },
+      !v.total ? row("1fr", [NOTHING_PUBLISHED]) : null,
       due ? row("1fr", [{ type: "note", tone: "attention", icon: WARN, title: `${due.title} is required${due.requiredBy ? ` by ${day(due.requiredBy)}` : ""}${due.dueDays !== null ? ` · ${due.dueDays < 0 ? `${-due.dueDays} days overdue` : `${due.dueDays} days`}` : ""}`, body: `${due.requiredNote ? `${due.requiredNote} ` : "Set by your school. "}${length(due.hours)}, ${due.format.toLowerCase()} — stop whenever you like and carry on from the same lesson. The school sees that you finished, not your answers.`, acts: [{ label: due.done ? "Continue it" : "Start it", href: courseHref(due.id) }] }]) : null,
       going.length ? row("1fr", [{ type: "courses", title: "Continue where you left off", sub: "Required first, then what you started.", cards: going.map((course) => cardOf(course)) }]) : null,
       v.recommended.length ? row("1fr", [{ type: "courses", title: "Recommended for you", sub: "Chosen from your own classes, results and deadlines — each one says why.", cards: v.recommended.map((entry) => cardOf(entry.course, entry.why)) }]) : null,
       row("1.15fr 1fr", [
         v.pathways.length
           ? { type: "list", title: "Pathways your school sets out", sub: "Each level is a set of courses; finish them all and you have completed it.", items: v.pathways.map((pathway) => ({ label: pathway.name, sub: `${pathway.done} of ${pathway.total} courses · ${pathway.titles.join(", ")}`, pill: pathway.done === pathway.total ? "Complete" : pathway.done ? "In progress" : "Not started", tone: (pathway.done === pathway.total ? "positive" : pathway.done ? "progress" : "neutral") as PanelTone, viewLabel: "Open", href: "/training/catalogue" })) }
-          : { type: "note", tone: "neutral", icon: EYE, title: "Your school has not set out a pathway", body: "A pathway groups courses into levels a teacher works through. When the school defines one, your progress through it appears here." },
+          : { type: "list", title: "Pathways your school sets out", sub: "Each level is a set of courses; finish them all and you have completed it.", items: [], empty: "Your school has not set out a pathway. A pathway groups courses into levels a teacher works through; when the school defines one, your progress through it appears here." },
         {
           type: "facts", title: "Who sees what", tuck: "Who sees what", tuckIcon: "M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13", tuckKicker: "How this works", per: 1, sub: "Your learning is yours. The school sees what it needs, nothing more.",
           facts: [
@@ -247,13 +247,11 @@ export function forYouTab(v: Home): TabContent {
 const bandOf = (hours: number) => (hours < 2 ? "Under 2 hours" : hours <= 3 ? "2 – 3 hours" : "4 hours or more");
 
 function catalogueTab(v: Catalogue, b: Basket, query: Record<string, string | undefined>): TabContent {
-  if (!v.courses.length) return noCourses("Catalogue", "Pick a section, then a course.", CATALOGUE_PHONE);
   const sec = v.sections.includes(query.sec ?? "") ? (query.sec as string) : "All";
   const list = v.courses.filter((course) => sec === "All" || course.section === sec);
   const isFree = (course: Course) => course.free !== false;
   const owns = (course: Course) => course.owned !== false;
-  const sections = [{ name: "All", sub: "Every course open to you", members: v.courses }, ...v.sections.map((name) => ({ name, sub: "", members: v.courses.filter((course) => course.section === name) }))]
-    .filter((card) => card.name === "All" || card.members.length > 0);
+  const sections = [{ name: "All", sub: "Every course open to you", members: v.courses }, ...v.sections.map((name) => ({ name, sub: "", members: v.courses.filter((course) => course.section === name) }))];
   const sectionIcon = (name: string) => SECTION_CARD_ICON[name] ?? "tiles";
   const cards = sections.map((card) => ({
     label: card.name, value: String(card.members.length), unit: card.members.length === 1 ? "course" : "courses",     tone: card.name === sec ? ("progress" as PanelTone) : undefined, icon: sectionIcon(card.name),
@@ -334,7 +332,8 @@ function catalogueTab(v: Catalogue, b: Basket, query: Record<string, string | un
       }),
       phoneOnly({ type: "note", tone: "neutral", icon: "M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4M12 16.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", title: "Cannot find what you need?", body: "Suggest a course to the staff development lead.", acts: [{ label: "Suggest a course", drawer: suggest }] }),
       ...[
-      row("1fr", [{ type: "kpi", title: "Sections", per: 6, cards }]),
+      // Six fit a row; more than six split into two even rows rather than leaving one tile alone below.
+      row("1fr", [{ type: "kpi", title: "Sections", per: cards.length > 6 ? 4 : 6, cards }]),
       row("1fr", [{ type: "tray", eyebrow: "Browse by section", items: tray }]),
       row("1fr", [{
         type: "table", title: sec === "All" ? "Every course" : sec, tag: `${list.length} ${list.length === 1 ? "course" : "courses"}`, tagTone: "neutral", sub: "Required first, then the ones that fit your work.", meta: `${list.length} course${list.length === 1 ? "" : "s"}`,
@@ -353,7 +352,7 @@ function catalogueTab(v: Catalogue, b: Basket, query: Record<string, string | un
           { label: "Add to basket", drawer: addManyToBasket, selection: { key: "courseIds", noun: "course" } },
           { label: "Buy now", primary: true, drawer: buyNow, selection: { key: "courseIds", noun: "course" } },
         ],
-        head: ["Course", "Provider", "Length", "Format", "Price", "State", ""], rows, per: 12, noRowOpen: false, empty: "Nothing in this section.",
+        head: ["Course", "Provider", "Length", "Format", "Price", "State", ""], rows, per: 12, noRowOpen: false, empty: v.courses.length ? "Nothing in this section." : "Your school has not published a course for your work yet. When one is published for you, it appears here with its price and what it earns.",
       }]),
       ...(b.history.length
         ? [row("1fr", [{

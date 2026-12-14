@@ -21,4 +21,15 @@ describe("the teacher phone's Training, For you", () => {
     expect(panels[5]!.items![0]!.side).toBe("₦45,000");
     expect(rows.filter((entry) => entry.show !== "phone").every((entry) => entry.show === "desktop")).toBe(true);
   });
+
+  it("keeps the whole page when the school has published nothing: the four figures, the pathways and who sees what, with a plain notice", () => {
+    const empty = { persona: "subject-teacher", cpd: { hours: 0, target: 30 }, required: [], inProgress: [], recommended: [], pathways: [], certificates: 0, expiring: null, total: 0, completed: 0 } as unknown as Parameters<typeof forYouTab>[0];
+    const tab = forYouTab(empty);
+    const desktop = tab.rows.filter((entry) => entry.show === "desktop").flatMap((entry) => entry.panels as unknown as Loose[]);
+    expect(desktop.map((panel) => panel.type)).toEqual(["kpi", "note", "list", "facts"]);
+    expect(desktop[2]!.title).toBe("Pathways your school sets out");
+    expect(tab.primary).toBeUndefined();
+    const phone = tab.rows.filter((entry) => entry.show === "phone").flatMap((entry) => entry.panels as unknown as Loose[]);
+    expect(phone.map((panel) => panel.type)).toEqual(["note", "kpi"]);
+  });
 });
