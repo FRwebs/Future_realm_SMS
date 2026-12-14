@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
-import { notifyGuardian, reached } from "../guardian-management/guardians.shared";
+import { notifyGuardian, reached, tellChannels, toldDone } from "../guardian-management/guardians.shared";
 import { daysSince } from "../student-records/records.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 
@@ -28,7 +28,8 @@ const decideSchema = z.object({
   decision: z.string().min(1),
   dates: z.union([z.string(), z.array(z.string())]).optional().transform((value) => (value === undefined ? [] : Array.isArray(value) ? value : [value])),
   note: z.string().trim().optional(),
-  tell: flag().default(true)
+  tell: flag().default(true),
+  how: z.string().optional()
 });
 
 const flagOf = (value: number | null, policy: Policy) => (value === null ? "No record" : value < policy.chronic ? "Chronic" : value < policy.watch ? "Falling" : value < policy.target ? "Watch" : "No concern");
@@ -179,9 +180,9 @@ export class CasesService {
     const parts = [excused ? `${excused} ${excused === 1 ? "day" : "days"} now excused` : "", noticed ? `notice recorded for ${noticed} ${noticed === 1 ? "day" : "days"} to come — the child will show as excused when that day's register is taken` : ""].filter(Boolean).join(" · ");
     const outcome = accepted ? `Accepted · ${parts}${input.note ? ` · ${input.note}` : ""}` : `Declined · ${input.note}`;
     await prisma.guardianSubmission.update({ where: { id }, data: { state: accepted ? "RESOLVED" : "DECLINED", outcome, resolvedAt: new Date(), ownerUserId: submission.ownerUserId ?? session.userId } });
-    const told = input.tell ? await notifyGuardian(schoolId, submission.guardianId, "About your absence explanation", `The school has ${accepted ? "accepted" : "declined"} your explanation. ${outcome}`, ["In-app", "SMS"]) : null;
+    const told = input.tell ? await notifyGuardian(schoolId, submission.guardianId, "About your absence explanation", `The school has ${accepted ? "accepted" : "declined"} your explanation. ${outcome}`, tellChannels(input.how)) : null;
     await this.audit(session, AuditAction.UPDATE, "GuardianSubmission", id, { summary: `Absence explanation ${accepted ? "accepted" : "declined"}`, excused });
-    return { id, excused, state: accepted ? "Resolved" : "Declined", ...reached(told) };
+    return { id, excused, state: accepted ? "Resolved" : "Declined", ...reached(told), ...toldDone(input.tell, told) };
   }
 
   /* ───────────────────────── cases ───────────────────────── */

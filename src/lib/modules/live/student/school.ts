@@ -88,7 +88,7 @@ export async function messagesPage(query: Record<string, string | undefined>): P
   const sent = inbox.items.filter((message) => message.cat === "Sent");
   const tabs = [{ label: "All" }, { label: "Unread", count: unread.length }, { label: "From teachers" }, { label: "School" }, { label: "Sent", count: sent.length }];
   const tab = tabs.some((entry) => entry.label === query.tab) ? query.tab! : "All";
-  const shown = tab === "All" ? received : tab === "Unread" ? unread : tab === "Sent" ? sent : received.filter((message) => message.cat === tab);
+  const shown = tab === "All" ? inbox.items : tab === "Unread" ? unread : tab === "Sent" ? sent : received.filter((message) => message.cat === tab);
   const people = (message: Message) => (askable.people.some((person) => person.id === message.fromId) ? askable.people : [{ id: message.fromId, name: message.from, role: message.role }, ...askable.people]);
   const markAll: DrawerSpec = {
     kicker: "Messages", title: "Mark everything as read", mode: "commit", sub: `${unread.length} ${unread.length === 1 ? "message is" : "messages are"} unread. Nothing is deleted.`, commitLabel: "Mark all as read", commitDone: "All read", commitDoneBody: "Your inbox is up to date.",

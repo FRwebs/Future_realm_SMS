@@ -140,6 +140,11 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
   }
 
   async function preview() {
+    // A sheet whose window has closed takes marks only with a reason: say so here, beside the box, rather than failing quietly at the server.
+    if (panel.late && changes().length && lateReason.trim().length < 8) {
+      setNote({ tone: "error", text: "These marks are late. Say why in the box above (at least 8 characters) before you preview — the reason is kept in the sheet's history." });
+      return;
+    }
     if (await save(true)) router.push(panel.previewHref as Route);
   }
 

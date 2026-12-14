@@ -261,7 +261,7 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
       panels: [{
         type: "table", dense: true, title: "History of this sheet", sub: "Oldest first. A return carries the reviewer's comment; a save names each mark it changed, from and to.", noun: "event", nounPlural: "events", noRowOpen: true, per: 12,
         head: ["When", "What happened", "By", "Comment"],
-        rows: s.history.map((event): TableRow => ({ cells: [text(stampAt(event.at), { mono: true }), text(event.changed !== null ? `${event.what} · ${plural(event.changed, "mark")} changed` : event.what, { strong: true }), text(event.by), text(event.marks?.length ? event.marks.join(" · ") : event.reason ?? "—")] })),
+        rows: s.history.map((event): TableRow => ({ cells: [text(stampAt(event.at), { mono: true }), text(event.changed !== null ? `${event.what} · ${plural(event.changed, "mark")} changed` : event.what, { strong: true }), text(event.by), text([event.reason ? (event.marks?.length ? `Why: ${event.reason}` : event.reason) : "", ...(event.marks ?? [])].filter(Boolean).join(" · ") || "—")] })),
       }],
     });
   }

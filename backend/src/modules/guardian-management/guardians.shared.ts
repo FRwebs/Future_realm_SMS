@@ -1,3 +1,4 @@
+import { TELL_PORTAL_ONLY } from "../../../../src/lib/domain/tell-guardian";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -41,6 +42,16 @@ export const RELATIONS = ["Mother", "Father", "Grandparent", "Aunt", "Uncle", "S
 export function reached(told: { sent: string[]; skipped: string[] } | null): { toldBy: string[]; notToldBy: string[] } {
   if (!told) return { toldBy: [], notToldBy: [] };
   return { toldBy: told.sent, notToldBy: told.sent.length ? [] : told.skipped };
+}
+
+export const tellChannels = (how?: string) => (how === TELL_PORTAL_ONLY ? ["In-app"] : ["In-app", "SMS"]);
+
+/** What the confirmation says happened to the guardian — read from what was sent, not from what the form offered. */
+export function toldDone(tell: boolean, told: { sent: string[]; skipped: string[] } | null): { done: { title: string; body: string } } {
+  if (!tell || !told) return { done: { title: "Decision recorded", body: "Nobody was told. The guardian will see the answer when they next open the request." } };
+  if (!told.sent.length) return { done: { title: "Decision recorded", body: `The guardian could not be reached${told.skipped.length ? `: ${told.skipped.join("; ")}` : ""}. The answer is on the request.` } };
+  const words = told.sent.map((channel) => (/sms/i.test(channel) ? "by SMS" : /app/i.test(channel) ? "in their portal" : channel.toLowerCase()));
+  return { done: { title: "Decision recorded", body: `The guardian was told ${words.join(" and ")}.` } };
 }
 
 /**

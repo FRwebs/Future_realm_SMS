@@ -13,13 +13,13 @@ import { formatDay } from "@/lib/date-format";
 export const metadata: Metadata = { title: "Students are asking" };
 
 type Observed = { id: string; student: string; arm: string; topic: string; text: string; at: string; to: string };
-type Item = { id: string; student: string; arm: string; topic: string; text: string; at: string; read: boolean; replies: Array<{ text: string; at: string }>; answered: boolean };
+type Item = { id: string; student: string; adm?: string; arm: string; topic: string; text: string; at: string; read: boolean; replies: Array<{ text: string; at: string }>; answered: boolean };
 
 const day = (iso: string) => formatDay(new Date(iso), { day: "numeric", month: "short", timeZone: "Africa/Lagos" });
 
 function replyDrawer(item: Item): DrawerSpec {
   return {
-    kicker: item.arm || "Student", title: item.topic, sub: `${item.student} asked on ${day(item.at)}`, mode: "form",
+    kicker: item.arm || "Student", title: item.topic, sub: `${item.student}${item.adm ? ` · ${item.adm}` : ""} asked on ${day(item.at)}`, mode: "form",
     facts: [["Their question", item.text, ""], ...item.replies.map((reply, index): [string, string, string] => [index === 0 ? "You answered" : "And later", reply.text, day(reply.at)])],
     fields: [{ kind: "area", label: "Your answer", placeholder: `Answer ${item.student.split(" ")[0]} the way you would in class.`, value: "", required: true, span: 2 }],
     commitLabel: "Send the answer", commitDone: "Answer sent", commitDoneBody: `${item.student.split(" ")[0]} will see it in Messages.`,
@@ -36,7 +36,7 @@ export default async function StudentQuestionsPage() {
   const rows: TableRow[] = data.items.map((item) => ({
     drawer: replyDrawer(item), keywords: `${item.student} ${item.topic} ${item.arm}`,
     cells: [
-      { kind: "name", name: item.student, sub: item.arm, avatar: false }, { kind: "text", text: item.topic }, { kind: "text", text: day(item.at) },
+      { kind: "name", name: item.student, sub: [item.adm, item.arm].filter(Boolean).join(" · "), avatar: false }, { kind: "text", text: item.topic }, { kind: "text", text: day(item.at) },
       { kind: "pill", label: item.answered ? "Answered" : "Waiting on you", tone: item.answered ? "positive" : "attention" }, { kind: "action", label: item.answered ? "Read" : "Answer", drawer: replyDrawer(item) },
     ],
   }));

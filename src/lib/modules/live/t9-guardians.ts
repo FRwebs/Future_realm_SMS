@@ -1,7 +1,8 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
-import { area, checks, choice, text as input, toggle } from "@/lib/modules/live/m7-forms";
+import { TELL_CHOICES } from "@/lib/domain/tell-guardian";
+import { area, checks, choice, select, text as input, toggle } from "@/lib/modules/live/m7-forms";
 import type { DrawerSpec, PanelFact, PanelRow, PanelTone, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { pill, row, text } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
@@ -154,7 +155,7 @@ function meetingDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
   const book = { field: "Decision", equals: "Book the meeting" };
   return {
     mode: "form", kicker: "Guardian submission", title: `${item.child} · meeting request`, sub: "The family sees the meeting you book, and is reminded the day before.",
-    commitLabel: "Record the decision", commitDone: "Decision recorded", commitDoneBody: `${item.guardian} has been told.`,
+    commitLabel: "Record the decision", commitDone: "Decision recorded", commitDoneBody: `The decision is on the request.`,
     reviewNote: "Booking puts the meeting on the family’s calendar and on yours. Declining needs a reason, and the guardian reads it.",
     facts: [["Child", item.child, item.arm], ["Asked by", item.guardian, item.relation], ["What they say", item.detail, ""]],
     fields: [
@@ -163,9 +164,10 @@ function meetingDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
       input("Time", { value: "14:30", required: true, when: book }),
       input("Where", { span: 2, optional: true, placeholder: "Your classroom", when: book }),
       area("Your note — the guardian will read it", { span: 2, placeholder: "Required if you decline." }),
-      toggle("Tell the guardian", true, "In their portal, with your note — and by SMS where their number can take one", "Do not tell them", { span: 2 }),
+      toggle("Tell the guardian", true, "They will read your note", "Do not tell them", { span: 2 }),
+      select("How to tell them", TELL_CHOICES, { span: 2, hint: "An SMS goes only where their number can take one; the portal copy is always kept." }),
     ],
-    submit: { endpoint: `${API}/submissions/${item.id}/decide`, method: "POST", map: { Decision: "decision", "Meeting date": "date", Time: "time", Where: "place", "Your note — the guardian will read it": "note", "Tell the guardian": "tell" } },
+    submit: { endpoint: `${API}/submissions/${item.id}/decide`, method: "POST", map: { Decision: "decision", "Meeting date": "date", Time: "time", Where: "place", "Your note — the guardian will read it": "note", "Tell the guardian": "tell", "How to tell them": "how" } },
   };
 }
 
@@ -186,7 +188,7 @@ function decideDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
     : null;
   return {
     mode: "form", kicker: "Guardian submission", title: `${item.child} · ${item.type.toLowerCase()}`, sub: "Your decision is logged under your name, and the guardian reads your note.",
-    commitLabel: "Record the decision", commitDone: "Decision recorded", commitDoneBody: `${item.guardian} has been told.`,
+    commitLabel: "Record the decision", commitDone: "Decision recorded", commitDoneBody: `The decision is on the request.`,
     reviewNote: collection ? "Accepting puts the named adult on the list for the time the family asked for — a day, or for good — and they may collect once a photograph is on file. Declining needs a reason, and the guardian reads it." : "Accepting turns the days you choose from absent to excused. Declining needs a reason, and the guardian reads it.",
     facts: [
       ["Child", item.child, item.arm], ["Submitted by", item.guardian, item.relation], ["What they say", item.detail, ""],
@@ -199,9 +201,10 @@ function decideDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
       choice("Decision", cannot ? ["Decline"] : ["Accept", "Decline"], { span: 2, value: cannot ? "Decline" : "Accept" }),
       ...(!collection && options.length ? [checks("Days it covers", options.map((option) => option.label), ticked.map((option) => option.label), { span: 2, hint: asked.length ? "The days the family named are ticked. A day already marked absent is excused; a day still to come is accepted as notice and the child shows as excused when that register is taken." : "Only days marked absent can be excused", when: { field: "Decision", equals: "Accept" } })] : []),
       area("Your note — the guardian will read it", { span: 2, required: Boolean(cannot), placeholder: "Required if you decline." }),
-      toggle("Tell the guardian", true, "In their portal, with your note — and by SMS where their number can take one", "Do not tell them", { span: 2 }),
+      toggle("Tell the guardian", true, "They will read your note", "Do not tell them", { span: 2 }),
+      select("How to tell them", TELL_CHOICES, { span: 2, hint: "An SMS goes only where their number can take one; the portal copy is always kept." }),
     ],
-    submit: { endpoint: `${API}/submissions/${item.id}/decide`, method: "POST", map: { Decision: "decision", "Days it covers": "dates", "Your note — the guardian will read it": "note", "Tell the guardian": "tell" }, encode: { "Days it covers": pair(options) } },
+    submit: { endpoint: `${API}/submissions/${item.id}/decide`, method: "POST", map: { Decision: "decision", "Days it covers": "dates", "Your note — the guardian will read it": "note", "Tell the guardian": "tell", "How to tell them": "how" }, encode: { "Days it covers": pair(options) } },
   };
 }
 

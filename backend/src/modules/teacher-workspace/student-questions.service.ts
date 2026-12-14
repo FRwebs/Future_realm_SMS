@@ -28,14 +28,15 @@ export class TeacherStudentQuestionsService {
     });
     const senderIds = [...new Set(received.map((message) => message.senderId))];
     const [students, answers] = await Promise.all([
-      senderIds.length ? prisma.student.findMany({ where: { schoolId: session.schoolId, userId: { in: senderIds } }, select: { userId: true, currentClass: { select: { name: true, arm: true } } } }) : Promise.resolve([]),
+      senderIds.length ? prisma.student.findMany({ where: { schoolId: session.schoolId, userId: { in: senderIds } }, select: { userId: true, admissionNumber: true, currentClass: { select: { name: true, arm: true } } } }) : Promise.resolve([]),
       senderIds.length ? prisma.internalMessage.findMany({ where: { schoolId: session.schoolId, senderId: session.userId, recipientId: { in: senderIds } }, orderBy: { createdAt: "asc" } }) : Promise.resolve([])
     ]);
     const arm = new Map(students.map((student) => [student.userId, student.currentClass ? formatNigeriaClassName(`${student.currentClass.name} - ${student.currentClass.arm}`) : ""]));
+    const admission = new Map(students.map((student) => [student.userId, student.admissionNumber]));
     const items = received.map((message) => {
       const mine = answers.filter((answer) => answer.recipientId === message.senderId && answer.createdAt > message.createdAt);
       return {
-        id: message.id, student: `${message.sender.firstName} ${message.sender.lastName}`, arm: arm.get(message.senderId) ?? "", topic: message.subject, text: message.body, at: message.createdAt.toISOString(), read: Boolean(message.readAt),
+        id: message.id, student: `${message.sender.firstName} ${message.sender.lastName}`, adm: admission.get(message.senderId) ?? "", arm: arm.get(message.senderId) ?? "", topic: message.subject, text: message.body, at: message.createdAt.toISOString(), read: Boolean(message.readAt),
         replies: mine.map((answer) => ({ text: answer.body, at: answer.createdAt.toISOString() })), answered: mine.length > 0
       };
     });

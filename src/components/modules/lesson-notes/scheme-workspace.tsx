@@ -42,9 +42,11 @@ function SubjectCards({ overview, selected, termId, locked, onBlocked, terms, cu
     // teacher holds one subject; a real one can hold fourteen, and fourteen cards wrap
     // into four rows that push the scheme itself off the screen. Past two rows the strip
     // scrolls instead of growing, so the panel stays about the plan rather than the menu.
+    <div className="border-b" style={{ borderColor: RULE, background: "#FBFDFC" }}>
     <div
-      className={`flex flex-wrap items-stretch gap-[10px] border-b px-[18px] py-[13px] ${overview.subjects.length > 6 ? "max-h-[186px] overflow-y-auto" : ""}`}
-      style={{ borderColor: RULE, background: "#FBFDFC" }}
+      className={`flex flex-wrap items-stretch gap-[10px] px-[18px] py-[13px] ${overview.subjects.length > 6 ? "max-h-[186px] overflow-y-auto" : ""}`}
+      tabIndex={overview.subjects.length > 6 ? 0 : undefined}
+      aria-label={overview.subjects.length > 6 ? "Your subjects — scroll for more" : undefined}
     >
       {overview.subjects.map((card: SubjectCard) => {
         const pct = card.teachTotal ? Math.round((card.taught / card.teachTotal) * 100) : 0;
@@ -83,6 +85,8 @@ function SubjectCards({ overview, selected, termId, locked, onBlocked, terms, cu
           </div>
         </div>
       ) : null}
+    </div>
+    {overview.subjects.length > 6 ? <p className="px-[18px] pb-[9px] text-[11px]" style={{ color: MUTED }}>You hold {overview.subjects.length} subjects — scroll this strip to see them all.</p> : null}
     </div>
   );
 }

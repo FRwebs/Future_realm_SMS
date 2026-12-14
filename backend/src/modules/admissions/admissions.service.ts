@@ -837,7 +837,7 @@ export class AdmissionsService {
       applicationFeeStatus: status,
       feeWaived: parsed.waived
     });
-    await this.audit(schoolId, actorId, "PAYMENT", applicationId, { status, amount: parsed.amount, waived: parsed.waived });
+    await this.audit(schoolId, actorId, "PAYMENT", applicationId, { status, amount: parsed.amount, waived: parsed.waived, ...(parsed.note ? { reason: parsed.note } : {}), ...(parsed.reference ? { reference: parsed.reference } : {}) });
     return updated;
   }
 

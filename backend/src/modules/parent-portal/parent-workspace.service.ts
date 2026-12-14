@@ -571,7 +571,13 @@ export class ParentWorkspaceService {
     // It goes to the bursary of the school that billed the child, under that school's own guardian record.
     const { schoolId, guardianId, site, today } = at(student.id);
     if (input.date > today) throw new BadRequestException("That day has not come yet. Give the day you actually paid.");
-    const detail = `I paid ${moneyIn(site?.currency ?? "NGN", input.amount)} for ${student.firstName} by ${input.method.toLowerCase()} on ${input.date}${input.reference ? `, bank reference ${input.reference}` : ""}.${input.note ? ` ${input.note}` : ""}`;
+    // A payment reported above what is owed is a mistake or an advance; the bursar is told which, in the parent's words.
+    const owed = await prisma.invoice.aggregate({ _sum: { balance: true }, where: { schoolId, studentId: student.id, balance: { gt: 0 }, status: { in: ["ISSUED", "PARTIALLY_PAID", "OVERDUE"] } } });
+    const outstanding = Number(owed._sum.balance ?? 0);
+    if (input.amount > 50_000_000) throw new BadRequestException("That amount is too large to be a school payment. Check the figure on your receipt.");
+    if (input.amount > outstanding && (input.note ?? "").length < 8) throw new BadRequestException(outstanding > 0 ? `${moneyIn(site?.currency ?? "NGN", input.amount)} is more than the ${moneyIn(site?.currency ?? "NGN", outstanding)} owed for ${student.firstName}. If it is right, say in the note what the extra is for.` : `${student.firstName} owes nothing now. If you paid in advance, say so in the note.`);
+    const paidOn = new Date(`${input.date}T00:00:00.000Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    const detail = `I paid ${moneyIn(site?.currency ?? "NGN", input.amount)} for ${student.firstName} by ${input.method.toLowerCase()} on ${paidOn}${input.reference ? `, bank reference ${input.reference}` : ""}.${input.note ? ` ${input.note}` : ""}`;
     return openSubmission(schoolId, {
       guardianId, childId: student.id, type: "Fee query", detail, channel: "Portal", evidence: input.reference || null,
       payload: { kind: "payment-report", amount: input.amount, method: input.method, date: input.date, reference: input.reference ?? "" } as Prisma.InputJsonValue,

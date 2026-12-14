@@ -53,7 +53,7 @@ export async function requestsPage(child: string, query: Record<string, string |
     eyebrow: one ? one.name : "Whole family", title: "Requests to the school",
     tabs: [{ label: "Open", count: open.length || undefined }, { label: "Closed", count: closed.length || undefined }, { label: "All" }], tab,
     desc: "Each request goes to a named person and closes only with a written answer.",
-    primary: { label: "Start a request", drawer: askDrawer("Result query", data, one?.id) },
+    primary: { label: "Start a request", drawer: chooseDrawer(data, one?.id) },
     rows: [
       row("1fr", [{
         type: "kpi", bare: true, per: 4,
@@ -175,6 +175,40 @@ function concernDrawer(data: Requests, chosen?: string): DrawerSpec {
       endpoint: `${PW}/concerns`, method: "POST",
       map: { "Who is it about?": "child", "What is worrying you?": "detail", "Is anyone in danger right now?": "urgent" },
       encode: { "Who is it about?": Object.fromEntries(kids.map((entry) => [entry.name, entry.id])), "Is anyone in danger right now?": { No: "false", Yes: "true" } },
+    },
+  };
+}
+
+/**
+ * "Start a request" with nothing chosen for the family: they say what it is about first, so a general question is never filed as a
+ * query about a result. Each choice goes to the person the school named for that kind.
+ */
+function chooseDrawer(data: Requests, chosen?: string): DrawerSpec {
+  const kids = data.children;
+  const offered = KINDS.filter((kind) => kind.type !== "Record correction" && data.types.find((entry) => entry.name === kind.type)?.accepted);
+  const aboutLabel = "What is it about?";
+  const schools = data.schools ?? [];
+  const fields: FormField[] = [
+    { kind: "select", label: aboutLabel, required: true, value: "", placeholder: "Choose what it is about", options: offered.map((kind) => kind.label), hint: "Each kind goes to a different person at the school." } as FormField,
+    ...(kids.length ? [{ kind: "select", label: "Who is it about?", value: kids.find((entry) => entry.id === chosen)?.name ?? kids[0]?.name ?? "", options: kids.map((entry) => entry.name), hint: "The child it concerns." } as FormField] : []),
+    ...(schools.length > 1 ? [{ kind: "select", label: "Which school, if it is not about one child?", value: schools[0]!.name, options: schools.map((entry) => entry.name) } as FormField] : []),
+    { kind: "text", type: "date", label: "Which day?", required: true, value: "", when: { field: aboutLabel, equals: "Explain an absence" } } as FormField,
+    { kind: "area", label: "What would you like to say?", required: true, value: "", placeholder: "Your own words — the person who reads it has only these" },
+  ];
+  const encode = {
+    [aboutLabel]: Object.fromEntries(offered.map((kind) => [kind.label, kind.type])),
+    ...(kids.length ? { "Who is it about?": Object.fromEntries(kids.map((entry) => [entry.name, entry.id])) } : {}),
+    ...(schools.length > 1 ? { "Which school, if it is not about one child?": Object.fromEntries(schools.map((entry) => [entry.name, entry.id])) } : {}),
+  };
+  return {
+    kicker: "Requests", title: "Ask the school something", mode: "form",
+    sub: "Say what it is about and it goes to the person the school named for that. You can follow it on this page.",
+    fields, confirmTitle: "Send this to the school?", commitLabel: "Send the request", commitDone: "Sent to the school",
+    commitDoneBody: "You can follow it on this page. A request closes only with a written answer.",
+    submit: {
+      endpoint: "/api/v1/parent-portal/submissions", method: "POST",
+      map: { [aboutLabel]: "type", "Who is it about?": "child", ...(schools.length > 1 ? { "Which school, if it is not about one child?": "school" } : {}), "Which day?": "dates", "What would you like to say?": "detail" },
+      encode,
     },
   };
 }

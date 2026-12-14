@@ -13,7 +13,7 @@ import { sendJson } from "@/lib/modules/submit";
 import { INK, MUTED, toneOf } from "@/lib/modules/tones";
 import { cn } from "@/lib/utils/cn";
 import { readDevicePreferences } from "@/lib/preferences";
-import { NOTICE_CODE, hasReason, reasonsFor } from "@/lib/domain/attendance-reason";
+import { NOTICE_CODE, NO_REASON_CODE, hasReason, reasonsFor } from "@/lib/domain/attendance-reason";
 
 /**
  * Taking a register, the way the mockup takes it: nobody is present until someone says so, one tap per
@@ -175,7 +175,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       openDrawer({
         mode: "view", kicker: `Attendance · ${panel.arm}`, title: "Some marks need a reason", sub: `${counts.noReason} ${counts.noReason === 1 ? "mark has" : "marks have"} no reason yet.`, readOnly: true,
         readOnlyNote: "Your school's policy: a register will not save with an unexplained absence.",
-        facts: [...bare.slice(0, 12).map((student): PanelFact => [toldApart(panel.students)(student), LABEL[marks[student.id].status as Status], "Choose a reason on this row"]), ["What to do", "Give each a reason", "Pick one from the list on the row, then preview again"]],
+        facts: [...bare.slice(0, 12).map((student): PanelFact => [toldApart(panel.students)(student), LABEL[marks[student.id].status as Status], "Pick a reason from the list, or type one in their own words"]), ["What to do", "Give each a reason", "Pick one from the list on the row — or type it in their own words — then preview again"]],
       });
       return;
     }
@@ -407,7 +407,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                         disabled={locked}
                         value={entry.reason}
                         onChange={(event) => setReason(student.id, { reason: event.target.value })}
-                        placeholder="In their own words (optional)"
+                        placeholder={entry.reasonCode === NO_REASON_CODE && !hasReason(entry) ? "In their own words — needed when no reason is chosen" : "In their own words (optional)"}
                         aria-label={`In their own words — ${student.name}`}
                         className="h-[42px] w-full rounded-[10px] border bg-white px-[10px] text-[13px]"
                         style={{ borderColor: "#DEE8E2" }}
@@ -512,7 +512,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
                               disabled={locked}
                               value={entry.reason}
                               onChange={(event) => setReason(student.id, { reason: event.target.value })}
-                              placeholder="In their own words (optional)"
+                              placeholder={entry.reasonCode === NO_REASON_CODE && !hasReason(entry) ? "In their own words — needed when no reason is chosen" : "In their own words (optional)"}
                               aria-label={`In their own words — ${student.name}`}
                               className="w-full max-w-[210px] rounded-[8px] border bg-white px-[8px] py-[5px] text-[11px]"
                               style={{ borderColor: "#DEE8E2" }}

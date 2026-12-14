@@ -45,7 +45,8 @@ const TABS = ["This term", "History and trends"];
 const WORD: Record<string, string> = { PRESENT: "Present", LATE: "Late", ABSENT: "Absent", EXCUSED: "Excused", HOLIDAY: "Holiday" };
 const TONE: Record<string, PanelTone> = { PRESENT: "positive", LATE: "attention", ABSENT: "negative", EXCUSED: "submitted", HOLIDAY: "offline" };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const here = (status: string) => status === "PRESENT" || status === "LATE";
+/** A day that belongs in the list of days away and late arrivals: anything but a plain present mark or a holiday. */
+const listed = (status: string) => status !== "PRESENT" && status !== "HOLIDAY";
 const pctText = (value: number | null) => (value === null ? "—" : `${Math.round(value * 10) / 10}%`);
 const attTone = (value: number | null): PanelTone => (value === null ? "neutral" : value >= 95 ? "positive" : value >= 90 ? "attention" : "negative");
 
@@ -106,7 +107,7 @@ const WARN = "M12 8.2v4.6M12 16h.02M12 3.6 21 19.4H3z";
 function familyAttendance(data: Attendance, school: string): ParentContent {
   const current = (entry: Child) => entry.terms.find((term) => term.current) ?? entry.terms[entry.terms.length - 1] ?? null;
   const away = data.days
-    .filter((day) => !here(day.status) && day.status !== "HOLIDAY")
+    .filter((day) => listed(day.status))
     .filter((day) => { const entry = data.children.find((kid) => kid.id === day.childId); const term = entry ? current(entry) : null; return term ? day.termId === term.id : false; });
   const unexplained = away.filter((day) => day.status === "ABSENT" && !day.explained);
   const firstToExplain = unexplained[0];
@@ -266,7 +267,15 @@ function childAttendance(entry: Child, data: Attendance, query: Record<string, s
   }
 
   const days = data.days.filter((day) => day.childId === entry.id && day.termId === chosen.id);
-  const away = days.filter((day) => !here(day.status) && day.status !== "HOLIDAY");
+  const away = days.filter((day) => listed(day.status));
+  // Weekdays since the first mark of the term that have no register: the calendar below says "No register" on each of them.
+  const marked = new Set(days.map((day) => day.date));
+  const firstMarked = days.map((day) => day.date).sort()[0];
+  let unmarked = 0;
+  if (firstMarked) for (let at = new Date(`${firstMarked}T00:00:00Z`); at.toISOString().slice(0, 10) < data.today; at.setUTCDate(at.getUTCDate() + 1)) {
+    const iso = at.toISOString().slice(0, 10);
+    if (at.getUTCDay() % 6 !== 0 && !marked.has(iso)) unmarked += 1;
+  }
   const index = terms.indexOf(chosen);
   const previous = index > 0 ? terms[index - 1]! : null;
   const change = previous && previous.pct !== null && chosen.pct !== null ? Math.round((chosen.pct - previous.pct) * 10) / 10 : null;
@@ -333,7 +342,7 @@ function childAttendance(entry: Child, data: Attendance, query: Record<string, s
         {
           type: "list", title: "Days away and late arrivals",
           sub: chosen.current ? "Planning an absence? You can explain one ahead of the day." : `As recorded that term.`,
-          empty: `Present every school day ${chosen.current ? "so far" : "that term"}.`,
+          empty: `Nothing marked away or late ${chosen.current ? "so far" : "that term"}.${unmarked ? ` ${unmarked} school day${unmarked === 1 ? " has" : "s have"} no register yet.` : ""}`,
           items: [...away].reverse().map((day) => awayItem(day, entry.first, entry.id, false)),
         },
       ]),

@@ -9,6 +9,7 @@ import { armName } from "../fee-management/fees.shared";
 import { openSubmission, submissionTypes } from "../guardian-management/submission-intake";
 import { currentTerm, fullName } from "../student-records/records.shared";
 import { formatDay } from "../../common/date-format";
+import { dayAt } from "../../../../src/lib/school-clock";
 
 /** The types of submission a family may open themselves. The others are the school's to start. */
 const FAMILY_TYPES = ["Absence explanation", "Collection change", "Contact update", "Record correction", "Result query", "Fee query", "Meeting request", "Data copy request"];
@@ -164,6 +165,15 @@ export class FamilyInboxService {
     if (input.child && !child) throw new ForbiddenException("That child is not linked to your account.");
     if (aboutChild && !child) throw new BadRequestException("Choose which child this is about.");
     if (input.type === "Absence explanation" && !input.dates.length) throw new BadRequestException("Choose the days you are explaining.");
+    if (input.type === "Absence explanation" && child) {
+      // A day already gone can only be explained if the school marked the child away that day; a day still to come is advance notice.
+      const gone = input.dates.filter((date) => date < dayAt(new Date()));
+      if (gone.length) {
+        const marked = new Set((await prisma.studentAttendance.findMany({ where: { schoolId: child.schoolId, studentId: child.studentId, subjectId: null, status: { in: ["ABSENT", "EXCUSED"] }, date: { in: gone.map((date) => new Date(`${date}T00:00:00.000Z`)) } }, select: { date: true } })).map((row) => row.date.toISOString().slice(0, 10)));
+        const unmarked = gone.filter((date) => !marked.has(date));
+        if (unmarked.length) throw new BadRequestException(`${child.student.firstName} is not marked absent on ${unmarked.map((date) => formatDay(new Date(`${date}T00:00:00.000Z`), { day: "numeric", month: "short", timeZone: "UTC" })).join(", ")}, so there is nothing to explain. Choose the days the school recorded, or a day still to come.`);
+      }
+    }
     if (input.type === "Collection change" && !input.collector) throw new BadRequestException("Say who will collect your child, and on which day.");
     // It goes to the school the child is at. A request about no child goes to the school the parent names, or else the one they signed in
     // to — and only ever to a school they are a guardian at.

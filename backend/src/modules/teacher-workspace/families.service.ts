@@ -8,7 +8,7 @@ import { CARRIERS } from "../notification-delivery/providers";
 import { acceptedWords, admitCollector, type CollectorRequest } from "../../common/collectors";
 import { CasesService } from "../attendance-management/cases.service";
 import { armName, fullName } from "../fee-management/fees.shared";
-import { deliveryOf, guardianPortal, notifyGuardian, reached } from "../guardian-management/guardians.shared";
+import { deliveryOf, guardianPortal, notifyGuardian, reached, tellChannels, toldDone } from "../guardian-management/guardians.shared";
 import { submissionTypes } from "../guardian-management/submission-intake";
 import { daysSince } from "../student-records/records.shared";
 import { TeacherWorkspaceService } from "./workspace.service";
@@ -189,20 +189,20 @@ export class TeacherFamiliesService {
   }
 
   private async decideMeeting(session: SessionPayload, row: { id: string; guardianId: string; studentId: string | null; state: string; ownerUserId: string | null }, body: Record<string, unknown>) {
-    const input = z.object({ decision: z.string().min(1), date: z.string().optional(), time: z.string().optional(), place: z.string().trim().optional(), note: z.string().trim().optional(), tell: flag().default(true) }).parse(body);
+    const input = z.object({ decision: z.string().min(1), date: z.string().optional(), time: z.string().optional(), place: z.string().trim().optional(), note: z.string().trim().optional(), tell: flag().default(true), how: z.string().optional() }).parse(body);
     if (row.state === "RESOLVED" || row.state === "DECLINED") throw new BadRequestException("That has already been decided.");
     const declined = /declin/i.test(input.decision);
     if (declined && (input.note ?? "").length < 4) throw new BadRequestException("Say why it is declined — the family is told.");
     const booked = declined ? null : await bookMeeting(session, row, { date: input.date, time: input.time, place: input.place });
     const outcome = [declined ? "Declined" : booked, input.note].filter(Boolean).join(" · ");
     await prisma.guardianSubmission.update({ where: { id: row.id }, data: { state: declined ? "DECLINED" : "RESOLVED", outcome, resolvedAt: new Date(), ownerUserId: row.ownerUserId ?? session.userId } });
-    const toldMeeting = input.tell ? await notifyGuardian(session.schoolId, row.guardianId, "About the meeting you asked for", declined ? `The school cannot meet as asked. ${input.note}` : `${outcome}.`, ["In-app", "SMS"]) : null;
+    const toldMeeting = input.tell ? await notifyGuardian(session.schoolId, row.guardianId, "About the meeting you asked for", declined ? `The school cannot meet as asked. ${input.note}` : `${outcome}.`, tellChannels(input.how)) : null;
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "GuardianSubmission", entityId: row.id, metadata: { summary: `Meeting request ${declined ? "declined" : "booked"}` } } });
-    return { id: row.id, state: declined ? "Declined" : "Resolved", ...reached(toldMeeting) };
+    return { id: row.id, state: declined ? "Declined" : "Resolved", ...reached(toldMeeting), ...toldDone(input.tell, toldMeeting) };
   }
 
   private async decideCollection(session: SessionPayload, row: { id: string; schoolId: string; guardianId: string; studentId: string | null; detail: string; state: string; payload: Prisma.JsonValue; ownerUserId: string | null }, body: Record<string, unknown>) {
-    const input = z.object({ decision: z.string().min(1), note: z.string().trim().optional(), tell: flag().default(true) }).parse(body);
+    const input = z.object({ decision: z.string().min(1), note: z.string().trim().optional(), tell: flag().default(true), how: z.string().optional() }).parse(body);
     if (row.state === "RESOLVED" || row.state === "DECLINED") throw new BadRequestException("That has already been decided.");
     const accepted = /accept/i.test(input.decision);
     if (!accepted && (input.note ?? "").length < 4) throw new BadRequestException("Say why it is declined — the family is told.");
@@ -214,8 +214,8 @@ export class TeacherFamiliesService {
     }
     const outcome = accepted ? `Accepted · ${acceptedWords(who, Boolean(admitted?.added && admitted.photographOnFile))}${input.note ? ` · ${input.note}` : ""}` : `Declined · ${input.note}`;
     await prisma.guardianSubmission.update({ where: { id: row.id }, data: { state: accepted ? "RESOLVED" : "DECLINED", outcome, resolvedAt: new Date(), ownerUserId: row.ownerUserId ?? session.userId } });
-    const toldCollection = input.tell ? await notifyGuardian(session.schoolId, row.guardianId, "About who collects your child", `The school has ${accepted ? "accepted" : "declined"} your request. ${outcome}`, ["In-app", "SMS"]) : null;
+    const toldCollection = input.tell ? await notifyGuardian(session.schoolId, row.guardianId, "About who collects your child", `The school has ${accepted ? "accepted" : "declined"} your request. ${outcome}`, tellChannels(input.how)) : null;
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "GuardianSubmission", entityId: row.id, metadata: { summary: `Collection change ${accepted ? "accepted" : "declined"}` } } });
-    return { id: row.id, state: accepted ? "Resolved" : "Declined", ...reached(toldCollection) };
+    return { id: row.id, state: accepted ? "Resolved" : "Declined", ...reached(toldCollection), ...toldDone(input.tell, toldCollection) };
   }
 }

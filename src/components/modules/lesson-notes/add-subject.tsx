@@ -219,7 +219,7 @@ export function AddSubject({ options }: { options: AddOptions }) {
     [!subject ? "" : named === rows.length ? "ok" : "warn", !subject ? "Plan the weeks" : named === rows.length ? "Every week has a topic" : `${rows.length - named} ${rows.length - named === 1 ? "week is" : "weeks are"} still empty · fine, name them later`],
   ];
   const ribbon = rows.map((entry, index) => ({ title: `Week ${index + 1}${entry.topic.trim() ? ` · ${entry.topic}` : " · not named yet"}`, color: entry.kind === "rev" && entry.topic.trim() ? "#C9B8E6" : entry.topic.trim() ? "#12796A" : "#F2E4C6" }));
-  const statusOf = (entry: Row, index: number) => (!entry.topic.trim() ? "Free week" : options.term.current && index + 1 < options.term.current ? "Taught" : options.term.current === index + 1 ? "In progress" : entry.kind === "rev" ? "Revision" : "Planned");
+  const statusOf = (entry: Row, index: number) => (!entry.topic.trim() ? "Free week" : options.term.current === index + 1 ? "In progress" : entry.kind === "rev" ? "Revision" : "Planned");
   const STATUS: Record<string, { bg: string; fg: string }> = {
     Taught: { bg: "#EAF6F0", fg: "#17714F" }, "In progress": { bg: "#EBF1FA", fg: "#2A5A96" }, Planned: { bg: "#F2F5F3", fg: "#5C6A62" },
     Revision: { bg: "#F5F0FA", fg: "#6B4E9E" }, "Free week": { bg: "#FDF6E7", fg: "#8A6410" },
