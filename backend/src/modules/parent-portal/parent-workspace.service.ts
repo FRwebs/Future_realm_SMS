@@ -982,9 +982,11 @@ export class ParentWorkspaceService {
       const text = row.body ?? "";
       const first = (text.split(/\n/)[0] ?? text).trim();
       const lines = text.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+      // The first line is the title. Where it is the whole message (and was not shortened), the body must not say it a second time.
+      const shortened = first.length > 80;
       return {
-        id: row.id, title: first.length > 80 ? `${first.slice(0, 77)}…` : first,
-        preview: (lines[1] ?? lines[0] ?? "").slice(0, 140), body: lines.length > 1 ? lines.slice(1) : lines, category: categoryOfMessage(text),
+        id: row.id, title: shortened ? `${first.slice(0, 77)}…` : first,
+        preview: shortened && lines.length === 1 ? first.slice(0, 140) : (lines[1] ?? "").slice(0, 140), body: shortened ? lines : lines.slice(1), category: categoryOfMessage(text),
         at: (row.campaign.sentAt ?? row.campaign.createdAt).toISOString(), channel: row.channel ?? row.campaign.channel ?? "IN_APP",
         read: Boolean(row.readAt), acknowledgeAsked: row.acknowledgeAsked, acknowledgedAt: row.acknowledgedAt?.toISOString() ?? null,
         // A message is tagged with the children still at school; a child who has left is named only where nobody else is.

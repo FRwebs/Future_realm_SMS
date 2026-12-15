@@ -123,7 +123,7 @@ export function armResultPage(a: ArmBroadsheet, corrections: Correction[], optio
         {
           cols: "1fr",
           panels: [{
-            type: "table", title: `Broadsheet · ${a.arm.name}`, tag: s.incomplete ? "Not every sheet is approved" : "Every sheet approved", tagTone: s.incomplete ? "attention" : "positive",
+            type: "table", title: `Broadsheet · ${a.arm.name}`, tag: s.incomplete ? `${plural(s.blocked, "child", "children")} not computed yet` : "Every child computed", tagTone: s.incomplete ? "attention" : "positive",
             sub: "A blocked subject is excluded until it arrives — never a zero.", meta: `${s.roll} children · ${subjects.length} subjects · arm average ${num(s.average)}`, search: "Find a child by name or admission number",
             filters: [{ label: "Result", value: "All", options: ["All", "Computed", "Blocked"], match: { Computed: "result:Computed", Blocked: "result:Blocked" } }],
             acts: [{ label: "Export CSV", primary: true, export: true }],

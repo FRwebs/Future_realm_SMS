@@ -21,7 +21,14 @@ const WORD: Record<string, [string, PanelTone]> = {
 const answer = (meeting: Meeting, choice: "CONFIRMED" | "DECLINED"): DrawerSpec => ({
   mode: "commit", tone: choice === "CONFIRMED" ? "progress" : "attention", kicker: "Meetings",
   title: choice === "CONFIRMED" ? "Tell the school you can come?" : "Tell the school you cannot come?",
-  sub: `${meeting.title} · ${dDow(meeting.date)}, ${meeting.time}.`, commitLabel: choice === "CONFIRMED" ? "I can come" : "I cannot come",
+  sub: `${meeting.title} · ${dDow(meeting.date)}, ${meeting.time}.`,
+  // What the parent is answering: when, with whom, and where — the place is kept in the meeting's notes.
+  facts: [
+    ["When", `${dDow(meeting.date)}, ${meeting.time}`, ""],
+    ["With", meeting.with ?? "The school will say who", ""],
+    ["Where", meeting.notes ?? "The school has not named a place yet", ""],
+  ],
+  commitLabel: choice === "CONFIRMED" ? "I can come" : "I cannot come",
   commitDone: "Your answer is with the school", commitDoneBody: choice === "CONFIRMED" ? "They know to expect you." : "They will be in touch about another time.",
   submit: { endpoint: `${PW}/meetings/${meeting.id}/respond`, method: "POST", body: { answer: choice } },
 });
@@ -73,7 +80,18 @@ export async function meetingsPage(child: string): Promise<ParentContent> {
           items: data.asked.map((entry): ListItem => ({
             label: `Meeting request${entry.child ? ` · ${entry.child}` : ""}`,
             sub: `${entry.detail.length > 80 ? `${entry.detail.slice(0, 78)}…` : entry.detail} · ${entry.owner ? `With ${entry.owner}${entry.role ? `, ${entry.role}` : ""}` : /resolved|declined/i.test(entry.state) ? "Answered by the school" : "Not yet with anyone"} · sent ${dShort(entry.opened)}`,
-            pill: entry.state, tone: "progress", href: "/portals/parent/requests",
+            pill: entry.state, tone: "progress", viewLabel: "View",
+            // The request itself, not the whole Requests list: what was asked, who has it, and the school's answer once there is one.
+            drawer: {
+              mode: "view", kicker: "Meetings", title: `Meeting request${entry.child ? ` · ${entry.child}` : ""}`, sub: `Sent ${dShort(entry.opened)}.`,
+              facts: [
+                ["What you asked", entry.detail, ""],
+                ["With", entry.owner ? `${entry.owner}${entry.role ? `, ${entry.role}` : ""}` : "Not yet with anyone", ""],
+                ["Where it stands", entry.state, ""],
+                ["The school's answer", entry.outcome ?? "No answer yet", ""],
+              ],
+              readOnlyNote: "You can follow every request you have sent under Requests.",
+            },
           })),
         },
       ]),
