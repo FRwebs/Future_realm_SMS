@@ -234,8 +234,8 @@ export class SuperAdminController {
   }
 
   @Delete("users/:userId")
-  deleteUser(@CurrentSession() session: SessionPayload, @Param("userId") userId: string) {
-    return this.superAdminService.softDeleteUser(session, userId);
+  deleteUser(@CurrentSession() session: SessionPayload, @Param("userId") userId: string, @Body() body: unknown) {
+    return this.superAdminService.softDeleteUser(session, userId, body);
   }
 
   @Get("billing")

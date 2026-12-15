@@ -1849,10 +1849,32 @@ export class SuperAdminService {
     return this.response({ id: user.id }, "User reinstated");
   }
 
-  async softDeleteUser(session: SessionPayload, userId: string) {
+  async softDeleteUser(session: SessionPayload, userId: string, payload?: unknown) {
     assertSuperAdmin(session);
+    const reason = typeof (payload as { reason?: unknown } | null)?.reason === "string" ? String((payload as { reason: string }).reason).trim() : "";
+    if (reason.length < 5) throw new BadRequestException("Say why this account is being removed before it is.");
+    const existing = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
+    if (!existing) throw new NotFoundException("That account was not found or is already removed.");
+    if (platformRoles.has(existing.role)) throw new BadRequestException("A back-office account is removed from Team & Access, not from here.");
+    // A school is never left with nobody who can run it.
+    if (existing.role === "SCHOOL_OWNER" || existing.role === "PROPRIETOR") {
+      const others = await prisma.user.count({ where: { schoolId: existing.schoolId, id: { not: existing.id }, role: { in: ["SCHOOL_OWNER", "PROPRIETOR"] }, isActive: true, deletedAt: null } });
+      if (!others) throw new BadRequestException("This is the school's only owner. Add another owner first, or close the school instead.");
+    }
     const user = await prisma.user.update({ where: { id: userId }, data: { isActive: false, deletedAt: new Date() } });
-    await this.audit(session, "DELETE", "User", user.id, { email: user.email, softDelete: true }, user.schoolId);
+    await this.audit(session, "DELETE", "User", user.id, { email: user.email, role: user.role, reason: reason.slice(0, 500), softDelete: true }, user.schoolId);
+    // The school's own owners are told, with the reason, so removal is never unseen.
+    const owners = await prisma.user.findMany({ where: { schoolId: user.schoolId, id: { not: user.id }, isActive: true, deletedAt: null, role: { in: ["SCHOOL_OWNER", "PROPRIETOR"] } }, select: { id: true } });
+    if (owners.length) {
+      await prisma.notificationLog.createMany({
+        data: owners.map((owner) => ({
+          schoolId: user.schoolId, userId: owner.id, channel: "IN_APP" as const, status: "SENT" as const, sentAt: new Date(),
+          title: "Future Realm removed an account at your school",
+          body: `${user.firstName} ${user.lastName} (${user.role.replaceAll("_", " ").toLowerCase()}) was removed from your school: ${reason.replace(/[.\s]+$/, "")}.`,
+          metadata: { link: "/audit-security/audit-log" }
+        }))
+      });
+    }
     return this.response({ id: user.id }, "User soft-deleted");
   }
 
@@ -3213,13 +3235,21 @@ export class SuperAdminService {
   async exportUsersCsv(session: SessionPayload, query: unknown) {
     assertSuperAdmin(session);
     const parsed = pageSchema.parse(query);
+    // A file of people leaves the platform only for a stated purpose (BA-077).
+    const reason = typeof (query as Record<string, unknown> | null)?.reason === "string" ? String((query as Record<string, unknown>).reason).trim() : "";
+    if (reason.length < 5) throw new BadRequestException("Say why this export is needed (a few words naming the purpose and who asked) before the file is made.");
     const reach = await scopedSchoolIds(session);
-    const where: Prisma.UserWhereInput = reach ? { AND: [this.userListWhere(parsed), { schoolId: { in: reach } }] } : this.userListWhere(parsed);
-    const users = await prisma.user.findMany({
-      where,
-      include: { school: { select: { name: true, status: true } } },
-      orderBy: { createdAt: "desc" }
-    });
+    const listWhere: Prisma.UserWhereInput = reach ? { AND: [this.userListWhere(parsed), { schoolId: { in: reach } }] } : this.userListWhere(parsed);
+    // The accounts of children are never in this file: it lists staff and families, not pupils.
+    const where: Prisma.UserWhereInput = { AND: [listWhere, { role: { not: "STUDENT" } }] };
+    const [users, studentAccountsLeftOut] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        include: { school: { select: { name: true, status: true } } },
+        orderBy: { createdAt: "desc" }
+      }),
+      prisma.user.count({ where: { AND: [listWhere, { role: "STUDENT" }] } })
+    ]);
     const escape = (value: unknown) => `"${safeCell(value).replaceAll('"', '""')}"`;
     await this.audit(session, "EXPORT", "User", "registry", {
       search: parsed.search ?? null,
@@ -3227,8 +3257,9 @@ export class SuperAdminService {
       schoolId: parsed.schoolId ?? null,
       status: parsed.status ?? null,
       lastLogin: parsed.lastLogin ?? null,
-      reason: typeof (query as Record<string, unknown> | null)?.reason === "string" ? String((query as Record<string, unknown>).reason).slice(0, 500) : null,
-      rowCount: users.length
+      reason: reason.slice(0, 500),
+      rowCount: users.length,
+      studentAccountsLeftOut
     });
     return [
       ["Name", "Email", "Role", "School", "School status", "Account status", "Last login", "Created"].map(escape).join(","),

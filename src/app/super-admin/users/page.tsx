@@ -141,6 +141,7 @@ export default async function SuperAdminUsersPage({ searchParams }: { searchPara
               { name: "format", label: "Format", type: "static", placeholder: "CSV", section: "What leaves" },
               { name: "columns", label: "Columns", type: "static", placeholder: "Name, email, role, school, school status, account status, last login, created", section: "What leaves", full: true },
               { name: "records", label: "Student records and results", type: "locked", note: "Never included — this lists accounts, not records", section: "Withheld by policy" },
+              { name: "pupils", label: "Pupils' own accounts", type: "locked", note: "Left out of every export — children's accounts do not leave the platform this way", section: "Withheld by policy" },
               { name: "secrets", label: "Passwords and device data", type: "locked", note: "The function does not exist, so it cannot be granted", section: "Withheld by policy" },
               { name: "reason", label: "Why this export is needed", type: "textarea", required: true, placeholder: "Name the purpose, and who asked for it", section: "Reason (required)" }
             ]}
@@ -321,14 +322,14 @@ async function DirectoryTab({ params }: { params: Record<string, string | undefi
                 )}
                 <ResourceActionDialog
                   triggerLabel="Delete"
-                  title={`Soft-delete ${item.name}`}
-                  description="Soft-deletes this user account without removing historical school records."
+                  title={`Remove ${item.name}`}
+                  description="Switches this account off and keeps the school's history. The school's owners are told, with your reason, and it is written to the audit log."
                   endpoint={`/api/super-admin/users/${item.id}`}
                   method="DELETE"
                   variant="menuDanger"
-                  submitLabel="Delete user"
-                  confirmLabel="Confirm Delete"
-                  fields={[]}
+                  submitLabel="Remove account"
+                  confirmLabel="Confirm remove"
+                  fields={[{ name: "reason", label: "Why this account is being removed", type: "textarea", required: true, placeholder: "Name the reason, and who asked for it", section: "Reason (required)" }]}
                 />
               </ActionMenu>
               </div>
@@ -417,7 +418,7 @@ async function MembershipsSection() {
           { label: "Permission set and data scope", detail: "Set by that school, not inherited from another", tone: "teal" },
           { label: "The school-issued identifier", detail: "Alongside the single platform reference", tone: "teal" },
           { label: "Joined and left dates", detail: "Leaving is a membership event, never an account event", tone: "warn" },
-          { label: "Removal requires school admin confirmation", detail: "Support Lead action, never unilateral", tone: "bad" }
+          { label: "Removal needs a reason and the school is told", detail: "The reason is logged and sent to the school's owners", tone: "warn" }
         ]}
       />
     </>
