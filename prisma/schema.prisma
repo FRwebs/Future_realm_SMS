@@ -4461,7 +4461,8 @@ model NotificationWallet {
   schoolId            String    @unique
   smsBalance          Int       @default(0)
   whatsappBalance     Int       @default(0)
-  lowBalanceThreshold Int       @default(50)
+  /// The one floor a school is told about, and the one Back Admin shows; the school's "Warn me at" setting writes it.
+  lowBalanceThreshold Int       @default(2000)
   lastToppedUpAt      DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt

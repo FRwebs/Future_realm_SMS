@@ -322,7 +322,7 @@ export async function resultsPage(query: Record<string, string | undefined>): Pr
   const head = {
     eyebrow: `${me.name} · ${me.arm}`, title: "Results", tabs, tab,
     desc: tab === "Progress over time" ? `Every report card you have received at ${me.school}, kept exactly as it was published.` : "Your latest report card, and what has been released this term. Tap any subject to see exactly how its score was reached.",
-    launchers: askable.people.length ? [{ label: "Ask about a result", drawer: askDrawer(askable.people, { topic: "A question about a result", fmReads: askable.formMasterReads }) }] : [],
+    launchers: askable.people.length ? [{ label: "Ask about a result", drawer: askDrawer(askable.people, { topic: "A question about a result", fmReads: askable.formMasterReads, results: latest?.subjects.map((subject) => `${subject.name} · ${mark(subject.total)} ${subject.grade}`.trim()) }) }] : [],
     ...(latest ? { primary: { label: "Printable report card", href: `/api/v1/reports/report-card/${me.id}` } } : {}),
   };
 

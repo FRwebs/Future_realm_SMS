@@ -71,7 +71,7 @@ export class CreditsService {
       ],
       topUps: ledger.filter((row) => row.kind === "TOPUP").map((row) => ({ id: row.id, at: row.createdAt.toISOString(), channel: row.channel === "SMS" ? "SMS" : "WhatsApp", credits: row.credits, amount: num(row.amount), method: row.method === "CARD" ? "Card" : row.method ?? "—", invoice: row.invoiceId ? invoiceNo.get(row.invoiceId) ?? null : null, invoiceId: row.invoiceId })),
       pricing: { sms: CHANNEL_RATES.SMS, smsInternational: CHANNEL_RATES.SMS_INTERNATIONAL, whatsapp: CHANNEL_RATES.WHATSAPP, tiers: { discount10k: 0.03, discount25k: 0.06 }, baseSms: base.SMS, baseWhatsapp: base.WHATSAPP },
-      settings: { auto: Boolean(auto?.on), autoChannel: auto?.channel ?? "SMS", autoQuantity: auto?.quantity ?? 10_000, warnAt: sub?.warnAt ?? 2000, warnWho: sub?.warnWho ?? "The Bursar" },
+      settings: { auto: Boolean(auto?.on), autoChannel: auto?.channel ?? "SMS", autoQuantity: auto?.quantity ?? 10_000, warnAt: wallet?.lowBalanceThreshold ?? sub?.warnAt ?? 2000, warnWho: sub?.warnWho ?? "The Bursar" },
       gateway: gatewayMode(),
       cards: await this.payments.cards(schoolId)
     };
@@ -111,6 +111,8 @@ export class CreditsService {
     const school = await schoolOf(session.schoolId);
     const data = { autoTopup: json({ on: input.auto, channel: input.channel.toLowerCase().startsWith("what") ? "WHATSAPP" : "SMS", quantity: number(input.quantity) || 10_000 }), warnAt: number(input.warnAt) || 2000, warnWho: input.warnWho };
     await prisma.schoolSubscription.upsert({ where: { schoolId: session.schoolId }, update: data, create: { schoolId: session.schoolId, tier: tierOf(school), ...data } });
+    // The wallet holds the one floor, so Back Admin and the school's alert read the same number.
+    await prisma.notificationWallet.upsert({ where: { schoolId: session.schoolId }, update: { lowBalanceThreshold: data.warnAt }, create: { schoolId: session.schoolId, lowBalanceThreshold: data.warnAt } });
     if (!quiet) await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.BILLING_UPDATE, entityType: "SchoolSubscription", entityId: session.schoolId, metadata: json({ summary: "Credit settings saved", ...data }) } });
     return { saved: true, discountNote: discountFor(10_000) };
   }

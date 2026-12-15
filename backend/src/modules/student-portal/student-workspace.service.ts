@@ -44,6 +44,8 @@ const fullName = (person: { firstName: string; lastName: string } | null | undef
 const askSchema = z.object({
   to: z.string().min(1).optional(),
   topic: z.string().trim().min(1).max(160),
+  /** The result the question is about, when it is about one: "Mathematics · 72 B". */
+  result: z.string().trim().max(120).optional(),
   text: z.string().trim().min(1).max(4000)
 });
 const handInSchema = z.object({ comment: z.string().trim().max(2000).optional(), fileUrl: z.string().trim().max(1000).optional() }).refine((value) => value.comment || value.fileUrl, "Say something about it, or attach it.");
@@ -543,7 +545,7 @@ export class StudentWorkspaceService {
     if (!allowed.people.some((person) => person.id === target)) throw new ForbiddenException("You can ask your form master and the teachers of your own subjects.");
     const recipient = await prisma.user.findFirst({ where: { id: target, schoolId: session.schoolId, isActive: true }, select: { id: true, firstName: true, lastName: true } });
     if (!recipient) throw new NotFoundException("That person is not at your school.");
-    const message = await prisma.internalMessage.create({ data: { schoolId: session.schoolId, senderId: session.userId, recipientId: recipient.id, subject: parsed.data.topic, body: parsed.data.text } });
+    const message = await prisma.internalMessage.create({ data: { schoolId: session.schoolId, senderId: session.userId, recipientId: recipient.id, subject: (parsed.data.result ? `${parsed.data.topic} · ${parsed.data.result}` : parsed.data.topic).slice(0, 200), body: parsed.data.text } });
     await prisma.notificationLog.create({
       data: { schoolId: session.schoolId, userId: recipient.id, channel: "IN_APP", title: `${student.firstName} ${student.lastName} asked: ${parsed.data.topic}`, body: parsed.data.text.slice(0, 240), status: "SENT", sentAt: new Date(), metadata: { kind: "STUDENT_QUESTION", messageId: message.id, link: "/student-questions" } }
     });

@@ -239,7 +239,7 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
     let alerted = 0, issued = 0, stopped = 0;
     for (const wallet of wallets) {
       const sub = subs.find((row) => row.schoolId === wallet.schoolId);
-      const floor = sub?.warnAt ?? 2000;
+      const floor = wallet.lowBalanceThreshold;
       const auto = (sub?.autoTopup ?? null) as { on?: boolean; channel?: string; quantity?: number } | null;
       const channels = [["SMS", wallet.smsBalance], ["WHATSAPP", wallet.whatsappBalance]] as const;
       // A channel the school has never held credit on is not one it can run low on; an empty WhatsApp wallet is not an alert for a school that only uses SMS.
@@ -475,7 +475,7 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
     const rows = schools.map((school) => {
       const wallet = school.notificationWallet;
       const sub = school.schoolSubscription;
-      const floor = sub?.warnAt ?? 2000;
+      const floor = wallet?.lowBalanceThreshold ?? sub?.warnAt ?? 2000;
       const auto = (sub?.autoTopup ?? null) as { on?: boolean; channel?: string; quantity?: number } | null;
       const mine = attempts.filter((a) => a.schoolId === school.id);
       const lastCredit = ledger.find((row) => row.schoolId === school.id && row.kind === "TOPUP");

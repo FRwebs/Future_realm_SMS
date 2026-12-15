@@ -128,6 +128,7 @@ const KINDS: Array<{ type: string; label: string; sub: string; need: "child" | "
   { type: "Result query", label: "Ask about a result", sub: "A score or grade that looks wrong to you.", need: "child" },
   { type: "Fee query", label: "Fees: a question or a payment", sub: "A payment, a line you question, or a plan.", need: "any" },
   { type: "Meeting request", label: "Request a meeting", sub: "With the form master, a teacher or the Principal.", need: "any" },
+  { type: "General question", label: "A general question", sub: "Anything else you would like to ask the school, such as a date or a rule.", need: "any" },
 ];
 
 function startItems(data: Requests, chosen?: string): ListItem[] {

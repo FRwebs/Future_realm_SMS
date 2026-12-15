@@ -110,18 +110,20 @@ export function workPill(work: Work, today: string): [string, PanelTone] {
 
 /* ───────── the two drawers a student opens from anywhere: ask a teacher, and hand work in ───────── */
 
-export function askDrawer(people: Askable["people"], preset: { to?: string; topic?: string; text?: string; fmReads?: boolean } = {}): DrawerSpec {
+export function askDrawer(people: Askable["people"], preset: { to?: string; topic?: string; text?: string; fmReads?: boolean; results?: string[] } = {}): DrawerSpec {
   const names = people.map((person) => (person.role ? `${person.name} · ${person.role}` : person.name));
   const chosen = people.find((person) => person.id === preset.to);
   const fields: FormField[] = [
     { kind: "select", label: "Who do you want to ask?", options: names, value: chosen ? (chosen.role ? `${chosen.name} · ${chosen.role}` : chosen.name) : names[0], required: true },
     { kind: "text", label: "About", placeholder: "e.g. A question about work", value: preset.topic ?? "", required: true },
+    // A question about a result names which one, so the teacher opens the thread knowing what is being asked about.
+    ...(preset.results?.length ? [{ kind: "select", label: "Which result?", options: ["Not about one result", ...preset.results], value: "Not about one result", optional: true } as FormField] : []),
     { kind: "area", label: "Your question", placeholder: "Say it the way you would say it to them.", value: preset.text ?? "", required: true, span: 2 },
   ];
   return {
     kicker: "Messages", title: "Ask a teacher", sub: `It goes to them as an in-app message, and their answer arrives in your Messages.${preset.fmReads ? " Your form master can read it too, as a safeguard — they cannot answer for the teacher." : ""}`, mode: "form", fields,
     commitLabel: "Send the question", commitDone: "Question sent", commitDoneBody: "You will see the answer in Messages.", next: { label: "Open Messages", href: "/portals/student/messages" },
-    submit: { endpoint: `${SW}/ask`, method: "POST", map: { "Who do you want to ask?": "to", About: "topic", "Your question": "text" }, encode: { "Who do you want to ask?": Object.fromEntries(names.map((label, index) => [label, people[index]!.id])) } },
+    submit: { endpoint: `${SW}/ask`, method: "POST", map: { "Who do you want to ask?": "to", About: "topic", ...(preset.results?.length ? { "Which result?": "result" } : {}), "Your question": "text" }, encode: { "Who do you want to ask?": Object.fromEntries(names.map((label, index) => [label, people[index]!.id])), ...(preset.results?.length ? { "Which result?": { "Not about one result": "" } } : {}) } },
   };
 }
 

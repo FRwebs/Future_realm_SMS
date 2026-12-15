@@ -1562,6 +1562,21 @@ const TRACKER_DONE = new Set(["Complete", "Resolved", "Declined", "Signed", "Mar
  * each naming the person who owns it and, where there is somewhere to do the work,
  * the link that takes you there. Rows can be read by issue or gathered by owner.
  */
+/**
+ * A link that names one item (a bell notice about a family's submission) arrives with `?open=`: that item's own sheet opens as the page
+ * does. Draws nothing; it is read once, as the list opens.
+ */
+function OpenFromLink({ rows, openDrawer }: { rows: Array<{ drawer?: unknown }>; openDrawer: OpenDrawer }) {
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("open")?.trim();
+    if (!wanted) return;
+    const hit = rows.find((row) => row.drawer && JSON.stringify(row.drawer).includes(wanted));
+    if (hit?.drawer) openDrawer(hit.drawer as DrawerSpec);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
 function TrackerPanel({
   panel,
   openDrawer,
@@ -1573,7 +1588,6 @@ function TrackerPanel({
   const [group, setGroup] = useState(groups[0] ?? "");
   const clear = panel.rows.filter((row) => TRACKER_DONE.has(row.state)).length;
   const outstanding = panel.rows.length - clear;
-
   if (panel.rows.length === 0 && panel.clear) {
     return (
       <section className={PANEL_SHELL} style={{ borderColor: CARD_BORDER }}>
@@ -1593,6 +1607,7 @@ function TrackerPanel({
 
   return (
     <section className={PANEL_SHELL} style={{ borderColor: CARD_BORDER }}>
+      <OpenFromLink rows={panel.rows} openDrawer={openDrawer} />
       <PanelHeader
         title={panel.title}
         sub={panel.sub}
@@ -1959,6 +1974,7 @@ function PanelViewDesktop({
     // an explicit View chip — all on one line.
     return (
       <section className={PANEL_SHELL} style={{ borderColor: CARD_BORDER }}>
+        <OpenFromLink rows={panel.items} openDrawer={openDrawer} />
         <PanelHeader
           title={panel.title}
           sub={panel.sub}
