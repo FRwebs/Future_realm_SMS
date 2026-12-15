@@ -545,7 +545,7 @@ async function InvoicesTab({
                   ]}
                 />
               ) : null}
-              {item.status !== "VOID" && item.status !== "PAID" && item.status !== "DRAFT" ? (
+              {item.status !== "VOID" && item.status !== "CANCELLED" && item.status !== "PAID" && item.status !== "DRAFT" ? (
                 <ResourceActionDialog
                   triggerLabel="Send a reminder"
                   title="Send a payment reminder"
@@ -563,7 +563,7 @@ async function InvoicesTab({
                   ]}
                 />
               ) : null}
-              {item.status !== "VOID" && item.status !== "PAID" && item.status !== "DRAFT" ? (
+              {item.status !== "VOID" && item.status !== "CANCELLED" && item.status !== "PAID" && item.status !== "DRAFT" ? (
                 <ResourceActionDialog
                   triggerLabel="Record payment"
                   title="Record a payment"

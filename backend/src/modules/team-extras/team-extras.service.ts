@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import type { SuperAdminInternalSession, SuperAdminIpAccessRule } from "../../../../src/lib/domain/types";
+import { PLATFORM_IDLE_MINUTES } from "../auth/platform-auth.service";
 
 /**
  * Same "who counts as internal/platform team" set used by SuperAdminService.listInternalTeam,
@@ -56,6 +57,8 @@ export class TeamExtrasService {
       where: {
         revokedAt: null,
         expiresAt: { gt: new Date() },
+        // A session idle past the platform's limit is signed out on its next request, so it is not an active one.
+        lastActivityAt: { gte: new Date(Date.now() - PLATFORM_IDLE_MINUTES * 60_000) },
         user: { role: { in: Array.from(platformRoles) } }
       },
       include: { user: { select: { firstName: true, lastName: true, email: true, role: true } } },

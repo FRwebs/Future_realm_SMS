@@ -28,6 +28,7 @@ import { PLATFORM_SCOPES, PLATFORM_SCOPE_KEYS } from "@/lib/domain/platform-scop
 import { DepartmentsTable } from "./_departments-table";
 import { PeopleTable } from "./_people-table";
 import { CustomRolesTable, PrivilegesByRoleTable, type CustomRoleRow, type RoleBreakdownRow } from "./_roles-table";
+import { deviceLabel } from "@/lib/utils/device";
 
 const rolePurpose: Record<string, string> = {
   PLATFORM_OWNER: "Highest-tier account — holds every restricted action this system checks for.",
@@ -578,7 +579,7 @@ async function SecurityTab() {
           },
           { key: "role", header: "Role", render: (item) => item.role.replaceAll("_", " ") },
           { key: "ip", header: "IP address", render: (item) => item.ipAddress ?? "—" },
-          { key: "device", header: "Device", render: (item) => item.device ?? "—" },
+          { key: "device", header: "Device", render: (item) => deviceLabel(item.device) },
           { key: "lastActivity", header: "Last activity", render: (item) => formatDate(item.lastActivityAt) },
           { key: "expires", header: "Expires", render: (item) => formatDate(item.expiresAt) },
           {
@@ -589,7 +590,7 @@ async function SecurityTab() {
                 <ResourceActionDialog
                   triggerLabel="Revoke session"
                   title={`Revoke session — ${item.name}`}
-                  description="Marks this session revoked in the database. Note: the device's existing token isn't independently re-checked per request, so it can remain usable until it naturally expires rather than ending instantly."
+                  description="Ends this session now. The device is signed out on its very next request, and the revocation is kept in the audit log."
                   endpoint={`/api/super-admin/internal-team/sessions/${item.id}/revoke`}
                   method="PATCH"
                   variant="menuDanger"
