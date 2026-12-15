@@ -794,6 +794,11 @@ function unknownCampaignFields(body: string): string[] {
 
 /** An invoice that has been issued and not yet settled: what is owed. A draft has not been sent and is not owed; one that is paid or cancelled is not either. Every owed, overdue and receivable figure reads this one list. */
 const OWED = ["PENDING", "SENT", "OVERDUE", "PARTIALLY_PAID"] as const;
+// Nothing writes OVERDUE, so an invoice unpaid past its due date is read as overdue wherever its status is shown (BA-057).
+const UNPAID_BEFORE_DUE = ["PENDING", "SENT", "ISSUED", "PARTIALLY_PAID"] as const;
+function invoiceStatusNow(status: string, dueAt: Date, now = new Date()) {
+  return (UNPAID_BEFORE_DUE as readonly string[]).includes(status) && dueAt.getTime() < now.getTime() ? "OVERDUE" : status;
+}
 
 /** A backup older than this (26 hours: a daily run and a little slack) counts as missed. */
 const BACKUP_STALE_MS = 26 * 60 * 60 * 1000;
@@ -2136,7 +2141,14 @@ export class SuperAdminService {
     const where: Prisma.PlatformInvoiceWhereInput = {
       ...(parsed.schoolId ? { schoolId: parsed.schoolId } : {}),
       ...(reach ? { AND: [{ schoolId: { in: reach } }] } : {}),
-      ...(parsed.status ? { status: parsed.status.toUpperCase() } : {})
+      ...(() => {
+        const wanted = parsed.status?.toUpperCase();
+        if (!wanted) return {};
+        const now = new Date();
+        if (wanted === "OVERDUE") return { OR: [{ status: "OVERDUE" }, { status: { in: [...UNPAID_BEFORE_DUE] }, dueAt: { lt: now } }] };
+        if ((UNPAID_BEFORE_DUE as readonly string[]).includes(wanted)) return { status: wanted, dueAt: { gte: now } };
+        return { status: wanted };
+      })()
     };
     const [invoices, total] = await Promise.all([
       prisma.platformInvoice.findMany({
@@ -2160,7 +2172,7 @@ export class SuperAdminService {
         taxAmount: Number(invoice.taxAmount),
         totalAmount: Number(invoice.amount) + Number(invoice.taxAmount),
         amountPaid: invoice.transactions.filter((t) => t.status === "SUCCESS").reduce((sum, t) => sum + Number(t.amount), 0),
-        status: invoice.status,
+        status: invoiceStatusNow(invoice.status, invoice.dueAt),
         issuedAt: invoice.issuedAt.toISOString(),
         dueAt: invoice.dueAt.toISOString(),
         paidAt: invoice.paidAt?.toISOString(),
@@ -2179,6 +2191,7 @@ export class SuperAdminService {
     const parsed = createInvoiceSchema.parse(payload);
     const school = await prisma.school.findFirst({ where: { id: parsed.schoolId, deletedAt: null } });
     if (!school) throw new NotFoundException("School not found.");
+    if (school.isPersonalWorkspace) throw new BadRequestException("A teacher's own free workspace is never invoiced.");
     if (!(parsed.amount > 0)) throw new BadRequestException("An invoice needs an amount above zero.");
     const invoiceNo = await nextInvoiceNo();
     const terms = await platformPolicy.invoiceTerms(parsed.amount);
@@ -2221,6 +2234,8 @@ export class SuperAdminService {
     const schools = await prisma.school.findMany({
       where: {
         deletedAt: null,
+        // A teacher's free personal workspace is never invoiced (BA-058).
+        isPersonalWorkspace: false,
         status: { notIn: statusNotIn },
         ...(parsed.schoolIds.length ? { id: { in: parsed.schoolIds } } : {}),
         ...(excludeUnverified ? { verifiedAt: { not: null } } : {})
