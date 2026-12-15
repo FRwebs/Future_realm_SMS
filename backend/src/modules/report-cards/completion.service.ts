@@ -124,7 +124,7 @@ export class CompletionService {
       school: await this.remarks.schoolName(schoolId), term: { id: term.id, name: term.name, session: term.session }, arm: { id: arm.room.id, name: arm.room.name, level: arm.room.levelName }, policy,
       master: fm ? { id: fm.id, name: fullName(fm), phone: fm.phone, role: fm.role } : null,
       sum, state: armState(sum), subjects: { approved: counted.filter((subject) => subject.state === "Approved").length, of: counted.length },
-      children: cards.map((card) => ({ id: card.id, name: card.name, adm: card.adm, average: card.average, pos: card.pos, grade: card.grade, scores: card.scores, remark: card.remark, review: card.review, state: card.state, portal: portal.get(card.id) ?? "Not activated", fee: owing.has(card.id) ? "Outstanding" : "Settled", withheld: card.withheld, blockedBy: card.blockedBy.slice(0, 2), revision: card.revision, published: card.published })),
+      children: cards.map((card) => ({ id: card.id, name: card.name, adm: card.adm, roll: card.roll ?? null, average: card.average, pos: card.pos, grade: card.grade, scores: card.scores, remark: card.remark, review: card.review, state: card.state, portal: portal.get(card.id) ?? "Not activated", fee: owing.has(card.id) ? "Outstanding" : "Settled", withheld: card.withheld, blockedBy: card.blockedBy.slice(0, 2), revision: card.revision, published: card.published })),
       principalWritten: cards.filter((card) => card.review).length, remarksWritten: cards.filter((card) => card.remark === "Submitted").length,
       emails: arm.students.filter((student) => email.get(student.id)).length, guardians: arm.students.filter((student) => portal.has(student.id)).length,
       publishDate: await this.remarks.publishDate(schoolId, term.id)

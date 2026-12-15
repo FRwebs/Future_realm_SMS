@@ -1,6 +1,7 @@
 import { prisma } from "../../../../src/lib/db/prisma";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { type ArmData, studentResults } from "../score-results/arm";
+import { rollNumbers } from "../../common/roll-numbers";
 
 /**
  * What every Report Cards tab reads the same way: where a child's card stands (scores, form master's
@@ -78,6 +79,8 @@ export type ChildCard = {
   resultSheetId: string | null;
   cardId: string | null;
   revision: number;
+  /** The number the child holds on the class's register for the term — it does not move when somebody joins. */
+  roll?: number | null;
 };
 
 /** Every child of an arm, with where their card stands. `published` is read from the result sheet, which is what a family sees. */
@@ -92,6 +95,7 @@ export async function childCards(schoolId: string, termId: string, arm: ArmData,
   const cardOf = new Map(cards.map((card) => [card.studentId, card]));
   const mine = (studentId: string, author: string) => remarks.find((row) => row.studentId === studentId && row.author === author);
   const results = studentResults(arm, true);
+  const rolls = await rollNumbers(schoolId, termId, arm.room.id, arm.students);
   return results.map((result): ChildCard => {
     const sheet = sheetOf.get(result.id);
     const card = cardOf.get(result.id);
@@ -102,7 +106,7 @@ export async function childCards(schoolId: string, termId: string, arm: ArmData,
     const scores = result.ready && Boolean(sheet);
     const owes = Boolean(policy?.withholdForDebt && owing?.has(result.id));
     const state: CardState = published ? "Published" : withheld ? "Withheld" : !scores ? "Blocked" : fm.state !== "Submitted" ? "Remark owed" : pr.state !== "Submitted" ? "Awaiting review" : "Ready";
-    return { id: result.id, name: result.name, adm: result.adm, average: result.average, grade: result.grade, pos: result.pos, scores, blockedBy: result.blockedBy, remark: fm.state, review: pr.state === "Submitted", published, withheld, owes, state, resultSheetId: sheet?.id ?? null, cardId: card?.id ?? null, revision: card?.revision ?? 1 };
+    return { id: result.id, name: result.name, adm: result.adm, average: result.average, grade: result.grade, pos: result.pos, scores, blockedBy: result.blockedBy, remark: fm.state, review: pr.state === "Submitted", published, withheld, owes, state, resultSheetId: sheet?.id ?? null, cardId: card?.id ?? null, revision: card?.revision ?? 1, roll: rolls.get(result.id) ?? null };
   });
 }
 

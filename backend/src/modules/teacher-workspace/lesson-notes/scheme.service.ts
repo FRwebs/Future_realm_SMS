@@ -155,7 +155,7 @@ export class TeacherSchemeService {
   }
 
   termView(term: Term) {
-    return { id: term.id, name: term.name, session: term.session, startsOn: term.startsOn.toISOString(), endsOn: term.endsOn.toISOString(), weeks: term.weeks, current: term.current, phase: term.phase, isCurrent: term.isCurrent, number: termNumber(term.name) };
+    return { id: term.id, name: term.name, session: term.session, startsOn: term.startsOn.toISOString(), endsOn: term.endsOn.toISOString(), weeks: term.weeks, current: term.current, phase: term.phase, isCurrent: term.isCurrent, number: termNumber(term.name), breakStart: term.breakStart?.toISOString() ?? null, breakEnd: term.breakEnd?.toISOString() ?? null };
   }
 
   async scheme(session: SessionPayload, subjectId: string, termId?: string) {

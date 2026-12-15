@@ -281,7 +281,8 @@ export class StudentWorkspaceService {
 
     /* this week's topic, from the subject's scheme of work */
     const week = term ? Math.max(1, Math.floor((dayOf(isoDay(new Date())).getTime() - dayOf(isoDay(term.startDate)).getTime()) / (7 * DAY)) + 1) : 0;
-    const schemes = term ? await prisma.schemeOfWork.findMany({ where: { schoolId: session.schoolId, classId, termId: term.id }, include: { topics: { select: { weekNumber: true, topic: true, weekType: true } } } }) : [];
+    // A scheme a teacher is still drafting is not the school's plan yet: a student reads only what was approved.
+    const schemes = term ? await prisma.schemeOfWork.findMany({ where: { schoolId: session.schoolId, classId, termId: term.id, status: "APPROVED" }, include: { topics: { select: { weekNumber: true, topic: true, weekType: true } } } }) : [];
     const topicOf = new Map(schemes.map((scheme) => [scheme.subjectId, scheme.topics.find((topic) => topic.weekNumber === week && topic.weekType === "TEACHING")?.topic ?? null]));
 
     const now = Date.now();

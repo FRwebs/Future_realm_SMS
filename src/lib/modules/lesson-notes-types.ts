@@ -2,7 +2,7 @@
 
 export const LN_API = "/api/v1/teacher-workspace";
 
-export type TermView = { id: string; name: string; session: string; startsOn: string; endsOn: string; weeks: number; current: number | null; phase: "before" | "during" | "after"; isCurrent: boolean; number: number | null };
+export type TermView = { id: string; name: string; session: string; startsOn: string; endsOn: string; weeks: number; current: number | null; phase: "before" | "during" | "after"; isCurrent: boolean; number: number | null; breakStart?: string | null; breakEnd?: string | null };
 export type Resource = { kind: string; label: string };
 export type WeekKind = "teach" | "rev" | "free" | "pre";
 

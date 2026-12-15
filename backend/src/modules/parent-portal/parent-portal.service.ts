@@ -20,6 +20,7 @@ import {
 } from "../../../../src/lib/domain/types";
 import { attendanceRate as attendanceRateOf, tallyMarks } from "../../../../src/lib/domain/attendance-rate";
 import { loadPolicy } from "../attendance-management/attendance.shared";
+import { familyReason } from "../../../../src/lib/domain/attendance-reason";
 import { formatNigeriaClassName } from "../../../../src/lib/school-options";
 import { assertGuardianMaySee, hiddenGuardianPages, loadGuardianPolicy, type GuardianVisible } from "./guardian-policy";
 import { noticeDestination } from "../../common/notice-destinations";
@@ -66,7 +67,7 @@ function isAudienceForParent(audience: string, classNames: string[]) {
   );
 }
 
-function buildAttendanceView(records: Array<{ id: string; date: Date; status: string; reason?: string | null }>, attendanceRule: AttendanceRule = true): StudentPortalAttendanceView {
+function buildAttendanceView(records: Array<{ id: string; date: Date; status: string; reason?: string | null; reasonCode?: string | null }>,attendanceRule: AttendanceRule = true): StudentPortalAttendanceView {
   const present = records.filter((item) => item.status === "PRESENT").length;
   const absent = records.filter((item) => item.status === "ABSENT").length;
   const late = records.filter((item) => item.status === "LATE").length;
@@ -88,7 +89,8 @@ function buildAttendanceView(records: Array<{ id: string; date: Date; status: st
       id: item.id,
       date: item.date.toISOString(),
       status: item.status as StudentPortalAttendanceView["records"][number]["status"],
-      reason: item.reason ?? undefined
+      // The reason the school chose is a family's to read; the note typed beside it is written for colleagues.
+      reason: familyReason(item) || undefined
     })),
     chart: [
       { label: "Present", value: present },

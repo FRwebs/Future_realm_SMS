@@ -66,7 +66,7 @@ function remarksTab(o: RemarksOverview, me: TeacherWorkspaceView, to: string | n
   const tableRows: TableRow[] = students.map((student, index) => ({
     id: student.id, keywords: `${student.name} ${student.adm}`,
     cells: [
-      { kind: "name", name: student.name, sub: `Roll ${String(index + 1).padStart(2, "0")}` }, text(student.adm, { mono: true }),
+      { kind: "name", name: student.name, sub: `Roll ${String(student.roll ?? index + 1).padStart(2, "0")}` }, text(student.adm, { mono: true }),
       text(student.attendance === null ? "—" : `${student.attendance}%`, { mono: true, tone: student.attendance !== null && student.attendance < 75 ? "negative" : undefined }),
       pill(student.teacher, remarkTone(student.teacher)),
       { kind: "action", label: student.teacher === "Not written" ? "Write" : "Edit", href: remarkHref(student.classId, student.id) },
@@ -347,7 +347,7 @@ export function teacherArmPage(a: CompletionArmPage, me: TeacherWorkspaceView): 
     // rather than for the word on screen.
     keywords: `${child.name} ${child.adm} rmk-${child.remark === "Submitted" ? "written" : child.remark === "Draft" ? "draft" : "unwritten"}`,
     cells: [
-      { kind: "name", name: child.name, sub: `Roll ${String(index + 1).padStart(2, "0")}` }, text(child.adm, { mono: true }), child.average === null ? text("—") : text(String(child.average), { mono: true }), text(child.pos === null ? "—" : String(child.pos)),
+      { kind: "name", name: child.name, sub: `Roll ${String(child.roll ?? index + 1).padStart(2, "0")}` }, text(child.adm, { mono: true }), child.average === null ? text("—") : text(String(child.average), { mono: true }), text(child.pos === null ? "—" : String(child.pos)),
       child.grade ? pill(child.grade, gradeTone(child.grade)) : text("—"), pill(child.scores ? "Approved" : "Blocked", child.scores ? "positive" : "negative"), pill(child.remark === "Submitted" ? "Written" : child.remark, remarkTone(child.remark)),
       pill(child.review ? "Reviewed" : child.scores && child.remark === "Submitted" ? "Awaiting" : "Not yet", child.review ? "positive" : child.scores && child.remark === "Submitted" ? "submitted" : "neutral"), pill(child.state as CardState, cardTone(child.state)),
       { kind: "action", label: "View card", drawer: cardDrawer(child.id, a.term.id, child.name) },

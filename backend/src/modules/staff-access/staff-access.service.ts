@@ -386,6 +386,8 @@ export class StaffAccessService {
     const input = assignmentSchema.parse(body);
     const profile = await this.profileOrThrow(session.schoolId, staffId);
     const schoolId = session.schoolId;
+    // A suspended account cannot sign in to do what it is given, and a form class or a duty held by nobody is worse than one left unfilled.
+    if (!profile.user.isActive) throw new BadRequestException(`${fullName(profile.user)}'s account is suspended, so nothing can be assigned to it. Restore the account first, or choose someone else.`);
     if (input.kind === "Subject") {
       if (!input.subjectId || !input.classId) throw new BadRequestException("A subject assignment names the subject and the arm.");
       await this.structure.mapSubject(session, {
@@ -398,7 +400,9 @@ export class StaffAccessService {
       });
     } else if (input.kind === "Form class") {
       if (!input.classId) throw new BadRequestException("Choose the arm they are form master of.");
-      await prisma.classRoom.update({ where: { id: input.classId }, data: { classTeacherId: profile.userId } });
+      const arm = await prisma.classRoom.findFirst({ where: { id: input.classId, schoolId, deletedAt: null }, select: { id: true } });
+      if (!arm) throw new BadRequestException("That arm is not in this school.");
+      await prisma.classRoom.update({ where: { id: arm.id }, data: { classTeacherId: profile.userId } });
     } else {
       if (!input.what) throw new BadRequestException("Say what they hold.");
       const current = (await store(schoolId, "staff-duties").get<{ items: Array<Record<string, unknown>> }>(profile.userId))?.data.items ?? [];

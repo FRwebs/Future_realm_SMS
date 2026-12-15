@@ -46,7 +46,7 @@ export class FamilyInboxService {
     if (session.role !== "PARENT") throw new ForbiddenException("The family inbox is for parent and guardian accounts.");
     const rows = await prisma.guardian.findMany({
       where: { userId: session.userId, mergedIntoId: null },
-      include: { students: { include: { student: { select: { id: true, firstName: true, lastName: true, schoolId: true, currentClass: { select: { name: true, arm: true } } } } } } },
+      include: { students: { include: { student: { select: { id: true, firstName: true, lastName: true, schoolId: true, status: true, currentClass: { select: { name: true, arm: true } } } } } } },
       orderBy: { createdAt: "asc" },
     });
     if (!rows.length) throw new NotFoundException("No guardian profile is linked to this account.");
@@ -149,7 +149,9 @@ export class FamilyInboxService {
     const absent = inTerm.length && guardian.links.length
       ? await prisma.studentAttendance.findMany({ where: { OR: inTerm, studentId: { in: guardian.links.map((link) => link.studentId) }, subjectId: null, status: "ABSENT" }, orderBy: { date: "desc" }, select: { studentId: true, date: true } })
       : [];
-    const children = guardian.links.map((link) => ({
+    // A child who has left is not offered for a new explanation, concern or form; only a family whose children have all left is shown them.
+    const here = guardian.links.filter((link) => link.student.status === "ACTIVE" || link.student.status === "SUSPENDED");
+    const children = (here.length ? here : guardian.links).map((link) => ({
       id: link.studentId, name: fullName(link.student), arm: link.student.currentClass ? armName(link.student.currentClass) : "",
       absences: absent.filter((entry) => entry.studentId === link.studentId).slice(0, 20).map((entry) => ({ date: entry.date.toISOString().slice(0, 10), label: formatDay(entry.date, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) })),
     }));

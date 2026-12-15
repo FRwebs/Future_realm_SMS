@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Btn, CARD_BORDER, Confirm, Empty, INK, MUTED, inputClass, toBase64, useToast, useWrite } from "@/components/modules/lesson-notes/kit";
 import { apiRaw } from "@/lib/api/client";
+import { termWeeks } from "@/lib/domain/term-weeks";
 import { LN_API, type AddOptions } from "@/lib/modules/lesson-notes-types";
 
 /** One week of the plan as the teacher is typing it: sub-topics are one line, separated by semicolons, as in the scheme they would paste from. */
@@ -35,14 +36,16 @@ const fmtTime = (minutes: number) => {
   const rest = minutes % 60;
   return hours ? `${hours} h${rest ? ` ${rest} min` : ""}` : `${rest} min`;
 };
-const DAY = 86_400_000;
 const dayText = (date: Date, month: boolean) => date.toLocaleDateString("en-GB", { day: "numeric", ...(month ? { month: "short" } : {}), timeZone: "Africa/Lagos" });
-/** Monday to Friday of a week of the term, as "7 – 11 Jul". */
-const span = (startsOn: string, week: number) => {
-  const from = new Date(new Date(startsOn).getTime() + (week - 1) * 7 * DAY);
-  const to = new Date(from.getTime() + 4 * DAY);
-  const sameMonth = from.toLocaleDateString("en-GB", { month: "short", timeZone: "Africa/Lagos" }) === to.toLocaleDateString("en-GB", { month: "short", timeZone: "Africa/Lagos" });
-  return `${dayText(from, !sameMonth)} – ${dayText(to, true)}`;
+/**
+ * The days of a week of the term, as "7 – 11 Jul": Monday to Friday as the school counts them, the first week the one the term opens in,
+ * and a week the mid-term break covers in full left out. Counting seven-day blocks from the opening day put week 1 on a Thursday.
+ */
+const span = (term: AddOptions["term"], week: number) => {
+  const entry = termWeeks(new Date(term.startsOn), new Date(term.endsOn), term.breakStart ? new Date(term.breakStart) : null, term.breakEnd ? new Date(term.breakEnd) : null)[week - 1];
+  if (!entry) return "";
+  const monthOf = (date: Date) => date.toLocaleDateString("en-GB", { month: "short", timeZone: "Africa/Lagos" });
+  return `${dayText(entry.from, monthOf(entry.from) !== monthOf(entry.to))} – ${dayText(entry.to, true)}`;
 };
 const LENGTHS = [30, 35, 40, 45, 60, 80];
 
@@ -123,7 +126,7 @@ export function AddSubject({ options }: { options: AddOptions }) {
   const lastTwoRevision = rows.length >= 5 && rows.slice(-2).every((entry) => entry.kind === "rev");
   const ready = Boolean(subject) && arms.length > 0 && !clash && named > 0 && (mode !== "standard" || Boolean(outline));
   const problem = !subject ? "Choose the subject." : !level || !classIds.length ? "Choose the level and at least one arm." : clash ? "You already plan this subject for one of those arms." : mode === "standard" && !outline ? "Choose an outline." : !named ? "Plan at least one week." : "";
-  const start = `Week 1 · ${span(options.term.startsOn, 1)}`;
+  const start = `Week 1 · ${span(options.term, 1)}`;
 
   /** What the card says about a subject: only an outline for that very subject counts, not one for a subject whose name contains it. */
   const topicsOf = (name: string) => Math.max(0, ...options.catalogue.filter((entry) => norm(entry.subject) === norm(name) && (!curriculum || entry.curriculum === curriculum)).map((entry) => entry.topics));
@@ -276,7 +279,7 @@ export function AddSubject({ options }: { options: AddOptions }) {
                 return (
                   <div key={index} className="grid grid-cols-[48px_96px_1.3fr_2fr_56px_100px_88px] items-center gap-3 border-b px-[18px] py-[9px] text-[12px]" style={{ borderColor: "#F2F7F4" }}>
                     <span className="font-extrabold" style={{ color: INK }}>W{index + 1}</span>
-                    <span style={LABEL}>{span(options.term.startsOn, index + 1)}</span>
+                    <span style={LABEL}>{span(options.term, index + 1)}</span>
                     {entry.topic.trim() ? <span className="font-semibold" style={{ color: INK }}>{entry.topic}</span> : <span className="font-semibold" style={{ color: "#8A6410" }}>Not named yet</span>}
                     <span style={LABEL}>{entry.subs.split(";").map((part) => part.trim()).filter(Boolean).join(" · ") || "—"}</span>
                     <span className="font-semibold" style={{ color: INK }}>{entry.periods ?? per}</span>
@@ -494,7 +497,7 @@ export function AddSubject({ options }: { options: AddOptions }) {
                       <div key={index} className="grid grid-cols-[64px_minmax(0,1.2fr)_minmax(0,1.5fr)_72px_58px] items-center gap-[10px] border-b px-[18px] py-[7px]" style={{ borderColor: "#F2F7F4" }}>
                         <div className="leading-tight">
                           <span className="inline-flex h-[22px] min-w-[34px] items-center justify-center rounded-[7px] px-1.5 text-[11px] font-extrabold" style={entry.kind === "rev" ? { background: "#F5F0FA", color: "#6B4E9E" } : filled ? { background: "#EAF6F0", color: "#17714F" } : { background: "#F2F5F3", color: "#5C6A62" }}>W{index + 1}</span>
-                          <span className="mt-0.5 block text-[11px]" style={LABEL}>{span(options.term.startsOn, index + 1)}</span>
+                          <span className="mt-0.5 block text-[11px]" style={LABEL}>{span(options.term, index + 1)}</span>
                         </div>
                         <input className="min-h-[32px] w-full min-w-0 rounded-[8px] bg-white px-[9px] py-[7px] text-[12px] font-semibold outline-hidden" style={{ color: INK, border: filled ? "1px solid #DEE8E2" : "1.5px dashed #C2D2C8" }} value={entry.topic} onChange={(event) => setRow(index, { topic: event.target.value })} placeholder={entry.kind === "rev" ? "Revision" : index === 0 ? (outline ? `e.g. ${outline.weeks[0]?.topic ?? "Name the first topic"}` : "Name the first topic") : `Week ${index + 1} topic`} aria-label={`Week ${index + 1} topic`} />
                         <input className="min-h-[32px] w-full min-w-0 rounded-[8px] border bg-white px-[9px] py-[7px] text-[11px] outline-hidden" style={{ borderColor: "#DEE8E2", color: INK }} value={entry.subs} onChange={(event) => setRow(index, { subs: event.target.value })} placeholder={filled ? "What you will teach, separated by ;" : "Sub-topics, separated by ;"} aria-label={`Week ${index + 1} sub-topics`} />

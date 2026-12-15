@@ -267,7 +267,7 @@ export class ClassStructureService {
       prisma.classRoom.findMany({
         where: { schoolId, deletedAt: null },
         include: {
-          classTeacher: { select: { id: true, firstName: true, lastName: true } },
+          classTeacher: { select: { id: true, firstName: true, lastName: true, isActive: true } },
           _count: { select: { students: { where: { status: "ACTIVE" } } } }
         },
         orderBy: [{ displayOrder: "asc" }, { name: "asc" }]
@@ -312,7 +312,7 @@ export class ClassStructureService {
         isActive: arm.isActive,
         roll,
         capacity: arm.capacity,
-        formMaster: arm.classTeacher ? { id: arm.classTeacher.id, name: fullName(arm.classTeacher) } : null,
+        formMaster: arm.classTeacher ? { id: arm.classTeacher.id, name: fullName(arm.classTeacher), suspended: arm.classTeacher.isActive === false } : null,
         subjects: counts.total,
         uncoveredSubjects: counts.uncovered,
         state: roll > arm.capacity ? "Over capacity" : roll < arm.capacity * 0.8 ? "Under-filled" : "Open"
@@ -1459,7 +1459,8 @@ export class ClassStructureService {
       .map((level) => {
         const arms = overview.arms.filter((arm) => arm.levelId === level.id);
         const issues: string[] = [];
-        const noMaster = arms.filter((arm) => !arm.formMaster).length;
+        // A form master whose account is suspended marks no register, so the arm is as good as without one.
+        const noMaster = arms.filter((arm) => !arm.formMaster || arm.formMaster.suspended).length;
         if (level.uncoveredSubjectArms) issues.push(`${level.uncoveredSubjectArms} subject-arm${level.uncoveredSubjectArms === 1 ? "" : "s"} with no teacher`);
         if (level.overArms.length) issues.push(`${level.overArms.join(", ")} over capacity`);
         if (noMaster) issues.push(`${noMaster} arm${noMaster === 1 ? "" : "s"} with no form master`);

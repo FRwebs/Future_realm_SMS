@@ -692,6 +692,10 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
       },
     });
 
+    // A message put on a clock, or held for a leader to approve, goes out later or not at all, so nothing else records that it was set up.
+    if (campaign.status !== MessageCampaignStatus.DRAFT) {
+      await this.wrote(session, campaign.id, AuditAction.CREATE, at ? `Message scheduled · ${campaign.name} · ${at.toISOString()}` : `Message held for approval · ${campaign.name}`, campaign.name);
+    }
     let credits = 0;
     let status: MessageCampaignStatus = campaign.status;
     if (campaign.status === MessageCampaignStatus.DRAFT) {
@@ -822,7 +826,7 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
         data: { status: MessageCampaignStatus.CANCELLED, decisionNote: parsed.note || "Cancelled before its time." },
       });
       if (!stopped.count) throw new BadRequestException("This send is already on its way, so it cannot be cancelled.");
-      await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "MessageCampaign", entityId: id, metadata: { summary: `Scheduled message cancelled · ${campaign.name}`, ...(parsed.note ? { reason: parsed.note } : {}) } } });
+      await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "MessageCampaign", entityId: id, metadata: { name: campaign.name, summary: `Scheduled message cancelled · ${campaign.name}`, ...(parsed.note ? { reason: parsed.note } : {}) } } });
       return { id, status: MessageCampaignStatus.CANCELLED };
     }
     if (!decider) throw new ForbiddenException("A send waiting for approval is decided by a Principal or Proprietor.");

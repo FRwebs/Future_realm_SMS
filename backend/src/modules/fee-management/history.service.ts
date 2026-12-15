@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { PAYMENT_MODE, armName, currentTerm, fullName, isoDay, loadFamilies, num } from "./fees.shared";
-import { COUNTS_AS_COLLECTED, payerOf, RECEIVED_ON, receivedOn } from "../../common/admission-money";
+import { COUNTS_AS_COLLECTED, payerOf, RECEIVED_ON, receivedOn, unbilledAdmissionMoney } from "../../common/admission-money";
 
 /**
  * History: the ledger. Every term, every section, every receipt — and a statement a school can
@@ -89,8 +89,13 @@ export class HistoryService {
       entry.students.add(invoice.studentId);
       sections.set(key, entry);
     }
-    const collectedSession = inSession.reduce((sum, invoice) => sum + received(invoice), 0);
+    // Admission money not yet on a bill is money collected all the same: Collections counts it, so History does too, or the two screens
+    // quote different figures for one morning's takings. It has no level, so it is its own line under the levels.
+    const [unbilledSession, unbilledTerm] = await Promise.all([unbilledAdmissionMoney(schoolId, sessionRow?.startDate), unbilledAdmissionMoney(schoolId, current?.startDate)]);
+    if (unbilledSession > 0) sections.set("Admission money not yet on a bill", { expected: 0, collected: unbilledSession, students: new Set<string>() });
+    const collectedSession = inSession.reduce((sum, invoice) => sum + received(invoice), 0) + unbilledSession;
     const termNow = termRows.find((row) => row.state === "In progress");
+    if (termNow) termNow.collected += unbilledTerm;
     const people = new Map<string, string>();
     for (const receipt of receipts) if (receipt.payment?.recordedBy) people.set(fullName(receipt.payment.recordedBy), "");
 

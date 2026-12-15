@@ -440,7 +440,7 @@ export class ParentWorkspaceService {
 
     const firstOf = new Map(mine.map((student) => [student.id, student.firstName]));
     const nameOf = new Map(mine.map((student) => [student.id, [student.firstName, student.lastName].filter(Boolean).join(" ")]));
-    const armOf = new Map(mine.map((student) => [student.id, armName(student.currentClass?.name, student.currentClass?.arm)]));
+    const armOf = new Map(mine.map((student) => [student.id, enrolled(student) ? armName(student.currentClass?.name, student.currentClass?.arm) : "Left the school"]));
 
     // This term's position per child: what a parent means by "the fees".
     // An invoice the bursar never tied to a term cannot be placed by date alone, so when none belongs to this term the most recent of those is
@@ -987,7 +987,8 @@ export class ParentWorkspaceService {
         preview: (lines[1] ?? lines[0] ?? "").slice(0, 140), body: lines.length > 1 ? lines.slice(1) : lines, category: categoryOfMessage(text),
         at: (row.campaign.sentAt ?? row.campaign.createdAt).toISOString(), channel: row.channel ?? row.campaign.channel ?? "IN_APP",
         read: Boolean(row.readAt), acknowledgeAsked: row.acknowledgeAsked, acknowledgedAt: row.acknowledgedAt?.toISOString() ?? null,
-        children: (about.length ? about : theirs).map((student) => ({ id: student.id, first: student.firstName })),
+        // A message is tagged with the children still at school; a child who has left is named only where nobody else is.
+        children: current(about.length ? about : theirs).map((student) => ({ id: student.id, first: student.firstName })),
         school: many ? siteAt(row.schoolId)?.shortName?.trim() || siteAt(row.schoolId)?.name || "" : "",
         replies: replies.filter((reply) => reply.deliveryId === row.id).map((reply) => ({ id: reply.id, text: reply.detail, at: reply.createdAt.toISOString(), state: stateWord(reply.state), outcome: reply.outcome })),
       };
@@ -999,7 +1000,7 @@ export class ParentWorkspaceService {
       items.push({
         id: `notice-${alert.id}`, title: alert.title, preview: alert.body.slice(0, 140), body: [alert.body], category: categoryOfMessage(alert.body),
         at: (alert.sentAt ?? new Date()).toISOString(), channel: "IN_APP", read: alert.status === "READ", acknowledgeAsked: false, acknowledgedAt: null,
-        children: (named.length ? named : children).map((student) => ({ id: student.id, first: student.firstName })),
+        children: current(named.length ? named : children).map((student) => ({ id: student.id, first: student.firstName })),
         school: many ? siteAt(children[0]?.schoolId ?? "")?.shortName?.trim() || siteAt(children[0]?.schoolId ?? "")?.name || "" : "",
         replies: [],
       });

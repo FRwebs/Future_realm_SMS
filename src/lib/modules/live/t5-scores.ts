@@ -336,9 +336,9 @@ export function teacherPreviewPage(g: Grid, v: SheetsView): Content {
   const tableRows: TableRow[] = ordered.map(({ entry, index }) => {
     const counted = isRanked(entry);
     return {
-      keywords: `${entry.name} ${roll(index + 1)} grade:${entry.grade ?? "none"}| rating:${bandWord(entry.rating, counted, entry.absent > 0)}|`,
+      keywords: `${entry.name} ${roll(entry.roll ?? index + 1)} grade:${entry.grade ?? "none"}| rating:${bandWord(entry.rating, counted, entry.absent > 0)}|`,
       cells: [
-        text(counted && entry.pos ? String(entry.pos) : "—", { mono: true, strong: true }), { kind: "name", name: entry.name, sub: roll(index + 1) },
+        text(counted && entry.pos ? String(entry.pos) : "—", { mono: true, strong: true }), { kind: "name", name: entry.name, sub: roll(entry.roll ?? index + 1) },
         ...g.columns.map((column) => comp(entry.cells[column.key])),
         entry.complete && entry.total !== null ? text(String(entry.total), { mono: true, strong: true }) : text("—", { tone: "neutral" }),
         entry.complete && entry.grade ? pill(entry.grade, gradeTone(entry.grade)) : pill("—", "neutral"), text(bandWord(entry.rating, counted, entry.absent > 0)),

@@ -11,7 +11,7 @@ export type RemarksOverview = {
   arms: Array<{ id: string; name: string; level: string }>;
   arm: string | null;
   label: string;
-  students: Array<{ id: string; classId: string; arm: string; name: string; adm: string; average: number | null; band: string; attendance: number | null; teacher: string; reviewed: boolean; state: string; flags?: string[] }>;
+  students: Array<{ id: string; classId: string; arm: string; name: string; adm: string; roll?: number | null; average: number | null; band: string; attendance: number | null; teacher: string; reviewed: boolean; state: string; flags?: string[] }>;
   tracker: Array<{ classId: string; arm: string; owner: string | null; ownerId: string | null; written: number; roll: number; state: string }>;
   kpis: { students: number; teacherIn: number; waiting: number; reviewed: number; firstWaiting: { classId: string; id: string } | null; first: { classId: string; id: string } | null };
   publishDate: PublishDate;
@@ -70,7 +70,7 @@ export type CompletionArmPage = {
   sum: { roll: number; ready: number; blocked: number; owed: number; inReview: number; published: number; withheld: number };
   state: string;
   subjects: { approved: number; of: number };
-  children: Array<{ id: string; name: string; adm: string; average: number | null; pos: number | null; grade: string | null; scores: boolean; remark: string; review: boolean; state: CardState; portal: string; fee: string; withheld: boolean; blockedBy: string[]; revision: number; published: boolean }>;
+  children: Array<{ id: string; name: string; adm: string; roll?: number | null; average: number | null; pos: number | null; grade: string | null; scores: boolean; remark: string; review: boolean; state: CardState; portal: string; fee: string; withheld: boolean; blockedBy: string[]; revision: number; published: boolean }>;
   principalWritten: number;
   remarksWritten: number;
   emails: number;

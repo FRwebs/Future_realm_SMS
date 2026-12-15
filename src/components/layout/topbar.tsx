@@ -324,6 +324,7 @@ export function NotificationBell({
   const bellRef = useRef<HTMLDivElement>(null);
   const endpoint = notificationsEndpoint(session, portalType);
   const queryClient = useQueryClient();
+  const router = useRouter();
   const t = useTranslations("shell");
   const ui = useUiText();
   // Kept fresh while the tab is open: a notice sent after the page loaded shows up in the count within a minute, without a reload.
@@ -350,8 +351,11 @@ export function NotificationBell({
       const response = await fetch("/api/v1/notifications/read", { method: "POST", credentials: "include", headers: { "x-csrf-token": token ?? "", ...(id ? { "content-type": "application/json" } : {}) }, body: id ? JSON.stringify({ id }) : undefined });
       if (!response.ok) throw new Error("Could not mark the notification read.");
     },
-    onSuccess: (_, id) =>
-      queryClient.setQueryData<StudentPortalNotificationView[]>(["notifications", endpoint], (current) => (current ?? []).map((item) => (!id || item.id === id ? { ...item, status: "READ" } : item))),
+    onSuccess: (_, id) => {
+      queryClient.setQueryData<StudentPortalNotificationView[]>(["notifications", endpoint], (current) => (current ?? []).map((item) => (!id || item.id === id ? { ...item, status: "READ" } : item)));
+      // The side rail's Messages count is drawn on the server from the same notices; it follows the bell without a reload.
+      if (String(session.role).toUpperCase() === "PARENT") router.refresh();
+    },
   });
 
   useEffect(() => {

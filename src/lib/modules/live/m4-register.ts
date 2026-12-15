@@ -235,7 +235,7 @@ export function dayPage(d: Day, options: Options, correction: CorrectionOptions)
       text(String(student.roll).padStart(2, "0"), { mono: true }),
       nameCell(student.name, student.case ? "Open attendance case" : d.arm.name),
       text(student.adm, { mono: true }),
-      pill(student.was ? `${student.markLabel} · was ${student.was.toLowerCase()}` : student.markLabel, tone(student.markLabel)),
+      pill(student.was ? `${student.markLabel} · was ${student.was.toLowerCase()}` : student.noticed ? "Notice given" : student.markLabel, student.noticed ? "positive" : tone(student.markLabel)),
       text(student.markedAt ?? "—", { mono: true }),
       cell(student),
       text(pct(student.termRate), { mono: true, strong: true, tone: rateTone(student.termRate, policy) }),

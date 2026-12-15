@@ -111,11 +111,12 @@ export class CommandCenterService {
       prisma.student.count({ where: { schoolId, status: "WITHDRAWN" } }),
       prisma.studentAttendance.groupBy({
         by: ["status"],
-        where: { schoolId, date: { gte: dayStart, lte: dayEnd } },
+        // The day's register only: a period-by-period mark is not a second child, and the Attendance page does not count it either.
+        where: { schoolId, date: { gte: dayStart, lte: dayEnd }, subjectId: null },
         _count: { _all: true },
       }),
       prisma.studentAttendance.findMany({
-        where: { schoolId, date: { gte: dayStart, lte: dayEnd } },
+        where: { schoolId, date: { gte: dayStart, lte: dayEnd }, subjectId: null },
         select: { classId: true },
         distinct: ["classId"],
       }),

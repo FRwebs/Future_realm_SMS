@@ -83,6 +83,8 @@ export type DayStudent = {
   was?: string | null;
   reasonCode: string | null;
   explained: boolean;
+  /** The school accepted the family's notice for this day and nobody has marked the child yet. */
+  noticed?: boolean;
   termRate: number | null;
   guardian: { name: string; phone: string | null } | null;
   case: boolean;

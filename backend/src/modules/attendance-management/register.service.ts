@@ -70,6 +70,8 @@ export type DayRow = {
   reason: string | null;
   reasonCode: string | null;
   explained: boolean;
+  /** The school accepted the family's notice that the child would be away this day. Shown where nobody has marked them yet. */
+  noticed?: boolean;
   termRate: number | null;
   guardian: { name: string; phone: string | null } | null;
   case: boolean;
@@ -252,6 +254,8 @@ export class RegisterService {
     const entry = entryFor(ledger, classId, date);
 
     const rolls = await rollNumbers(schoolId, term.id, classId, roster);
+    // A notice accepted before the day is on the register even though nobody has marked the child yet.
+    const noticeGiven = new Set((await prisma.guardianSubmission.findMany({ where: { schoolId, type: "Absence explanation", state: "RESOLVED", studentId: { in: roster.map((student) => student.id) }, dates: { has: iso(date) } }, select: { studentId: true } })).map((row) => row.studentId));
     const students: DayRow[] = roster.map((student) => {
       const row = marks.get(student.id);
       const mark = (row?.status ?? "NONE") as Mark | "NONE";
@@ -263,7 +267,8 @@ export class RegisterService {
         explained: mark === "PRESENT" || mark === "LATE" || mark === "NONE" ? true : hasReason({ reason, reasonCode: row?.reasonCode }),
         termRate: rate(tallies.get(student.id) ?? emptyTally(), policy),
         guardian: this.guardianOf(student.guardians),
-        case: cased.has(student.id)
+        case: cased.has(student.id),
+        noticed: mark === "NONE" && noticeGiven.has(student.id)
       };
     });
     const taken = rows.length > 0;
