@@ -938,8 +938,16 @@ export function registerSubjectsDrawer(
       {
         label: "Offer to",
         kind: "checks",
-        hint: "Only arms in the stage the subject is for are accepted — the subject above names it. Any other arm is refused when you register.",
+        hint: "Only the arms in the stage the subject is for are listed.",
         options: labels(armPairs),
+        // Only the arms in the subject's own stage are listed once a subject is chosen.
+        optionsBy: {
+          field: "Subject",
+          options: Object.fromEntries(teaching.catalogue.map((subject, index) => [
+            subjects[index]!.label,
+            subject.armIds ? armPairs.filter((arm) => subject.armIds!.includes(arm.id)).map((arm) => arm.label) : labels(armPairs),
+          ])),
+        },
         checked: armIds.map((id) => armPairs.find((item) => item.id === id)?.label).filter((value): value is string => Boolean(value)),
         required: true,
         span: 2,

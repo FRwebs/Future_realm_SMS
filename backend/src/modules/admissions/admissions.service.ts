@@ -876,6 +876,11 @@ export class AdmissionsService {
       orderBy: { scheduledAt: "desc" }
     });
     if (!screening) throw new BadRequestException("No screening schedule found for this application.");
+    // A result is for a screening that has taken place: from the day it was booked for, not before.
+    const lagosDay = (at: Date) => at.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+    if (lagosDay(screening.scheduledAt) > lagosDay(new Date())) {
+      throw new BadRequestException(`The screening is booked for ${screening.scheduledAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Lagos" })}. A result can be recorded from that day; rebook the screening if it has moved.`);
+    }
     await prisma.admissionScreening.update({
       where: { id: screening.id },
       data: {

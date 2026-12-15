@@ -625,6 +625,8 @@ export type FormField = {
       addLabel?: string;
       /** Starts again from the set for another field's value whenever that field changes. */
       seeds?: { field: string; sets: Record<string, string[]> };
+      /** The options offered depend on another field: what that field holds picks the list; ticks no longer on it are dropped. */
+      optionsBy?: { field: string; options: Record<string, string[]> };
     }
   | {
       kind: "static";

@@ -114,7 +114,7 @@ export class FamiliesService {
       }),
       loadConsentTypes(schoolId),
       prisma.invoice.findMany({ where: { schoolId, status: { not: "VOID" } }, select: { studentId: true, balance: true, termId: true } }),
-      prisma.familyConsent.findMany({ where: { schoolId }, select: { guardianId: true, typeCode: true, status: true, means: true, studentId: true } })
+      prisma.familyConsent.findMany({ where: { schoolId }, select: { guardianId: true, typeCode: true, status: true, means: true, studentId: true, recordedAt: true } })
     ]);
     const owing = new Map<string, number>();
     for (const invoice of invoices.filter((entry) => relevantInvoice(entry, term?.id))) owing.set(invoice.studentId, (owing.get(invoice.studentId) ?? 0) + num(invoice.balance));
@@ -138,7 +138,11 @@ export class FamiliesService {
         const coverage = required.every((type) => given(type.code)) && required.length ? "Complete" : types.some((type) => given(type.code)) ? "Gaps" : "None";
         const kids = guardian.students.filter((link) => link.student.status !== "WITHDRAWN");
         const balances = kids.map((link) => owing.get(link.studentId) ?? 0).filter((value) => value > 0);
-        const means = own.find((row) => row.status === "GIVEN")?.means;
+        const latest = own.filter((row) => row.status === "GIVEN").sort((a, b) => b.recordedAt.getTime() - a.recordedAt.getTime())[0];
+        const means = latest?.means;
+        // How it was given, and when: the register says what the school could show if asked, not only the means.
+        const when = latest ? latest.recordedAt.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }) : "";
+        const how = means === "PORTAL" ? "In the portal" : means === "PAPER" ? "On paper" : means === "ENROLMENT" ? "At enrolment" : means === "IN_PERSON" ? "In person" : "";
         return {
           id: guardian.id,
           name: fullName(guardian),
@@ -157,7 +161,7 @@ export class FamiliesService {
           second: Boolean(guardian.secondContactPhone?.trim()),
           language: guardian.language,
           joined: guardian.createdAt.getFullYear(),
-          givenBy: means === "PORTAL" ? "In the portal" : means === "PAPER" ? "On paper" : means === "IN_PERSON" || means === "ENROLMENT" ? "In person" : "—"
+          givenBy: how ? `${how} · ${when}` : "—"
         };
       })
       .filter((row) => row.children.length > 0);

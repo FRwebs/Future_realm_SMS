@@ -763,6 +763,8 @@ export class ClassStructureService {
       })
     ]);
 
+    // Which arms each subject may be offered to: the form lists only these, so a wrong-stage arm is never there to tick.
+    const armLevels = await prisma.classRoom.findMany({ where: { schoolId, deletedAt: null }, select: { id: true, name: true, classLevel: { select: { name: true, schoolSection: true } } } });
     const teacherById = new Map(teachers.map((teacher) => [teacher.id, teacher]));
     const termStart = term?.startDate ?? null;
     const now = new Date();
@@ -882,7 +884,8 @@ export class ClassStructureService {
         department: subject.department?.name ?? null,
         // Several subjects share a name across sections; these are what tell them apart.
         section: subject.section,
-        offers: describeOffer(subject)
+        offers: describeOffer(subject),
+        armIds: armLevels.filter((arm) => offeredAtLevel(subject, arm.classLevel ?? { name: arm.name })).map((arm) => arm.id)
       }))
     };
   }

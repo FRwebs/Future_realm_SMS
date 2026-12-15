@@ -128,6 +128,13 @@ describe("service flows", () => {
     );
     expect(screening.status).toBe("SCREENING_SCHEDULED");
 
+    // A result before the screening day is refused; once the day has come it is accepted.
+    await expect(
+      admissions.recordScreeningResult(fx.schoolId, fx.teacher.userId, reviewed.id, { score: 82, maxScore: 100, result: "PASS", recommendation: "Recommend for admission", remarks: "Too early." }),
+    ).rejects.toThrow(/booked for/);
+    const { prisma: db } = await import("../../src/lib/db/prisma");
+    await db.admissionScreening.updateMany({ where: { applicationId: reviewed.id }, data: { scheduledAt: new Date(Date.now() - 3_600_000) } });
+
     const screened = await admissions.recordScreeningResult(
       fx.schoolId,
       fx.teacher.userId,

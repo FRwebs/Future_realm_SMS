@@ -1198,7 +1198,7 @@ function DrawerPanel({
                       field={field}
                       value={values[field.label]}
                       values={values}
-                      setValue={(next) => setValues((current) => withSeeds(allFields, current, field, next))}
+                      setValue={(next) => { setError(null); setValues((current) => withSeeds(allFields, current, field, next)); }}
                       missing={(tried || left.has(field.label)) && unanswered.includes(field)}
                       problem={amountProblem(field, values[field.label])}
                     />

@@ -64,8 +64,12 @@ export function initialValue(field: FormField): unknown {
   return "value" in field ? (field.value ?? "") : "";
 }
 
-/** The options a select offers right now: its own list, or the one its governing field picks. */
+/** The options a select or a tick list offers right now: its own list, or the one its governing field picks. */
 export function shownOptions(field: FormField, values?: Record<string, unknown>): string[] {
+  if (field.kind === "checks") {
+    const governed = field.optionsBy;
+    return governed ? governed.options[String(values?.[governed.field] ?? "")] ?? field.options : field.options;
+  }
   if (field.kind !== "select") return [];
   const by = field.optionsBy;
   if (!by) return field.options;
@@ -187,6 +191,14 @@ export function Field({
     if (field.kind !== "select" || !field.optionsBy) return;
     const listed = shownOptions(field, values);
     if (listed.length && !listed.includes(String(value ?? ""))) setValue(listed[0]);
+  }, [field, values, value, setValue]);
+
+  // A tick list whose options follow another field: ticks that are no longer offered are let go, so nothing unseen is sent.
+  useEffect(() => {
+    if (field.kind !== "checks" || !field.optionsBy || !Array.isArray(value)) return;
+    const listed = shownOptions(field, values);
+    const kept = (value as string[]).filter((item) => listed.includes(item));
+    if (kept.length !== (value as string[]).length) setValue(kept);
   }, [field, values, value, setValue]);
 
   const wrap = cn("min-w-0", field.span === 2 && "col-span-full");
@@ -453,7 +465,7 @@ export function Field({
       <div className={wrap}>
         {label}
         <div className={rowWise ? "flex flex-wrap items-center gap-[7px]" : "flex flex-col gap-[2px]"}>
-          {field.options.map((option) => {
+          {shownOptions(field, values).map((option) => {
             const on = checked.includes(option);
             return (
               <button

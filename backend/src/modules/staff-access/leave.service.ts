@@ -196,7 +196,8 @@ export class LeaveService {
         dates: this.label(request.startDate, request.endDate),
         days: request.days ?? this.workingDays(request.startDate, request.endDate),
         cover: request.cover ?? (request.coverState === "Not needed" ? "No cover needed" : "Not arranged"),
-        coverState: request.coverState,
+        // A name against the cover is cover arranged, whatever state an older request was stored with.
+        coverState: request.cover && request.coverState === "Not arranged" ? "Arranged" : request.coverState,
         stage: current?.name ?? null,
         stageWho: current?.who ?? null,
         stageDoes: current?.does ?? null,
@@ -404,7 +405,7 @@ export class LeaveService {
       return {
         id: request.id, type: request.type, startDate: request.startDate.toISOString(), endDate: request.endDate.toISOString(), dates: this.label(request.startDate, request.endDate),
         days: request.days ?? this.workingDays(request.startDate, request.endDate), status, with: request.status === "PENDING" ? current?.who ?? null : null,
-        stage: current?.name ?? null, cover: request.cover ?? (request.coverState === "Not needed" ? "Not needed" : "Not arranged"), coverState: request.coverState,
+        stage: current?.name ?? null, cover: request.cover ?? (request.coverState === "Not needed" ? "Not needed" : "Not arranged"), coverState: request.cover && request.coverState === "Not arranged" ? "Arranged" : request.coverState,
         reason: request.reason, note: request.decisionNote, createdAt: request.createdAt.toISOString(), source: request.source, position: current ? flow.indexOf(current) : 0,
         flow: flow.map((stage) => ({ name: stage.name, who: stage.who }))
       };
@@ -471,7 +472,7 @@ export class LeaveService {
     const created = await prisma.leaveRequest.create({
       data: {
         schoolId: session.schoolId, staffId: profile.id, type: policy.name, startDate: from, endDate: to, reason: input.reason, days,
-        cover: input.cover || null, coverState: !policy.coverRequired ? "Not needed" : "Not arranged", stage: flow[0]?.name ?? null, source: "REQUEST"
+        cover: input.cover || null, coverState: !policy.coverRequired ? "Not needed" : input.cover ? "Arranged" : "Not arranged", stage: flow[0]?.name ?? null, source: "REQUEST"
       }
     });
     const deciders = await prisma.user.findMany({

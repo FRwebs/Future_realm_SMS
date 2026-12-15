@@ -107,7 +107,7 @@ export type Teaching = {
   /** How many groups students choose within — the distinct choice groups the catalogue names. */
   choiceGroupCount?: number;
   /** `offers` says which classes the subject is for ("Primary 1–3"): the same name is kept for each section. */
-  catalogue: Array<{ id: string; name: string; code: string; category: string; department: string | null; section?: string | null; offers?: string; choiceGroup?: string | null; registrationOpen?: boolean }>;
+  catalogue: Array<{ id: string; name: string; code: string; category: string; department: string | null; section?: string | null; offers?: string; /** The arms this subject may be offered to (its own stage). */ armIds?: string[]; choiceGroup?: string | null; registrationOpen?: boolean }>;
 };
 
 export type CoverageCheck = {
