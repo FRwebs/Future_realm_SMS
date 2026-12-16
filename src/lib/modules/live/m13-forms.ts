@@ -40,6 +40,28 @@ export function decideDrawer(item: Deciding, decision: "approve" | "return" | "d
   };
 }
 
+/**
+ * Take your own request back.
+ *
+ * Not a decision: nobody refuses it, so no reason is required. What you write is kept on the
+ * thread only so the people it was waiting on can see why it stopped waiting.
+ */
+export function withdrawDrawer(item: Pick<ItemView, "key" | "title" | "typeName">): DrawerSpec {
+  return {
+    mode: "form",
+    kicker: item.typeName,
+    title: `Withdraw · ${item.title}`,
+    sub: "It stops waiting on anybody, and nothing it asked for is applied. You can ask again afterwards.",
+    commitLabel: "Withdraw it",
+    commitDone: "Taken back",
+    commitDoneBody: "Nothing it asked for was applied, and whoever it was waiting on has been told.",
+    reviewNote: "Taking a request back is written to the audit log under your name.",
+    fields: [area("Why you are taking it back", { span: 2, placeholder: "Optional — kept on the thread so the approvers can see why." })],
+    next: { label: "Back to the queue", href: "/approvals-workflow/queue" },
+    submit: { endpoint: `${HUB}/item/${encodeURIComponent(item.key)}/withdraw`, method: "POST", map: { "Why you are taking it back": "note" } },
+  };
+}
+
 export function bulkDrawer(decision: "approve" | "return"): DrawerSpec {
   const approve = decision === "approve";
   return {

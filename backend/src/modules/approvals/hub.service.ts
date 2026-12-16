@@ -18,9 +18,10 @@ import { PayrollService } from "../staff-access/payroll.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { ChangesService } from "../student-records/changes.service";
 import { ApprovalsService } from "./approvals.service";
-import { anotherDecider, APPROVER_LABELS, ENFORCED, loadHolders, waitingOn, type Holder, ESCALATE_TO, labelOfRole, loadRoutes, mayDecide, NOTIFY, OVERSIGHT, OWNERS, parseKey, ROLES_OF, ROUTE_DEFAULTS, WHO_MAY_SUBMIT, daysBetween, type Decided, type Item, type Route, type RouteType } from "./hub.shared";
+import { anotherDecider, APPROVER_LABELS, ENFORCED, WITHDRAWN_NOTE, loadHolders, waitingOn, type Holder, ESCALATE_TO, labelOfRole, loadRoutes, mayDecide, NOTIFY, OVERSIGHT, OWNERS, parseKey, ROLES_OF, ROUTE_DEFAULTS, WHO_MAY_SUBMIT, daysBetween, type Decided, type Item, type Route, type RouteType } from "./hub.shared";
 import { CommunicationCenterService } from "../communications/communication-center.service";
 import { contextOf, loadDecided, loadPending } from "./hub.sources";
+import type { Source } from "./hub.shared";
 import { RULE_FIELDS, type StandingRule } from "./standing-rules";
 import { standingException } from "../../common/self-approval";
 import { isOwnerRole } from "../../../../src/lib/auth/role-architecture";
@@ -29,9 +30,17 @@ const DAY = 86_400_000;
 /** Never offered a bulk approval, whatever a route says: each of these changes something that cannot be quietly undone. */
 const LOCKED_BULK = new Set<RouteType>(["SCORE_CORRECTION", "RESULTS_PUBLICATION", "FEE_WAIVER", "PAYMENT_REVERSAL", "STAFF_ACCESS", "CURRICULUM_CHANGE"]);
 const MAX_BULK = 20;
+/**
+ * Where a request can be taken back by whoever asked.
+ *
+ * A submitted score sheet and a join request are left out on purpose: the first is held by the
+ * person reviewing it, and the second belongs to somebody outside the school.
+ */
+const TAKEN_BACK = new Set<Source>(["SCORE_CORRECTION", "ATTENDANCE_CORRECTION", "FEE_WAIVER", "RECORD_CHANGE", "LEAVE", "PAYMENT_REVERSAL", "CURRICULUM_CHANGE", "MESSAGE_SEND", "NATIVE"]);
 
 // `cover` is who takes the classes, for leave that is granted only with cover.
 const decideSchema = z.object({ decision: z.enum(["approve", "return", "decline"]), note: z.string().trim().optional(), cover: z.string().trim().optional() });
+const withdrawSchema = z.object({ note: z.string().trim().max(2000).optional() });
 const messageSchema = z.object({ text: z.string().trim().min(2, "Write the message.").max(2000) });
 const bulkSchema = z.object({ keys: z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value : [value])), decision: z.enum(["approve", "return", "decline"]).default("approve"), note: z.string().trim().optional() });
 const routeSchema = z.object({
@@ -220,8 +229,8 @@ export class HubService {
       waiting: mine.map((view) => this.present(view)),
       list: shown.map((view) => this.present(view)),
       raised: [
-        ...raised.map((view) => ({ key: view.item.key, title: view.item.title, age: view.age, state: view.item.overtaken ? "Dates passed" : view.escalated ? "Escalated" : view.item.state, line: `Waiting on the ${waitingOn(view.holders, view.route, view.item.step)} · ${view.age} ${view.age === 1 ? "day" : "days"}${view.overdue ? " · past its period" : ` · escalates in ${Math.max(view.escalatesIn, 0)}`}` })),
-        ...mineDecided.map((entry) => ({ key: entry.key, title: entry.title, age: null as number | null, state: entry.outcome, line: `${entry.outcome} by ${entry.decidedByName ?? "the system"}${entry.note ? ` — “${entry.note}”` : ""}` })),
+        ...raised.map((view) => ({ key: view.item.key, title: view.item.title, typeName: typeName(view.item.type), canWithdraw: TAKEN_BACK.has(view.item.source), age: view.age, state: view.item.overtaken ? "Dates passed" : view.escalated ? "Escalated" : view.item.state, line: `Waiting on the ${waitingOn(view.holders, view.route, view.item.step)} · ${view.age} ${view.age === 1 ? "day" : "days"}${view.overdue ? " · past its period" : ` · escalates in ${Math.max(view.escalatesIn, 0)}`}` })),
+        ...mineDecided.map((entry) => ({ key: entry.key, title: entry.title, typeName: typeName(entry.type), canWithdraw: false, age: null as number | null, state: entry.outcome, line: `${entry.outcome} by ${entry.decidedByName ?? "the system"}${entry.note ? ` — “${entry.note}”` : ""}` })),
       ],
       types: routes.map((route) => ({ type: route.type, name: route.name })),
       counts: Object.fromEntries(routes.map((route) => [route.type, views.filter((view) => view.item.type === route.type).length])),
@@ -247,7 +256,7 @@ export class HubService {
       const queue = views.filter((entry) => entry.mine).sort((a, b) => Number(b.overdue) - Number(a.overdue) || b.age - a.age).map((entry) => entry.item.key);
       const at = queue.indexOf(key);
       const next = queue.find((candidate, index) => candidate !== key && (at === -1 || index > at)) ?? queue.find((candidate) => candidate !== key) ?? null;
-      return { ...this.present(view), decided: null, context, messages: await messages(), next, position: at === -1 ? null : at + 1, of: queue.length, route: { approver: view.route.approver, second: view.route.second, escalateDays: view.route.escalateDays, escalateTo: view.route.escalateTo, evidence: view.route.evidence, why: view.route.why, bulk: view.route.bulk && !LOCKED_BULK.has(view.item.type) }, can: { decide: view.mine, comment: true }, requestedAt: view.item.raisedAt.toISOString() };
+      return { ...this.present(view), decided: null, context, messages: await messages(), next, position: at === -1 ? null : at + 1, of: queue.length, route: { approver: view.route.approver, second: view.route.second, escalateDays: view.route.escalateDays, escalateTo: view.route.escalateTo, evidence: view.route.evidence, why: view.route.why, bulk: view.route.bulk && !LOCKED_BULK.has(view.item.type) }, can: { decide: view.mine, comment: true, withdraw: view.raisedByMe && TAKEN_BACK.has(view.item.source) }, requestedAt: view.item.raisedAt.toISOString() };
     }
     const done = (await loadDecided(session.schoolId, new Date(Date.now() - 730 * DAY))).find((entry) => entry.key === key);
     if (!done) throw new NotFoundException("That decision is not in this school's queue.");
@@ -257,7 +266,7 @@ export class HubService {
       key, type: done.type, typeName: typeName(done.type), title: done.title, summary: done.note, requester: done.requesterName ? { name: done.requesterName, role: "" } : null, approver: route.approver, second: route.second, state: done.outcome, age: Math.floor(daysBetween(done.raisedAt, done.decidedAt)), escalatesIn: 0, overdue: false, escalated: false, blocking: null, evidence: null, mine: false, step: 1 as const, bulk: false, href: "/approvals-workflow/queue", raisedAt: done.raisedAt.toISOString(),
       decided: { outcome: done.outcome, by: done.decidedByName, at: done.decidedAt.toISOString(), note: done.note, tookDays: Math.round(daysBetween(done.raisedAt, done.decidedAt) * 10) / 10 },
       context: { request: [["Request", done.title], ["Requester", done.requesterName ?? "Not recorded"], ["Decision", `${done.outcome} by ${done.decidedByName ?? "the system"}`], ["Reason given", done.note ?? "None recorded"]], context: [], downstream: [], evidence: [] },
-      messages: await messages(), next: null, position: null, of: 0, route: { approver: route.approver, second: route.second, escalateDays: route.escalateDays, escalateTo: route.escalateTo, evidence: route.evidence, why: route.why, bulk: false }, can: { decide: false, comment: false }, requestedAt: done.raisedAt.toISOString(),
+      messages: await messages(), next: null, position: null, of: 0, route: { approver: route.approver, second: route.second, escalateDays: route.escalateDays, escalateTo: route.escalateTo, evidence: route.evidence, why: route.why, bulk: false }, can: { decide: false, comment: false, withdraw: false }, requestedAt: done.raisedAt.toISOString(),
     };
   }
 
@@ -332,6 +341,65 @@ export class HubService {
     const queue = views.filter((entry) => entry.mine && entry.item.key !== key).sort((a, b) => Number(b.overdue) - Number(a.overdue) || b.age - a.age);
     const next = stillOpen ? null : queue[0]?.item.key ?? null;
     return { state: result.state, fields: result.fields, next, remaining: queue.length, ...(sentOn ? { done: { title: "Sent on", body: `${result.state}. It is not approved yet.` } } : {}) };
+  }
+
+  /**
+   * The person who asked takes their request back.
+   *
+   * This is deliberately not a decision and does not go through `decide`: there is nobody to
+   * refuse it, so it needs no approver, no route step and no reason. The queue only says which
+   * module holds the request — the module itself unwinds it and leaves its record as it was.
+   */
+  async withdraw(session: SessionPayload, key: string, body: unknown) {
+    const input = withdrawSchema.parse(body);
+    const { source, id } = parseKey(key);
+    const { views } = await this.frame(session);
+    const view = views.find((entry) => entry.item.key === key);
+    if (!view) throw new BadRequestException("That request is no longer waiting — it has already been decided.");
+    if (view.item.requester?.id !== session.userId) throw new ForbiddenException("Only the person who asked can take a request back.");
+    const note = input.note;
+    const result = await this.unwind(session, view.item, note);
+    await prisma.approvalMessage.create({ data: { schoolId: session.schoolId, itemKey: key, authorId: session.userId, kind: "COMMENT", body: `Withdrawn${note ? `: ${note}` : `: ${WITHDRAWN_NOTE}`}` } });
+    await this.audit(session, AuditAction.UPDATE, "Approval", id, { summary: `Withdrawn · ${view.item.title}`, name: view.item.title, kind: typeName(view.item.type), outcome: "Withdrawn", source, key, note: note ?? null });
+    const queue = views.filter((entry) => entry.mine && entry.item.key !== key).sort((a, b) => Number(b.overdue) - Number(a.overdue) || b.age - a.age);
+    return { state: "Withdrawn", fields: result.fields, next: null, remaining: queue.length, done: { title: "Taken back", body: `${view.item.title} is no longer waiting on anybody, and nothing it asked for was applied.` } };
+  }
+
+  /** Which module unwinds a withdrawn request. Mirrors `delegate`, which is the deciding half. */
+  private async unwind(session: SessionPayload, item: Item, note: string | undefined): Promise<{ fields: Array<[string, string]> }> {
+    const plain = { fields: [] as Array<[string, string]> };
+    switch (item.source) {
+      case "SCORE_CORRECTION":
+        return await this.corrections.withdraw(session, item.id, note);
+      case "ATTENDANCE_CORRECTION":
+        return await this.registers.withdraw(session, item.id, note);
+      case "FEE_WAIVER":
+        return await this.waivers.withdrawWaiver(session, item.id, note);
+      case "RECORD_CHANGE":
+        await this.changes.withdraw(session, item.id);
+        return plain;
+      case "LEAVE":
+        await this.leave.withdraw(session, item.id);
+        return plain;
+      case "PAYMENT_REVERSAL":
+        // Its own service already treats a decline by the person who asked as taking it back.
+        await this.reversals.decide(session, item.id, { decision: "decline", note: note ?? WITHDRAWN_NOTE });
+        return plain;
+      case "CURRICULUM_CHANGE":
+        await this.framework.decide(session, item.id, { decision: "decline", note: note ?? WITHDRAWN_NOTE });
+        return plain;
+      case "MESSAGE_SEND":
+        await this.messaging.decide(session, item.id, { action: "CANCEL", note: note ?? WITHDRAWN_NOTE }, false);
+        return plain;
+      case "SCORE_SHEET":
+        throw new BadRequestException("A sheet that has been submitted is taken back by whoever is reviewing it — ask them to send it back for rework.");
+      case "JOIN_REQUEST":
+        throw new BadRequestException("A join request belongs to the person outside the school who sent it; decline it instead.");
+      default:
+        if (item.type === "PAYROLL_RUN") throw new BadRequestException("A payroll run that has been sent for approval is returned by whoever is approving it.");
+        await this.natives.decide(session, item.id, { action: "WITHDRAW", note: note ?? WITHDRAWN_NOTE });
+        return plain;
+    }
   }
 
   async message(session: SessionPayload, key: string, body: unknown) {

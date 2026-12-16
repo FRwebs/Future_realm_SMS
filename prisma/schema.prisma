@@ -446,6 +446,7 @@ enum FeeWaiverStatus {
   PENDING
   APPROVED
   REJECTED
+  WITHDRAWN
 }
 
 enum FeeWaiverType {

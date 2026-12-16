@@ -18,6 +18,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { mergeBody, type Channel } from "../../../../src/lib/messaging/merge";
 import { FamilyDispatchService } from "./family-dispatch.service";
+import { WITHDRAWN_NOTE } from "../approvals/hub.shared";
 
 /**
  * M12 Communication Center.
@@ -827,6 +828,13 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
       });
       if (!stopped.count) throw new BadRequestException("This send is already on its way, so it cannot be cancelled.");
       await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "MessageCampaign", entityId: id, metadata: { name: campaign.name, summary: `Scheduled message cancelled · ${campaign.name}`, ...(parsed.note ? { reason: parsed.note } : {}) } } });
+      return { id, status: MessageCampaignStatus.CANCELLED };
+    }
+    // Whoever wrote it may always take it back while it is still waiting: that is not a decision, so it needs no approver.
+    if (!decider && parsed.action === "CANCEL" && campaign.status === MessageCampaignStatus.AWAITING_APPROVAL) {
+      if (campaign.createdById !== session.userId) throw new ForbiddenException("Only whoever wrote it can take this send back.");
+      await prisma.messageCampaign.update({ where: { id }, data: { status: MessageCampaignStatus.CANCELLED, decisionNote: parsed.note?.trim() || WITHDRAWN_NOTE } });
+      await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "MessageCampaign", entityId: id, metadata: { name: campaign.name, summary: `Send withdrawn before a decision · ${campaign.name}`, ...(parsed.note ? { reason: parsed.note } : {}) } } });
       return { id, status: MessageCampaignStatus.CANCELLED };
     }
     if (!decider) throw new ForbiddenException("A send waiting for approval is decided by a Principal or Proprietor.");

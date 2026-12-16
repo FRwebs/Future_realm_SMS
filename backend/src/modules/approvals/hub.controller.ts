@@ -45,6 +45,14 @@ export class HubController {
     return ok(this.hub.decide(session, key, body), "Decision recorded.");
   }
 
+  // Taking your own request back is not approving anything, so it asks only for sight of the queue.
+  @Post("item/:key/withdraw")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("approvals-workflow.queue.view")
+  withdraw(@CurrentSession() session: SessionPayload, @Param("key") key: string, @Body() body: unknown) {
+    return ok(this.hub.withdraw(session, key, body), "Request withdrawn.");
+  }
+
   @Post("item/:key/messages")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("approvals-workflow.queue.view")

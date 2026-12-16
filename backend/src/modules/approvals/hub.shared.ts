@@ -43,6 +43,15 @@ export const ESCALATE_TO = ["The Principal", "The Proprietor", "Nobody — it ju
 export const WHO_MAY_SUBMIT = ["Anyone with Create in the module", "Heads of department and above", "School leadership only"];
 
 /** Which of a route's settings the module that raises the decision actually checks when somebody submits it. */
+/**
+ * Taking a request back is not a decision.
+ *
+ * Nobody refuses it, so it needs no approver and no reason: the person who asked simply
+ * stops asking, and whatever it was about is left exactly as it was. Every module that can
+ * hold a pending request records it with this note, so the queue reads one word everywhere.
+ */
+export const WITHDRAWN_NOTE = "Withdrawn by the person who asked";
+
 export const ENFORCED: Partial<Record<RouteType, { evidence: boolean; who: boolean }>> = {
   SCORE_CORRECTION: { evidence: true, who: true },
   RECORD_CHANGE: { evidence: true, who: true },
