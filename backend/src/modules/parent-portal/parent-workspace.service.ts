@@ -15,6 +15,7 @@ import { QUIET_HOURS, preferencesSchema, type Preferences } from "../../../../sr
 import { ANSWERS, FORMS, answerCode, answerForChild, reaches, type Answer, type FormData } from "../guardian-management/forms.shared";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { collectorsFor } from "../../common/collectors";
+import { MAX_PROOF_CHARS, proofBytes } from "../../common/family-proof";
 import { safeguardingHolders } from "../../common/safeguarding-leads";
 import { FAMILY_LEVEL, answerKey, loadConsentTypes } from "../student-records/consent.shared";
 import { openSubmission, submissionTypes } from "../guardian-management/submission-intake";
@@ -345,7 +346,8 @@ export class ParentWorkspaceService {
           if (recorded.has(`${schoolId}:${consent.code}:${kid?.id ?? FAMILY_LEVEL}`)) continue;
           items.push({
             kind: "consent", childId: kid?.id ?? null, child: kid?.firstName ?? "",
-            label: `${consent.name} has never been recorded${kid && there.length > 1 ? ` for ${kid.firstName}` : ""}`,
+            // The line is already headed by the child's name, so naming them again inside it reads as a stutter.
+            label: `${consent.name} has never been recorded`,
             sub: `${asking} a yes or no. ${consent.blocks ? `Without one: ${consent.blocks.charAt(0).toLowerCase()}${consent.blocks.slice(1)}.` : ""}`.trim(),
             pill: "Not recorded", tone: "attention",
             action: "Decide", href: kid ? `/portals/parent/consents?child=${kid.id}` : "/portals/parent/consents", due: "9999-12-31",
@@ -581,6 +583,7 @@ export class ParentWorkspaceService {
     return openSubmission(schoolId, {
       guardianId, childId: student.id, type: "Fee query", detail, channel: "Portal", evidence: input.reference || null,
       payload: { kind: "payment-report", amount: input.amount, method: input.method, date: input.date, reference: input.reference ?? "" } as Prisma.InputJsonValue,
+      proof: input.proof,
     });
   }
 
@@ -1223,7 +1226,8 @@ export class ParentWorkspaceService {
         ...(mine ? { OR: [{ studentId: mine.id }, { studentId: null }] } : {}),
       },
       orderBy: { createdAt: "desc" }, take: 80,
-      include: { student: { select: { id: true, firstName: true } } },
+      // The paper's name and size, never its bytes: a list of eighty requests must not carry eighty photographs.
+      include: { student: { select: { id: true, firstName: true } }, proof: { select: { name: true, sizeBytes: true } } },
     });
     const target = new Map(types.map((type) => [type.name, type.target]));
     const today = todayLead;
@@ -1240,6 +1244,7 @@ export class ParentWorkspaceService {
       const due = row.type === "Data copy request" ? isoDay(new Date(row.createdAt.getTime() + STATUTORY_DAYS * DAY)) : days ? addSchoolDays(isoDay(row.createdAt), days) : null;
       return {
         id: row.id, type: row.type, detail: row.detail, evidence: row.evidence, dates: row.dates,
+        proof: row.proof ? { name: row.proof.name, size: row.proof.sizeBytes } : null,
         childId: row.studentId, child: row.student?.firstName ?? null,
         state: withdrawn ? "Withdrawn" : stateWord(row.state), open,
         owner: row.ownerName, role: row.ownerRole, outcome: row.outcome,
@@ -1887,6 +1892,15 @@ export class ParentWorkspaceService {
     return { id: made.id, kept: Boolean(stored) };
   }
 
+  /** The paper a family attached to something they sent in, handed back to them only. */
+  async requestProof(session: SessionPayload, id: string) {
+    const { guardianIds } = await this.context(session);
+    const row = await prisma.submissionProof.findFirst({ where: { submissionId: id, submission: { guardianId: { in: guardianIds } } } });
+    const file = row ? proofBytes(row) : null;
+    if (!file) throw new NotFoundException("There is nothing attached to that request.");
+    return file;
+  }
+
   /** The file a family attached, handed back to them only. */
   async documentFile(session: SessionPayload, id: string) {
     const { children } = await this.context(session);
@@ -1927,6 +1941,11 @@ const reportSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Say which day you paid."),
   reference: z.string().trim().max(60).optional(),
   note: z.string().trim().max(300).optional(),
+  /** A photograph of the transfer receipt or the bursary slip, so the bursar can match it without asking. */
+  proof: z.object({
+    name: z.string().trim().max(160),
+    data: z.string().max(MAX_PROOF_CHARS, "That file is too large. Keep it under 1.5 MB."),
+  }).optional(),
 });
 
 const accountRequestSchema = z.object({

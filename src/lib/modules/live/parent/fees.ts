@@ -109,6 +109,8 @@ function reportPaid(kids: FeeChild[], chosen: FeeChild | null): DrawerSpec {
     { kind: "choice", label: "How did you pay?", required: true, value: "Bank transfer", options: ["Bank transfer", "At the bursary"] },
     { kind: "text", type: "date", label: "Day you paid", required: true, value: today(), notAfter: { day: today(), says: "That day has not come yet. Give the day you actually paid." } },
     { kind: "text", label: "Bank reference", optional: true, value: "", placeholder: "From your transfer receipt or bank app", hint: "It helps the bursar find it on the statement." },
+    // A photographed slip is what settles it fastest, so it is asked for here rather than fetched by a phone call afterwards.
+    { kind: "file", label: "Your receipt or slip", optional: true, accept: "application/pdf,image/png,image/jpeg,image/webp", maxKb: 1500, hint: "A photo of the transfer receipt or the bursary slip (PDF, PNG, JPEG or WebP, up to 1.5 MB). Where the photo was taken is removed before the school sees it." },
     { kind: "area", label: "Anything the bursar should know?", optional: true, value: "" },
   ];
   return {
@@ -117,7 +119,7 @@ function reportPaid(kids: FeeChild[], chosen: FeeChild | null): DrawerSpec {
     fields, confirmTitle: "Send this to the bursary?", commitLabel: "Send to the bursary", commitDone: "Sent to the bursary", commitDoneBody: "It shows as reported until the bursar has matched it. You can follow it under Requests.",
     submit: {
       endpoint: `${PW}/fees/report`, method: "POST",
-      map: { [amountLabel]: "amount", "How did you pay?": "method", "Day you paid": "date", "Bank reference": "reference", "Anything the bursar should know?": "note", ...(target ? {} : { "Which child?": "child" }) },
+      map: { [amountLabel]: "amount", "How did you pay?": "method", "Day you paid": "date", "Bank reference": "reference", "Your receipt or slip": "proof", "Anything the bursar should know?": "note", ...(target ? {} : { "Which child?": "child" }) },
       body: target ? { child: target.id } : {},
       ...(target ? {} : { encode: { "Which child?": Object.fromEntries(kids.map((kid) => [kid.first, kid.id])) } }),
     },

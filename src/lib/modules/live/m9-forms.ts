@@ -335,8 +335,11 @@ export function resolveDrawer(item: SubmissionItem, attendees: Array<{ userId: s
       ["Owner", item.owner, item.ownerRole],
       ["Age", item.age],
       ["State", item.state],
+      ...(item.proof ? ([["What they attached", item.proof.name, `${Math.max(1, Math.round(item.proof.size / 1024))} KB`]] as Array<[string, string, string]>) : []),
       ...(item.outcome ? ([["Outcome", item.outcome]] as Array<[string, string]>) : []),
     ],
+    // The bank slip or the hospital card itself, not a line saying one exists.
+    ...(item.proof ? { files: [{ label: `Open ${item.proof.name}`, href: `${PG}/submissions/${item.id}/proof` }] } : {}),
     ...(item.open
       ? {
           commitLabel: "Record the outcome",

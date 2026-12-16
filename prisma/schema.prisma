@@ -5861,11 +5861,27 @@ model GuardianSubmission {
   school      School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   guardian    Guardian  @relation(fields: [guardianId], references: [id], onDelete: Cascade)
   student     Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  proof       SubmissionProof?
 
   @@index([schoolId, state, createdAt])
   @@index([deliveryId])
   @@index([guardianId, createdAt])
   @@index([studentId, state])
+}
+
+/// The paper a family photographed to back up what they sent in — a bank slip, a hospital card. It is kept on its own row, so no
+/// list of submissions ever carries the bytes, and the photograph's location data is stripped before it is stored.
+model SubmissionProof {
+  id           String             @id @default(cuid())
+  submissionId String             @unique
+  /// What the family's file was called, for the person who opens it.
+  name         String
+  mimeType     String
+  sizeBytes    Int                @default(0)
+  /// The file itself, as a data URL, so nothing depends on a file store.
+  dataUrl      String
+  createdAt    DateTime           @default(now())
+  submission   GuardianSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
 }
 
 /// A consent is recorded against the family, never the child — one guardian answers once.

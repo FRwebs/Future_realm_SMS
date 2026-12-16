@@ -103,8 +103,14 @@ describe("M9 forms", () => {
     expect(spec.submit?.nest?.["Core record processing"]).toEqual(["answers", "Core record processing"]);
   });
 
+  it("offers the paper a family attached, and nothing where there is none", () => {
+    const item: SubmissionItem = { id: "sub-2", type: "Fee query", family: "Funke Yusuf", child: null, detail: "Paid on Monday", owner: "Bursar", ownerRole: "Bursar", state: "New", open: true, overdue: false, age: "1 day · SLA 5", days: 1, sla: 5, outcome: null, channel: "Portal", proof: { name: "slip.jpg", size: 48_000 }, at: "", resolvedAt: null };
+    expect(resolveDrawer(item).files?.[0]?.href).toContain("/submissions/sub-2/proof");
+    expect(resolveDrawer({ ...item, proof: null }).files).toBeUndefined();
+  });
+
   it("will not close a submission without an outcome", () => {
-    const item: SubmissionItem = { id: "sub-1", type: "Fee query", family: "Funke Yusuf", child: null, detail: "Disputes a line", owner: "Bursar", ownerRole: "Bursar", state: "New", open: true, overdue: false, age: "1 day · SLA 5", days: 1, sla: 5, outcome: null, channel: "In person", at: "", resolvedAt: null };
+    const item: SubmissionItem = { id: "sub-1", type: "Fee query", family: "Funke Yusuf", child: null, detail: "Disputes a line", owner: "Bursar", ownerRole: "Bursar", state: "New", open: true, overdue: false, age: "1 day · SLA 5", days: 1, sla: 5, outcome: null, channel: "In person", proof: null, at: "", resolvedAt: null };
     expect(resolveDrawer(item).fields?.find((field) => field.label === "Outcome")?.required).toBe(true);
     expect(resolveDrawer({ ...item, open: false, state: "Resolved", outcome: "Done" }).submit).toBeUndefined();
   });

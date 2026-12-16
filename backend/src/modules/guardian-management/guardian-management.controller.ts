@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import type { Response } from "express";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { CsrfGuard } from "../../auth/csrf.guard";
@@ -113,6 +114,17 @@ export class GuardianManagementController {
   async submissionOptions(@CurrentSession() session: SessionPayload) {
     await refuseTeaching(session, "Guardians — what your class’s families send in");
     return ok(this.submissions.options(session));
+  }
+
+  /** The paper a family attached — the bank slip behind "I have paid", the hospital card behind an absence. */
+  @Get("submissions/:id/proof")
+  @RequirePermission("parents-guardians.submissions.view")
+  async submissionProof(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Res() response: Response) {
+    const file = await this.submissions.proof(session, id);
+    response.setHeader("Content-Type", file.mime);
+    response.setHeader("Content-Disposition", `inline; filename="${file.name.replace(/[^\w.\- ]/g, "_")}"`);
+    response.setHeader("Cache-Control", "private, no-store");
+    response.send(file.bytes);
   }
 
   @Post("submissions")

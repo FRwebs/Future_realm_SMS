@@ -72,7 +72,7 @@ export async function consentsPage(child: string, query: Record<string, string |
   const waiting = forms.filter((form) => form.open && !answerOf(form)).length;
   // A parent with a form waiting lands on it; otherwise on the consents.
   const tab = TABS.includes(query.tab ?? "") ? query.tab! : waiting ? TABS[0]! : TABS[1]!;
-  return one ? childConsents(one, data.types, me, tab, forms, sent.today, waiting) : familyConsents(data.types, me, forms, sent.today);
+  return one ? childConsents(one, data.types, me, tab, forms, sent.today, waiting) : familyConsents(data.types, me, forms, sent.today, waiting);
 }
 
 /** What a family sees of a form, and the one decision it asks for. The school's own words for yes and no are the buttons. */
@@ -144,10 +144,30 @@ function formItem(form: SchoolForm, today: string, withChildren: boolean, only?:
 
 const NO_FORMS_EMPTY = "No form is waiting. When the school sends a trip, leave or agreement form, it appears here.";
 
-function familyConsents(types: Consent[], me: ParentMe, forms: SchoolForm[], today: string): ParentContent {
+/**
+ * What the rail's badge over this page is made of, said on the page itself.
+ *
+ * The badge counts both halves — a form the school sent and a consent it has never had an answer to
+ * — and a parent who opened it expecting only forms read the number as wrong. The count is right;
+ * what was missing was the page saying which half it came from.
+ */
+const madeOf = (waiting: number, unanswered: number) => {
+  const parts = [
+    waiting ? `${waiting} form${waiting === 1 ? "" : "s"} waiting for you` : "",
+    unanswered ? `${unanswered} consent${unanswered === 1 ? "" : "s"} the school has never had an answer to` : "",
+  ].filter(Boolean);
+  return parts.length ? parts.join(" and ") : "Nothing is waiting for you here";
+};
+
+/** A consent nobody has answered yet, counted the way the rail counts it: once for each child it is asked of. */
+const unansweredIn = (types: Consent[], children: number) =>
+  types.reduce((sum, type) => sum + (type.state === "Not recorded" ? (type.scope === "child" ? Math.max(1, children) : 1) : type.state === "Differs by child" ? type.children.filter((kid) => kid.state === "Not recorded").length : 0), 0);
+
+function familyConsents(types: Consent[], me: ParentMe, forms: SchoolForm[], today: string, waiting: number): ParentContent {
+  const unanswered = unansweredIn(types, stillHere(me.children).length);
   return {
     eyebrow: "Whole family", title: "Forms and consents",
-    desc: "Forms waiting for you, then every consent at a glance.",
+    desc: `${madeOf(waiting, unanswered)}. Forms first, then every consent at a glance.`,
     rows: [
       row("1fr", [{ type: "list", title: "Forms waiting for you", sub: `Across ${stillHere(me.children).length === 1 ? "your child" : `all ${stillHere(me.children).length} children`}.`, items: forms.filter((form) => form.open && !form.answer).map((form) => formItem(form, today, true)), empty: NO_FORMS_EMPTY }]),
       ...(forms.some((form) => form.answer) ? [row("1fr", [{ type: "list" as const, title: "Forms you have answered", sub: "What you said for each child. You can change it until the school closes the form.", items: forms.filter((form) => form.answer).map((form) => formItem(form, today, true)) }])] : []),
@@ -165,10 +185,12 @@ function familyConsents(types: Consent[], me: ParentMe, forms: SchoolForm[], tod
 
 function childConsents(child: ParentMe["children"][number], types: Consent[], me: ParentMe, tab: string, forms: SchoolForm[], today: string, waiting: number): ParentContent {
   const { first, arm } = child;
+  const unanswered = unansweredIn(types, 1);
   const head = {
     eyebrow: `${first} · ${arm}`, title: "Forms and consents",
-    tabs: [{ label: TABS[0]!, count: waiting || undefined }, { label: TABS[1]! }], tab,
-    desc: "Held under the school’s own consent register. Changes are recorded at once.",
+    // Both halves carry their own number, so the one in the rail is never a figure the page cannot account for.
+    tabs: [{ label: TABS[0]!, count: waiting || undefined }, { label: TABS[1]!, count: unanswered || undefined }], tab,
+    desc: `${madeOf(waiting, unanswered)} for ${first}. Held under the school’s own consent register; changes are recorded at once.`,
   };
   if (tab === TABS[0]) {
     return { ...head, rows: [row("1fr", [{ type: "list", title: "Forms", sub: "Trips, leave and agreements the school needs you to answer.", items: forms.map((form) => formItem(form, today, false, { id: child.id, first })), empty: `No form for ${first}. When the school sends one, it appears here.` }])] };
