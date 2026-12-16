@@ -43,7 +43,10 @@ export const CAPABILITIES: Array<{ label: string; standard: boolean; premium: bo
   { label: "Named Account Manager", standard: false, premium: false, elite: true }
 ];
 
-export const CHANNEL_RATES = { SMS: 3.8, WHATSAPP: 4.4, SMS_INTERNATIONAL: 11.2 } as const;
+// One figure, shared with the forms that quote it before a person commits.
+import { CHANNEL_NAIRA } from "../../../../src/lib/domain/message-rates";
+
+export const CHANNEL_RATES = CHANNEL_NAIRA;
 
 /** Volume discount on a top-up, applied automatically. */
 export function discountFor(credits: number): number {

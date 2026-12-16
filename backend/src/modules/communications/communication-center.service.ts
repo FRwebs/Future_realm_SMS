@@ -28,9 +28,15 @@ import { WITHDRAWN_NOTE } from "../approvals/hub.shared";
  * reached *before* quoting a cost, so a send never promises more than it does.
  */
 
-/** What one SMS costs a school, in naira. Credits are one per recipient. */
-const SMS_NAIRA = 3.8;
-/** What one WhatsApp message costs a school, in naira. */
+/** What one SMS costs a school, in naira. Credits are one per recipient. One figure, shared with every screen that quotes it. */
+import { SMS_NAIRA } from "../../../../src/lib/domain/message-rates";
+/**
+ * What one WhatsApp message costs a school, in naira.
+ *
+ * NOTE: this does not agree with the price list in billing.shared (CHANNEL_RATES.WHATSAPP, 4.4), so the
+ * office is quoted one figure here and charged another at top-up. Left as it stands rather than changed
+ * to the other: which of the two is the real price is the school's commercial decision, not a guess.
+ */
 const WHATSAPP_NAIRA = 2.1;
 
 /** What the registry writes into a required phone column when none is known. */

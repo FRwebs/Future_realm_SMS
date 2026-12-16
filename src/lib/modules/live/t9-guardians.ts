@@ -1,7 +1,7 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
-import { TELL_CHOICES } from "@/lib/domain/tell-guardian";
+import { TELL_CHOICES, tellCost } from "@/lib/domain/tell-guardian";
 import { area, checks, choice, select, text as input, toggle } from "@/lib/modules/live/m7-forms";
 import type { DrawerSpec, PanelFact, PanelRow, PanelTone, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { pill, row, text } from "@/lib/modules/panels";
@@ -166,6 +166,15 @@ function meetingDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
       area("Your note — the guardian will read it", { span: 2, placeholder: "Required if you decline." }),
       toggle("Tell the guardian", true, "They will read your note", "Do not tell them", { span: 2 }),
       select("How to tell them", TELL_CHOICES, { span: 2, hint: "An SMS goes only where their number can take one; the portal copy is always kept." }),
+      // What it spends, read back on the review step — a cost seen only after confirming is a cost already spent.
+      {
+        label: "What this costs",
+        kind: "static" as const,
+        span: 2 as const,
+        value: tellCost(TELL_CHOICES[0]!),
+        by: { field: "How to tell them", cases: Object.fromEntries(TELL_CHOICES.map((choice) => [choice, { value: tellCost(choice) }])) },
+        hint: "Taken from the school's message credit when the decision is recorded.",
+      },
     ],
     submit: { endpoint: `${API}/submissions/${item.id}/decide`, method: "POST", map: { Decision: "decision", "Meeting date": "date", Time: "time", Where: "place", "Your note — the guardian will read it": "note", "Tell the guardian": "tell", "How to tell them": "how" } },
   };
@@ -203,6 +212,15 @@ function decideDrawer(item: SubmissionsView["items"][number]): DrawerSpec {
       area("Your note — the guardian will read it", { span: 2, required: Boolean(cannot), placeholder: "Required if you decline." }),
       toggle("Tell the guardian", true, "They will read your note", "Do not tell them", { span: 2 }),
       select("How to tell them", TELL_CHOICES, { span: 2, hint: "An SMS goes only where their number can take one; the portal copy is always kept." }),
+      // What it spends, read back on the review step — a cost seen only after confirming is a cost already spent.
+      {
+        label: "What this costs",
+        kind: "static" as const,
+        span: 2 as const,
+        value: tellCost(TELL_CHOICES[0]!),
+        by: { field: "How to tell them", cases: Object.fromEntries(TELL_CHOICES.map((choice) => [choice, { value: tellCost(choice) }])) },
+        hint: "Taken from the school's message credit when the decision is recorded.",
+      },
     ],
     submit: { endpoint: `${API}/submissions/${item.id}/decide`, method: "POST", map: { Decision: "decision", "Days it covers": "dates", "Your note — the guardian will read it": "note", "Tell the guardian": "tell", "How to tell them": "how" }, encode: { "Days it covers": pair(options) } },
   };

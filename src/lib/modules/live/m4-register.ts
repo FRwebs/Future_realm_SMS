@@ -42,7 +42,9 @@ export function dayStrip(days: string[], current: string, href: (iso: string) =>
     cols: "1fr",
     panels: [
       {
-        type: "days", title, sub: `${ordered.length} school days so far — walk back to the first day of term without leaving the page.`,
+        // Counts the days a register can be OPENED on, today included. The term figures elsewhere count the days
+        // held to account, which stops at yesterday — so this is one higher on a school day, by design, and says so.
+        type: "days", title, sub: `${ordered.length} school days you can open${ordered.includes(dayAt(new Date())) ? ", today included — the term figures count up to yesterday" : ""} — walk back to the first day of term without leaving the page.`,
         days: ordered.map((iso) => {
           const state = states?.[iso];
           return { label: LONG_DATE(iso), sub: iso === current ? "Showing" : state, href: href(iso), state: iso === current ? ("now" as const) : state === "No register" ? ("missing" as const) : state === "Marked" ? ("done" as const) : ("plain" as const) };
