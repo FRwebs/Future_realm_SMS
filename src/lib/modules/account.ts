@@ -207,7 +207,7 @@ function profileTab(session: SessionUser, schoolName: string, profile: MyProfile
               kind: "static",
               label: "User ID",
               value: profile.userCode ?? "Not issued yet",
-              hint: "Type it in place of your email at sign-in, with your password. It never changes.",
+              hint: "Type it in place of your email at sign-in, with your password. It never changes, and it stays yours if you move school. Your staff number is your school's own number and is not used to sign in.",
             },
             {
               kind: "static",

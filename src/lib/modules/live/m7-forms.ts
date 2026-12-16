@@ -920,7 +920,7 @@ export function editRecordDrawer(record: StaffRecord, o: { departments: string[]
     commitDone: `${record.name}’s record saved`,
     commitDoneBody: "Both the previous and the new values are kept on the record.",
     fields: [
-      text("Staff number", { value: record.staffNo, required: true }),
+      text("Staff number", { value: record.staffNo, required: true, hint: "Your school's own number for them. Changing it does not change the User ID they sign in with." }),
       text("Designation", { value: record.designation, required: true }),
       select("Department", Array.from(new Set(["No department", ...o.departments])), { value: record.department }),
       select("Employment", ["Full time", "Part time", "Contract", "Locum · cover", "Volunteer", "National Youth Service"], { value: record.employment }),
@@ -1043,7 +1043,7 @@ export function addStaffDrawer(o: {
           choice("Gender", ["Female", "Male"]),
           text("Mobile number", { required: true, placeholder: "+234 803 000 0000", hint: "This is their login. The activation link goes to their email" }),
           { ...text("Work email", { required: true, placeholder: "amaka@school.ng", hint: "Their account is made under this address" }), check: "/api/v1/staff-access/email-check", offer: { label: "Invite them to join", into: "Their account email", drawer: addExistingAccountDrawer() } } as FormField,
-          text("Staff number", { value: o.nextStaffNo, hint: "Generated — change it if your school numbers differently" }),
+          text("Staff number", { value: o.nextStaffNo, hint: "Your school's own number — change it if you number differently. It is not what they sign in with: a User ID is issued with the account." }),
           select("Nationality", ["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "Indian", "Other"]),
           text("Home address", { span: 2, optional: true }),
           text("Next of kin", { optional: true, placeholder: "Name and relationship" }),

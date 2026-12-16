@@ -286,7 +286,7 @@ export async function personPanel(staffId: string): Promise<PersonPanelProps | n
   return {
     staffId: record.id,
     name: record.name,
-    sub: `${record.department} · ${record.userCode ?? record.staffNo}`,
+    sub: `${record.department} · ${record.userCode ? `User ID ${record.userCode}` : `Staff number ${record.staffNo}`}`,
     status: { label: record.account === "Never activated" ? "Invite not accepted" : record.account, tone: ACCOUNT_TONE[record.account] ?? "neutral", since: record.account === "Never activated" ? `${plural(record.accountDays, "day")}` : lastSeen({ account: record.account, accountDays: record.accountDays, lastLoginAt: record.lastLoginAt }) },
     note,
     role: {
@@ -297,7 +297,8 @@ export async function personPanel(staffId: string): Promise<PersonPanelProps | n
       scheduled: scheduled ? `Becomes ${scheduled.to} on ${dayLong(scheduled.due)}` : null,
     },
     details: [
-      { label: "Staff ID", value: record.userCode ?? record.staffNo },
+      { label: "User ID", value: record.userCode ?? "Issued when they first sign in" },
+      { label: "Staff number", value: record.staffNo },
       { label: "Email", value: record.email },
       { label: "Phone", value: record.phone ?? "Not recorded" },
       { label: "Employment", value: `${record.employment} · since ${dayLong(record.since)}` },
@@ -356,7 +357,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
 
   const head = {
     title: record.name,
-    desc: `${record.role} · ${record.department} · ${record.userCode ?? record.staffNo}`,
+    desc: `${record.role} · ${record.department} · ${record.userCode ? `User ID ${record.userCode}` : `Staff number ${record.staffNo}`}`,
     primary: { label: "Edit this record", drawer: edit },
     launchers,
   };
@@ -365,8 +366,8 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
     const personal = record.personal;
     const dob = personal.dateOfBirth ? dayLong(personal.dateOfBirth) : "Not recorded";
     const employment: PanelFact[] = [
-      ["User ID", record.userCode ?? "Issued when they first sign in", "Their permanent sign-in ID inside this school"],
-      ["Staff number", record.staffNo, "The school's own number for them"],
+      ["User ID", record.userCode ?? "Issued when they first sign in", "What they sign in with. It belongs to the person, not to the school, and it does not change if they move."],
+      ["Staff number", record.staffNo, "This school's own number for them. Not used to sign in, and the school may set it however it likes."],
       ["Designation", record.designation],
       ["Role template", record.role, "Decides what they can open"],
       ["Department", record.department],
@@ -749,7 +750,8 @@ export async function personPage(userId: string): Promise<PersonPage | null> {
                 ["Name", person.name],
                 ["Role template", person.role],
                 ["Department", person.department],
-                ["Staff number", person.staffNo ?? "—"],
+                ["User ID", person.userCode ?? "Not issued yet", "What they sign in with"],
+                ["Staff number", person.staffNo ?? "—", "This school's own number — not used to sign in"],
                 ["Account", person.account, person.account === "Never activated" ? `Made ${person.accountDays} days ago` : undefined],
                 ["Last sign-in", person.lastLoginAt ? dayLong(person.lastLoginAt) : "Never"],
                 ["Two-step sign-in", person.mfa ? "On" : "Not on"],

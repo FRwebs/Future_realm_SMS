@@ -199,7 +199,7 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
       id: row.userId,
       ...(open && open === row.id ? { current: true } : {}),
       cells: [
-        nameCell(row.isYou ? `${row.name} (you)` : row.name, `${row.department} · ${row.userCode ?? row.staffNo ?? "no staff ID"}`),
+        nameCell(row.isYou ? `${row.name} (you)` : row.name, `${row.department} · ${row.userCode ? `User ID ${row.userCode}` : row.staffNo ? `Staff number ${row.staffNo}` : "No User ID yet"}`),
         {
           kind: "name",
           name: row.role,

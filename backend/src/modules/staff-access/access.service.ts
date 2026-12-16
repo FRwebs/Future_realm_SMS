@@ -560,6 +560,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       email: found.email,
       phone: found.phone,
       staffNo: found.staffProfile?.employeeNo ?? null,
+      userCode: found.userCode ?? null,
       department: found.staffProfile?.department?.name ?? "No department",
       since: found.staffProfile?.employmentDate?.toISOString() ?? null,
       role: template ?? templateName(found.role),

@@ -134,6 +134,8 @@ export type PersonAccess = {
   email: string;
   phone: string | null;
   staffNo: string | null;
+  /** The six digits they sign in with. Theirs, not the school's — unlike staffNo. */
+  userCode: string | null;
   department: string;
   since: string | null;
   role: string;
