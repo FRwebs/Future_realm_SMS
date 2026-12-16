@@ -123,7 +123,8 @@ export type SheetPage = {
   openFlags: number;
   decision: { submittedAt: string | null; submittedBy: string | null; decidedAt: string | null; decidedBy: string | null; note: string | null; returnedAt: string | null };
   enteredBy: Array<string | undefined>;
-  corrections: { all: number; open: number; changedSince?: number };
+  /** `all` counts requests, not marks: one mark can be corrected many times, so `marks` is what the sheet's own size bounds. */
+  corrections: { all: number; open: number; marks?: number; changedSince?: number };
   mine: boolean;
   canDecide: boolean;
   canReturn?: boolean;

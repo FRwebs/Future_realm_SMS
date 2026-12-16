@@ -84,10 +84,12 @@ export function cardPaperOf(view: CardView, day: (iso: string) => string = longD
     ],
     blocks: [
       { label: "Form master’s remark", body: card.classTeacherRemark || "Not yet written.", by: card.classTeacherBy ? `${card.classTeacherBy} · Form master` : undefined },
-      { label: "Principal’s remark", body: card.principalRemark || "Not yet written.", by: card.principalBy ? `${card.principalBy} · Principal` : undefined },
+      { label: `${view.signatory ?? "Principal"}’s remark`, body: card.principalRemark || "Not yet written.", by: card.principalBy ? `${card.principalBy} · ${view.signatory ?? "Principal"}` : undefined },
     ],
     signatures: [
-      { label: "Principal’s signature", ...(view.school.signature ? { image: view.school.signature } : {}) },
+      // Signed by the role that holds the authority: a school with no Principal appointed does not
+      // print an empty line over a title nobody at the school answers to.
+      { label: `${view.signatory ?? "Principal"}’s signature`, ...(view.school.signature ? { image: view.school.signature } : {}) },
       { label: "School stamp", ...(view.school.stamp ? { image: view.school.stamp } : {}) },
     ],
     footNote: `${card.resumption ? `Next term begins ${day(card.resumption)}. ` : "The date the next term begins has not been set. "}${card.frameworkNote} ${card.traits.length ? "" : "No character record was entered for this term. "}This card is invalid without the school stamp. A dash is a component nobody entered; ABS is an absence, counted the way the school’s absence rule says.`,

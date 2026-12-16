@@ -93,6 +93,8 @@ export type CardData = {
 
 export type CardView = {
   school: { name: string; place: string; contact: string; logo?: string | null; signature?: string | null; stamp?: string | null };
+  /** The role that signs a card here — "Principal" unless none is appointed, when it is whoever holds that authority. */
+  signatory?: string;
   card: CardData;
   live: boolean;
   snapshot: boolean;
