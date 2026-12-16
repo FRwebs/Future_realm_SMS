@@ -246,7 +246,8 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
             selectable: true,
             bulkActs: [
               {
-                label: "Change role",
+                // Not "Change role": this applies a template, so somebody already on that role is reset to it rather than left alone.
+                label: "Apply a role template",
                 ...(overview ? { drawer: applyTemplateDrawer(overview, { names: "the people you ticked" }) } : {}),
                 selection: { key: "userIds", noun: "person" },
               },

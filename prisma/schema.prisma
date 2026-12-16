@@ -6842,6 +6842,10 @@ model CountryProfile {
   phonePrefixes         String[] @default([])
   educationAuthority    String?
   registrationAuthority String?
+  /// What a school's registration number looks like here, as a regular expression. Unset, any text is kept: a format is never guessed.
+  registrationPattern   String?
+  /// An example in the country's own format, shown under the field, e.g. "RC 1234567".
+  registrationExample   String?
   defaultChannel        String?
   consentAge            Int?
   dataProtectionRegime  String?

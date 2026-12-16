@@ -13,7 +13,7 @@ import { CorrectionsService as AttendanceCorrectionsService } from "../attendanc
 import { ReviewService as FeeReviewService } from "../fee-management/review.service";
 import { ScoreCorrectionsService } from "../score-results/corrections.service";
 import { ReviewService as SheetReviewService } from "../score-results/review.service";
-import { LeaveService } from "../staff-access/leave.service";
+import { coverCandidates, LeaveService } from "../staff-access/leave.service";
 import { PayrollService } from "../staff-access/payroll.service";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { ChangesService } from "../student-records/changes.service";
@@ -242,6 +242,12 @@ export class HubService {
     return { waiting: views.filter((view) => view.mine).length };
   }
 
+  /** Who is free to take the classes, read off the timetable. Empty where nothing is published, so the field stays a name somebody can type. */
+  private async coverFor(schoolId: string, id: string): Promise<string[]> {
+    const request = await prisma.leaveRequest.findFirst({ where: { id, schoolId }, select: { staffId: true, startDate: true, endDate: true } });
+    return request ? coverCandidates(schoolId, request) : [];
+  }
+
   /* ───────────────────────── one decision ───────────────────────── */
 
   async item(session: SessionPayload, key: string) {
@@ -256,7 +262,11 @@ export class HubService {
       const queue = views.filter((entry) => entry.mine).sort((a, b) => Number(b.overdue) - Number(a.overdue) || b.age - a.age).map((entry) => entry.item.key);
       const at = queue.indexOf(key);
       const next = queue.find((candidate, index) => candidate !== key && (at === -1 || index > at)) ?? queue.find((candidate) => candidate !== key) ?? null;
-      return { ...this.present(view), decided: null, context, messages: await messages(), next, position: at === -1 ? null : at + 1, of: queue.length, route: { approver: view.route.approver, second: view.route.second, escalateDays: view.route.escalateDays, escalateTo: view.route.escalateTo, evidence: view.route.evidence, why: view.route.why, bulk: view.route.bulk && !LOCKED_BULK.has(view.item.type) }, can: { decide: view.mine, comment: true, withdraw: view.raisedByMe && TAKEN_BACK.has(view.item.source) }, requestedAt: view.item.raisedAt.toISOString() };
+      // Leave that still needs cover is decided with the timetable in hand, not with a name typed from memory.
+      const coverOptions = view.mine && view.item.source === "LEAVE" && view.item.blocking === "Cover has not been arranged"
+        ? await this.coverFor(session.schoolId, view.item.id)
+        : [];
+      return { ...this.present(view), decided: null, coverOptions, context, messages: await messages(), next, position: at === -1 ? null : at + 1, of: queue.length, route: { approver: view.route.approver, second: view.route.second, escalateDays: view.route.escalateDays, escalateTo: view.route.escalateTo, evidence: view.route.evidence, why: view.route.why, bulk: view.route.bulk && !LOCKED_BULK.has(view.item.type) }, can: { decide: view.mine, comment: true, withdraw: view.raisedByMe && TAKEN_BACK.has(view.item.source) }, requestedAt: view.item.raisedAt.toISOString() };
     }
     const done = (await loadDecided(session.schoolId, new Date(Date.now() - 730 * DAY))).find((entry) => entry.key === key);
     if (!done) throw new NotFoundException("That decision is not in this school's queue.");
@@ -266,7 +276,7 @@ export class HubService {
       key, type: done.type, typeName: typeName(done.type), title: done.title, summary: done.note, requester: done.requesterName ? { name: done.requesterName, role: "" } : null, approver: route.approver, second: route.second, state: done.outcome, age: Math.floor(daysBetween(done.raisedAt, done.decidedAt)), escalatesIn: 0, overdue: false, escalated: false, blocking: null, evidence: null, mine: false, step: 1 as const, bulk: false, href: "/approvals-workflow/queue", raisedAt: done.raisedAt.toISOString(),
       decided: { outcome: done.outcome, by: done.decidedByName, at: done.decidedAt.toISOString(), note: done.note, tookDays: Math.round(daysBetween(done.raisedAt, done.decidedAt) * 10) / 10 },
       context: { request: [["Request", done.title], ["Requester", done.requesterName ?? "Not recorded"], ["Decision", `${done.outcome} by ${done.decidedByName ?? "the system"}`], ["Reason given", done.note ?? "None recorded"]], context: [], downstream: [], evidence: [] },
-      messages: await messages(), next: null, position: null, of: 0, route: { approver: route.approver, second: route.second, escalateDays: route.escalateDays, escalateTo: route.escalateTo, evidence: route.evidence, why: route.why, bulk: false }, can: { decide: false, comment: false, withdraw: false }, requestedAt: done.raisedAt.toISOString(),
+      coverOptions: [] as string[], messages: await messages(), next: null, position: null, of: 0, route: { approver: route.approver, second: route.second, escalateDays: route.escalateDays, escalateTo: route.escalateTo, evidence: route.evidence, why: route.why, bulk: false }, can: { decide: false, comment: false, withdraw: false }, requestedAt: done.raisedAt.toISOString(),
     };
   }
 

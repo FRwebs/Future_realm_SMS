@@ -51,6 +51,8 @@ export type ItemPage = ItemView & {
   of: number;
   route: RouteSummary;
   can: { decide: boolean; comment: boolean; withdraw: boolean };
+  /** For leave that still needs cover: who the timetable says is free in every one of those periods. */
+  coverOptions?: string[];
   requestedAt: string;
 };
 

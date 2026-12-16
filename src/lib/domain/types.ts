@@ -2815,7 +2815,7 @@ export interface SuperAdminConfigLibrary {
   frameworks: Array<{ id: string; name: string; components: Array<{ code: string; name: string; max: number; weight: number }>; typicalUser: string | null; isCustom: boolean; isActive: boolean; schools: number }>;
   portabilityRuns: PortabilityRunView[];
   mappings: Array<{ id: string; template: string; fromVersion: string; toVersion: string; fromSubject: string; toSubject: string; relationship: string; at: string }>;
-  profiles: Array<{ id: string; country: string; currency: string; phonePattern: string | null; phonePrefixes: string[]; educationAuthority: string | null; registrationAuthority: string | null; defaultChannel: string | null; consentAge: number | null; dataProtectionRegime: string | null; verificationSources: string[]; isLive: boolean; schools: number; updatedAt: string }>;
+  profiles: Array<{ id: string; country: string; currency: string; phonePattern: string | null; phonePrefixes: string[]; educationAuthority: string | null; registrationAuthority: string | null; registrationPattern: string | null; registrationExample: string | null; defaultChannel: string | null; consentAge: number | null; dataProtectionRegime: string | null; verificationSources: string[]; isLive: boolean; schools: number; updatedAt: string }>;
   adoptions: Array<{ id: string; school: string; kind: string; template: string; version: string; at: string }>;
   unprofiled: Array<{ country: string; schools: number }>;
 }

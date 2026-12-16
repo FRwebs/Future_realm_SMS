@@ -62,6 +62,9 @@ type SchoolRecord = {
   ownerPhone: string | null;
   cacNumber: string | null;
   ministryApprovalNumber: string | null;
+  /** Who issues a registration number in this school's country, and one written the way they write it. */
+  registrationAuthority?: string | null;
+  registrationExample?: string | null;
   subdomain: string | null;
   verifiedAt: string | null;
   estimatedStudentCount: number | null;
@@ -481,7 +484,10 @@ function addressDrawer(school: SchoolRecord) {
         kind: "text" as const,
         value: school.cacNumber ?? "",
         required: true,
-        hint: "As it appears on the school's certificate of registration",
+        hint: [
+          school.registrationAuthority ? `As the ${school.registrationAuthority} writes it on the school's certificate` : "As it appears on the school's certificate of registration",
+          school.registrationExample ? `One looks like ${school.registrationExample}.` : null,
+        ].filter(Boolean).join(". "),
       },
       {
         label: "Authority approval number",

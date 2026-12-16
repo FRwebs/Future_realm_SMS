@@ -52,6 +52,71 @@ export function overtaken(request: { startDate: Date; endDate: Date }, now = new
   return day(request.startDate) <= day(now) ? { short: "already started", line: "The leave has started — approve or decline it now" } : null;
 }
 
+/**
+ * Who could really cover a person's classes while they are away.
+ *
+ * The page has always said cover is read from the timetable, and it was not: it was a name typed
+ * into a box, so a school could "arrange" cover with somebody who is teaching elsewhere that period.
+ * This reads the requester's own published periods on the weekdays the leave spans and offers the
+ * teaching staff who are free in every one of them — with whoever already teaches the same subjects
+ * listed first, because they are the people who can actually take the lesson.
+ */
+export async function coverCandidates(schoolId: string, request: { staffId: string; startDate: Date; endDate: Date }): Promise<string[]> {
+  const staff = await prisma.staffProfile.findUnique({ where: { id: request.staffId }, select: { userId: true } });
+  if (!staff) return [];
+
+  // The weekdays the leave actually falls on, ISO 1–7, so a Monday-to-Wednesday absence does not free up a Friday.
+  const days = new Set<number>();
+  for (let at = new Date(request.startDate); at <= request.endDate && days.size < 7; at.setUTCDate(at.getUTCDate() + 1)) {
+    days.add(at.getUTCDay() === 0 ? 7 : at.getUTCDay());
+  }
+  if (!days.size) return [];
+
+  const theirs = await prisma.timetableEntry.findMany({
+    where: { schoolId, teacherId: staff.userId, dayOfWeek: { in: [...days] }, slotType: "lesson" },
+    select: { dayOfWeek: true, periodNumber: true, subjectId: true },
+  });
+  if (!theirs.length) return [];
+
+  const slots = theirs.map((entry) => `${entry.dayOfWeek}:${entry.periodNumber}`);
+  const subjects = new Set(theirs.map((entry) => entry.subjectId).filter((id): id is string => Boolean(id)));
+
+  const others = await prisma.user.findMany({
+    where: { schoolId, isActive: true, deletedAt: null, id: { not: staff.userId }, staffProfile: { isNot: null } },
+    select: { id: true, firstName: true, lastName: true, preferredName: true },
+    orderBy: { firstName: "asc" },
+  });
+  if (!others.length) return [];
+
+  const busy = await prisma.timetableEntry.findMany({
+    where: { schoolId, teacherId: { in: others.map((person) => person.id) }, dayOfWeek: { in: [...days] }, slotType: "lesson" },
+    select: { teacherId: true, dayOfWeek: true, periodNumber: true, subjectId: true },
+  });
+  const taken = new Map<string, Set<string>>();
+  const teaches = new Map<string, Set<string>>();
+  for (const entry of busy) {
+    if (!entry.teacherId) continue;
+    if (!taken.has(entry.teacherId)) taken.set(entry.teacherId, new Set());
+    taken.get(entry.teacherId)!.add(`${entry.dayOfWeek}:${entry.periodNumber}`);
+    if (entry.subjectId) {
+      if (!teaches.has(entry.teacherId)) teaches.set(entry.teacherId, new Set());
+      teaches.get(entry.teacherId)!.add(entry.subjectId);
+    }
+  }
+
+  const free = others.filter((person) => {
+    const mine = taken.get(person.id);
+    return !mine || slots.every((slot) => !mine.has(slot));
+  });
+  const knows = (id: string) => Array.from(teaches.get(id) ?? []).some((subjectId) => subjects.has(subjectId));
+  return free
+    .sort((a, b) => Number(knows(b.id)) - Number(knows(a.id)))
+    .map((person) => {
+      const name = person.preferredName?.trim() || [person.firstName, person.lastName].filter(Boolean).join(" ");
+      return knows(person.id) ? `${name} · teaches the same subject` : name;
+    });
+}
+
 @Injectable()
 export class LeaveService {
   constructor(private readonly flows: FlowsService) {}

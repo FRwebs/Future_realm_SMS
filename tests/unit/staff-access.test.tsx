@@ -146,7 +146,7 @@ describe("M07 People", () => {
     const tab = peopleTab(directory([row()]), overview([person()]), {} as DrawerSpec);
     const table = tab.rows.flatMap((item) => item.panels).find((panel) => panel.type === "table" && panel.title === "Staff");
     const acts = table && table.type === "table" ? table.bulkActs ?? [] : [];
-    expect(acts.map((act) => act.label)).toEqual(["Change role", "Resend invites", "Reactivate", "Suspend", "Export"]);
+    expect(acts.map((act) => act.label)).toEqual(["Apply a role template", "Resend invites", "Reactivate", "Suspend", "Export"]);
     for (const act of acts.filter((item) => !item.export)) expect(act.selection).toEqual({ key: "userIds", noun: "person" });
     expect(inviteDrawer([], { selection: true }).submit?.body).toBeUndefined();
   });

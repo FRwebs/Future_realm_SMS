@@ -1078,6 +1078,9 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     const input = z.object({ userIds: z.array(z.string()).min(1, "Tick at least one person."), role: z.string().optional(), reason: z.string().optional() }).parse(body);
     const schoolId = session.schoolId;
     let individual = 0;
+    // Applying a template does one of two things to a person, and the answer says which happened to how many.
+    let moved = 0;
+    let reset = 0;
     const rolesRemoved: string[] = [];
     for (const userId of input.userIds) {
       const user = await prisma.user.findFirst({ where: { id: userId, schoolId, deletedAt: null } });
@@ -1088,7 +1091,9 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       if (input.role && input.role !== templateName(user.role)) {
         await this.changeRole(session, userId, { role: input.role, individual: "Remove it with the old role", reason: input.reason || "Applied a role template", tell: false });
         rolesRemoved.push(...held.filter((role) => role.name !== input.role).map((role) => role.name));
+        moved += 1;
       } else {
+        reset += 1;
         await prisma.userPermissionOverride.deleteMany({ where: { schoolId, userId } });
         const removed = await this.takeOffAdded(schoolId, userId, user.role);
         rolesRemoved.push(...removed);
@@ -1103,8 +1108,20 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       }
       individual += overrides;
     }
-    await this.audit(session, AuditAction.UPDATE, "AccessGrant", input.userIds[0], { summary: `Template applied to ${input.userIds.length} ${input.userIds.length === 1 ? "person" : "people"} · ${individual} individual, ${rolesRemoved.length} added ${rolesRemoved.length === 1 ? "role" : "roles"} removed`, reason: input.reason });
-    return { people: input.userIds.length, individualRemoved: individual, rolesRemoved: rolesRemoved.length };
+    const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
+    await this.audit(session, AuditAction.UPDATE, "AccessGrant", input.userIds[0], { summary: `Template applied to ${people(input.userIds.length)} · ${moved} moved onto it, ${reset} already on it and put back on it · ${individual} individual, ${rolesRemoved.length} added ${rolesRemoved.length === 1 ? "role" : "roles"} removed`, reason: input.reason });
+    return {
+      people: input.userIds.length,
+      moved,
+      reset,
+      individualRemoved: individual,
+      rolesRemoved: rolesRemoved.length,
+      fields: [
+        ["Moved onto the role", String(moved)],
+        ["Already on it, put back on it", String(reset)],
+        ["Individual grants removed", String(individual)],
+      ] as Array<[string, string]>,
+    };
   }
 
   /** Copy one module's actions from one person to others — scope, fees and sensitive groups stay their own. */

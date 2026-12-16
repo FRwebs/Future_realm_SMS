@@ -10,11 +10,12 @@ export const HUB = "/api/v1/approvals-hub";
 export const itemHref = (key: string, section = "") => `/approvals-workflow/queue/${encodeURIComponent(key)}${section ? `/${section}` : ""}`;
 export const routeHref = (type: string) => `/approvals-workflow/workflow/${encodeURIComponent(type)}`;
 const days = (value: number) => `${value} ${value === 1 ? "day" : "days"}`;
+const PICK = "Choose who covers";
 const pair = (items: Array<{ value: string; label: string }>) => Object.fromEntries(items.map((item) => [item.label, item.value]));
 
 /* ───────────────────────── deciding ───────────────────────── */
 
-type Deciding = Pick<ItemView, "key" | "title" | "typeName" | "approver" | "second" | "step"> & { requester: { name: string } | null; blocking?: string | null };
+type Deciding = Pick<ItemView, "key" | "title" | "typeName" | "approver" | "second" | "step"> & { requester: { name: string } | null; blocking?: string | null; coverOptions?: string[] };
 
 /** Approve, return or decline one decision — each is recorded with what the decider wrote. */
 export function decideDrawer(item: Deciding, decision: "approve" | "return" | "decline", next: string | null): DrawerSpec {
@@ -32,11 +33,16 @@ export function decideDrawer(item: Deciding, decision: "approve" | "return" | "d
     fields: [
       fixed("Decision", item.title, { span: 2, hint: `${item.typeName}${item.requester ? ` · raised by ${item.requester.name}` : ""}` }),
       // Leave that needs cover cannot be granted without a name, so the name is asked for here, where it is approved.
-      ...(approve && item.blocking === "Cover has not been arranged" ? [text("Who covers the classes", { span: 2, required: true, placeholder: "Mrs Amaka Eze takes 7B and 7C", hint: "Needed for leave that is granted only with cover." })] : []),
+      // Read off the timetable where one is published: only staff free in every period this person teaches that week.
+      ...(approve && item.blocking === "Cover has not been arranged"
+        ? [item.coverOptions?.length
+            ? select("Who covers the classes", [PICK, ...item.coverOptions], { span: 2, required: true, hint: "Everyone the timetable says is free in every period they teach those days. Whoever already teaches the same subject is listed first." })
+            : text("Who covers the classes", { span: 2, required: true, placeholder: "Mrs Amaka Eze takes 7B and 7C", hint: "Needed for leave that is granted only with cover. No timetable is published for those days, so the name is typed." })]
+        : []),
       area(approve ? "Comment" : "What you want them to know", { span: 2, required: true, placeholder: approve ? "Why it is approved — kept with the decision." : "Written to them in your own words." }),
     ],
     next: next ? { label: "Open the next decision", href: itemHref(next) } : { label: "Back to the queue", href: "/approvals-workflow/queue" },
-    submit: { endpoint: `${HUB}/item/${encodeURIComponent(item.key)}/decide`, method: "POST", body: { decision }, map: { Comment: "note", "What you want them to know": "note", "Who covers the classes": "cover" } },
+    submit: { endpoint: `${HUB}/item/${encodeURIComponent(item.key)}/decide`, method: "POST", body: { decision }, map: { Comment: "note", "What you want them to know": "note", "Who covers the classes": "cover" }, ...(item.coverOptions?.length ? { encode: { "Who covers the classes": { [PICK]: "" } } } : {}) },
   };
 }
 

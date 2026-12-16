@@ -50,6 +50,8 @@ const profileSchema = z.object({
   phonePrefixes: csvList.default([]),
   educationAuthority: z.string().trim().optional().transform((v) => v || undefined),
   registrationAuthority: z.string().trim().optional().transform((v) => v || undefined),
+  registrationPattern: z.string().trim().optional().transform((v) => v || undefined),
+  registrationExample: z.string().trim().optional().transform((v) => v || undefined),
   defaultChannel: z.enum(["SMS", "EMAIL", "WHATSAPP", ""]).optional().transform((v) => v || undefined),
   consentAge: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().min(0).max(25).optional()),
   dataProtectionRegime: z.string().trim().optional().transform((v) => v || undefined),
@@ -270,6 +272,13 @@ export class TemplatesService {
     const input = profileSchema.parse(body);
     if (input.phonePattern) {
       try { new RegExp(input.phonePattern); } catch { throw new BadRequestException("The phone pattern is not a valid regular expression."); }
+    }
+    if (input.registrationPattern) {
+      try { new RegExp(input.registrationPattern); } catch { throw new BadRequestException("The registration pattern is not a valid regular expression."); }
+      // A pattern that refuses its own example would turn every school in that country away at the profile.
+      if (input.registrationExample && !new RegExp(input.registrationPattern).test(input.registrationExample)) {
+        throw new BadRequestException(`The example “${input.registrationExample}” does not match the registration pattern, so no school could save a number written that way.`);
+      }
     }
     const row = await prisma.countryProfile.upsert({ where: { country: input.country }, create: input, update: input });
     await this.audit(session, AuditAction.SETTINGS_UPDATE, "CountryProfile", row.id, { country: row.country, isLive: row.isLive });

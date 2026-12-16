@@ -332,7 +332,7 @@ export function applyTemplateDrawer(overview: AccessOverview, o: { userIds?: str
     commitLabel: "Apply it",
     commitDone: "Template applied",
     commitDoneBody: "Their access matches the template exactly from their next screen. Sensitive groups are untouched — those are granted person by person.",
-    reviewNote: "Everything they hold individually on top of the template is removed — single grants and refusals, added roles and a fee level of their own — so they are exactly what the template says.",
+    reviewNote: "Everything they hold individually on top of the template is removed — single grants and refusals, added roles and a fee level of their own — so they are exactly what the template says. Anyone already on this role is put back on it rather than skipped: that is the point of applying a template, and it is why the role they hold is still offered here.",
     fields: [
       select("Template", [PICK, ...templates], { value: o.role && templates.includes(o.role) ? o.role : PICK, required: true, span: 2 }),
       {
