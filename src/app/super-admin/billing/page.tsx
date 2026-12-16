@@ -26,6 +26,7 @@ import type {
 } from "@/lib/domain/types";
 import { formatCompactCurrency, formatCurrency, formatDate } from "@/lib/utils/formatters";
 import { formatDay } from "@/lib/date-format";
+import { daysUntil } from "@/lib/school-clock";
 
 const TRIAL_DAYS = 30;
 
@@ -64,7 +65,7 @@ const invoiceStatusReference = [
 
 const billingRules = (trialDays: number) => [
   `Trials run ${trialDays} days automatically at signup, with every feature unlocked and no card required`,
-  "A school moves to Grace Period on the first missed payment, then Suspended if it lapses further",
+  "An Active school moves to Grace Period (read-only) when one of our invoices is unpaid past its due date; paying switches editing back on",
   "Notification credits (SMS and WhatsApp) are bought separately as usage-based bundles, and their revenue is tracked apart from subscriptions",
   "Student count is confirmed at the start of each term — the system recommends but never auto-changes tiers",
   "Pricing on this module is the live rate card used by onboarding, billing and upgrades"
@@ -114,7 +115,9 @@ function planEntitlements(value: unknown) {
   return { modules: [], features: [] };
 }
 
-function planAddOns(plan: SuperAdminPlanRow) {
+function planAddOns(plan: SuperAdminPlanRow, trialDays: number) {
+  // The length of the trial is the platform setting, whatever words the plan record was saved with.
+  if (plan.slug.toLowerCase() === "trial") return `${trialDays}-day trial, every feature unlocked`;
   const entitlements = planEntitlements(plan.includedModules);
   const list = entitlements.features.length ? entitlements.features : entitlements.modules;
   const extras = [plan.apiAccess ? "API access" : null, plan.customBranding ? "Custom branding" : null].filter((item): item is string => Boolean(item));
@@ -296,7 +299,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
               { key: "range", header: "Student range", render: (plan) => studentRangeLabel(plan) },
               { key: "naira", header: "Naira", render: (plan) => planPriceLabel(plan) },
               { key: "usd", header: "USD", render: (plan) => planUsd(plan, usdRate) },
-              { key: "addons", header: "Key add-ons unlocked", render: (plan) => planAddOns(plan) }
+              { key: "addons", header: "Key add-ons unlocked", render: (plan) => planAddOns(plan, trialPolicy.days) }
             ]}
           />
           </section>
@@ -770,8 +773,7 @@ async function TrialsTab({ trialBilling, trialPolicy }: { trialBilling: SuperAdm
   const trials = trialBilling
     .map((item) => {
       const endsAt = item.trialEndsAt ? new Date(item.trialEndsAt).getTime() : null;
-      const msRemaining = endsAt ? endsAt - now : null;
-      const daysRemaining = msRemaining !== null ? Math.ceil(msRemaining / (1000 * 60 * 60 * 24)) : null;
+      const daysRemaining = endsAt ? daysUntil(endsAt, now) : null;
       const daysElapsed = daysRemaining !== null ? Math.min(trialPolicy.days, trialPolicy.days - daysRemaining) : null;
       const pct = daysElapsed !== null ? Math.round((Math.max(0, daysElapsed) / trialPolicy.days) * 100) : 0;
       return { ...item, daysRemaining, pct };

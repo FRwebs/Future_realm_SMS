@@ -34,6 +34,8 @@ import { platformIdentity } from "../../../../src/lib/platform-identity";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { forgetAccountState } from "../../auth/session.guard";
 import { PLATFORM_IDLE_MINUTES } from "../auth/platform-auth.service";
+import { daysUntil } from "../../../../src/lib/school-clock";
+import { canExtendTrial } from "../../../../src/lib/domain/trial-rules";
 import type { Role } from "../../../../src/lib/domain/types";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { partnerEngine } from "../partners/partner-engine.service";
@@ -1361,7 +1363,7 @@ export class SuperAdminService {
           : school.riskSignals;
         // M2.9.4 — the internal SLA is "cleared before trial end", surfaced at 7 days
         // remaining and auto-escalated to the Onboarding Lead and Super Admin at 3 days.
-        const daysRemaining = school.trialEndsAt ? Math.ceil((school.trialEndsAt.getTime() - now) / (24 * 60 * 60 * 1000)) : null;
+        const daysRemaining = school.trialEndsAt ? daysUntil(school.trialEndsAt, now) : null;
         return {
           id: school.id,
           name: school.name,
@@ -1746,7 +1748,8 @@ export class SuperAdminService {
       await Promise.all([
         prisma.user.groupBy({ by: ["role"], where: { deletedAt: null, school: { deletedAt: null } }, _count: true }),
         prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, isActive: false } }),
-        prisma.school.count({ where: { deletedAt: null, status: "ACTIVE" } }),
+        // A school on its free trial or in grace is in use too: counting only paid-up ones read "0 active schools" while two were live (BA-084).
+        prisma.school.count({ where: { deletedAt: null, isPersonalWorkspace: false, status: { in: ["ACTIVE", "TRIAL", "GRACE_PERIOD"] } } }),
         prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: teacherRoles } } }),
         prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: teacherRoles }, lastLoginAt: { gte: sevenDaysAgo } } }),
         prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: parentStudentRoles } } }),
@@ -2140,7 +2143,7 @@ export class SuperAdminService {
     if (!school) throw new NotFoundException("School not found.");
     // This moves the school onto TRIAL, so on a school that is paying it would quietly undo the
     // sale. Extending something that is not running is not an extension.
-    if (school.status !== "TRIAL" && school.status !== "GRACE_PERIOD") {
+    if (!canExtendTrial(school)) {
       throw new BadRequestException(`${school.name} is not on a trial, so there is nothing to extend.`);
     }
     const baseDate = school.trialEndsAt && school.trialEndsAt > new Date() ? school.trialEndsAt : new Date();

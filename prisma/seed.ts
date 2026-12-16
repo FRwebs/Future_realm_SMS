@@ -1594,7 +1594,7 @@ async function main() {
         customBranding: false,
         includedModules: {
           modules: ["Starter features"],
-          features: ["Any size", "One full term", "All Starter features", "Free"]
+          features: ["Any size", "All Starter features", "Free"]
         },
       },
     ],

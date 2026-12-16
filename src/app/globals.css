@@ -1335,9 +1335,10 @@
 
 
 /* The Back Office row menu: 11.5px items, 8px by 10px, a pale hover — the mockup's menu, whatever the item is made of
-   (a link, a button, or a dialog trigger). */
+   (a link, a button, an item that runs an action, or a dialog trigger). */
 .fr-rowmenu a,
-.fr-rowmenu button {
+.fr-rowmenu button,
+.fr-rowmenu [role="menuitem"] {
   padding: 8px 10px;
   border-radius: 9px;
   font-size: 11.5px;
@@ -1345,7 +1346,8 @@
   color: #435048;
 }
 .fr-rowmenu a:hover,
-.fr-rowmenu button:hover {
+.fr-rowmenu button:hover,
+.fr-rowmenu [role="menuitem"]:hover {
   background: #F4F8F6;
   color: #0D2315;
 }

@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { daysUntil } from "../../../../src/lib/school-clock";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { inSchoolCurrency } from "../platform-policy/pricing-snapshot";
 import { PaymentsService } from "../subscription-billing/payments.service";
@@ -186,7 +187,7 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
       prisma.reportCard.count({ where: { schoolId: school.id, student: { NOT: { admissionNumber: { startsWith: "SMP-" } } } } }),
       prisma.onboardingChecklistItem.findMany({ where: { schoolId: school.id }, select: { completedAt: true } })
     ]);
-    const left = school.trialEndsAt ? Math.max(0, Math.ceil((school.trialEndsAt.getTime() - Date.now()) / DAY)) : trialDays;
+    const left = school.trialEndsAt ? Math.max(0, daysUntil(school.trialEndsAt) ?? 0) : trialDays;
     return { school: school.name, students, teachers, reportCards: cards, setup: `${checklist.filter((c) => c.completedAt).length} of ${checklist.length || 6} steps done`, days: left };
   }
 
