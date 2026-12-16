@@ -238,10 +238,11 @@ const editDraftSchema = z.object({
 });
 
 const recordPaymentSchema = z.object({
-  amount: z.coerce.number().positive(),
+  amount: z.coerce.number().positive("The amount received must be more than zero."),
   method: z.string().trim().min(2),
   reference: z.string().trim().min(2),
-  paidOn: z.coerce.date().default(() => new Date()),
+  // The day the money landed is part of the record, so it has to be given (BA-092).
+  paidOn: z.coerce.date({ error: "Say the date the money was received." }),
   payerName: z.string().trim().max(160).optional(),
   payerRole: z.string().trim().max(80).optional(),
   onBehalfOf: z.string().trim().max(160).optional(),
@@ -2367,6 +2368,9 @@ export class SuperAdminService {
     const invoice = await prisma.platformInvoice.findUnique({ where: { id: invoiceId }, include: { school: true, transactions: true } });
     if (!invoice) throw new NotFoundException("Invoice not found.");
     if (invoice.status === "CANCELLED") throw new BadRequestException("Cannot record a payment against a cancelled invoice.");
+    if (parsed.paidOn.getTime() > Date.now() + 24 * 60 * 60 * 1000) throw new BadRequestException("The date received cannot be in the future.");
+    const owed = Math.round((Number(invoice.amount) + Number(invoice.taxAmount) - invoice.transactions.filter((t) => t.status === "SUCCESS").reduce((sum, t) => sum + Number(t.amount), 0)) * 100) / 100;
+    if (parsed.amount > owed + 0.005) throw new BadRequestException(`This invoice has ${owed.toLocaleString("en-NG", { minimumFractionDigits: 2 })} left to pay. Record no more than that.`);
 
     await prisma.platformBillingTransaction.create({
       data: {
@@ -4431,7 +4435,8 @@ export class SuperAdminService {
       deletedAt: null,
       isActive: true,
       school: { deletedAt: null, ...(filter.plan ? { plan: filter.plan } : {}), ...(filter.state ? { state: { equals: filter.state, mode: "insensitive" } } : {}), ...(filter.city ? { city: { equals: filter.city, mode: "insensitive" } } : {}) },
-      ...(roleIn ? { role: { in: roleIn } } : {}),
+      // A campaign goes to schools' people, never to the platform's own team.
+      role: roleIn ? { in: roleIn.filter((role) => !platformRoles.has(role)) } : { notIn: Array.from(platformRoles) },
       ...(filter.lastLoginWithinDays ? { lastLoginAt: { gte: new Date(Date.now() - filter.lastLoginWithinDays * 24 * 60 * 60 * 1000) } } : {})
     };
   }

@@ -590,8 +590,8 @@ async function InvoicesTab({
                     { name: "payerRole", label: "Their role at the school", placeholder: "e.g. Bursar", section: "Who paid it" },
                     { name: "onBehalfOf", label: "Paying on behalf of", placeholder: "Leave blank if the school itself", section: "Who paid it", note: "An NGO or partner sometimes pays for a school — say so here" },
                     { name: "receiptEmail", label: "Contact for the receipt", type: "email", section: "Who paid it" },
-                    { name: "amount", label: "Amount received (₦)", type: "number", required: true, defaultValue: Math.max(0, item.totalAmount - item.amountPaid), section: "The money" },
-                    { name: "paidOn", label: "Date received", type: "date", section: "The money" },
+                    { name: "amount", label: "Amount received (₦)", type: "number", required: true, min: 1, max: Math.max(1, item.totalAmount - item.amountPaid), defaultValue: Math.max(0, item.totalAmount - item.amountPaid), section: "The money", note: "No more than what is still owed" },
+                    { name: "paidOn", label: "Date received", type: "date", required: true, section: "The money", note: "Not a future date" },
                     { name: "method", label: "Method", type: "select", options: [{ label: "Bank transfer", value: "BANK_TRANSFER" }, { label: "POS", value: "POS" }, { label: "Cash", value: "CASH" }], section: "The money" },
                     { name: "reference", label: "Bank reference / receipt no.", required: true, section: "The money", note: "Required — it is what ties the money to this invoice" }
                   ]}

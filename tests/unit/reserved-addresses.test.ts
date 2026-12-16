@@ -22,4 +22,14 @@ describe("reserved web address words", () => {
     expect(usesReservedWord("ges-school", "Ghana")).toBe(true);
     expect(usesReservedWord("ges-school")).toBe(true);
   });
+
+  it("refuses competitor names anywhere in an address and offensive words as whole parts", () => {
+    expect(usesReservedWord("flexisaf")).toBe(true);
+    expect(usesReservedWord("my-edves-school")).toBe(true);
+    expect(usesReservedWord("sabischool-lagos")).toBe(true);
+    expect(usesReservedWord("idiot")).toBe(true);
+    expect(usesReservedWord("idiot-academy")).toBe(true);
+    expect(usesReservedWord("idiotproof-academy")).toBe(false);
+    expect(usesReservedWord("greenfield-college")).toBe(false);
+  });
 });
