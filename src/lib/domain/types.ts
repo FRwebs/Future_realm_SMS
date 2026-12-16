@@ -730,6 +730,8 @@ export interface SuperAdminAuditLogRow {
   category?: string;
   schoolId?: string;
   schoolName?: string;
+  /** The address the action was done from, when the request that did it was one. */
+  ipAddress?: string | null;
   details?: unknown;
 }
 

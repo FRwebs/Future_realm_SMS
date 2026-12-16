@@ -13,7 +13,7 @@ import { ResourceActionDialog } from "@/components/forms/resource-action-dialog"
 import { apiGet, apiGetEnvelope, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { SuperAdminAuditLogRow, SuperAdminSchoolRow } from "@/lib/domain/types";
-import { formatDate } from "@/lib/utils/formatters";
+import { addressPlace, formatDate, formatDateTime } from "@/lib/utils/formatters";
 
 // Matches the real NDPA_RESPONSE_WINDOW_DAYS constant used for privacy-request deadlines
 // on the Command Center dashboard (src/app/super-admin/page.tsx) — kept in sync with it.
@@ -274,8 +274,9 @@ async function AuditLogTab({ sessions, attempts, mfaCoverage, signIn }: { sessio
         items={logs}
         emptyState="No audit events recorded yet."
         columns={[
-          { key: "timestamp", header: "Timestamp", render: (item) => formatDate(item.timestamp) },
+          { key: "timestamp", header: "Date and time", render: (item) => <span className="whitespace-nowrap">{formatDateTime(item.timestamp)}</span> },
           { key: "admin", header: "Who", render: (item) => item.superAdmin },
+          { key: "from", header: "From", render: (item) => (item.ipAddress ? <span className="text-[11px]">{item.ipAddress.replace(/^::ffff:/, "")}{addressPlace(item.ipAddress) ? <span className="block text-(--color-text-muted)">{addressPlace(item.ipAddress)}</span> : null}</span> : <span className="text-(--color-text-muted)">Not recorded</span>) },
           {
             key: "action",
             header: "Action",

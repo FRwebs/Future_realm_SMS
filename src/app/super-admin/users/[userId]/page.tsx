@@ -20,7 +20,9 @@ function ago(value?: string): string {
   if (!value) return "Never";
   const at = new Date(value);
   const days = Math.floor((Date.now() - at.getTime()) / 86_400_000);
-  if (at.toDateString() === new Date().toDateString()) return `Today, ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  // The platform's own clock, the one the header names — the server's clock is not.
+  const lagosDay = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+  if (lagosDay(at) === lagosDay(new Date())) return `Today, ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" })}`;
   return days <= 1 ? "Yesterday" : `${days} days ago`;
 }
 

@@ -33,6 +33,7 @@ import { createSessionToken, SessionPayload } from "../../../../src/lib/auth/ses
 import { platformIdentity } from "../../../../src/lib/platform-identity";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { forgetAccountState } from "../../auth/session.guard";
+import { PLATFORM_IDLE_MINUTES } from "../auth/platform-auth.service";
 import type { Role } from "../../../../src/lib/domain/types";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { partnerEngine } from "../partners/partner-engine.service";
@@ -3347,6 +3348,7 @@ export class SuperAdminService {
       category: this.auditCategory(log.entityType, log.action),
       schoolId: log.schoolId,
       schoolName: log.school?.name,
+      ipAddress: log.ipAddress,
       details: log.metadata
     };
   }
@@ -4105,7 +4107,8 @@ export class SuperAdminService {
     assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "PLATFORM_ADMIN", "DEVELOPER", "SUPPORT_AGENT", "SUPER_ADMIN"]));
     const platformRoleList = [...technicalRoles, "SUPPORT_AGENT", "SALES_MANAGER", "FINANCE_MANAGER"] as UserRole[];
     const [sessions, attempts, privacy, backups, systemLogs, incidents, platformAccountCount, mfaEnabledCount] = await Promise.all([
-      prisma.platformSession.findMany({ where: { revokedAt: null, expiresAt: { gt: new Date() } }, include: { user: true, school: true }, orderBy: { lastActivityAt: "desc" }, take: 50 }),
+      // A sign-in left idle past the platform limit has ended in effect, so it is not listed as live (BA-026).
+      prisma.platformSession.findMany({ where: { revokedAt: null, expiresAt: { gt: new Date() }, lastActivityAt: { gte: new Date(Date.now() - PLATFORM_IDLE_MINUTES * 60_000) } }, include: { user: true, school: true }, orderBy: { lastActivityAt: "desc" }, take: 50 }),
       prisma.loginAttempt.findMany({ include: { school: true }, orderBy: { createdAt: "desc" }, take: 50 }),
       prisma.dataPrivacyRequest.findMany({ include: { school: true, handledBy: true }, orderBy: { createdAt: "desc" }, take: 50 }),
       prisma.backupRecord.findMany({ include: { school: { select: { id: true, name: true } } }, orderBy: { startedAt: "desc" }, take: 20 }),
