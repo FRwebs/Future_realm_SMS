@@ -739,7 +739,7 @@ export class ParentPortalService {
         // One item per event: the bell lists what is in the portal, not each carrier's copy of it (the same notice also goes out by SMS or email).
         channel: "IN_APP"
       },
-      orderBy: { sentAt: "desc" },
+      orderBy: { sentAt: { sort: "desc", nulls: "last" } },
       take: 50
     });
 

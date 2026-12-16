@@ -929,7 +929,7 @@ export class TeacherPortalService {
         schoolId: session.schoolId,
         OR: [{ userId: session.userId }, { userId: null }]
       },
-      orderBy: { sentAt: "desc" },
+      orderBy: { sentAt: { sort: "desc", nulls: "last" } },
       take: 50
     }).catch((error: unknown) => {
       if (isSchemaDriftError(error)) return [];

@@ -158,7 +158,7 @@ export class ParentWorkspaceService {
     // The school's alerts are listed with the messages, so they are counted with them: the rail and the Unread tab give one number.
     const [unsent, alerting] = await Promise.all([
       prisma.messageDelivery.count({ where: { guardianId: { in: guardianIds }, readAt: null, status: { in: ["DELIVERED", "PENDING"] }, campaign: { status: "SENT" } } }),
-      prisma.notificationLog.findMany({ where: familyAlerts(session.userId), orderBy: { sentAt: "desc" }, take: 30, select: { status: true } }),
+      prisma.notificationLog.findMany({ where: familyAlerts(session.userId), orderBy: { sentAt: { sort: "desc", nulls: "last" } }, take: 30, select: { status: true } }),
     ]);
     const unread = unsent + alerting.filter((alert) => alert.status !== "READ").length;
     const today = todayLead;
@@ -999,7 +999,7 @@ export class ParentWorkspaceService {
       };
     });
     // The school's own alerts to this family — an absence alert, the outcome of an explanation — are messages too, not only a bell entry.
-    const alerts = await prisma.notificationLog.findMany({ where: familyAlerts(session.userId), orderBy: { sentAt: "desc" }, take: 30 });
+    const alerts = await prisma.notificationLog.findMany({ where: familyAlerts(session.userId), orderBy: { sentAt: { sort: "desc", nulls: "last" } }, take: 30 });
     for (const alert of alerts) {
       const named = children.filter((student) => alert.body.includes(student.firstName));
       items.push({

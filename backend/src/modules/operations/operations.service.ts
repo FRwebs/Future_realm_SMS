@@ -241,6 +241,8 @@ export class OperationsService {
         title: "Discipline incident logged",
         body: `${studentName(record.student)} has a ${record.severity.toLowerCase()} ${record.category} incident for review.`,
         status: "QUEUED",
+        // An in-app notice is in the bell the moment it is written, so it is dated here. Undated, it has no place in a list ordered by date.
+        sentAt: new Date(),
         metadata: { disciplineRecordId: record.id }
       }
     });
