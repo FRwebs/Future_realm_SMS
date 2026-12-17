@@ -1,5 +1,5 @@
-import { dayOf, notifyStaff, schoolDaysBetween, today } from "../attendance-management/attendance.shared";
-import { withClosures } from "../../common/school-calendar";
+import { loadArms, loadPolicy as loadAttendancePolicy, notifyStaff, termCalendar, today } from "../attendance-management/attendance.shared";
+import { buildLedger, teacherRecord } from "../attendance-management/ledger";
 import { deviceLabel } from "../../../../src/lib/utils/device";
 import { createHash, randomBytes } from "crypto";
 
@@ -21,7 +21,7 @@ import { offeredAtLevel } from "../../../../src/lib/domain/subject-offering";
 import { WORKS_WITH_CHILDREN, missingCheck, safeguardingOf, withSafeguarding } from "../../../../src/lib/domain/safeguarding-check";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { AccessService } from "./access.service";
-import { accountState, daysSince, fullName, monthYear, roleTitle, store, templateName, type AccountState } from "./staff-access.shared";
+import { ROLE_CHOICES, accountState, daysSince, fullName, monthYear, roleTitle, store, templateName, type AccountState } from "./staff-access.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 import { ensureUserCode, issueSchoolUserCode } from "../../../../src/lib/auth/user-code";
 import { canHandOver, linkHours, mailAccessLink, maskedEmail } from "../../common/access-link";
@@ -32,33 +32,6 @@ import { dayAt } from "../../../../src/lib/school-clock";
  * person's place at the school: they join (with the access they will hold), they are given
  * and relieved of work, and they leave — which is a gate, not a reminder.
  */
-
-/** What the add-staff wizard offers, and the account role each choice becomes. */
-export const ROLE_CHOICES: Record<string, UserRole> = {
-  "Subject Teacher": UserRole.SUBJECT_TEACHER,
-  "Teaching Assistant": UserRole.TEACHING_ASSISTANT,
-  "Cover / Substitute": UserRole.COVER_TEACHER,
-  "Form Master": UserRole.CLASS_TEACHER,
-  "Head of Department": UserRole.HEAD_OF_DEPARTMENT,
-  "Exam Officer": UserRole.EXAM_OFFICER,
-  Registrar: UserRole.ADMIN_OFFICER,
-  "Admissions Officer": UserRole.ADMISSIONS_OFFICER,
-  Bursar: UserRole.BURSAR,
-  Accountant: UserRole.ACCOUNTANT,
-  Librarian: UserRole.LIBRARIAN,
-  "School Nurse": UserRole.SCHOOL_NURSE,
-  Counsellor: UserRole.GUIDANCE_COUNSELLOR,
-  "ICT Officer": UserRole.ICT_CBT_ADMIN,
-  Receptionist: UserRole.RECEPTIONIST,
-  "Security Officer": UserRole.SECURITY_OFFICER,
-  "Maintenance Officer": UserRole.MAINTENANCE_OFFICER,
-  "Transport Coordinator": UserRole.TRANSPORT_COORDINATOR,
-  "Store Officer": UserRole.STORE_OFFICER,
-  "Vice Principal (Academics)": UserRole.VICE_PRINCIPAL_ACADEMICS,
-  "Vice Principal (Administration)": UserRole.VICE_PRINCIPAL_ADMINISTRATION,
-  Principal: UserRole.PRINCIPAL
-};
-
 const TEACHING_CHOICES = new Set(["Subject Teacher", "Teaching Assistant", "Cover / Substitute", "Form Master", "Head of Department", "Vice Principal (Academics)", "Principal"]);
 
 const onboardSchema = z.object({
@@ -965,18 +938,19 @@ export class StaffAccessService {
     const now = new Date();
     const termDay = term ? Math.max(1, daysSince(term.startDate, now)) : 0;
 
-    // Counted the way the Attendance screens count them: one register for each of their form arms on each school day so far.
-    const calendar = term ? await withClosures(schoolId, term) : null;
-    const lastDay = calendar ? (today(now) < dayOf(calendar.endDate) ? today(now) : dayOf(calendar.endDate)) : null;
-    const days = calendar && lastDay ? schoolDaysBetween(calendar, dayOf(calendar.startDate), lastDay) : [];
-    const isDay = new Set(days.map((day) => day.toISOString().slice(0, 10)));
-    const marked = term
-      ? await prisma.studentAttendance.groupBy({ by: ["classId", "date"], where: { schoolId, termId: term.id, subjectId: null }, _count: { _all: true } })
-      : [];
-    const registerDays = new Map<string, number>();
-    for (const row of marked) {
-      if (isDay.has(row.date.toISOString().slice(0, 10))) registerDays.set(row.classId, (registerDays.get(row.classId) ?? 0) + 1);
-    }
+    /**
+     * Counted by the one register rule, the same one the Attendance screens use. This said it counted
+     * them that way and did not: it read attendance rows rather than the register, so a register still
+     * saved as a draft counted as taken; it owed a register from the term's first day rather than from
+     * the day the school actually started keeping them; it always counted today, whose register is not
+     * late until the cutoff; and it owed one for arms that are closed or have nobody on the roll. Four
+     * ways to differ from the figure beside it, which is what QA saw as 6 of 74 against 16 of 76.
+     */
+    const attendancePolicy = await loadAttendancePolicy(schoolId);
+    const calendar = term ? await termCalendar(schoolId, term, today(now), attendancePolicy.markCutoff) : null;
+    const [registerArms, ledger] = term && calendar
+      ? await Promise.all([loadArms(schoolId), buildLedger(schoolId, term, attendancePolicy)])
+      : [[], null];
 
     const sheets = await prisma.resultSheet.findMany({ where: { schoolId, ...(term ? { termId: term.id } : {}) }, select: { classId: true, teacherComment: true } });
     const remarksDone = new Map<string, { written: number; roll: number }>();
@@ -999,7 +973,8 @@ export class StaffAccessService {
       const decided = approvals.filter((item) => item.decidedById === row.userId).reduce((sum, item) => sum + item._count._all, 0);
       const pending = open.find((item) => item.assigneeId === row.userId)?._count._all ?? 0;
       const remarks = remarksDone.get(row.userId);
-      const ownArms = arms.filter((arm) => arm.classTeacherId === row.userId);
+      const formArms = registerArms.filter((arm) => arm.masterId === row.userId);
+      const register = ledger && calendar && formArms.length ? teacherRecord(formArms, ledger, calendar.days) : null;
       return {
         id: row.id,
         userId: row.userId,
@@ -1007,7 +982,8 @@ export class StaffAccessService {
         role: row.role,
         department: row.department,
         isYou: row.isYou,
-        registers: ownArms.length ? { marked: ownArms.reduce((sum, arm) => sum + (registerDays.get(arm.id) ?? 0), 0), of: ownArms.length * days.length } : null,
+        // Taken means on record: a draft is not, which is the rule the arm's own page and Compliance follow.
+        registers: register ? { marked: register.owed - register.missing, of: register.owed } : null,
         sheets: mine.length ? { total: mine.length, submitted: mine.length - states("In progress") - states("Not started"), returned: states("Returned"), inProgress: states("In progress") } : null,
         remarks: remarks ? { written: remarks.written, of: remarks.roll } : null,
         approvals: decided || pending ? { decided, open: pending } : null,

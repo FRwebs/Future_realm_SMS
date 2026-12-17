@@ -21,7 +21,7 @@ import {
 } from "../../../../src/lib/modules/school-modules";
 import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
 import { RolesManagementService } from "../roles-management/roles-management.service";
-import { accountState, fullName, store, templateName } from "./staff-access.shared";
+import { ROLE_CHOICES, accountState, fullName, store, templateName } from "./staff-access.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 import { feeSightOf, FEE_CHOICE, ownSight, sightLabel, TEMPLATE_FEES, widestSight } from "../../../../src/lib/domain/fee-sight";
 import { isOwnRole } from "../../common/added-roles";
@@ -432,8 +432,19 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     }
 
     const owners = await this.owners(schoolId);
-    /* Roles staff hold that no template covers: they are on the school's books, so the Roles list names them. */
+    /**
+     * Roles with no template of their own.
+     *
+     * Two kinds, and both belong on the Roles list. The ones staff already hold are on the school's
+     * books. The rest are roles Add staff will happily put somebody on — Receptionist, Librarian and
+     * the others — and listing only the held ones meant a school could appoint a role it could not
+     * then look up anywhere: 13 roles on this page against 22 on the form. A role you can give is a
+     * role you can read.
+     */
     const without = new Map<string, number>();
+    for (const name of Object.keys(ROLE_CHOICES)) {
+      if (!schoolRoleTemplates.some((template) => template.name === name)) without.set(name, 0);
+    }
     for (const person of people.filter((item) => !item.hasTemplate)) without.set(person.role, (without.get(person.role) ?? 0) + 1);
 
     const templates = [

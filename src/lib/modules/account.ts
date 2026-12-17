@@ -312,8 +312,25 @@ function profileTab(session: SessionUser, schoolName: string, profile: MyProfile
 /** The words on the account page that are put into the person's language by the page that draws it. */
 export type AccountWords = { language: string; languageSub: string; languageHint: string; saved: string; save: string };
 
-/** The Language form: the same panel for staff, students and parents, saved to the person's own account. */
+/**
+ * The Language form: the same panel for staff, students and parents, saved to the person's own account.
+ *
+ * Where the school's build has only English switched on there is nothing to choose, so it does not
+ * pretend otherwise: a one-option picker over a hint naming three other languages read as though they
+ * could be picked and did nothing, which is what QA reported as "choosing Hausa changes nothing". It
+ * states the language instead, and the hint below still says which languages are coming.
+ */
 export function languagePanel(profile: Pick<MyProfile, "locale">, words: AccountWords): Panel {
+  const current = LOCALE_NAMES[(LOCALES as readonly string[]).includes(profile.locale ?? "") ? (profile.locale as Locale) : DEFAULT_LOCALE];
+  if (LOCALES.length < 2) {
+    return {
+      type: "form",
+      title: words.language,
+      sub: words.languageSub,
+      per: 1,
+      fields: [{ kind: "static", label: words.language, value: current, hint: words.languageHint }],
+    };
+  }
   return {
     type: "form",
     title: words.language,
@@ -323,7 +340,7 @@ export function languagePanel(profile: Pick<MyProfile, "locale">, words: Account
       {
         kind: "select",
         label: words.language,
-        value: LOCALE_NAMES[(LOCALES as readonly string[]).includes(profile.locale ?? "") ? (profile.locale as Locale) : DEFAULT_LOCALE],
+        value: current,
         options: LOCALES.map((code) => LOCALE_NAMES[code]),
         hint: words.languageHint,
       },

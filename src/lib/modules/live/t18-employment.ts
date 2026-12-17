@@ -107,7 +107,16 @@ function leaveTab(v: Leave): TabContent {
       pill(entry.status, leaveTone(entry.status)), cell(entry.cover === "Not needed" ? "No cover needed" : entry.cover),
       entry.status === "Waiting"
         ? { kind: "action", label: "Withdraw", drawer: withdraw(entry) }
-        : { kind: "action", label: "Open", drawer: { mode: "view", readOnly: true, kicker: "Leave", title: `${entry.type} · ${entry.dates}`, facts: [["State", entry.status, entry.note ?? ""], ["Days", String(entry.days), "Working days"], ["Cover", entry.cover, entry.coverState], ["Why", entry.reason, ""], ["Recorded", entry.source === "RECORDED" ? "After the fact, by the office" : "Asked for by you", short(entry.createdAt)]] as PanelFact[] } as DrawerSpec },
+        : { kind: "action", label: "Open", drawer: { mode: "view", readOnly: true, kicker: "Leave", title: `${entry.type} · ${entry.dates}`, facts: [
+                ["State", entry.status],
+                // The decider's words used to hang under "State" as its hint, so a refusal arrived with no
+                // heading of its own. It is named after what it is, and after the state it explains.
+                ...(entry.note ? [[entry.status === "Declined" ? "Why it was declined" : `Note from whoever ${entry.status.toLowerCase()} it`, entry.note] as PanelFact] : []),
+                ["Days", String(entry.days), "Working days"],
+                ["Cover", entry.cover, entry.coverState],
+                ["Why you asked", entry.reason, ""],
+                ["Recorded", entry.source === "RECORDED" ? "After the fact, by the office" : "Asked for by you", short(entry.createdAt)],
+              ] as PanelFact[] } as DrawerSpec },
     ] as TableCellKind[],
   }));
   const latest = waiting[0];
