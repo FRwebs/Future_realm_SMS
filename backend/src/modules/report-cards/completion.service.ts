@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { assertClassReadable, classScope } from "../../common/teaching-scope";
-import { AuditAction, Prisma } from "@prisma/client";
+import { ApprovalKind, ApprovalStatus, AuditAction, Prisma, UserRole } from "@prisma/client";
 import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -17,6 +17,7 @@ import { CardService } from "./card.service";
 import { RemarksService } from "./remarks.service";
 import { notifyStudents, type StudentNotice } from "../student-portal/student-notify";
 import { flag } from "../../../../src/lib/domain/flag";
+import { loadRoutes, ROLES_OF } from "../approvals/hub.shared";
 
 /**
  * Completion answers "which arms can I send out" — a card is generated for a child but published for an
@@ -30,6 +31,27 @@ const scopeSchema = z.object({
   students: z.union([z.string(), z.array(z.string())]).optional().transform((value) => (value === undefined ? [] : Array.isArray(value) ? value : [value])),
   everything: flag().default(false)
 });
+
+/**
+ * The scope of a publication, reduced to something two requests can be compared by: the same arms in
+ * any order are the same request, so asking twice does not raise a second decision.
+ */
+function scopeKey(scope: Partial<z.infer<typeof scopeSchema>> | null | undefined) {
+  return {
+    arms: [...(scope?.arms ?? [])].sort(),
+    level: scope?.level ?? null,
+    students: [...(scope?.students ?? [])].sort(),
+    everything: Boolean(scope?.everything),
+  };
+}
+
+/** The school's own route for publishing results, or null where the school has switched it off. */
+async function publicationRoute(schoolId: string): Promise<{ approver: string; role: UserRole } | null> {
+  const route = (await loadRoutes(schoolId)).find((entry) => entry.type === "RESULTS_PUBLICATION");
+  if (!route || route.approver === "Nobody — it just happens") return null;
+  const role = (ROLES_OF[route.approver] ?? [])[0];
+  return role ? { approver: route.approver, role: role as UserRole } : null;
+}
 
 const sendSchema = scopeSchema.extend({
   channels: z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value : [value])),
@@ -83,7 +105,7 @@ export class CompletionService {
     const unplaced = await prisma.student.count({ where: { schoolId, status: "ACTIVE", currentClassId: null } });
     const withoutSubjects = await prisma.classRoom.count({ where: { schoolId, deletedAt: null, isActive: true, students: { some: { status: "ACTIVE" } }, classSubjects: { none: { isActive: true } } } });
     return {
-      term: { id: term.id, name: term.name, session: term.session }, policy, arms: rows, levels: Array.from(new Set(arms.map((arm) => arm.room.levelName))),
+      term: { id: term.id, name: term.name, session: term.session }, policy: { ...policy, decidedBy: (await publicationRoute(schoolId))?.approver ?? null }, arms: rows, levels: Array.from(new Set(arms.map((arm) => arm.room.levelName))),
       kpis: { cards: total("roll"), ready: total("ready"), clear: rows.filter((row) => row.state === "Ready" || row.state === "Published").length, arms: rows.length, blocked: total("blocked"), owed: total("owed"), inReview: total("inReview"), published: total("published"), withheld: total("withheld"), blockedArms: rows.filter((row) => row.blocked).map((row) => row.name), owedArms: rows.filter((row) => row.owed).length, noPrincipal: rows.reduce((sum, row) => sum + row.noPrincipal, 0) },
       holding: { unassigned: Array.from(new Set(rows.flatMap((row) => row.unassigned.map((name) => `${name} · ${row.name}`)))), unplaced, withoutSubjects },
       publishDate: await this.remarks.publishDate(schoolId, term.id), unavailable: arms.length === 0, school: await this.remarks.schoolName(schoolId)
@@ -121,7 +143,7 @@ export class CompletionService {
     const sum = sumState(cards);
     const counted = arm.subjects.filter((subject) => subject.counts);
     return {
-      school: await this.remarks.schoolName(schoolId), term: { id: term.id, name: term.name, session: term.session }, arm: { id: arm.room.id, name: arm.room.name, level: arm.room.levelName }, policy,
+      school: await this.remarks.schoolName(schoolId), term: { id: term.id, name: term.name, session: term.session }, arm: { id: arm.room.id, name: arm.room.name, level: arm.room.levelName }, policy: { ...policy, decidedBy: (await publicationRoute(schoolId))?.approver ?? null },
       master: fm ? { id: fm.id, name: fullName(fm), phone: fm.phone, role: fm.role } : null,
       sum, state: armState(sum), subjects: { approved: counted.filter((subject) => subject.state === "Approved").length, of: counted.length },
       children: cards.map((card) => ({ id: card.id, name: card.name, adm: card.adm, roll: card.roll ?? null, average: card.average, pos: card.pos, grade: card.grade, scores: card.scores, remark: card.remark, review: card.review, state: card.state, portal: portal.get(card.id) ?? "Not activated", fee: owing.has(card.id) ? "Outstanding" : "Settled", withheld: card.withheld, blockedBy: card.blockedBy.slice(0, 2), revision: card.revision, published: card.published })),
@@ -133,8 +155,122 @@ export class CompletionService {
 
   /* ───────────────────────── publishing ───────────────────────── */
 
+  /**
+   * Whether this publication may be written now.
+   *
+   * True only where the school has already granted it: an approval raised for exactly this scope and
+   * approved. A school that has switched the route off decides nothing and publishes as before — the
+   * route is the school's own, so turning it off is a choice the page shows, not a gap.
+   */
+  private async publicationGranted(schoolId: string, scope: z.infer<typeof scopeSchema>): Promise<boolean> {
+    const route = await publicationRoute(schoolId);
+    if (!route) return true;
+    const term = await this.cards.term(schoolId);
+    const waiting = await prisma.cardBatch.findMany({
+      where: { schoolId, termId: term.id, kind: "REQUEST" },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+      select: { id: true, scopeJson: true },
+    });
+    const wanted = JSON.stringify(scopeKey(scope));
+    const match = waiting.find((batch) => JSON.stringify(scopeKey(batch.scopeJson as never)) === wanted);
+    if (!match) return false;
+    const approval = await prisma.approvalRequest.findFirst({
+      where: { schoolId, subjectType: "CardBatch", subjectId: match.id, kind: ApprovalKind.RESULTS_PUBLICATION, status: ApprovalStatus.APPROVED },
+      select: { id: true },
+    });
+    return Boolean(approval);
+  }
+
+  /**
+   * How many cards a publication would write, without writing any.
+   *
+   * The approver is granting a number, so the number has to be counted before they see it — and the
+   * same row rules the write uses, or they would grant more or fewer than actually go out.
+   */
+  private async countReady(schoolId: string, term: Awaited<ReturnType<CardService["term"]>>, arms: ArmData[], scope: z.infer<typeof scopeSchema>) {
+    const policy = await loadPolicy(schoolId);
+    const only = new Set(scope.students);
+    let ready = 0;
+    let skipped = 0;
+    for (const arm of arms) {
+      const fresh = (await loadArm(schoolId, term, arm.room.id)) as ArmData;
+      if (!fresh) continue;
+      const owing = policy.withholdForDebt ? await owingStudents(schoolId, term.id, fresh.students.map((student) => student.id)) : undefined;
+      for (const child of (await childCards(schoolId, term.id, fresh, owing, policy)).filter((card) => !only.size || only.has(card.id))) {
+        if (child.state === "Published" || child.state === "Withheld" || child.state === "Blocked" || child.state === "Remark owed" || child.state === "Awaiting review" || child.owes) skipped += 1;
+        else ready += 1;
+      }
+    }
+    return { ready, skipped, why: `Nothing is ready to publish, so there is nothing to decide. ${skipped} ${skipped === 1 ? "card has" : "cards have"} something outstanding on the row.` };
+  }
+
+  /** Raises the decision and writes nothing. The cards stay exactly as they are until somebody grants it. */
+  private async askToPublish(session: SessionPayload, scope: z.infer<typeof scopeSchema>) {
+    const schoolId = session.schoolId;
+    const term = await this.cards.term(schoolId);
+    const arms = await this.targets(schoolId, term, scope);
+    const label = scope.arms.length === 1 ? arms[0]?.room.name ?? "one arm" : scope.level ?? "the whole school";
+    const open = await prisma.approvalRequest.findFirst({
+      where: { schoolId, subjectType: "CardBatch", kind: ApprovalKind.RESULTS_PUBLICATION, status: ApprovalStatus.PENDING, subjectId: { in: (await prisma.cardBatch.findMany({ where: { schoolId, termId: term.id, kind: "REQUEST" }, select: { id: true, scopeJson: true } })).filter((batch) => JSON.stringify(scopeKey(batch.scopeJson as never)) === JSON.stringify(scopeKey(scope))).map((batch) => batch.id) } },
+      select: { id: true },
+    });
+    if (open) throw new BadRequestException(`A decision on publishing ${label} is already waiting. Open Approvals & Workflow › Queue to see who it is with.`);
+
+    // Counted, not written: the approver needs to know how many cards this grants before granting it.
+    const ready = await this.countReady(schoolId, term, arms, scope);
+    if (!ready.ready) throw new BadRequestException(ready.why);
+
+    const route = await publicationRoute(schoolId);
+    const batch = await prisma.cardBatch.create({ data: { schoolId, termId: term.id, kind: "REQUEST", scope: label, scopeJson: scopeKey(scope) as Prisma.InputJsonValue, cards: ready.ready, skipped: ready.skipped, byId: session.userId } });
+    await prisma.approvalRequest.create({
+      data: {
+        schoolId,
+        kind: ApprovalKind.RESULTS_PUBLICATION,
+        subjectType: "CardBatch",
+        subjectId: batch.id,
+        title: `Publish ${ready.ready} ${ready.ready === 1 ? "report card" : "report cards"} · ${label}`,
+        summary: `${term.name}. Once published a family can read it, so it cannot be taken back after ${(await loadPolicy(schoolId)).reversibleMinutes} minutes.`,
+        blocking: `${ready.ready} ${ready.ready === 1 ? "card" : "cards"}`,
+        priority: 10,
+        requestedById: session.userId,
+        assigneeRole: route?.role ?? UserRole.PRINCIPAL,
+      },
+    });
+    await this.audit(session, AuditAction.CREATE, batch.id, { summary: `Publication sent for a decision · ${label} · ${ready.ready}` });
+    return {
+      published: 0,
+      sentForApproval: true,
+      batch: batch.id,
+      done: { title: "Sent for a decision", body: `Nothing has been published. ${ready.ready} ${ready.ready === 1 ? "card is" : "cards are"} waiting on the ${route?.approver ?? "Principal"}.` },
+      fields: [["Waiting on", route?.approver ?? "Principal"], ["Cards it covers", String(ready.ready)], ["Published now", "None — publishing happens when it is granted"]] as Array<[string, string]>,
+    };
+  }
+
+  /** Writes a publication the queue has granted. Called only by the Approvals hub. */
+  async publishGranted(session: SessionPayload, batchId: string) {
+    const batch = await prisma.cardBatch.findFirst({ where: { id: batchId, schoolId: session.schoolId, kind: "REQUEST" } });
+    if (!batch) throw new NotFoundException("That publication request is not on record.");
+    return this.writePublication(session, scopeSchema.parse(batch.scopeJson ?? {}));
+  }
+
+  /**
+   * Publishing is irreversible once a family has read it, so the Workflow page has always said it is
+   * decided by the Principal with the Proprietor behind them. It was not: one click wrote the cards.
+   *
+   * Asking now raises that decision and nothing is written until somebody else grants it. The person
+   * who asked cannot grant their own — unless they are the school's only authority and the Proprietor
+   * has recorded the standing exception, which is the same rule every other decision here follows.
+   */
   async publish(session: SessionPayload, body: unknown) {
     const scope = scopeSchema.parse(body);
+    const granted = await this.publicationGranted(session.schoolId, scope);
+    if (granted) return this.writePublication(session, scope);
+    return this.askToPublish(session, scope);
+  }
+
+  /** Writes the cards. Reached by asking where no decision is needed, or by the queue once one is granted. */
+  private async writePublication(session: SessionPayload, scope: z.infer<typeof scopeSchema>) {
     const schoolId = session.schoolId;
     const term = await this.cards.term(schoolId);
     const arms = await this.targets(schoolId, term, scope);

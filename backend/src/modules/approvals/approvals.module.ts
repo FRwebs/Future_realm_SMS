@@ -10,13 +10,14 @@ import { RolesManagementModule } from "../roles-management/roles-management.modu
 import { ScoreResultsModule } from "../score-results/score-results.module";
 import { StaffAccessModule } from "../staff-access/staff-access.module";
 import { StudentRecordsModule } from "../student-records/student-records.module";
+import { ReportCardsModule } from "../report-cards/report-cards.module";
 import { ApprovalsController } from "./approvals.controller";
 import { HubController } from "./hub.controller";
 import { ApprovalsService } from "./approvals.service";
 import { HubService } from "./hub.service";
 
 @Module({
-  imports: [CommunicationsModule, RolesManagementModule, OnboardingModule, ScoreResultsModule, AttendanceManagementModule, FeeManagementModule, StudentRecordsModule, StaffAccessModule, AcademicsModule],
+  imports: [CommunicationsModule, RolesManagementModule, OnboardingModule, ScoreResultsModule, AttendanceManagementModule, FeeManagementModule, StudentRecordsModule, StaffAccessModule, AcademicsModule, ReportCardsModule],
   controllers: [ApprovalsController, HubController],
   providers: [ApprovalsService, HubService, PermissionsGuard],
   exports: [ApprovalsService]

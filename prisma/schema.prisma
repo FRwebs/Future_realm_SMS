@@ -6251,9 +6251,11 @@ model CardBatch {
   id        String   @id @default(cuid())
   schoolId  String
   termId    String
-  /// PRINT, PUBLISH, SEND or UNPUBLISH.
+  /// PRINT, PUBLISH, SEND, UNPUBLISH or REQUEST (a publication waiting on a decision).
   kind      String
   scope     String
+  /// For a REQUEST: the exact arms, level and children it covers, so approving grants what was asked.
+  scopeJson Json?
   cards     Int
   skipped   Int      @default(0)
   channels  String[] @default([])

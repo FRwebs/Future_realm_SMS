@@ -22,7 +22,7 @@ export const cardTone = (state: string): PanelTone => STATE[state] ?? stateTone(
 export function completionTab(o: CompletionOverview, school: string): TabContent {
   const k = o.kpis;
   const scopeAll = { everything: true };
-  const publishAll = publishDrawer({ label: "the whole school", ready: k.ready, total: k.cards - k.published, scope: scopeAll, reversibleMinutes: o.policy.reversibleMinutes, withholdForDebt: o.policy.withholdForDebt, term: `${o.term.name} ${o.term.session}` });
+  const publishAll = publishDrawer({ label: "the whole school", ready: k.ready, total: k.cards - k.published, scope: scopeAll, reversibleMinutes: o.policy.reversibleMinutes, withholdForDebt: o.policy.withholdForDebt, term: `${o.term.name} ${o.term.session}`, decidedBy: o.policy.decidedBy });
   const owing = Array.from(new Map(o.arms.filter((arm) => arm.masterId && (arm.owed || arm.blocked)).map((arm) => [arm.masterId as string, { id: arm.masterId as string, name: arm.master as string }])).values());
   const printAll = printDrawer({ label: "the whole school", total: k.cards, drafts: k.cards - k.published, scope: scopeAll, wider: "Or one arm, from its page" });
   const send = sendDrawer({ label: "the whole school", ready: k.published, total: k.cards, scope: scopeAll, school, term: o.term.name });
@@ -69,7 +69,7 @@ export function completionTab(o: CompletionOverview, school: string): TabContent
       acts: [{ label: "Print by class", drawer: printAll }, ...(k.ready ? [{ label: "Publish everything ready", primary: true, drawer: publishAll }] : [])],
       head: ["Arm", "Form master", "Roll", "Ready", "Blocked", "Owed", "Review", "Avg", "State", ""], noun: "arm", nounPlural: "arms", per: 12, selectable: true,
       bulkActs: [
-        { label: "Publish these arms", drawer: { ...publishDrawer({ label: "the selected arms", ready: 0, total: 0, scope: {}, reversibleMinutes: o.policy.reversibleMinutes, withholdForDebt: o.policy.withholdForDebt, term: o.term.name }), title: "Publish the selected arms", facts: [["Scope", "The arms you ticked", "Only cards with scores, a remark and a review"], ["Skipped", "Anything unfinished", "Child by child, and named afterwards"], ["Reversible", `For ${o.policy.reversibleMinutes} minutes`, "After that a correction reissues the card"]], commitLabel: "Publish what is ready", commitDone: "Cards published" }, selection: { key: "arms", noun: "arm" } },
+        { label: "Publish these arms", drawer: { ...publishDrawer({ label: "the selected arms", ready: 0, total: 0, scope: {}, reversibleMinutes: o.policy.reversibleMinutes, withholdForDebt: o.policy.withholdForDebt, term: o.term.name, decidedBy: o.policy.decidedBy }), title: "Publish the selected arms", facts: [["Scope", "The arms you ticked", "Only cards with scores, a remark and a review"], ["Skipped", "Anything unfinished", "Child by child, and named afterwards"], ["Reversible", `For ${o.policy.reversibleMinutes} minutes`, "After that a correction reissues the card"]], commitLabel: "Publish what is ready", commitDone: "Cards published" }, selection: { key: "arms", noun: "arm" } },
         { label: "Print these arms", drawer: { ...printAll, title: "Print the selected arms", facts: [["Scope", "The arms you ticked"], ["Drafts", "Watermarked DRAFT"]] }, selection: { key: "arms", noun: "arm" } },
         { label: "Notify their form masters", drawer: notifyBehind([], school, "Notify the selected form masters"), selection: { key: "arms", noun: "arm" } },
         { label: "Export selected", primary: true, export: true },
@@ -92,6 +92,7 @@ export function completionTab(o: CompletionOverview, school: string): TabContent
         type: "facts", title: "How publishing works here", tuck: "How publishing works", sub: `The same rules whether you publish one card or all ${k.cards}.`, per: 1,
         facts: [
           ["Publishing", "Student portal and guardian portal, at once", "Free, instant, and the family is notified in-app"],
+          ...(o.policy.decidedBy ? [["Decided by", o.policy.decidedBy, "Publishing is routed — asking raises the decision and writes nothing until it is granted"] as [string, string, string]] : []),
           ["Off-app delivery", "SMS, email, WhatsApp or print", "A separate send — never automatic"],
           ["Bulk scope", "One child, one arm, one class, or the whole school", "Every scope shows what it will skip"],
           ["Partly-ready arms", "Skipped child by child", "A half-finished card never reaches a family"],
@@ -116,7 +117,7 @@ export function completionArmPage(a: CompletionArmPage, school: string): { conte
   const sum = a.sum;
   const term = `${a.term.name} ${a.term.session}`;
   const todo = sum.roll - sum.published;
-  const publish = publishDrawer({ label: a.arm.name, ready: sum.ready, total: todo, scope: { arms: [a.arm.id] }, reversibleMinutes: a.policy.reversibleMinutes, withholdForDebt: a.policy.withholdForDebt, skipped: [["blocked on scores", sum.blocked], ["remarks owed", sum.owed], ["awaiting review", sum.inReview]], skippedNames: a.children.filter((child) => !child.published && child.state !== "Ready").map((child) => `${child.name} (${child.state.toLowerCase()})`), term });
+  const publish = publishDrawer({ label: a.arm.name, ready: sum.ready, total: todo, scope: { arms: [a.arm.id] }, reversibleMinutes: a.policy.reversibleMinutes, withholdForDebt: a.policy.withholdForDebt, skipped: [["blocked on scores", sum.blocked], ["remarks owed", sum.owed], ["awaiting review", sum.inReview]], skippedNames: a.children.filter((child) => !child.published && child.state !== "Ready").map((child) => `${child.name} (${child.state.toLowerCase()})`), term, decidedBy: a.policy.decidedBy });
   const print = printDrawer({ label: a.arm.name, total: sum.roll - sum.blocked, drafts: sum.roll - sum.blocked - sum.published, scope: { arms: [a.arm.id] } });
   const send = sendDrawer({ label: a.arm.name, ready: sum.published, total: sum.roll, scope: { arms: [a.arm.id] }, school, term: a.term.name });
   const notify = a.master ? notifyBehind([{ id: a.master.id, name: a.master.name }], school, `Notify ${a.master.name}`) : undefined;
@@ -173,7 +174,7 @@ export function completionArmPage(a: CompletionArmPage, school: string): { conte
       {
         type: "list", title: "How these cards go out", sub: "Publishing is in-app. Anything else is a separate send.",
         items: [
-          { label: "Publish to the student and guardian portal", sub: "Free · instant · both portals · the family is notified in-app", pill: sum.ready ? `${sum.ready} ready` : "Nothing ready", tone: sum.ready ? "positive" : "neutral", viewLabel: "Publish", drawer: sum.ready ? publish : undefined },
+          { label: "Publish to the student and guardian portal", sub: a.policy.decidedBy ? `Free · both portals · the family is notified in-app — granted by the ${a.policy.decidedBy} first` : "Free · instant · both portals · the family is notified in-app", pill: sum.ready ? `${sum.ready} ready` : "Nothing ready", tone: sum.ready ? "positive" : "neutral", viewLabel: a.policy.decidedBy ? "Ask" : "Publish", drawer: sum.ready ? publish : undefined },
           { label: "Send by SMS with a portal link", sub: `1 credit per guardian · ${plural(a.guardians, "guardian")} · the card is not attached, only linked.`, pill: "Costed", tone: "attention", viewLabel: "Send", drawer: send },
           { label: "Email a link to the card", sub: `Free · ${plural(a.emails, "guardian")} with an email on file.`, pill: "Free", tone: "positive", viewLabel: "Send", drawer: send },
           { label: "Print for collection", sub: `One run, ${sum.roll - sum.blocked} pages, in roll order, with the school stamp block.`, pill: "Print", tone: "neutral", viewLabel: "Print", drawer: print },

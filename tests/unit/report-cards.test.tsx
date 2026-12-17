@@ -15,7 +15,7 @@ vi.mock("@/lib/api/server", () => ({ observe: (schema: unknown) => ({ observed: 
 
 const markup = (tab: Pick<TabContent, "rows">) => renderToStaticMarkup(<PanelRows rows={tab.rows} />);
 const term = { id: "t1", name: "Second Term", session: "2025/2026" };
-const policy = { withholdForDebt: false, reversibleMinutes: 60, minRemark: 15 };
+const policy = { withholdForDebt: false, reversibleMinutes: 60, minRemark: 15, decidedBy: null };
 
 const remarks = (over: Partial<RemarksOverview> = {}): RemarksOverview => ({
   term, levels: ["JSS 1"], level: null, arms: [{ id: "a1", name: "JSS 1 A", level: "JSS 1" }], arm: null, label: "the whole school",

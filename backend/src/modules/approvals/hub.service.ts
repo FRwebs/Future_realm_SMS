@@ -1,5 +1,6 @@
 import { ReversalService } from "../fee-management/reversal.service";
 import { FrameworkChangesService } from "../academics/framework-changes.service";
+import { CompletionService } from "../report-cards/completion.service";
 import { OnboardingService } from "../onboarding/onboarding.service";
 import { teachingScope } from "../../common/teaching-scope";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -77,6 +78,7 @@ export class HubService {
     private readonly reversals: ReversalService,
     private readonly payroll: PayrollService,
     private readonly framework: FrameworkChangesService,
+    private readonly completion: CompletionService,
   ) {}
 
   private async audit(session: SessionPayload, action: AuditAction, entityType: string, entityId: string, metadata: Record<string, unknown>) {
@@ -309,6 +311,19 @@ export class HubService {
       case "LEAVE":
         return out(await this.leave.decide(session, item.id, { decision, cover, ...body }), decision === "approve" ? "Approved" : decision === "return" ? "Returned" : "Declined");
       default: {
+        // Publishing is done by Report Cards, which holds the cards and the row rules; the queue only grants it.
+        if (item.type === "RESULTS_PUBLICATION") {
+          const row = await prisma.approvalRequest.findFirst({ where: { id: item.id, schoolId: session.schoolId }, select: { subjectId: true } });
+          if (!row?.subjectId) throw new NotFoundException("That publication is not waiting any more.");
+          const answer = await this.natives.decide(session, item.id, { action: decision === "approve" ? "APPROVE" : decision === "return" ? "RETURN" : "REJECT", note });
+          // Written only once the queue has recorded the approval, so a write can never outrun its own decision.
+          if (decision === "approve") {
+            const done = await this.completion.publishGranted(session, row.subjectId);
+            return { state: "Approved", fields: [["Published", `${done.published} ${done.published === 1 ? "card" : "cards"}`], ...(done.fields ?? []).filter(([label]) => label !== "Published")] as Array<[string, string]> };
+          }
+          if (notifyRequester && item.requester && item.requester.id !== session.userId) await notifyStaff(session.schoolId, session.userId, [item.requester.id], { title: `Approvals · ${answer.status.toLowerCase()}`, body: `${item.title}${note ? ` — ${note}` : ""}`, channels: ["In-app inbox"] });
+          return { state: answer.status === ApprovalStatus.RETURNED ? "Returned" : "Declined", fields: [["Published", "Nothing — the cards are as they were"]] as Array<[string, string]> };
+        }
         // A payroll run is decided by the payroll service itself (it holds the run and its rules); that closes the queue entry too.
         if (item.type === "PAYROLL_RUN") {
           const row = await prisma.approvalRequest.findFirst({ where: { id: item.id, schoolId: session.schoolId }, select: { subjectId: true } });

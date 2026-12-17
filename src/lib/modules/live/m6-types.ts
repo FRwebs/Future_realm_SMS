@@ -51,7 +51,8 @@ export type CompletionArm = { id: string; name: string; level: string; master: s
 
 export type CompletionOverview = {
   term: Term;
-  policy: { withholdForDebt: boolean; reversibleMinutes: number; minRemark: number };
+  /** `decidedBy` names who grants a publication, or null where the school publishes without a decision. */
+  policy: { withholdForDebt: boolean; reversibleMinutes: number; minRemark: number; decidedBy: string | null };
   arms: CompletionArm[];
   levels: string[];
   kpis: { cards: number; ready: number; clear: number; arms: number; blocked: number; owed: number; inReview: number; published: number; withheld: number; blockedArms: string[]; owedArms: number; noPrincipal: number };
