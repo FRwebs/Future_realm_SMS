@@ -9,6 +9,8 @@ import { localContracts } from "@/lib/api/local-contracts.zod";
 import { SuperAdminInfraMonitoringSchema, SuperAdminSettingsViewSchema } from "@/lib/domain/types.zod";
 import type { SuperAdminInfraMonitoring, SuperAdminSettingsView } from "@/lib/domain/types";
 import { formatDay } from "@/lib/date-format";
+import { ADDRESS_RULE } from "@/lib/domain/reserved-addresses";
+import { SCHOOL_STAGES, type SchoolStageKey } from "@/lib/domain/school-stage";
 
 type Policy = {
   trial: { days: number; readOnlyDays: number; lockReminderDays: number };
@@ -111,7 +113,7 @@ async function PlatformTab() {
           { setting: "Platform name", value: policy.identity.platformName, by: "Super Admin" },
           { setting: "Maintenance mode", value: settings.maintenanceMode ? "On — school sign-ins are blocked and schools already in can only read" : "Off", by: "Super Admin" },
           { setting: "Platform announcement", value: settings.platformAnnouncement || "None — shown at the top of every school page when set", by: "Super Admin" },
-          { setting: "School web address", value: "Chosen at signup, lower-case letters and numbers, permanent from the minute it is created", by: "Fixed" },
+          { setting: "School web address", value: `Chosen at signup, ${ADDRESS_RULE.charAt(0).toLowerCase()}${ADDRESS_RULE.slice(1).replace(/\.$/, "")}; permanent from the minute it is created`, by: "Fixed" },
           { setting: "Back-office address", value: "Wherever this console is deployed — set at deployment, not here", by: "Fixed" },
           { setting: "Support email shown to schools", value: policy.identity.supportEmail || "Not set — emails carry the platform name only", by: "Super Admin" },
           { setting: "Support phone shown to schools", value: policy.identity.supportPhone || "Not set", by: "Super Admin" },
@@ -273,7 +275,7 @@ async function PlatformTab() {
         }
         columns={[
           { key: "school", header: "School", render: (item) => <span className="font-bold text-(--color-text-primary)">{item.school}</span> },
-          { key: "status", header: "Status now", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{item.status.replaceAll("_", " ").toLowerCase()}</span> },
+          { key: "status", header: "Status now", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{SCHOOL_STAGES[item.status as SchoolStageKey]?.label ?? item.status.replaceAll("_", " ").toLowerCase()}</span> },
           { key: "kind", header: "What happens", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{LIFECYCLE_LABEL[item.kind] ?? item.kind}</span> },
           { key: "login", header: "Last sign-in", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{item.lastLoginAt ? formatDay(new Date(item.lastLoginAt), { day: "2-digit", month: "2-digit", year: "numeric" }) : "Never"}</span> }
         ]}

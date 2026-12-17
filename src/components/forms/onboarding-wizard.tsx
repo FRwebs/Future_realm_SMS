@@ -25,6 +25,7 @@ import { getDefaultPathForRole, normalizeRole } from "@/lib/auth/roles";
 import { PHONE_PLACEHOLDER, geoFor } from "@/lib/onboarding/geo";
 import { createSignupStepSchema, fieldsOfStep, type SignupStepContext, type SignupValues } from "@/lib/validation/signup";
 import { focusOnMount } from "@/lib/ui/focus";
+import { ADDRESS_RULE } from "@/lib/domain/reserved-addresses";
 
 type SignupRole = "admin" | "teacher";
 type View = "fork" | "wiz" | "done" | "verify";
@@ -36,7 +37,7 @@ interface SlugState {
   note: string;
 }
 
-const IDLE_SLUG: SlugState = { tone: "idle", badge: "Type to check", note: "Lowercase letters and numbers only, 3–30 characters." };
+const IDLE_SLUG: SlugState = { tone: "idle", badge: "Type to check", note: ADDRESS_RULE };
 
 const ADMIN_STEPS = [
   { label: "About you", sub: "Your name, role and email" },
@@ -153,7 +154,8 @@ function resolveLandingPath(role: string) {
 }
 
 function slugify(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9-]/g, "");
+  /* Not stripped: a character that cannot be used is left in view so the address check can say so, instead of silently becoming a different address. */
+  return value.toLowerCase().replace(/\s+/g, "-");
 }
 
 function fieldWrap(children: React.ReactNode) {

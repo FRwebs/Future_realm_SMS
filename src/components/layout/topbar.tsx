@@ -1012,7 +1012,8 @@ export function Topbar({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [timeZone, setTimeZone] = useState("Africa/Lagos");
+  /* The platform keeps one clock, Lagos: every date and time in Back Admin is written on it, so the bar names it rather than the browser's own zone. */
+  const timeZone = "Africa/Lagos";
   const compactSession = compactAcademicSession(currentSessionName);
   const academicContextLabel =
     currentTermName && compactSession
@@ -1054,9 +1055,6 @@ export function Topbar({
 
   useEffect(() => {
     setMounted(true);
-    setTimeZone(
-      Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Lagos",
-    );
   }, []);
 
   return (

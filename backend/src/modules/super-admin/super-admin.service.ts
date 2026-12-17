@@ -11,6 +11,7 @@ import { templates } from "../config-library/templates.service";
 import { supportDesk } from "../support-desk/support-desk.service";
 import { plansFeatures } from "../plans-features/plans-features.service";
 import { createHash, randomBytes } from "crypto";
+import { addressProblem } from "../../../../src/lib/domain/reserved-addresses";
 import { alignTierToPlan } from "../platform-sync/plan-sync";
 import { forgetAvailability } from "../platform-sync/availability";
 import { forgetReadOnly } from "../platform-policy/read-only.interceptor";
@@ -129,10 +130,22 @@ const DAY_MS = 86_400_000;
 function stageFilter(value: string | undefined): Prisma.SchoolWhereInput {
   const key = (value ?? "").toUpperCase();
   if (!key) return {};
-  if (key === "TRIAL_ENDED") return { status: "GRACE_PERIOD", billingStatus: "TRIAL" };
-  if (key === "LOCKED") return { status: "SUSPENDED", OR: [{ lifecycleNote: { startsWith: "Locked", mode: "insensitive" } }, { lifecycleNote: { startsWith: "Trial ended: locked", mode: "insensitive" } }] };
-  if (key === "DORMANT") return { dormantAt: { not: null }, status: { notIn: ["ARCHIVED", "DELETED"] } };
-  return { status: key as TenantStatus };
+  /* A school is in exactly one stage (schoolStage reads them in this order), so each filter excludes what an earlier stage would claim:
+     a locked school is not "Suspended", a dormant one is not "Active" or "Grace Period", and a school whose trial ended is not in "Grace Period". */
+  const notDormant = { dormantAt: null };
+  const lockedNote = { OR: [{ lifecycleNote: { startsWith: "Locked", mode: "insensitive" as const } }, { lifecycleNote: { startsWith: "Trial ended: locked", mode: "insensitive" as const } }] };
+  const neverSignedIn = { loginAttempts: { none: { success: true } } };
+  switch (key) {
+    case "TRIAL_ENDED": return { status: "GRACE_PERIOD", billingStatus: "TRIAL", ...notDormant };
+    case "GRACE_PERIOD": return { status: "GRACE_PERIOD", billingStatus: { not: "TRIAL" }, ...notDormant };
+    case "LOCKED": return { status: "SUSPENDED", ...lockedNote };
+    case "SUSPENDED": return { status: "SUSPENDED", OR: [{ lifecycleNote: null }, { NOT: lockedNote }] };
+    case "DORMANT": return { dormantAt: { not: null }, status: { notIn: ["ARCHIVED", "DELETED", "SUSPENDED"] } };
+    case "PROVISIONED": return { status: "TRIAL", ...notDormant, ...neverSignedIn };
+    case "TRIAL": return { status: "TRIAL", ...notDormant, loginAttempts: { some: { success: true } } };
+    case "ACTIVE": return { status: "ACTIVE", ...notDormant };
+    default: return { status: key as TenantStatus };
+  }
 }
 
 /**
@@ -902,6 +915,8 @@ export class SuperAdminService {
     const scope = await schoolScopeWhere(session);
     const where: Prisma.SchoolWhereInput = {
       deletedAt: null,
+      /* A teacher's own free workspace is not a school: it is counted under Users › Individual Teachers. */
+      isPersonalWorkspace: false,
       ...(scope ? { AND: [scope] } : {}),
       ...(parsed.search ? { name: { contains: parsed.search, mode: "insensitive" } } : {}),
       ...stageFilter(parsed.status),
@@ -1139,13 +1154,17 @@ export class SuperAdminService {
     assertSuperAdmin(session);
     const parsed = schoolCreateSchema.parse(payload);
     // The address the Back Office checked is the one issued. Only when none was chosen does the
-    // name decide it, and then a suffix keeps it unique rather than failing on a clash.
-    const slug = parsed.slug ?? `${slugify(parsed.name)}-${Date.now().toString(36)}`;
+    // name decide it, and then it is the plain name or nothing: a clash is told to the person, never hidden behind random characters.
+    const slug = parsed.slug ?? slugify(parsed.name);
+    if (!parsed.slug) {
+      const problem = addressProblem(slug, parsed.country);
+      if (problem) throw new BadRequestException(`Choose a web address for ${parsed.name}. ${problem}`);
+    }
     const clash = await prisma.school.findFirst({
       where: { deletedAt: null, OR: [{ slug }, { subdomain: slug }] },
       select: { id: true }
     });
-    if (clash) throw new BadRequestException(`The web address ${slug} already belongs to another school.`);
+    if (clash) throw new BadRequestException(`The web address ${slug} already belongs to another school. Choose another, for example ${slug}-lagos.`);
     const adminName = splitName(parsed.adminName ?? parsed.ownerName);
     const adminEmail = (parsed.adminEmail ?? parsed.ownerEmail).toLowerCase();
     const schoolCode = `SCH-${Date.now().toString(36).toUpperCase()}`;
@@ -2756,11 +2775,11 @@ export class SuperAdminService {
       failedBackups,
       dsrDueSoon
     ] = await Promise.all([
-      prisma.school.groupBy({ by: ["status"], where: { deletedAt: null }, _count: true }),
+      prisma.school.groupBy({ by: ["status"], where: { deletedAt: null, isPersonalWorkspace: false }, _count: true }),
       prisma.user.groupBy({ by: ["role"], where: { deletedAt: null }, _count: true }),
       prisma.student.count({ where: { school: { deletedAt: null }, ...REAL_STUDENTS } }),
-      prisma.school.count({ where: { createdAt: { gte: sevenDays }, deletedAt: null } }),
-      prisma.school.count({ where: { createdAt: { gte: thirtyDays }, deletedAt: null } }),
+      prisma.school.count({ where: { createdAt: { gte: sevenDays }, deletedAt: null, isPersonalWorkspace: false } }),
+      prisma.school.count({ where: { createdAt: { gte: thirtyDays }, deletedAt: null, isPersonalWorkspace: false } }),
       prisma.user.count({ where: { lastLoginAt: { gte: thirtyDays }, deletedAt: null } }),
       prisma.platformSession.findMany({
         where: { schoolId: { not: null }, revokedAt: null, expiresAt: { gt: new Date() }, lastActivityAt: { gte: thirtyMinutes } },

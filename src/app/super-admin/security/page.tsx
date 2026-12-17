@@ -14,6 +14,17 @@ import { apiGet, apiGetEnvelope, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { SuperAdminAuditLogRow, SuperAdminSchoolRow } from "@/lib/domain/types";
 import { addressPlace, formatDate, formatDateTime } from "@/lib/utils/formatters";
+import { deviceLabel } from "@/lib/utils/device";
+
+/** What a sign-in was recorded under: an email, a phone number (`phone:0803…`) or a school-issued User ID. */
+function signInMethod(identifier: string): string {
+  if (identifier.includes("@")) return "Email";
+  if (/^phone:/i.test(identifier)) return "Phone number";
+  return "User ID";
+}
+function signInName(identifier: string): string {
+  return identifier.replace(/^phone:/i, "");
+}
 
 // Matches the real NDPA_RESPONSE_WINDOW_DAYS constant used for privacy-request deadlines
 // on the Command Center dashboard (src/app/super-admin/page.tsx) — kept in sync with it.
@@ -319,15 +330,16 @@ async function AuditLogTab({ sessions, attempts, mfaCoverage, signIn }: { sessio
       />
 
       <TableCard
-        title="Recent admin logins"
-        description="Every account type — Back Office and school sign-ins share one log. A device the account has never used is marked."
+        title="Recent sign-ins"
+        description="Every account type — Back Office and school sign-ins share one log, and the Account column says how each person signed in. A device the account has never used is marked."
         items={attempts}
         emptyState="No login attempts have been recorded."
         columns={[
-          { key: "email", header: "Email", render: (item) => item.email },
-          { key: "ip", header: "IP address", render: (item) => (item.ipAddress ? <span className="font-(--font-mono)">{item.ipAddress}</span> : "-") },
+          { key: "email", header: "Account", render: (item) => signInName(item.email) },
+          { key: "with", header: "Signed in with", render: (item) => signInMethod(item.email) },
+          { key: "ip", header: "IP address", render: (item) => (item.ipAddress ? <span className="font-(--font-mono)">{item.ipAddress.replace(/^::ffff:/, "")}</span> : "-") },
           { key: "location", header: "Location", render: (item) => (item.location ? item.location : <span className="text-(--color-text-muted)">Not reported by the network</span>) },
-          { key: "device", header: "Device", render: (item) => <div><p className="max-w-[16rem] truncate">{item.device ?? <span className="text-(--color-text-muted)">Not recorded</span>}</p>{item.newDevice ? <StatusPill bg="var(--color-warning-dim)" fg="var(--color-warning)" label="New device" /> : null}</div> },
+          { key: "device", header: "Device", render: (item) => <div><p className="max-w-[16rem] truncate" title={item.device ?? undefined}>{item.device ? deviceLabel(item.device) : <span className="text-(--color-text-muted)">Not recorded</span>}</p>{item.newDevice ? <StatusPill bg="var(--color-warning-dim)" fg="var(--color-warning)" label="New device" /> : null}</div> },
           {
             key: "status",
             header: "Result",
@@ -338,7 +350,7 @@ async function AuditLogTab({ sessions, attempts, mfaCoverage, signIn }: { sessio
                 <StatusPill bg="var(--color-danger-dim)" fg="var(--color-danger)" label={item.failureReason ?? "Failed"} />
               )
           },
-          { key: "created", header: "Date", render: (item) => formatDate(item.createdAt) }
+          { key: "created", header: "Date and time", render: (item) => formatDateTime(item.createdAt) }
         ]}
       />
 

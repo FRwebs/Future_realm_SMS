@@ -38,3 +38,26 @@ export function reservedEntries() {
     ...Object.entries(COUNTRY_WORDS).flatMap(([country, words]) => words.map((word) => ({ address: word, state: "BLOCKED", countryScope: country, reservedReason: "Regulator or exam body" })))
   ];
 }
+
+/** The one rule for a school's web address, worded the same on every screen. */
+export const ADDRESS_MIN = 3;
+export const ADDRESS_MAX = 30;
+export const ADDRESS_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const ADDRESS_RULE = `${ADDRESS_MIN} to ${ADDRESS_MAX} characters: lowercase letters, numbers and single hyphens between them.`;
+
+/**
+ * What is wrong with an address as typed, in a sentence a person can act on, or null when its shape and words are fine.
+ * Whether somebody already holds it is the registry's to say.
+ */
+export function addressProblem(raw: string, country?: string | null): string | null {
+  const address = raw.trim().toLowerCase();
+  if (!address) return null;
+  const odd = Array.from(new Set(address.replace(/[a-z0-9-]/g, "").split(""))).filter((c) => c.trim());
+  if (odd.length) return `${odd.map((c) => `"${c}"`).join(" ")} cannot be used in a web address. ${ADDRESS_RULE}`;
+  if (/\s/.test(address)) return `A web address cannot have spaces. ${ADDRESS_RULE}`;
+  if (address.length < ADDRESS_MIN) return `Too short. ${ADDRESS_RULE}`;
+  if (address.length > ADDRESS_MAX) return `Too long. ${ADDRESS_RULE}`;
+  if (!ADDRESS_PATTERN.test(address)) return `A hyphen cannot start or end the address or be doubled. ${ADDRESS_RULE}`;
+  if (usesReservedWord(address, country)) return "That word is reserved or blocked. Choose another.";
+  return null;
+}

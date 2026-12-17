@@ -50,15 +50,6 @@ function initials(name: string) {
     .join("");
 }
 
-const superAdminBadgeFallbacks: Record<string, number> = {
-  sa_schools: 6,
-  sa_migration: 4,
-  sa_partners: 3,
-  sa_users: 12,
-  sa_support: 47,
-  sa_security: 7,
-};
-
 function SidebarContent({
   session,
   permissions,
@@ -328,10 +319,8 @@ function SidebarContent({
                     const Icon = item.icon;
                     const normalizedHref = normalizePath(item.href);
                     const active = bestMatch === normalizedHref;
-                    const badgeValue =
-                      navBadges?.[item.id] ??
-                      item.badge ??
-                      (portalType === "super_admin" ? superAdminBadgeFallbacks[item.id] : undefined);
+                    /* Only a count the server sent: a placeholder number would read as live work that is not there. */
+                    const badgeValue = navBadges?.[item.id] ?? item.badge;
                     const badgeTone = navBadgeTones?.[item.id];
 
                     return (

@@ -7,6 +7,7 @@ import { TableCard } from "@/components/data-display/table-card";
 import { TableFilterBar } from "@/components/data-display/table-filter-bar";
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
 import { formatDay } from "@/lib/date-format";
+import { ADDRESS_RULE, addressProblem } from "@/lib/domain/reserved-addresses";
 
 interface School {
   id: string;
@@ -14,6 +15,7 @@ interface School {
   subdomain?: string | null;
   schoolCode?: string | null;
   state?: string;
+  country?: string | null;
   createdAt: string;
 }
 
@@ -223,7 +225,8 @@ export function WebAddressesTable({ schools, registryRecords, disputes }: WebAdd
               confirmMessage="This immediately updates the school's live web address and starts a 90-day redirect."
               fields={[
                 { name: "schoolId", label: "School", type: "select", defaultValue: school.id, options: [{ label: school.name, value: school.id }] },
-                { name: "newAddress", label: "New address", placeholder: "lowercase-letters-numbers", required: true },
+                { name: "newAddress", label: "New address", placeholder: "for example queens-ibadan", required: true },
+                { name: "addressCheck", label: "Check", type: "static", compute: (values) => addressProblem(values.newAddress ?? "", school.country) ?? (values.newAddress?.trim() ? "Looks fine. Whether somebody already holds it is checked when you review." : ADDRESS_RULE) },
                 { name: "reason", label: "Reason", type: "textarea", required: true }
               ]}
             />
@@ -240,7 +243,8 @@ export function ReservedWordsTable({ records }: { records: RegistryRecord[] }) {
   const [country, setCountry] = useState("Any");
   const words = records.filter((record) => record.state === "RESERVED" || record.state === "BLOCKED");
   const countries = ["Any", ...Array.from(new Set(words.map((record) => record.countryScope))).sort()];
-  const filtered = words.filter((record) => (!search.trim() || record.address.includes(search.trim().toLowerCase())) && (country === "Any" || record.countryScope === country));
+  /* A country's list is its own words and the ones that apply everywhere: both bind a school there. */
+  const filtered = words.filter((record) => (!search.trim() || record.address.includes(search.trim().toLowerCase())) && (country === "Any" || record.countryScope === country || record.countryScope === "All countries"));
   return (
     <TableCard
       title="Reserved and blocked words"

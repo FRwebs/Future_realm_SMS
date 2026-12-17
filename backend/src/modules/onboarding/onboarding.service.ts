@@ -10,7 +10,7 @@ import { sendNotification } from "../../../../src/lib/integrations/notifications
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { tellPlatformLeads } from "../../common/platform-alert";
 import { acceptDpa, dpaInForce } from "../../common/dpa";
-import { usesReservedWord } from "../../../../src/lib/domain/reserved-addresses";
+import { ADDRESS_RULE, ADDRESS_PATTERN, ADDRESS_MIN, ADDRESS_MAX, addressProblem, usesReservedWord } from "../../../../src/lib/domain/reserved-addresses";
 import { isStandInCode, newVerificationCode } from "../../../../src/lib/auth/verification-code";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import type { Role, SessionUser } from "../../../../src/lib/domain/types";
@@ -132,7 +132,6 @@ const BLOCKED_SLUGS = [
   "dashboard",
   "super-admin"
 ];
-const SLUG_PATTERN = /^[a-z0-9-]{3,30}$/;
 
 const onboardingChecklist = [
   { key: "SCHOOL_PROFILE", label: "Confirm your school profile and branding" },
@@ -334,7 +333,7 @@ export class OnboardingService {
         slug,
         tone: "idle",
         badge: "Type to check",
-        note: "Lowercase letters and numbers only, 3–30 characters.",
+        note: ADDRESS_RULE,
         available: false
       };
     }
@@ -347,12 +346,12 @@ export class OnboardingService {
         available: false
       };
     }
-    if (!SLUG_PATTERN.test(slug)) {
+    if (!(slug.length >= ADDRESS_MIN && slug.length <= ADDRESS_MAX && ADDRESS_PATTERN.test(slug))) {
       return {
         slug,
         tone: "bad",
-        badge: slug.length < 3 ? "Too short" : "Invalid format",
-        note: "Use lowercase letters, numbers and hyphens only, 3–30 characters.",
+        badge: slug.length < ADDRESS_MIN ? "Too short" : "Invalid format",
+        note: addressProblem(slug) ?? ADDRESS_RULE,
         available: false
       };
     }
@@ -433,8 +432,11 @@ export class OnboardingService {
       }
       slug = evaluation.slug;
     } else {
-      const baseSlug = slugify(parsed.schoolName) || "school";
-      slug = `${baseSlug}-${Date.now().toString(36)}`;
+      /* No address chosen: the school gets its own name, as it would have typed it. When that is taken or not allowed it is never
+         "fixed" with random characters — the person is told and picks one. */
+      const evaluation = await this.evaluateSlug(slugify(parsed.schoolName) || "school");
+      if (!evaluation.available) throw new ConflictException(`The web address for "${parsed.schoolName}" is not available. ${evaluation.note}`);
+      slug = evaluation.slug;
     }
 
     const schoolCode = `SCH-${Date.now().toString(36).toUpperCase()}`;

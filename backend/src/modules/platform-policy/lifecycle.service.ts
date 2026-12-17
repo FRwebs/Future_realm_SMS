@@ -8,6 +8,7 @@ import { renderTrigger, type TriggerKey } from "./triggers";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { PolicyService } from "./policy.service";
 import type { Policy } from "./policy.shared";
+import { schoolStage } from "../../../../src/lib/domain/school-stage";
 
 /**
  * What the platform does about a school's trial and its silence, by the day counts in the platform policy.
@@ -94,7 +95,7 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
 
   private async load(now: Date) {
     const policy = await this.policy.get();
-    const schools = await prisma.school.findMany({ where: { deletedAt: null, isPersonalWorkspace: false, status: { notIn: ["ARCHIVED", "DELETED"] } }, select: { id: true, name: true, slug: true, subdomain: true, status: true, billingStatus: true, isPersonalWorkspace: true, trialEndsAt: true, createdAt: true, dormantAt: true, dormancyNoticeAt: true, addressReleaseDueAt: true, ownerEmail: true, accountManagerId: true } });
+    const schools = await prisma.school.findMany({ where: { deletedAt: null, isPersonalWorkspace: false, status: { notIn: ["ARCHIVED", "DELETED"] } }, select: { id: true, name: true, slug: true, subdomain: true, status: true, billingStatus: true, lifecycleNote: true, isPersonalWorkspace: true, trialEndsAt: true, createdAt: true, dormantAt: true, dormancyNoticeAt: true, addressReleaseDueAt: true, ownerEmail: true, accountManagerId: true } });
     const ids = schools.map((school) => school.id);
     const [logins, history, owing] = await Promise.all([
       prisma.loginAttempt.groupBy({ by: ["schoolId"], where: { schoolId: { in: ids }, success: true }, _max: { createdAt: true } }),
@@ -145,9 +146,9 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
     const due = await this.concessionsDue(now);
     const ended = await this.reactivationsEnded(now);
     return [
-      ...ended.map((school) => ({ schoolId: school.id, school: school.name, kind: "REACTIVATION_ENDED" as LifecycleKind, status: school.status, lastLoginAt: null })),
-      ...entries.flatMap((entry) => entry.actions.map((kind) => ({ schoolId: entry.school.id, school: entry.school.name, kind, status: entry.school.status, lastLoginAt: entry.lastLoginAt?.toISOString() ?? null }))),
-      ...due.map(({ row, kind }) => ({ schoolId: row.school.id, school: row.school.name, kind, status: row.school.status, lastLoginAt: null })),
+      ...ended.map((school) => ({ schoolId: school.id, school: school.name, kind: "REACTIVATION_ENDED" as LifecycleKind, status: schoolStage({ status: school.status }), lastLoginAt: null })),
+      ...entries.flatMap((entry) => entry.actions.map((kind) => ({ schoolId: entry.school.id, school: entry.school.name, kind, status: schoolStage({ status: entry.school.status, billingStatus: entry.school.billingStatus, dormantAt: entry.school.dormantAt, lifecycleNote: entry.school.lifecycleNote, signedInEver: entry.lastLoginAt !== null }), lastLoginAt: entry.lastLoginAt?.toISOString() ?? null }))),
+      ...due.map(({ row, kind }) => ({ schoolId: row.school.id, school: row.school.name, kind, status: schoolStage({ status: row.school.status }), lastLoginAt: null })),
     ];
   }
 
