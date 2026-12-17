@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { flag } from "../../../../src/lib/domain/flag";
+import { ON_THE_ROLL } from "../../common/on-the-roll";
 
 const dayNames = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const categoryOrder = ["Early Years", "Primary", "Junior Secondary", "Senior Secondary"] as const;
@@ -1154,7 +1155,7 @@ export class TimetableService {
     const [classes, entries] = await Promise.all([
       prisma.classRoom.findMany({
         where: { schoolId: session.schoolId },
-        select: { id: true, name: true, arm: true, _count: { select: { students: true } } },
+        select: { id: true, name: true, arm: true, _count: { select: { students: { where: ON_THE_ROLL } } } },
         orderBy: [{ name: "asc" }, { arm: "asc" }]
       }),
       prisma.timetableEntry.findMany({

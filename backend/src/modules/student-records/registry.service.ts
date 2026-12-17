@@ -28,6 +28,7 @@ import { birthDateProblem } from "../../../../src/lib/domain/birth-date";
 import { ageFitProblem } from "../../../../src/lib/domain/usual-age";
 import { flag } from "../../../../src/lib/domain/flag";
 import { billNewArrivals } from "../../common/fee-billing";
+import { ON_THE_ROLL } from "../../common/on-the-roll";
 
 /**
  * The registry: the authoritative list of every child, folded with what the rest of the school
@@ -187,7 +188,7 @@ export class RegistryService {
     const schoolId = session.schoolId;
     const [levels, arms, terms, guardians, adm] = await Promise.all([
       prisma.classLevel.findMany({ where: { schoolId, isActive: true }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
-      prisma.classRoom.findMany({ where: { schoolId }, include: { classLevel: true, _count: { select: { students: true } } }, orderBy: [{ name: "asc" }, { arm: "asc" }] }),
+      prisma.classRoom.findMany({ where: { schoolId }, include: { classLevel: true, _count: { select: { students: { where: ON_THE_ROLL } } } }, orderBy: [{ name: "asc" }, { arm: "asc" }] }),
       prisma.term.findMany({ where: { schoolId }, include: { academicSession: true }, orderBy: { startDate: "desc" }, take: 6 }),
       prisma.guardian.findMany({ where: { schoolId, mergedIntoId: null }, include: { students: { select: { studentId: true } } }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
       nextAdmissionNumber(schoolId)
@@ -236,7 +237,7 @@ export class RegistryService {
       const misfit = ageFitProblem(firstName!, level.name, years);
       if (misfit) throw new BadRequestException(`${misfit} If the date of birth is right, turn on “Enrol even if the age does not fit the class” in Review, and enrol again.`);
     }
-    const rooms = await prisma.classRoom.findMany({ where: { schoolId, classLevelId: level.id }, include: { _count: { select: { students: true } } }, orderBy: { arm: "asc" } });
+    const rooms = await prisma.classRoom.findMany({ where: { schoolId, classLevelId: level.id }, include: { _count: { select: { students: { where: ON_THE_ROLL } } } }, orderBy: { arm: "asc" } });
     const picked =
       input.arm === "Any arm with space"
         ? rooms.filter((room) => room._count.students < room.capacity).sort((a, b) => a._count.students - b._count.students)[0]
@@ -319,14 +320,14 @@ export class RegistryService {
 
   /** The classes a bulk move may target. */
   async moveOptions(session: SessionPayload) {
-    const rooms = await prisma.classRoom.findMany({ where: { schoolId: session.schoolId }, include: { classLevel: true, _count: { select: { students: true } } }, orderBy: [{ name: "asc" }, { arm: "asc" }] });
+    const rooms = await prisma.classRoom.findMany({ where: { schoolId: session.schoolId }, include: { classLevel: true, _count: { select: { students: { where: ON_THE_ROLL } } } }, orderBy: [{ name: "asc" }, { arm: "asc" }] });
     return rooms.map((room) => ({ id: room.id, name: armName(room), level: room.classLevel?.name ?? "", seats: Math.max(0, room.capacity - room._count.students) }));
   }
 
   async move(session: SessionPayload, body: unknown) {
     const input = z.object({ students: z.array(z.string()).min(1, "Choose who is moving."), arm: z.string().min(1, "Choose the arm they move to."), reason: z.string().trim().min(5, "Say why — it is kept on every record."), tell: flag().default(true) }).parse(body);
     const schoolId = session.schoolId;
-    const rooms = await prisma.classRoom.findMany({ where: { schoolId }, include: { _count: { select: { students: true } } } });
+    const rooms = await prisma.classRoom.findMany({ where: { schoolId }, include: { _count: { select: { students: { where: ON_THE_ROLL } } } } });
     const target = rooms.find((room) => room.id === input.arm || armName(room) === input.arm);
     if (!target) throw new BadRequestException("That arm does not exist.");
     if (target._count.students + input.students.length > target.capacity) throw new BadRequestException(`${armName(target)} has ${Math.max(0, target.capacity - target._count.students)} seats — ${input.students.length} are moving.`);

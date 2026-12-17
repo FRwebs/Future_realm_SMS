@@ -36,6 +36,7 @@ import {
 import { formatNigeriaClassName, normalizeNigeriaClassValue } from "../../../../src/lib/school-options";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { flag } from "../../../../src/lib/domain/flag";
+import { ON_THE_ROLL } from "../../common/on-the-roll";
 
 const nigeriaClassInputSchema = z
   .string()
@@ -3348,7 +3349,7 @@ export class AcademicsService {
     const [classes, subjects, term] = await Promise.all([
       prisma.classRoom.findMany({
         where: { schoolId },
-        select: { id: true, name: true, arm: true, _count: { select: { students: true } } },
+        select: { id: true, name: true, arm: true, _count: { select: { students: { where: ON_THE_ROLL } } } },
         orderBy: [{ name: "asc" }, { arm: "asc" }]
       }),
       prisma.subject.findMany({
