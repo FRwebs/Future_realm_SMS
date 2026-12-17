@@ -23,7 +23,7 @@ const remarks = (over: Partial<RemarksOverview> = {}): RemarksOverview => ({
     { id: "s1", classId: "a1", arm: "JSS 1 A", name: "Ada Obi", adm: "GFC/1", average: 78, band: "Excellent", attendance: 96, teacher: "Submitted", reviewed: false, state: "Awaiting review" },
     { id: "s2", classId: "a1", arm: "JSS 1 A", name: "Bayo Eze", adm: "GFC/2", average: 44, band: "Weak", attendance: 80, teacher: "Not written", reviewed: false, state: "Remark owed" },
   ],
-  tracker: [{ classId: "a1", arm: "JSS 1 A", owner: "Mrs Okoye", ownerId: "u1", written: 1, roll: 2, state: "In progress" }],
+  tracker: [{ classId: "a1", arm: "JSS 1 A", owner: "Mrs Okoye", ownerId: "u1", written: 1, drafts: 0, roll: 2, state: "In progress" }],
   kpis: { students: 2, teacherIn: 1, waiting: 1, reviewed: 0, firstWaiting: { classId: "a1", id: "s1" }, first: { classId: "a1", id: "s1" } },
   publishDate: null, bands: ["Excellent", "Weak"], unavailable: false, school: "Greenfield", owing: [{ id: "u1", name: "Mrs Okoye" }], ...over,
 });
