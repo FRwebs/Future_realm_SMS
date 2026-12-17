@@ -2,6 +2,8 @@ import { receiptDrawer } from "@/lib/modules/live/documents";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { dayLabel, dayLong, plural } from "@/lib/modules/live/m7-format";
+import { INSTALMENT_TONE, instalmentStanding } from "@/lib/domain/instalments";
+import { dayAt } from "@/lib/school-clock";
 import { FEES, adjustDrawer, correctPaymentDrawer, endAdjustmentDrawer, meetingDrawer, naira, nairaShort, planDrawer, recordPaymentDrawer, remindersDrawer, writeOffDrawer } from "@/lib/modules/live/m10-forms";
 import type { Collections, FamilyDetail, FamilyRow, FormClass } from "@/lib/modules/live/m10-types";
 import {
@@ -418,7 +420,12 @@ export function familyPage(detail: FamilyDetail, data: Collections): FeePage {
                   type: "list" as const,
                   title: "Payment plans",
                   sub: "Each instalment, and whether it has been met.",
-                  items: detail.plans.flatMap((plan) => plan.items.map((item) => ({ label: `${plan.number} · ${naira(item.status === "PAID" ? item.amount : item.amount - item.paid)}`, sub: `Due ${dayLong(item.dueOn)} · ${naira(item.paid)}${item.status === "PAID" ? "" : ` of ${naira(item.amount)}`} paid`, pill: item.status === "PAID" ? "Paid" : item.status === "OVERDUE" ? "Overdue" : "Due", tone: (item.status === "PAID" ? "positive" : item.status === "OVERDUE" ? "negative" : "neutral") as PanelTone }))),
+                  // Lateness is the due date against today. Nothing ever writes an OVERDUE status onto an instalment, so asking for one
+                  // read "Due" on an instalment months late — while the family's own screen, judging by the date, said "Overdue".
+                  items: detail.plans.flatMap((plan) => plan.items.map((item) => {
+                    const standing = instalmentStanding(item.status, item.dueOn, dayAt(new Date()));
+                    return { label: `${plan.number} · ${naira(standing === "Paid" ? item.amount : item.amount - item.paid)}`, sub: `Due ${dayLong(item.dueOn)} · ${naira(item.paid)}${standing === "Paid" ? "" : ` of ${naira(item.amount)}`} paid`, pill: standing, tone: INSTALMENT_TONE[standing] as PanelTone };
+                  })),
                 },
               ],
             },

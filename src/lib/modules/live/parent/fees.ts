@@ -5,6 +5,7 @@ import type { DocumentSpec, DrawerSpec, FormField, KpiCard, ListItem, Panel, Pan
 import { PW, currencyName, dLong, dShort, loadMe, money as fmt, symbolOf } from "@/lib/modules/live/parent/shared";
 import type { ParentContent, ParentMe } from "@/lib/modules/live/parent/shared";
 import { dayAt } from "@/lib/school-clock";
+import { INSTALMENT_TONE, instalmentStanding } from "@/lib/domain/instalments";
 
 type FeeChild = {
   id: string; name: string; first: string; arm: string; invoiceNo: string; invoiceId: string | null; payInvoiceId: string | null; payAmount: number; term: string;
@@ -471,9 +472,10 @@ function childFees(entry: FeeChild, data: Fees, query: Record<string, string | u
       ...(invoice.fine ? [{ noRowOpen: true, cells: [text("Late fee", { strong: true }), text("Fine"), { kind: "text", text: money(invoice.fine), strong: true, mono: true }] } as TableRow] : []),
     ];
     const planItems: ListItem[] = plan ? plan.items.map((item, index) => {
-      const done = item.status === "PAID";
-      const late = !done && item.due < today();
-      return { lead: { value: String(index + 1), tone: (done ? "positive" : late ? "negative" : "attention") as PanelTone }, label: `${dLong(item.due)} · ${money(done ? item.amount : item.amount - item.paid)}`, sub: item.paid > 0 && !done ? `${money(item.paid)} of ${money(item.amount)} already paid` : done ? "Paid" : "Not paid yet", pill: done ? "Paid" : late ? "Overdue" : "Due", tone: (done ? "positive" : late ? "negative" : "attention") as PanelTone };
+      // The same standing the school's own collections screen reads, so a family and their bursar never disagree about a late instalment.
+      const standing = instalmentStanding(item.status, item.due, today());
+      const done = standing === "Paid";
+      return { lead: { value: String(index + 1), tone: INSTALMENT_TONE[standing] as PanelTone }, label: `${dLong(item.due)} · ${money(done ? item.amount : item.amount - item.paid)}`, sub: item.paid > 0 && !done ? `${money(item.paid)} of ${money(item.amount)} already paid` : done ? "Paid" : "Not paid yet", pill: standing, tone: INSTALMENT_TONE[standing] as PanelTone };
     }) : [];
     rows.push(row(plan ? "minmax(0,1.4fr) minmax(0,1fr)" : "1fr", [
       {
