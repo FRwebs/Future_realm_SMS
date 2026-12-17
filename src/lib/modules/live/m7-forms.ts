@@ -1035,8 +1035,8 @@ export function addStaffDrawer(o: {
     },
     steps: [
       {
-        title: "Person",
-        hint: "Who they are, and how the school reaches them.",
+        title: "Who they are, and what they do",
+        hint: "The person, their role, and what the role puts them in charge of. A non-teaching role is never asked for subjects or arms.",
         fields: [
           text("Full name", { required: true, span: 2, placeholder: "Mrs Amaka Eze", hint: "As it should appear on a report card signature and in the staff directory" }),
           select("Title", ["Mrs", "Mr", "Miss", "Ms", "Dr", "Prof", "Alhaji", "Hajiya", "Rev"], { required: true }),
@@ -1048,12 +1048,10 @@ export function addStaffDrawer(o: {
           text("Home address", { span: 2, optional: true }),
           text("Next of kin", { optional: true, placeholder: "Name and relationship" }),
           text("Next of kin number", { optional: true }),
-        ],
-      },
-      {
-        title: "Role",
-        hint: "The role decides what the rest of this flow asks you.",
-        fields: [
+
+          // Role and what they hold stay on this screen: the role's own answer decides which of the
+          // questions below are even asked, so splitting them put a reader on a screen that changed
+          // shape behind them.
           select("Role", roles, { required: true, span: 2, hint: "Not every staff member teaches. Choosing a non-teaching role removes the subject and arm questions entirely." }),
           {
             label: "This role teaches",
@@ -1078,12 +1076,7 @@ export function addStaffDrawer(o: {
           text("Start date", { type: "date", value: "", required: true, hint: "Recorded as the day they join. Their link works as soon as you hand it over." }),
           select("Reports to", ["Select…", ...reportsTo], { value: "Select…", required: true, hint: "Where approvals and escalations about them go" }),
           checks("Documents on file", DOCUMENTS, [], { span: 2, hint: "A safeguarding check missing on a staff member who works with children stays flagged on their record until it is on file." }),
-        ],
-      },
-      {
-        title: "Teaching or duties",
-        hint: "A teaching role is asked what it teaches and to whom; any other role is asked what it is responsible for.",
-        fields: [
+
           { ...checks("Subjects taught", o.subjects.map((item) => item.label), [], { required: true, span: 2, hint: "Only these subjects appear to them, and only for the arms below." }), when: { field: "Role", equals: teaching } } as FormField,
           { ...checks("Class arms", armLabels, [], { required: true, span: 2, hint: "Subject × arm is the unit of teaching here — they will see one score sheet per combination." }), when: { field: "Role", equals: teaching } } as FormField,
           { ...select("Form master of", ["Not a form master", ...armLabels], { span: 2, hint: "A form master owns the daily register, the remarks and the guardian conversations for one arm. An arm can only have one." }), when: { field: "Role", equals: "Form Master" } } as FormField,
@@ -1101,8 +1094,8 @@ export function addStaffDrawer(o: {
         ],
       },
       {
-        title: "Access",
-        hint: "What they can open, how far their data reaches, and what they may approve.",
+        title: "What they can open",
+        hint: "What appears in their menu, how far their data reaches, what they may approve — and what all of it adds up to.",
         fields: [
           {
             label: "Seeded from",
@@ -1150,12 +1143,9 @@ export function addStaffDrawer(o: {
           toggle("Can export data to Excel or PDF", false, "Exports allowed · every export is logged", "No exports", { span: 2 }),
           toggle("Require two-step sign-in", false, "Required · recorded on the account", "Password only", { span: 2 }),
           text("Access ends", { type: "date", value: "", optional: true, span: 2, hint: "A locum or a contract staff member should always have an end date — it is what stops dormant accounts accumulating." }),
-        ],
-      },
-      {
-        title: "Review",
-        hint: "The person, the role, the assignment and the access — all of it, before the account exists.",
-        fields: [
+
+          // What the access above adds up to, read back in words. It sat on a screen of its own, which
+          // only repeated the drawer's own confirm stage; here it answers the question where it is asked.
           {
             label: "What this person will see",
             kind: "static",

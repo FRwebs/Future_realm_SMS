@@ -201,15 +201,16 @@ export type StaffRecord = {
   /** What is wrong with the number already on file, in words; null when it is fine. */
   phoneProblem?: string | null;
   emailProblem?: string | null;
-  staffNo: string;
+  /** Null for the school's owner, who has no staff record to carry one. The panel says so rather than inventing a number. */
+  staffNo: string | null;
   userCode?: string | null;
-  designation: string;
+  designation: string | null;
   role: string;
   roleCode: string;
   department: string;
   campus: string;
   employment: string;
-  since: string;
+  since: string | null;
   account: AccountState;
   accountDays: number;
   lastLoginAt: string | null;

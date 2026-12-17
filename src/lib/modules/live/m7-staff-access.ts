@@ -166,7 +166,8 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
   const needs = rows.filter((row) => attention.get(row.userId) || row.safeguardingMissing).length;
 
   const cards: KpiCard[] = [
-    { label: "Staff", value: String(counts.total) },
+    // "People", not "Staff": the school's owner is on this list and was never employed.
+    { label: "People", value: String(counts.total) },
     { label: "Active", value: String(counts.active), unit: `of ${counts.total}`, tone: counts.active ? "positive" : "neutral" },
     {
       label: "Invites pending",
@@ -202,6 +203,14 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
         nameCell(row.isYou ? `${row.name} (you)` : row.name, `${row.department} · ${row.userCode ? `User ID ${row.userCode}` : row.staffNo ? `Staff number ${row.staffNo}` : "No User ID yet"}`),
         {
           kind: "name",
+          /**
+           * The role opens the person, where changing it lives. The mockup draws a dropdown on the row,
+           * but a role changed from a row would skip the permission review that every role change goes
+           * through — and this list does not hold the access record that review reads. The chevron leads
+           * to the one place that does. The bulk action beside it stays "Apply a role template", because
+           * that is what it does: somebody already on a role is reset to it, not left alone.
+           */
+          href,
           name: row.role,
           sub: scheduledBy.get(row.userId) ? `→ ${scheduledBy.get(row.userId)!.to} ${dayLabel(scheduledBy.get(row.userId)!.due)}` : addedBy.get(row.userId)?.length ? `+ ${addedBy.get(row.userId)!.join(", ")}` : extra > 0 ? `+ ${plural(extra, "extra action")}` : undefined,
           avatar: false,
@@ -209,11 +218,11 @@ export function peopleTab(directory: Directory, overview: AccessOverview | null,
         row.account === "Never activated" ? { kind: "pill", label: status.label, tone: status.tone, plain: true, drawer: inviteDrawer([row]) } : pill(status.label, status.tone, true),
         ...(unchecked.length ? [row.safeguardingMissing ? pill("Check missing", "negative") : text("")] : []),
         text(lastSeen(row), { tone: row.account === "Dormant" || row.account === "Never activated" ? "attention" : undefined }),
-        note
-          ? note.kind === "invite"
-            ? { kind: "action", label: "Resend", drawer: inviteDrawer([row]) }
-            : { kind: "action", label: "Review", href }
-          : text(""),
+        // Review is offered on every row, not only where something is wrong: looking somebody up is the
+        // commonest thing done here, and an empty cell made it look as though only flagged people could be.
+        note && note.kind === "invite"
+          ? { kind: "action", label: "Resend", drawer: inviteDrawer([row]) }
+          : { kind: "action", label: "Review", href },
       ],
       href,
       phone: { sub: `${row.role} · ${row.department}`, ...(note ? { note: { label: note.label, tone: note.tone } } : row.safeguardingMissing ? { note: { label: "Safeguarding check missing", tone: "negative" as PanelTone } } : {}) },

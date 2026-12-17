@@ -130,11 +130,28 @@ describe("M07 People", () => {
     expect(tab.launchers?.[0]).toMatchObject({ label: "Offboard someone", href: "/staff-access/directory/offboard" });
   });
 
-  it("walks five named stages, and says how onboarding works on the first", () => {
+  it("walks two named stages, and says how onboarding works on the first", () => {
     const spec = addStaffFor(directory([row()]), context);
-    expect(spec.steps?.map((step) => step.title)).toEqual(["Person", "Role", "Teaching or duties", "Access", "Review"]);
+    expect(spec.steps?.map((step) => step.title)).toEqual(["Who they are, and what they do", "What they can open"]);
     expect(spec.page?.rail.map(([title]) => title)).toContain("No password here");
     expect(spec.page?.back.href).toBe("/staff-access/directory");
+  });
+
+  it("asks everything it asked over five stages, having lost no question in the collapse", () => {
+    const labels = (addStaffFor(directory([row()]), context).steps ?? []).flatMap((step) => step.fields).map((field) => field.label);
+
+    // One from each stage the flow used to have, so a field dropped in the merge fails here.
+    for (const label of ["Full name", "Work email", "Staff number", "Role", "Start date", "Reports to", "Subjects taught", "Class arms", "Data scope", "Fee amounts", "Can approve", "Announce them to the staff directory"]) {
+      expect(labels, `${label} went missing`).toContain(label);
+    }
+  });
+
+  it("reads the access back in words on the stage that set it, not on one of its own", () => {
+    const steps = addStaffFor(directory([row()]), context).steps ?? [];
+    const last = steps[steps.length - 1];
+
+    expect(last?.fields.some((field) => field.label === "What this person will see")).toBe(true);
+    expect(last?.fields.some((field) => field.label === "Data scope")).toBe(true);
   });
 
   it("numbers the next staff member the way the server will", () => {

@@ -41,3 +41,10 @@ export function waited(item: { age: number; at: string }, now = Date.now()): str
   if (minutes < 60) return plural(minutes, "minute");
   return plural(Math.floor(minutes / 60), "hour");
 }
+
+/**
+ * What a staff-record field reads for the school's owner, who was never employed and so has no staff
+ * record: no staff number, no designation, no department, no start date. Said in those words on every
+ * screen rather than left blank, and never filled in with something invented.
+ */
+export const NO_STAFF_RECORD = "No staff record";

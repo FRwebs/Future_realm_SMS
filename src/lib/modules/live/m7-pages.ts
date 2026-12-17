@@ -31,6 +31,7 @@ import { personHref, againstTemplate } from "@/lib/modules/live/m7-permissions";
 import { loadPayPerson, loadPayroll, paymentsSection } from "@/lib/modules/live/m7-payroll";
 import { ACCOUNT_TONE, dayLabel, dayLong, lastSeen, plural } from "@/lib/modules/live/m7-format";
 import { loadActivity, loadDirectory, loadDirectoryContext, loadOverview } from "@/lib/modules/live/m7-staff-access";
+import { NO_STAFF_RECORD } from "@/lib/modules/live/m7-format";
 import type {
   AccessOverview,
   ActionName,
@@ -291,17 +292,18 @@ export async function personPanel(staffId: string): Promise<PersonPanelProps | n
     note,
     role: {
       name: record.role,
-      summary: person ? `${open.length} of ${areas} areas · approves ${person.approve.toLowerCase()}` : record.designation,
+      summary: person ? `${open.length} of ${areas} areas · approves ${person.approve.toLowerCase()}` : record.designation ?? record.role,
       change: person && overview && !isYou ? changeRoleDrawer(person, overview) : null,
       added: (person?.addedRoles ?? []).map((role) => ({ name: role.name, sub: `Added ${dayLong(role.since)}${role.by ? ` by ${role.by}` : ""} · ${plural(role.beyond, "action")} beyond their role`, remove: !isYou && person?.canEdit ? removeAddedRoleDrawer(person, role) : null })),
       scheduled: scheduled ? `Becomes ${scheduled.to} on ${dayLong(scheduled.due)}` : null,
     },
     details: [
       { label: "User ID", value: record.userCode ?? "Issued when they first sign in" },
-      { label: "Staff number", value: record.staffNo },
+      // The school's owner has no staff record, so no staff number: said plainly rather than left blank or invented.
+      { label: "Staff number", value: record.staffNo ?? NO_STAFF_RECORD },
       { label: "Email", value: record.email },
       { label: "Phone", value: record.phone ?? "Not recorded" },
-      { label: "Employment", value: `${record.employment} · since ${dayLong(record.since)}` },
+      { label: "Employment", value: record.since ? `${record.employment} · since ${dayLong(record.since)}` : record.employment },
       { label: "Sign-in", value: record.mfa ? "Password and phone code" : "Password", ...(record.account === "Never activated" || record.account === "Dormant" ? { act: { label: "Reset", drawer: invite } } : {}) },
     ],
     access: {
@@ -367,8 +369,8 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
     const dob = personal.dateOfBirth ? dayLong(personal.dateOfBirth) : "Not recorded";
     const employment: PanelFact[] = [
       ["User ID", record.userCode ?? "Issued when they first sign in", "What they sign in with. It belongs to the person, not to the school, and it does not change if they move."],
-      ["Staff number", record.staffNo, "This school's own number for them. Not used to sign in, and the school may set it however it likes."],
-      ["Designation", record.designation],
+      ["Staff number", record.staffNo ?? NO_STAFF_RECORD, "This school's own number for them. Not used to sign in, and the school may set it however it likes."],
+      ["Designation", record.designation ?? NO_STAFF_RECORD],
       ["Role template", record.role, "Decides what they can open"],
       ["Department", record.department],
       ["Employment", record.employment],
@@ -514,7 +516,7 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
                 per: 1,
                 facts: [
                   ["Role", record.role],
-                  ["Designation", record.designation],
+                  ["Designation", record.designation ?? NO_STAFF_RECORD],
                   ["Department", record.department],
                   ["Reports to", record.reportsTo?.name ?? "Nobody named"],
                   ["Ceiling", `${record.ceiling} periods a week`, "Set by the school in Class & Timetable"],

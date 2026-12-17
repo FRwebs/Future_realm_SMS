@@ -326,7 +326,7 @@ export type TableCellKind =
       /** The mockup shows a 24px initials avatar unless a cell opts out. */
       avatar?: false;
       avatarTone?: PanelTone;
-    }
+    } & Trigger
   | ({ kind: "pill"; label: string; tone?: PanelTone; /** A dot and the words, with no bubble round them — the People list's status. */ plain?: boolean } & Trigger)
   /** How full something is: a bar with the figure beside it, e.g. "34 / 32". */
   | { kind: "bar"; pct: number; label: string; tone?: PanelTone }

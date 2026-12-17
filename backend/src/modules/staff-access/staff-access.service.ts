@@ -141,6 +141,9 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+/** What a staff-record field says for the school's owner, who has never been employed and so has none. */
+const NO_STAFF_RECORD = "No staff record";
+
 type Row = {
   id: string;
   userId: string;
@@ -230,29 +233,67 @@ export class StaffAccessService {
         };
       });
 
-    const count = (state: AccountState) => rows.filter((row) => row.account === state).length;
-    // Who somebody can be said to report to: anyone on the staff whose account works, and the school's owner, who has no staff record.
-    const owners = users.length ? await prisma.user.findMany({ where: { schoolId, deletedAt: null, isActive: true, role: { in: ["PROPRIETOR", "SCHOOL_OWNER"] }, id: { notIn: rows.map((row) => row.userId) } }, select: { id: true, firstName: true, lastName: true, role: true }, orderBy: { firstName: "asc" } }) : [];
+    const countOf = (list: Row[], state: AccountState) => list.filter((row) => row.account === state).length;
+    /**
+     * Whoever owns the school has no staff record — they were never employed — so they fell out of a list
+     * built from staff records, and an access list left out the one person holding the widest access in
+     * the school. They are listed now, with the staff-only fields saying plainly that there is no staff
+     * record rather than carrying a made-up staff number, department or start date.
+     */
+    const owners = await prisma.user.findMany({
+      where: { schoolId, deletedAt: null, isActive: true, role: { in: ["PROPRIETOR", "SCHOOL_OWNER"] }, id: { notIn: rows.map((row) => row.userId) } },
+      select: { id: true, firstName: true, lastName: true, role: true, phone: true, email: true, userCode: true, lastLoginAt: true, isActive: true, accountStatus: true, createdAt: true },
+      orderBy: { firstName: "asc" }
+    });
+    for (const owner of owners) if (!owner.userCode) owner.userCode = await ensureUserCode(owner.id);
+    const ownerRows: Row[] = owners.map((owner) => {
+      const state = accountState(owner);
+      return {
+        id: owner.id,
+        userId: owner.id,
+        name: fullName(owner),
+        phone: owner.phone,
+        email: owner.email,
+        staffNo: null,
+        userCode: owner.userCode,
+        role: templateName(owner.role),
+        roleCode: owner.role,
+        department: NO_STAFF_RECORD,
+        employment: "Owner’s account",
+        joined: null,
+        joinedLabel: NO_STAFF_RECORD,
+        account: state.state,
+        accountDays: state.days,
+        lastLoginAt: owner.lastLoginAt?.toISOString() ?? null,
+        openTasks: 0,
+        periods: 0,
+        isYou: owner.id === session.userId,
+        // Nothing is owed: a safeguarding check is kept on a staff record, and the owner has none to keep it on.
+        safeguardingMissing: false
+      };
+    });
+    // The owner is now on the list, so they are offered to report to from there rather than added a second time.
+    const people = [...ownerRows, ...rows];
     return {
-      supervisors: [
-        ...owners.map((owner) => ({ id: owner.id, name: fullName(owner), role: templateName(owner.role) })),
-        ...rows.filter((row) => row.account !== "Suspended").map((row) => ({ id: row.userId, name: row.name, role: row.role }))
-      ],
+      supervisors: people.filter((row) => row.account !== "Suspended").map((row) => ({ id: row.userId, name: row.name, role: row.role })),
       counts: {
-        total: rows.length,
+        // Everyone on the list, so the figure and the table below it agree. The owner is one of them.
+        total: people.length,
+        // Departments are a staff record's, and the owner has none — "no staff record" is not a department.
         departments: new Set(rows.map((row) => row.department)).size,
-        active: count("Active"),
-        dormant: count("Dormant"),
-        never: count("Never activated"),
-        suspended: count("Suspended"),
+        active: countOf(people, "Active"),
+        dormant: countOf(people, "Dormant"),
+        never: countOf(people, "Never activated"),
+        suspended: countOf(people, "Suspended"),
         delegationsActive: accessOverview.delegations.filter((item) => item.status === "Active").length,
         delegationsExpired: accessOverview.delegations.filter((item) => item.status === "Expired").length,
         offboarded
       },
-      never: rows.filter((row) => row.account === "Never activated").map((row) => ({ id: row.id, name: row.name, role: row.role, days: row.accountDays })),
-      rows,
+      never: people.filter((row) => row.account === "Never activated").map((row) => ({ id: row.id, name: row.name, role: row.role, days: row.accountDays })),
+      rows: people,
       delegations: accessOverview.delegations,
-      roleOptions: Array.from(new Set(rows.map((row) => row.role))).sort(),
+      roleOptions: Array.from(new Set(people.map((row) => row.role))).sort(),
+      // Offered as a department to put somebody in, so only a real one: never the owner's "no staff record".
       departmentOptions: Array.from(new Set(rows.map((row) => row.department))).sort(),
       // Offered when somebody is added only where there is more than one to choose between.
       campusOptions: await prisma.campus.findMany({ where: { schoolId }, orderBy: { name: "asc" }, select: { name: true } }).then((found) => (found.length > 1 ? found.map((item) => item.name) : []))
@@ -271,6 +312,22 @@ export class StaffAccessService {
     return profile;
   }
 
+  /**
+   * The person a People row stands for: usually a staff record, but the school's owner has none and is on
+   * that list all the same. Their row carries their own id, so a record that is not found as a staff
+   * record is looked for as an owner's account before it is called missing.
+   */
+  private async subjectOrThrow(schoolId: string, staffId: string) {
+    const profile = await prisma.staffProfile.findFirst({
+      where: { OR: [{ id: staffId }, { userId: staffId }], schoolId, user: { deletedAt: null } },
+      include: { user: true, department: true, campus: true, payBand: true }
+    });
+    if (profile) return { profile, user: profile.user };
+    const owner = await prisma.user.findFirst({ where: { id: staffId, schoolId, deletedAt: null, role: { in: ["PROPRIETOR", "SCHOOL_OWNER"] } } });
+    if (!owner) throw new NotFoundException("That staff member does not exist.");
+    return { profile: null, user: owner };
+  }
+
   private async assertCanManage(session: SessionPayload, target: { id: string; role: UserRole }, verb: string) {
     if (isPlatformRole(session.role as never)) return;
     if (target.id === session.userId) throw new ForbiddenException(`Nobody can ${verb} their own account.`);
@@ -284,9 +341,9 @@ export class StaffAccessService {
     const profile = await this.profileOrThrow(schoolId, staffId);
     const user = profile.user;
     const [assignments, teaching, supervisor, groups, access, sessions, attempts] = await Promise.all([
-      this.assignmentsOf(session, profile.userId),
+      this.assignmentsOf(session, user.id),
       this.structure.teaching(session),
-      profile.supervisorId ? prisma.user.findFirst({ where: { id: profile.supervisorId }, select: { id: true, firstName: true, lastName: true } }) : Promise.resolve(null),
+      profile?.supervisorId ? prisma.user.findFirst({ where: { id: profile.supervisorId }, select: { id: true, firstName: true, lastName: true } }) : Promise.resolve(null),
       store(schoolId, "sensitive-groups").list<{ holders: string[] }>(),
       this.access.person(session, user.id),
       prisma.platformSession.findMany({ where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { lastActivityAt: "desc" }, take: 5 }),
@@ -294,7 +351,7 @@ export class StaffAccessService {
     ]);
     const teacher = teaching.teachers.find((item) => item.id === user.id);
     const state = accountState(user);
-    const peer = profile.departmentId
+    const peer = profile?.departmentId
       ? await prisma.staffProfile.findFirst({
           where: { schoolId, id: { not: profile.id }, departmentId: profile.departmentId, user: { deletedAt: null, isActive: true } },
           include: { user: true }
@@ -304,7 +361,7 @@ export class StaffAccessService {
     const rule = await phoneRuleFor(schoolId);
 
     return {
-      id: profile.id,
+      id: profile?.id ?? user.id,
       userId: user.id,
       name: fullName(user),
       email: user.email,
@@ -312,16 +369,17 @@ export class StaffAccessService {
       /** What is wrong with the number or address already on file, if anything — they were typed before the rule existed. */
       phoneProblem: phoneProblem(user.phone, rule),
       emailProblem: emailProblem(user.email),
-      staffNo: profile.employeeNo,
+      // Null, not a made-up number: the owner has no staff record to carry one, and the panel says so in those words.
+      staffNo: profile?.employeeNo ?? null,
       userCode: await ensureUserCode(user.id),
-      designation: profile.designation,
+      designation: profile?.designation ?? null,
       role: templateName(user.role),
       roleCode: user.role,
-      safeguarding: safeguardingOf(profile.notes, getStaffTypeForRole(user.role) === "ACADEMIC"),
-      department: profile.department?.name ?? "No department",
-      campus: profile.campus?.name ?? "Main campus",
-      employment: profile.employmentType ?? "Full time",
-      since: profile.employmentDate.toISOString(),
+      safeguarding: profile ? safeguardingOf(profile.notes, getStaffTypeForRole(user.role) === "ACADEMIC") : undefined,
+      department: profile ? profile.department?.name ?? "No department" : NO_STAFF_RECORD,
+      campus: profile?.campus?.name ?? "Main campus",
+      employment: profile ? profile.employmentType ?? "Full time" : "Owner’s account",
+      since: profile?.employmentDate.toISOString() ?? null,
       account: state.state,
       accountDays: state.days,
       lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
@@ -333,8 +391,8 @@ export class StaffAccessService {
         nationality: user.nationality,
         stateOfOrigin: user.stateOfOrigin,
         address: user.homeAddress,
-        qualification: profile.qualification,
-        years: profile.yearsOfExperience
+        qualification: profile?.qualification ?? null,
+        years: profile?.yearsOfExperience ?? null
       },
       sensitiveHeld: held,
       periods: teacher?.periods ?? 0,
@@ -342,7 +400,7 @@ export class StaffAccessService {
       subjects: teacher?.subjects ?? [],
       arms: teacher?.arms ?? [],
       assignments,
-      pay: profile.payBand
+      pay: profile?.payBand
         ? { band: profile.payBand.code, bandName: profile.payBand.name, step: profile.payStep, method: profile.payMethod }
         : null,
       access: { scope: access.scope, fees: access.fees, approve: access.approve, above: access.above },
