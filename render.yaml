@@ -24,7 +24,7 @@ databases:
   - name: futurerealm-db
     databaseName: futurerealm_sms
     user: futurerealm
-    plan: free # expires 30 days after creation, 14-day grace period to upgrade before deletion — fine for a demo, switch to starter (or higher) before anything real depends on this data
+    plan: basic-256mb # this database was upgraded from Free in the Render dashboard, and Render refuses a blueprint that downgrades it ("cannot downgrade database from 0.1c-256mb to Free"); a free one also expires after 30 days
     region: oregon # change to match wherever you put the two services below
 
 # ───────────────────────────── UAT ─────────────────────────────
