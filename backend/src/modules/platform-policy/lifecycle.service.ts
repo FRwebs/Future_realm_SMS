@@ -5,7 +5,7 @@ import { AuditAction, type Prisma } from "@prisma/client";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { REAL_STUDENTS } from "../super-admin/sample";
 import { type TriggerKey } from "./triggers";
-import { tellSchoolOwners } from "./school-notice";
+import { howTold, tellSchoolOwners } from "./school-notice";
 import { PolicyService } from "./policy.service";
 import type { Policy } from "./policy.shared";
 import { schoolStage } from "../../../../src/lib/domain/school-stage";
@@ -212,12 +212,18 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
     return applied;
   }
 
-  private tell(school: { id: string; ownerEmail: string | null }, subjectIn: string, bodyIn: string, trigger?: { key: TriggerKey; vars: Record<string, string | number> }) {
+  /** How the last notice went out, kept until the entry that records it is written, so the record says what really happened. */
+  private lastTold: string | null = null;
+
+  private async tell(school: { id: string; ownerEmail: string | null }, subjectIn: string, bodyIn: string, trigger?: { key: TriggerKey; vars: Record<string, string | number> }) {
+    this.lastTold = howTold(Boolean(school.ownerEmail));
     return tellSchoolOwners(school, subjectIn, bodyIn, trigger); // switched off by hand in Communications → Triggers, or worded from an attached template
   }
 
   private async note(schoolId: string, kind: LifecycleKind, summary: string, extra: Record<string, unknown> = {}) {
-    await prisma.auditLog.create({ data: { schoolId, action: AuditAction.UPDATE, entityType: "Lifecycle", entityId: schoolId, metadata: { kind, summary, automatic: true, ...extra } as Prisma.InputJsonValue } });
+    const told = this.lastTold;
+    this.lastTold = null;
+    await prisma.auditLog.create({ data: { schoolId, action: AuditAction.UPDATE, entityType: "Lifecycle", entityId: schoolId, metadata: { kind, summary, ...(told ? { told } : {}), automatic: true, ...extra } as Prisma.InputJsonValue } });
   }
 
   private async apply(school: { id: string; name: string; slug: string; subdomain: string | null; ownerEmail: string | null; accountManagerId: string | null; trialEndsAt: Date | null }, kind: LifecycleKind, policy: Policy, now: Date) {

@@ -1,5 +1,5 @@
 import { prisma } from "../../../../src/lib/db/prisma";
-import { sendEmail } from "../../../../src/lib/integrations/mailer";
+import { sendEmail, smtpIsConfigured } from "../../../../src/lib/integrations/mailer";
 import { platformPolicy } from "./policy.service";
 import { renderTrigger, type TriggerKey } from "./triggers";
 
@@ -9,6 +9,12 @@ import { renderTrigger, type TriggerKey } from "./triggers";
  * template attached is worded from it, else the wording given here is used. The same path serves the lifecycle engine and
  * the Back Office actions (an invoice sent, a school suspended or reopened), so the Triggers page lists what really fires.
  */
+/** What a notice really did, in words the audit log can carry: an in-app notice is always shown; an email leaves only where a mail server is connected. */
+export function howTold(emailAddressed: boolean): string {
+  if (!emailAddressed) return "in-app notice only (no email address on record)";
+  return smtpIsConfigured() ? "in-app notice and email" : "in-app notice only (email is not connected, so none was emailed)";
+}
+
 export async function tellSchoolOwners(
   school: { id: string; ownerEmail: string | null },
   subjectIn: string,

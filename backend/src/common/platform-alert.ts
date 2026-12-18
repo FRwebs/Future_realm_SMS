@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 
 import { prisma } from "../../../src/lib/db/prisma";
-import { sendEmail } from "../../../src/lib/integrations/mailer";
+import { sendEmail, smtpIsConfigured } from "../../../src/lib/integrations/mailer";
 
 /**
  * Tells the people accountable for the platform — the Platform Owner and Super Admins — about something that cannot wait for
@@ -16,6 +16,11 @@ const PLATFORM_LINKS: Record<string, string> = {
   SLOW_PROVISIONING: "/super-admin/schools?tab=provisioning",
   SECURITY_FLAG: "/super-admin/internal-team?tab=security"
 };
+
+/** What a platform alert really did, for the audit log: an in-app notice always; an email only where a mail server is connected. */
+export function howToldPlatform(): string {
+  return smtpIsConfigured() ? "in-app notice and email" : "in-app notice only (email is not connected, so none was emailed)";
+}
 
 export async function tellPlatformLeads(title: string, body: string, metadata: Record<string, unknown>): Promise<number> {
   const people = await prisma.user.findMany({ where: { role: { in: ["PLATFORM_OWNER", "SUPER_ADMIN"] }, isActive: true, deletedAt: null }, select: { id: true, email: true, schoolId: true } });

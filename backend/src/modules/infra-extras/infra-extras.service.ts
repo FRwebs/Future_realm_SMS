@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 
 import { prisma } from "../../../../src/lib/db/prisma";
-import { tellPlatformLeads } from "../../common/platform-alert";
+import { howToldPlatform, tellPlatformLeads } from "../../common/platform-alert";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { runGolden } from "./golden";
 import type { SuperAdminComputationMonitoring } from "../../../../src/lib/domain/types";
@@ -118,7 +118,7 @@ export class InfraExtrasService implements OnModuleInit, OnModuleDestroy {
       if (await prisma.auditLog.findFirst({ where: { entityType: "InfraAlert", entityId: key, createdAt: { gte: since } }, select: { id: true } })) continue;
       const title = `${breach.level === "CRITICAL" ? "Critical" : "Warning"}: ${breach.metric === "uptime" ? "API uptime" : breach.metric === "backup" ? "database backup missed" : "API response time"}`;
       const told = await tellPlatformLeads(title, `${breach.text}\n\nSee Infrastructure in the Back Office.`, { kind: "INFRA_ALERT", metric: breach.metric });
-      await prisma.auditLog.create({ data: { action: AuditAction.UPDATE, entityType: "InfraAlert", entityId: key, metadata: { summary: breach.text, told } } });
+      await prisma.auditLog.create({ data: { action: AuditAction.UPDATE, entityType: "InfraAlert", entityId: key, metadata: { summary: breach.text, told, how: howToldPlatform() } } });
       sent += 1;
     }
     return sent;
