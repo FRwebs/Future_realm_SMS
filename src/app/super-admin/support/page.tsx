@@ -176,7 +176,7 @@ async function TicketBoardTab({ board }: { board: Board }) {
       <section className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
         <StatCard label="Open tickets" value={board.open} detail="Across all channels" icon={Inbox} tone="dark" />
         <StatCard label="Critical open" value={board.critical} detail="1 hour resolution target" icon={Activity} tone={board.critical ? "warning" : "neutral"} />
-        <StatCard label="Breaching SLA now" value={board.breaching} detail="Support leads alerted" icon={AlertTriangle} tone={board.breaching ? "danger" : "neutral"} />
+        <StatCard label="Breaching SLA now" value={board.breaching} detail="Past their response time; shown here, and on the Command Center" icon={AlertTriangle} tone={board.breaching ? "danger" : "neutral"} />
         <StatCard label="Resolved today" value={board.resolvedToday} detail={`${board.resolvedTodayWithinSla} within SLA`} icon={CheckCircle2} tone="success" />
         <StatCard label="Avg resolution (week)" value={board.avgResolutionWeek !== null ? duration(board.avgResolutionWeek) : "—"} detail={weekDelta} icon={Clock3} tone="info" />
         <StatCard label="CSAT this week" value={board.csat !== null ? `${board.csat} / 5` : "—"} detail={board.csatResponses ? `From ${board.csatResponses} response${board.csatResponses === 1 ? "" : "s"}` : "No responses this week"} icon={MessageSquareText} tone={board.csat !== null && board.csat < 3.5 ? "warning" : "info"} />
@@ -244,7 +244,7 @@ async function TicketBoardTab({ board }: { board: Board }) {
           items={levels.categories}
           getRowKey={(row) => row.key}
           pageSize={false}
-          footnote={`Data Migration and Onboarding and Setup are new in v4.0 — together they account for ${levels.newCategoryVolume} ticket${levels.newCategoryVolume === 1 ? "" : "s"} in the last 120 days, which would previously have been filed as Other. Volume counts tickets opened in the last 120 days.`}
+          footnote={`Data Migration and Onboarding and Setup are newer categories — together they account for ${levels.newCategoryVolume} ticket${levels.newCategoryVolume === 1 ? "" : "s"} in the last 120 days, which would previously have been filed as Other. Volume counts tickets opened in the last 120 days.`}
           columns={[
             { key: "label", header: "Category", render: (row) => <span className="font-bold text-(--color-text-primary)">{row.label}</span> },
             { key: "covers", header: "Covers", render: (row) => <span className="text-(--color-text-secondary)">{row.covers}</span> },
