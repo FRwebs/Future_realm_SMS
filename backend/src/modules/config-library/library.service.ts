@@ -145,7 +145,7 @@ export class LibraryService {
     out.push(profile?.defaultChannel ? { test: "T5", state: "PASS", note: `Parents are reached on ${profile.defaultChannel.toLowerCase()} — read from the country record, not assumed.` } : { test: "T5", state: "PARTIAL", note: "The country record names no default parent channel." });
     out.push({ test: "T6", state: "PASS", note: "A school may be a group with its own campuses; nothing here assumes a single owner-operated site." });
     out.push(profile?.dataProtectionRegime && profile.consentAge != null ? { test: "T7", state: "PASS", note: `${profile.dataProtectionRegime}; guardian consent under ${profile.consentAge}.` } : { test: "T7", state: "FAIL", note: "The country record names no data-protection regime or consent age." });
-    const gaps = profile ? [!profile.phonePattern && "phone pattern", !profile.educationAuthority && "education authority", !profile.registrationAuthority && "registration authority"].filter(Boolean) : ["a country record"];
+    const gaps = profile ? [!profile.phonePattern && "phone pattern", !profile.educationAuthority && "education authority", !profile.registrationAuthority && "registration authority", !profile.registrationPattern && "registration number format"].filter(Boolean) : ["a country record"];
     out.push(gaps.length === 0 ? { test: "T8", state: "PASS", note: "A school here is set up from configuration records alone." } : { test: "T8", state: "PARTIAL", note: `Still missing: ${gaps.join(", ")}.` });
     return out;
   }

@@ -5,6 +5,7 @@ import type { DocumentSpec, DrawerSpec, FormField, KpiCard, ListItem, Panel, Pan
 import { PW, currencyName, dLong, dShort, loadMe, money as fmt, symbolOf } from "@/lib/modules/live/parent/shared";
 import type { ParentContent, ParentMe } from "@/lib/modules/live/parent/shared";
 import { dayAt } from "@/lib/school-clock";
+import { INSTALMENT_TONE, instalmentStanding } from "@/lib/domain/instalments";
 
 type FeeChild = {
   id: string; name: string; first: string; arm: string; invoiceNo: string; invoiceId: string | null; payInvoiceId: string | null; payAmount: number; term: string;
@@ -109,6 +110,8 @@ function reportPaid(kids: FeeChild[], chosen: FeeChild | null): DrawerSpec {
     { kind: "choice", label: "How did you pay?", required: true, value: "Bank transfer", options: ["Bank transfer", "At the bursary"] },
     { kind: "text", type: "date", label: "Day you paid", required: true, value: today(), notAfter: { day: today(), says: "That day has not come yet. Give the day you actually paid." } },
     { kind: "text", label: "Bank reference", optional: true, value: "", placeholder: "From your transfer receipt or bank app", hint: "It helps the bursar find it on the statement." },
+    // A photographed slip is what settles it fastest, so it is asked for here rather than fetched by a phone call afterwards.
+    { kind: "file", label: "Your receipt or slip", optional: true, accept: "application/pdf,image/png,image/jpeg,image/webp", maxKb: 1500, hint: "A photo of the transfer receipt or the bursary slip (PDF, PNG, JPEG or WebP, up to 1.5 MB). Where the photo was taken is removed before the school sees it." },
     { kind: "area", label: "Anything the bursar should know?", optional: true, value: "" },
   ];
   return {
@@ -117,7 +120,7 @@ function reportPaid(kids: FeeChild[], chosen: FeeChild | null): DrawerSpec {
     fields, confirmTitle: "Send this to the bursary?", commitLabel: "Send to the bursary", commitDone: "Sent to the bursary", commitDoneBody: "It shows as reported until the bursar has matched it. You can follow it under Requests.",
     submit: {
       endpoint: `${PW}/fees/report`, method: "POST",
-      map: { [amountLabel]: "amount", "How did you pay?": "method", "Day you paid": "date", "Bank reference": "reference", "Anything the bursar should know?": "note", ...(target ? {} : { "Which child?": "child" }) },
+      map: { [amountLabel]: "amount", "How did you pay?": "method", "Day you paid": "date", "Bank reference": "reference", "Your receipt or slip": "proof", "Anything the bursar should know?": "note", ...(target ? {} : { "Which child?": "child" }) },
       body: target ? { child: target.id } : {},
       ...(target ? {} : { encode: { "Which child?": Object.fromEntries(kids.map((kid) => [kid.first, kid.id])) } }),
     },
@@ -469,9 +472,10 @@ function childFees(entry: FeeChild, data: Fees, query: Record<string, string | u
       ...(invoice.fine ? [{ noRowOpen: true, cells: [text("Late fee", { strong: true }), text("Fine"), { kind: "text", text: money(invoice.fine), strong: true, mono: true }] } as TableRow] : []),
     ];
     const planItems: ListItem[] = plan ? plan.items.map((item, index) => {
-      const done = item.status === "PAID";
-      const late = !done && item.due < today();
-      return { lead: { value: String(index + 1), tone: (done ? "positive" : late ? "negative" : "attention") as PanelTone }, label: `${dLong(item.due)} · ${money(done ? item.amount : item.amount - item.paid)}`, sub: item.paid > 0 && !done ? `${money(item.paid)} of ${money(item.amount)} already paid` : done ? "Paid" : "Not paid yet", pill: done ? "Paid" : late ? "Overdue" : "Due", tone: (done ? "positive" : late ? "negative" : "attention") as PanelTone };
+      // The same standing the school's own collections screen reads, so a family and their bursar never disagree about a late instalment.
+      const standing = instalmentStanding(item.status, item.due, today());
+      const done = standing === "Paid";
+      return { lead: { value: String(index + 1), tone: INSTALMENT_TONE[standing] as PanelTone }, label: `${dLong(item.due)} · ${money(done ? item.amount : item.amount - item.paid)}`, sub: item.paid > 0 && !done ? `${money(item.paid)} of ${money(item.amount)} already paid` : done ? "Paid" : "Not paid yet", pill: standing, tone: INSTALMENT_TONE[standing] as PanelTone };
     }) : [];
     rows.push(row(plan ? "minmax(0,1.4fr) minmax(0,1fr)" : "1fr", [
       {

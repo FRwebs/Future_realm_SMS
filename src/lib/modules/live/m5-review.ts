@@ -254,7 +254,9 @@ export function sheetPage(s: SheetPage, school: string): { content: TabContent &
           ["Sheet state", s.state, s.state === "Returned" ? `Sent back ${when(s.decision.returnedAt)} and not resubmitted` : s.state === "Submitted" ? "Awaiting a decision" : ""],
           ["Submitted on", s.decision.submittedAt ? when(s.decision.submittedAt) : "—", s.decision.submittedBy ?? ""],
           ["Decided by", s.decision.decidedBy ?? (s.state === "Submitted" ? "Awaiting a decision" : "Not yet decided"), s.decision.decidedAt ? when(s.decision.decidedAt) : ""],
-          ["Corrections on this sheet", s.corrections.all ? `${s.corrections.all} requested${s.corrections.open ? ` · ${s.corrections.open} open` : ""}` : "None", s.corrections.changedSince ? `${plural(s.corrections.changedSince, "mark")} changed since it was first handed in — listed in the history below` : undefined],
+          // A request is counted, not a mark: the same mark can be corrected again and again, so a figure far
+          // larger than the sheet is not nonsense. It says how many marks it covers, so a reader can tell.
+          ["Corrections on this sheet", s.corrections.all ? `${s.corrections.all} requested${s.corrections.marks ? ` on ${plural(s.corrections.marks, "mark")}` : ""}${s.corrections.open ? ` · ${s.corrections.open} open` : ""}` : "None", s.corrections.changedSince ? `${plural(s.corrections.changedSince, "mark")} changed since it was first handed in — listed in the history below` : undefined],
         ],
       },
     ],

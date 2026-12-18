@@ -36,7 +36,15 @@ export function logTab(l: Log, options: Options): TabContent {
       { kind: "action" as const, label: student.case === "OPEN" ? "Open case" : "Open", drawer: caseDrawer(student.id, student.name, student.flag) },
     ],
   }));
-  const chronic = l.flagged.filter((student) => student.flag === "Chronic").length;
+  /**
+   * Two different figures, which used to wear one word and so read as a contradiction
+   * ("Chronic absence cases 1" beside "0 chronic").
+   *
+   * `belowToday` is who is under the threshold on today's figures. `k.chronic` is how many cases
+   * are open — a case is opened once and kept until somebody closes it, so a child who has climbed
+   * back above the line still has one. Each is now labelled as what it counts.
+   */
+  const belowToday = l.flagged.filter((student) => student.flag === "Chronic").length;
 
   const trendRows: TableRow[] = l.trend.map((arm) => ({
     id: arm.id,
@@ -69,7 +77,7 @@ export function logTab(l: Log, options: Options): TabContent {
     title: "Log",
     desc: "Attendance over time, by arm and by child.",
     primary: { label: "Spool a record", icon: DOWNLOAD, drawer: spoolDrawer(options, { label: "Attendance · Log" }) },
-    launchers: chronic ? [{ label: "Open the chronic absence cases", href: "/attendance/log#attention" }] : [],
+    launchers: belowToday || k.chronic ? [{ label: k.chronic ? "Open the chronic absence cases" : "See who is below the line", href: "/attendance/log#attention" }] : [],
     rows: [
       {
         cols: "1fr",
@@ -98,8 +106,8 @@ export function logTab(l: Log, options: Options): TabContent {
       {
         cols: "1fr",
         panels: [{
-          type: "table", title: "Students needing attention", tag: `${chronic} chronic`, tagTone: chronic ? "negative" : "positive",
-          sub: `Anyone below the school's ${policy.chronic}% threshold, or falling fast.`,
+          type: "table", title: "Students needing attention", tag: `${belowToday} below the line today`, tagTone: belowToday ? "negative" : "positive",
+          sub: `Anyone below the school's ${policy.chronic}% threshold, or falling fast. A case stays open until somebody closes it, so it may outlast the child's time below the line — which is why these two figures differ.`,
           meta: `${l.flagged.length} children flagged · ${k.formal} formal ${k.formal === 1 ? "case" : "cases"} open`,
           search: "Find a child by name, admission number or arm",
           filters: [{ label: "Flag", value: "All", options: ["All", "Chronic", "Falling", "Watch"], column: 6 }],
@@ -206,7 +214,7 @@ export function trendPage(t: Trend, options: Options): TrendPage {
     panels: [{
       type: "table", title: "Children in this arm", tag: plural(t.roll, "child", "children"), tagTone: "neutral",
       sub: "The same term, per child. Open one for their full attendance record.",
-      meta: `${t.counts.chronic} chronic · ${t.counts.falling} falling`, search: "Find a child by name or admission number",
+      meta: `${t.counts.chronic} below the line · ${t.counts.falling} falling · ${t.counts.tooFew} with too few days to judge`, search: "Find a child by name or admission number",
       filters: [{ label: "Flag", value: "All", options: ["All", "Chronic", "Falling", "Watch", "No concern", "No record"], column: 6 }],
       acts: [{ label: "Message the guardians", drawer: sendRecordDrawer(t.students.map((student) => ({ id: student.id, name: student.name })), t.arm.name) }, { label: "Export the roster", primary: true, drawer: spoolDrawer(options, { for: "A class arm", arm: t.arm.name, label: t.arm.name }) }],
       head: ["Child", "Admission no", "Days", "Abs", "Late", "Term %", "Flag", "Case", ""],

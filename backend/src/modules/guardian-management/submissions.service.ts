@@ -2,6 +2,7 @@ import { roleWords } from "../../../../src/lib/auth/roles";
 import { smsSegments } from "../../../../src/lib/messaging/merge";
 import { REVIEWER_ROLES } from "./submission-intake";
 import { acceptedWords, admitCollector, type CollectorRequest } from "../../common/collectors";
+import { proofBytes } from "../../common/family-proof";
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { TEACHING_ROLES, refuseTeaching } from "../../common/teaching-scope";
 import { AuditAction, Prisma } from "@prisma/client";
@@ -82,7 +83,7 @@ export class SubmissionsService implements OnModuleInit, OnModuleDestroy {
     await refuseTeaching(session, "Guardians → Submissions");
     const schoolId = session.schoolId;
     const [rows, types, term] = await Promise.all([
-      prisma.guardianSubmission.findMany({ where: { schoolId }, include: { guardian: { select: { firstName: true, lastName: true } }, student: { select: { firstName: true, lastName: true, admissionNumber: true } } }, orderBy: { createdAt: "desc" } }),
+      prisma.guardianSubmission.findMany({ where: { schoolId }, include: { guardian: { select: { firstName: true, lastName: true } }, student: { select: { firstName: true, lastName: true, admissionNumber: true } }, proof: { select: { name: true, sizeBytes: true } } }, orderBy: { createdAt: "desc" } }),
       this.typeList(schoolId),
       currentTerm(schoolId)
     ]);
@@ -107,6 +108,8 @@ export class SubmissionsService implements OnModuleInit, OnModuleDestroy {
         sla,
         outcome: row.outcome,
         channel: row.channel,
+        /** What the family photographed to back it up: its name and size, never the bytes. */
+        proof: row.proof ? { name: row.proof.name, size: row.proof.sizeBytes } : null,
         at: row.createdAt.toISOString(),
         resolvedAt: row.resolvedAt?.toISOString() ?? null
       };
@@ -141,6 +144,14 @@ export class SubmissionsService implements OnModuleInit, OnModuleDestroy {
       this.typeList(schoolId)
     ]);
     return { guardians: guardians.map((guardian) => ({ id: guardian.id, name: fullName(guardian), phone: guardian.phone, children: guardian.students.map((link) => ({ id: link.studentId, name: fullName(link.student) })) })), types: types.filter((type) => type.accepted).map((type) => type.name) };
+  }
+
+  /** The paper a family attached, read by the office that has the submission and nobody else's. */
+  async proof(session: SessionPayload, id: string) {
+    const row = await prisma.submissionProof.findFirst({ where: { submissionId: id, submission: { schoolId: session.schoolId } } });
+    const file = row ? proofBytes(row) : null;
+    if (!file) throw new NotFoundException("Nothing is attached to that submission.");
+    return file;
   }
 
   /** Staff log what a family told them in person or on the phone, so it has an owner and a clock like any other. */

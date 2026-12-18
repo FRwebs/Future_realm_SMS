@@ -122,6 +122,8 @@ export type SubmissionItem = {
   sla: number;
   outcome: string | null;
   channel: string | null;
+  /** The paper the family attached: what it is called and how big, never its bytes. */
+  proof: { name: string; size: number } | null;
   at: string;
   resolvedAt: string | null;
 };

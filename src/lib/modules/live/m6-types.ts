@@ -12,7 +12,7 @@ export type RemarksOverview = {
   arm: string | null;
   label: string;
   students: Array<{ id: string; classId: string; arm: string; name: string; adm: string; roll?: number | null; average: number | null; band: string; attendance: number | null; teacher: string; reviewed: boolean; state: string; flags?: string[] }>;
-  tracker: Array<{ classId: string; arm: string; owner: string | null; ownerId: string | null; written: number; roll: number; state: string }>;
+  tracker: Array<{ classId: string; arm: string; owner: string | null; ownerId: string | null; written: number; drafts: number; roll: number; state: string }>;
   kpis: { students: number; teacherIn: number; waiting: number; reviewed: number; firstWaiting: { classId: string; id: string } | null; first: { classId: string; id: string } | null };
   publishDate: PublishDate;
   bands: string[];
@@ -51,7 +51,8 @@ export type CompletionArm = { id: string; name: string; level: string; master: s
 
 export type CompletionOverview = {
   term: Term;
-  policy: { withholdForDebt: boolean; reversibleMinutes: number; minRemark: number };
+  /** `decidedBy` names who grants a publication, or null where the school publishes without a decision. */
+  policy: { withholdForDebt: boolean; reversibleMinutes: number; minRemark: number; decidedBy: string | null };
   arms: CompletionArm[];
   levels: string[];
   kpis: { cards: number; ready: number; clear: number; arms: number; blocked: number; owed: number; inReview: number; published: number; withheld: number; blockedArms: string[]; owedArms: number; noPrincipal: number };
@@ -93,6 +94,8 @@ export type CardData = {
 
 export type CardView = {
   school: { name: string; place: string; contact: string; logo?: string | null; signature?: string | null; stamp?: string | null };
+  /** The role that signs a card here — "Principal" unless none is appointed, when it is whoever holds that authority. */
+  signatory?: string;
   card: CardData;
   live: boolean;
   snapshot: boolean;

@@ -1,5 +1,5 @@
 import { peopleHolding, sayWhoDecides } from "../../common/who-decides";
-import { assertSubmission } from "../approvals/hub.shared";
+import { assertSubmission, WITHDRAWN_NOTE } from "../approvals/hub.shared";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -229,6 +229,24 @@ export class ScoreCorrectionsService {
     const approvers = await prisma.user.findMany({ where: { schoolId: session.schoolId, isActive: true, deletedAt: null, id: { not: session.userId }, role: { in: ["EXAM_OFFICER", "EXAMINATION_OFFICER"] as never[] } }, select: { id: true } });
     if (approvers.length) await notifyStaff(session.schoolId, session.userId, approvers.map((entry) => entry.id), { title: "Score review · a correction is waiting", body: `${subject.name}: ${from ?? "blank"} → ${to ?? "absent"} (${input.reason}). ${published ? "The result has already reached the family." : "It has not reached the family."}`, channels: ["In-app inbox"], link: "/score-entry-results/results" });
     return { id: created.id, steps: published ? 2 : 1, reachedParent: published > 0, fields: [["Subject", subject.name], ["Change", `${from ?? "blank"} → ${to ?? "absent"}`], ["Reached a family?", published ? "Yes — decided in two steps, and a revision is issued" : "No — one approval"], ["Effect on the average", `${before.average ?? "—"} → ${avgAfter ?? "—"}`], ...(published ? [["Other cards that would be revised", movedLine(moved)]] : [])] };
+  }
+
+  /**
+   * The person who asked takes it back. Not a decision: it is refused by nobody,
+   * so it needs no approver and no reason — the mark is simply left as it was.
+   */
+  async withdraw(session: SessionPayload, id: string, note?: string) {
+    const row = await prisma.scoreCorrection.findFirst({ where: { id, schoolId: session.schoolId } });
+    if (!row) throw new NotFoundException("That correction is not in this school.");
+    if (row.requestedById !== session.userId) throw new ForbiddenException("Only the person who asked can take a correction back. Decline it instead.");
+    if (row.status !== "AWAITING" && row.status !== "IN_REVIEW") throw new BadRequestException("That correction has already been decided.");
+    // Late marks were asked for together, so they are taken back together.
+    const ids = row.reasonCode === LATE_REASON
+      ? (await prisma.scoreCorrection.findMany({ where: { schoolId: session.schoolId, termId: row.termId, studentId: row.studentId, subjectId: row.subjectId, reasonCode: LATE_REASON, createdAt: row.createdAt, status: row.status }, select: { id: true } })).map((entry) => entry.id)
+      : [id];
+    await prisma.scoreCorrection.updateMany({ where: { id: { in: ids } }, data: { status: "WITHDRAWN", decidedById: session.userId, decidedAt: new Date(), decisionNote: note?.trim() || WITHDRAWN_NOTE } });
+    await this.audit(session, AuditAction.UPDATE, id, { summary: `Score correction withdrawn · ${row.componentName}`, reason: note ?? "" });
+    return { state: "Withdrawn", fields: [["Decision", "Withdrawn"], ["The mark", "Unchanged"]] as Array<[string, string]> };
   }
 
   async decide(session: SessionPayload, id: string, body: unknown) {

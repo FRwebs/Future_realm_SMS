@@ -21,7 +21,7 @@ import {
 } from "../../../../src/lib/modules/school-modules";
 import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
 import { RolesManagementService } from "../roles-management/roles-management.service";
-import { accountState, fullName, store, templateName } from "./staff-access.shared";
+import { ROLE_CHOICES, accountState, fullName, store, templateName } from "./staff-access.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 import { feeSightOf, FEE_CHOICE, ownSight, sightLabel, TEMPLATE_FEES, widestSight } from "../../../../src/lib/domain/fee-sight";
 import { isOwnRole } from "../../common/added-roles";
@@ -432,8 +432,19 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     }
 
     const owners = await this.owners(schoolId);
-    /* Roles staff hold that no template covers: they are on the school's books, so the Roles list names them. */
+    /**
+     * Roles with no template of their own.
+     *
+     * Two kinds, and both belong on the Roles list. The ones staff already hold are on the school's
+     * books. The rest are roles Add staff will happily put somebody on — Receptionist, Librarian and
+     * the others — and listing only the held ones meant a school could appoint a role it could not
+     * then look up anywhere: 13 roles on this page against 22 on the form. A role you can give is a
+     * role you can read.
+     */
     const without = new Map<string, number>();
+    for (const name of Object.keys(ROLE_CHOICES)) {
+      if (!schoolRoleTemplates.some((template) => template.name === name)) without.set(name, 0);
+    }
     for (const person of people.filter((item) => !item.hasTemplate)) without.set(person.role, (without.get(person.role) ?? 0) + 1);
 
     const templates = [
@@ -560,6 +571,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       email: found.email,
       phone: found.phone,
       staffNo: found.staffProfile?.employeeNo ?? null,
+      userCode: found.userCode ?? null,
       department: found.staffProfile?.department?.name ?? "No department",
       since: found.staffProfile?.employmentDate?.toISOString() ?? null,
       role: template ?? templateName(found.role),
@@ -1077,6 +1089,9 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
     const input = z.object({ userIds: z.array(z.string()).min(1, "Tick at least one person."), role: z.string().optional(), reason: z.string().optional() }).parse(body);
     const schoolId = session.schoolId;
     let individual = 0;
+    // Applying a template does one of two things to a person, and the answer says which happened to how many.
+    let moved = 0;
+    let reset = 0;
     const rolesRemoved: string[] = [];
     for (const userId of input.userIds) {
       const user = await prisma.user.findFirst({ where: { id: userId, schoolId, deletedAt: null } });
@@ -1087,7 +1102,9 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       if (input.role && input.role !== templateName(user.role)) {
         await this.changeRole(session, userId, { role: input.role, individual: "Remove it with the old role", reason: input.reason || "Applied a role template", tell: false });
         rolesRemoved.push(...held.filter((role) => role.name !== input.role).map((role) => role.name));
+        moved += 1;
       } else {
+        reset += 1;
         await prisma.userPermissionOverride.deleteMany({ where: { schoolId, userId } });
         const removed = await this.takeOffAdded(schoolId, userId, user.role);
         rolesRemoved.push(...removed);
@@ -1102,8 +1119,20 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
       }
       individual += overrides;
     }
-    await this.audit(session, AuditAction.UPDATE, "AccessGrant", input.userIds[0], { summary: `Template applied to ${input.userIds.length} ${input.userIds.length === 1 ? "person" : "people"} · ${individual} individual, ${rolesRemoved.length} added ${rolesRemoved.length === 1 ? "role" : "roles"} removed`, reason: input.reason });
-    return { people: input.userIds.length, individualRemoved: individual, rolesRemoved: rolesRemoved.length };
+    const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
+    await this.audit(session, AuditAction.UPDATE, "AccessGrant", input.userIds[0], { summary: `Template applied to ${people(input.userIds.length)} · ${moved} moved onto it, ${reset} already on it and put back on it · ${individual} individual, ${rolesRemoved.length} added ${rolesRemoved.length === 1 ? "role" : "roles"} removed`, reason: input.reason });
+    return {
+      people: input.userIds.length,
+      moved,
+      reset,
+      individualRemoved: individual,
+      rolesRemoved: rolesRemoved.length,
+      fields: [
+        ["Moved onto the role", String(moved)],
+        ["Already on it, put back on it", String(reset)],
+        ["Individual grants removed", String(individual)],
+      ] as Array<[string, string]>,
+    };
   }
 
   /** Copy one module's actions from one person to others — scope, fees and sensitive groups stay their own. */

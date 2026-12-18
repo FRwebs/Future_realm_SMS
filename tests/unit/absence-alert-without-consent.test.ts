@@ -25,9 +25,14 @@ describe("a missing notification consent does not silence an absence alert", () 
 
   it("writes the alert on the school's channel and in-app, with no consent on record", async () => {
     const result = await notifyGuardian("s1", "g1", "Attendance alert", "Chidinma Eze was marked absent in Primary 1 A on Monday.", ["SMS", "In-app"]);
-    expect(result.sent).toEqual(["In-app", "SMS"]);
+    // Both rows are written whatever consent says — that is the duty-of-care rule, and it is what this pins.
     expect(written).toHaveLength(2);
+    expect(written.map((row) => row.channel)).toEqual(["IN_APP", "SMS"]);
     expect(result.skipped).toEqual([]);
+    // Whether a row leaves the queue is a carrier question, never a consent one. With sending switched
+    // off in a test run the SMS is waiting, not sent, and nothing claims otherwise (ST-042).
+    expect(result.sent).toEqual(["In-app"]);
+    expect(result.waiting).toEqual(["SMS"]);
   });
 
   it("still honours the family's own channel choices", async () => {

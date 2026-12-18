@@ -85,14 +85,16 @@ export class RemarksService {
     for (const row of attendance) marks.set(row.studentId, [...(marks.get(row.studentId) ?? []), { status: row.status, count: row._count._all }]);
     const rateOf = (studentId: string) => attendanceRate(tallyCounts(marks.get(studentId) ?? []), attendanceRule);
     const students: Array<{ id: string; classId: string; arm: string; name: string; adm: string; roll: number | null; average: number | null; band: string; attendance: number | null; teacher: string; reviewed: boolean; state: string; flags: string[] }> = [];
-    const tracker: Array<{ classId: string; arm: string; owner: string | null; ownerId: string | null; written: number; roll: number; state: string }> = [];
+    const tracker: Array<{ classId: string; arm: string; owner: string | null; ownerId: string | null; written: number; drafts: number; roll: number; state: string }> = [];
     for (const arm of inScope) {
       const cards = await childCards(schoolId, term.id, arm, undefined, policy);
       for (const card of cards) {
         students.push({ id: card.id, classId: arm.room.id, arm: arm.room.name, name: card.name, adm: card.adm, roll: card.roll ?? null, average: card.average, band: bandOf(card.average), attendance: rateOf(card.id), teacher: card.remark, reviewed: card.review, state: card.state, flags: flagged.get(card.id) ?? [] });
       }
       const written = cards.filter((card) => card.remark === "Submitted").length;
-      tracker.push({ classId: arm.room.id, arm: arm.room.name, owner: arm.room.classTeacherId ? names.get(arm.room.classTeacherId) ?? null : null, ownerId: arm.room.classTeacherId, written, roll: cards.length, state: written === cards.length ? "Complete" : written ? "In progress" : "Not started" });
+      // A draft is not on the card, so it is not written — but a form master who has just saved one must not read "Not started".
+      const drafts = cards.filter((card) => card.remark === "Draft").length;
+      tracker.push({ classId: arm.room.id, arm: arm.room.name, owner: arm.room.classTeacherId ? names.get(arm.room.classTeacherId) ?? null : null, ownerId: arm.room.classTeacherId, written, drafts, roll: cards.length, state: written === cards.length ? "Complete" : written || drafts ? "In progress" : "Not started" });
     }
     const waiting = students.filter((student) => student.teacher === "Submitted" && !student.reviewed);
     return {

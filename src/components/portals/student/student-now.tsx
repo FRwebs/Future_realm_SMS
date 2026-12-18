@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 
 import type { DrawerSpec } from "@/lib/modules/panels";
 
@@ -19,6 +19,7 @@ const ACT = "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] 
 /** The lesson running now, and what is left of the day. It looks again each minute, so "now" stays true. */
 export function StudentNow({ live, label, when, subject, who, topic, acts, later, laterEmpty, laterTitle, openDrawer }: StudentNowProps) {
   const router = useRouter();
+  const laterId = useId();
   useEffect(() => {
     const timer = window.setInterval(() => router.refresh(), 60_000);
     return () => window.clearInterval(timer);
@@ -55,20 +56,36 @@ export function StudentNow({ live, label, when, subject, who, topic, acts, later
           ) : null}
         </div>
         <div className="min-w-0 border-t pt-[14px] lg:border-l lg:border-t-0 lg:pl-[18px] lg:pt-0" style={{ borderColor: "rgba(255,255,255,0.14)" }}>
-          <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.6)" }}>{laterTitle}</p>
+          <p id={laterId} className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.6)" }}>{laterTitle}</p>
           {later.length ? (
-            <ul className="mt-[8px] grid max-h-[210px] gap-px overflow-y-auto pr-[2px]">
-              {later.map((item) => (
-                <li key={`${item.time}-${item.subject}`} className="flex items-center gap-[10px] border-b py-[7px]" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
-                  <span className="w-[42px] flex-none text-[11px] font-semibold tabular-nums" style={{ color: "rgba(255,255,255,0.7)" }}>{item.time}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px]" style={{ fontWeight: item.brk ? 500 : 600, color: item.brk ? "rgba(255,255,255,0.6)" : "#fff" }}>{item.subject}</span>
-                    {item.who ? <span className="block truncate text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>{item.who}</span> : null}
-                  </span>
-                  {item.tag ? <span className="flex-none rounded-full px-[7px] py-[2px] text-[11px] font-extrabold uppercase tracking-[0.06em]" style={{ background: "#9EE7CF", color: "#0D2315" }}>{item.tag}</span> : null}
-                </li>
-              ))}
-            </ul>
+            /**
+             * The rest of the day scrolls once it is longer than the box, and nothing inside it can be
+             * tabbed to — so a student using only a keyboard could reach the list and never move it.
+             * The box that scrolls is the focus stop, which is what hands them the arrow keys, and the
+             * heading above names it so a screen reader says which list has focus. The list stays a
+             * list inside it, rather than taking the role itself, so "7 items" is still announced.
+             */
+            <div
+              role="region"
+              aria-labelledby={laterId}
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+              tabIndex={0}
+              className="mt-[8px] max-h-[210px] overflow-y-auto pr-[2px] focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ outlineColor: "#9EE7CF" }}
+            >
+              <ul className="grid gap-px">
+                {later.map((item) => (
+                  <li key={`${item.time}-${item.subject}`} className="flex items-center gap-[10px] border-b py-[7px]" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
+                    <span className="w-[42px] flex-none text-[11px] font-semibold tabular-nums" style={{ color: "rgba(255,255,255,0.7)" }}>{item.time}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12px]" style={{ fontWeight: item.brk ? 500 : 600, color: item.brk ? "rgba(255,255,255,0.6)" : "#fff" }}>{item.subject}</span>
+                      {item.who ? <span className="block truncate text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>{item.who}</span> : null}
+                    </span>
+                    {item.tag ? <span className="flex-none rounded-full px-[7px] py-[2px] text-[11px] font-extrabold uppercase tracking-[0.06em]" style={{ background: "#9EE7CF", color: "#0D2315" }}>{item.tag}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : (
             <p className="mt-[10px] text-[12px]" style={{ color: "rgba(255,255,255,0.7)" }}>{laterEmpty}</p>
           )}

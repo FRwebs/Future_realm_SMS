@@ -614,8 +614,10 @@ function Cell({
 
   if (cell.kind === "name") {
     const swatch = toneOf(cell.avatarTone);
+    // A name cell that is also the control — the role you click to change, with a chevron saying so.
+    const opens = Boolean(cell.href || cell.drawer);
 
-    return (
+    const named = (
       <div className={cn("flex min-w-0 items-center gap-[9px]", dense && !plain && "max-w-[190px]")}>
         {cell.avatar === false || (dense && !plain) ? null : (
           <span
@@ -648,7 +650,20 @@ function Cell({
             </span>
           ) : null}
         </span>
+        {opens ? (
+          <span aria-hidden="true" className="flex-none text-[11px] font-semibold" style={{ color: MUTED }}>
+            ›
+          </span>
+        ) : null}
       </div>
+    );
+
+    return opens ? (
+      <TriggerControl trigger={cell} label={cell.name} openDrawer={openDrawer} className="cursor-pointer text-left hover:opacity-80">
+        {named}
+      </TriggerControl>
+    ) : (
+      named
     );
   }
 

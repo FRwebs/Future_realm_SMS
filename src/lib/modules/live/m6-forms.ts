@@ -79,23 +79,32 @@ export const notifyBehind = (people: Array<{ id: string; name: string }>, school
 
 type Scope = { arms?: string[]; level?: string; everything?: boolean; students?: string[] };
 
-export function publishDrawer(o: { label: string; ready: number; total: number; skipped?: Array<[string, number]>; scope: Scope; reversibleMinutes: number; withholdForDebt: boolean; term: string; skippedNames?: string[] }): DrawerSpec {
+/**
+ * `decidedBy` names who grants a publication where the school routes it, and the sheet says so before
+ * the click rather than after it: a person about to put a card in front of a family should not learn
+ * from the result that nothing went out. Where the school routes nothing, `decidedBy` is null and this
+ * reads exactly as it always did.
+ */
+export function publishDrawer(o: { label: string; ready: number; total: number; skipped?: Array<[string, number]>; scope: Scope; reversibleMinutes: number; withholdForDebt: boolean; term: string; skippedNames?: string[]; decidedBy?: string | null }): DrawerSpec {
   const left = o.total - o.ready;
   const named = o.skippedNames?.length ? `${o.skippedNames.slice(0, 8).join(", ")}${o.skippedNames.length > 8 ? ` and ${o.skippedNames.length - 8} more` : ""}` : "";
+  const decided = o.decidedBy ?? null;
   return {
     mode: "commit", kicker: `Report cards · ${o.term}`, title: o.ready === o.total ? `Publish ${o.total === 1 ? "the" : "all"} ${plural(o.total, "card")} · ${o.label}` : `Publish ${plural(o.ready, "card")} · ${o.label}`,
-    sub: "Publishing puts the card in the student portal and the guardian portal at the same time.",
+    sub: decided ? `Publishing is decided by the ${decided}. This asks — nothing reaches a family until it is granted.` : "Publishing puts the card in the student portal and the guardian portal at the same time.",
     facts: [
       ["Scope", `${o.label} · ${o.ready} of ${plural(o.total, "card")}`, "Only cards with scores, a remark and a review"],
       ["Skipped", left ? `${plural(left, "child", "children")}` : "None", left ? [named, (o.skipped ?? []).filter(([, count]) => count).map(([name, count]) => `${count} ${name}`).join(" · ")].filter(Boolean).join(" · ") || "Something on their row is still outstanding — never published half-finished" : "Every card is final"],
-      ["Goes to", "Student portal and guardian portal", "Both at once, free, instantly"],
+      ...(decided ? [["Decided by", decided, "Set in Approvals & Workflow › Routes. You cannot grant your own unless you are the school's only authority."] as [string, string, string]] : []),
+      ["Goes to", "Student portal and guardian portal", decided ? "Both at once, free, instantly — once it is granted" : "Both at once, free, instantly"],
       ["Families notified", "Yes · in-app", "SMS, email and WhatsApp are a separate send"],
       ["Fee balances", o.withholdForDebt ? "A child with an unpaid balance is left out" : "Not withheld", o.withholdForDebt ? "Your policy — changeable in the school's report card policy" : "Your policy publishes cards regardless of debt"],
       ["Reversible", `For ${o.reversibleMinutes} minutes`, "After that a correction reissues the card and tells the family why"],
       ["Logged as", "Your name", o.ready === 1 ? "Against the card" : `Against every one of the ${o.ready} cards`],
     ],
-    commitLabel: o.ready === o.total ? (o.total === 1 ? "Publish it" : `Publish all ${o.total}`) : `Publish these ${o.ready}`, commitDone: `${plural(o.ready, "card")} published`,
-    commitDoneBody: "They are in the student and guardian portals now, and every family has been notified in-app.",
+    commitLabel: decided ? "Send it for a decision" : o.ready === o.total ? (o.total === 1 ? "Publish it" : `Publish all ${o.total}`) : `Publish these ${o.ready}`,
+    commitDone: decided ? "Sent for a decision" : `${plural(o.ready, "card")} published`,
+    commitDoneBody: decided ? `Nothing has been published. It is waiting on the ${decided}.` : "They are in the student and guardian portals now, and every family has been notified in-app.",
     submit: { endpoint: `${RC}/publish`, method: "POST", body: o.scope as Record<string, unknown> },
   };
 }

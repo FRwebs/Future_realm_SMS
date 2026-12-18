@@ -91,7 +91,7 @@ export function remarksTab(o: RemarksOverview, school: string): TabContent {
       rows: tableRows, empty: "Nobody is in this view.",
     }],
   });
-  const tracker: TrackerRow[] = o.tracker.map((entry) => ({ unit: `${entry.owner ?? "No form master"} · ${entry.arm}`, sub: `${entry.written} of ${entry.roll} form master remarks`, owner: entry.owner ?? "Nobody named", role: entry.owner ? "Form master" : "Name a form master", state: entry.state, age: entry.state === "Complete" ? "—" : `${entry.roll - entry.written} owed`, overdue: entry.state === "Not started", href: remarkHref(entry.classId, o.students.find((student) => student.classId === entry.classId)?.id ?? "") }));
+  const tracker: TrackerRow[] = o.tracker.map((entry) => ({ unit: `${entry.owner ?? "No form master"} · ${entry.arm}`, sub: `${entry.written} of ${entry.roll} form master remarks${entry.drafts ? ` · ${entry.drafts} saved as a draft` : ""}`, owner: entry.owner ?? "Nobody named", role: entry.owner ? "Form master" : "Name a form master", state: entry.state, age: entry.state === "Complete" ? "—" : entry.drafts ? `${entry.drafts} in draft, ${entry.roll - entry.written} owed` : `${entry.roll - entry.written} owed`, overdue: entry.state === "Not started", href: remarkHref(entry.classId, o.students.find((student) => student.classId === entry.classId)?.id ?? "") }));
   rows.push({
     cols: "1fr",
     panels: [{ type: "tracker", title: "Who is behind", sub: "By form master and arm.", meta: `${o.students.filter((student) => student.teacher === "Submitted").length} of ${o.students.length} written`, noun: "authors complete", groups: ["By author", "By state"], clear: { title: "Every report is written", body: `All ${o.students.length} cards have their form master's remark.` }, rows: tracker }],

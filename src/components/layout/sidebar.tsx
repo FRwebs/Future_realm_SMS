@@ -99,6 +99,13 @@ function SidebarContent({
 
   const t = useTranslations("shell");
   const ui = useUiText();
+  /**
+   * A family portal's search looks through this parent's or student's own pages and nothing else.
+   *
+   * No child and no member of staff is searchable from here — the people lists below are asked for
+   * only on a school portal — so a box that offered them was promising a search that never ran.
+   */
+  const family = Boolean(parentChrome || studentChrome);
   const untranslatedGroups =
     teacherRail && portalType === "school"
       ? teacherRailGroups(teacherRail, navBadges)
@@ -273,7 +280,7 @@ function SidebarContent({
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder={portalType === "super_admin" ? t("searchEverything") : t("searchStudentsStaff")}
+              placeholder={portalType === "super_admin" ? t("searchEverything") : family ? ui("Search your pages") : t("searchStudentsStaff")}
               className="min-w-0 flex-1 bg-transparent text-[13px] leading-[1.2] text-white placeholder:text-[rgba(255,255,255,0.55)] outline-hidden"
             />
             {search ? (
@@ -465,7 +472,7 @@ function SidebarContent({
             ) : null}
 
             {query && filteredGroups.length === 0 && !found.length && !asking ? (
-              <p className="px-3 text-[13px] text-[rgba(255,255,255,0.5)]">{t("noPagesMatch", { query: search })}</p>
+              <p className="px-3 text-[13px] text-[rgba(255,255,255,0.5)]">{family ? ui("No page of yours matches what you typed.") : t("noPagesMatch", { query: search })}</p>
             ) : null}
           </div>
         </nav>

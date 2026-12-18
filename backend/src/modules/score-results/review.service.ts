@@ -221,7 +221,7 @@ export class ReviewService {
       rows: subject.rows, stats: { scored: subject.scored, roll: subject.roll, mean: subject.mean, high: subject.high, low: subject.low, passed: subject.passed, failed: subject.failed, armMean: armAverage(arm) }, distribution,
       flags: subject.flags.map((flag) => ({ ...flag, outcome: subject.outcomes[flag.key] ?? null })), outcomes: FLAG_OUTCOMES, openFlags: subject.openFlags,
       decision: { submittedAt: sheet?.submittedAt?.toISOString() ?? null, submittedBy: sheet?.submittedById ? people.get(sheet.submittedById) ?? null : null, decidedAt: decidedAt?.toISOString() ?? null, decidedBy: sheet?.decidedById ? people.get(sheet.decidedById) ?? null : null, note: sheet?.decisionNote ?? null, returnedAt: sheet?.returnedAt?.toISOString() ?? null },
-      enteredBy: (sheet?.enteredByIds ?? []).map((id) => people.get(id)).filter(Boolean), corrections: { all: asOne(corrections).length, open: asOne(corrections).filter((entry) => entry.status === "AWAITING" || entry.status === "IN_REVIEW").length, changedSince },
+      enteredBy: (sheet?.enteredByIds ?? []).map((id) => people.get(id)).filter(Boolean), corrections: { all: asOne(corrections).length, open: asOne(corrections).filter((entry) => entry.status === "AWAITING" || entry.status === "IN_REVIEW").length, marks: new Set(corrections.map((entry) => `${entry.studentId}:${entry.componentName}`)).size, changedSince },
       mine, canDecide: subject.state === "Submitted" && (!mine || mayOwn), canReturn: subject.state === "Submitted", reversible, reverseUntil: decidedAt ? new Date(decidedAt.getTime() + REVERSIBLE_HOURS * 3_600_000).toISOString() : null, published: published > 0,
       cardsWaiting: arm.students.length,
       history,

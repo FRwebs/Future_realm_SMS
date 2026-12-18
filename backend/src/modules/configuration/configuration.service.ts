@@ -12,7 +12,7 @@ import { ModuleRef } from "@nestjs/core";
 import { FrameworkChangesService } from "../academics/framework-changes.service";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { sectionColumnKey } from "../score-results/scores.shared";
-import { countryFitProblem } from "../../../../src/lib/domain/country-regions";
+import { countryFitProblem, registrationProblem } from "../../../../src/lib/domain/country-regions";
 import { flag } from "../../../../src/lib/domain/flag";
 import { ATTENDANCE_MODE_CODE, modeOfValue, timetablePublished } from "../../common/attendance-mode";
 
@@ -465,6 +465,11 @@ export class ConfigurationService {
       new Set(levels.map((level) => (level.schoolSection ? stageNames[level.schoolSection] : null)).filter((name): name is string => Boolean(name)))
     );
 
+    // What this school's country says a registration number looks like, so the field can ask for the right document.
+    const countryProfile = school?.country
+      ? await prisma.countryProfile.findUnique({ where: { country: school.country }, select: { registrationAuthority: true, registrationExample: true } })
+      : null;
+
     return {
       mode: "settings",
       record: school
@@ -480,6 +485,8 @@ export class ConfigurationService {
             principalEmail: principal?.email ?? null,
             levelsOperated: levels.map((level) => level.name),
             derivedStages,
+            registrationAuthority: countryProfile?.registrationAuthority ?? null,
+            registrationExample: countryProfile?.registrationExample ?? null,
             lastEdited: lastEdit
               ? {
                   at: lastEdit.createdAt.toISOString(),
@@ -990,6 +997,13 @@ export class ConfigurationService {
       if (problem) throw new BadRequestException(problem);
     }
     await checkContacts(session.schoolId, [{ field: "School phone", phone: parsed.mainPhone, kind: "line" }, { field: "Owner's mobile", phone: parsed.ownerPhone, email: parsed.ownerEmail }], parsed.country || undefined);
+    // The registration number is checked against the country's own format, where somebody has recorded one.
+    if (parsed.cacNumber) {
+      const country = parsed.country || (await prisma.school.findUnique({ where: { id: session.schoolId }, select: { country: true } }))?.country || "Nigeria";
+      const profile = await prisma.countryProfile.findUnique({ where: { country }, select: { registrationPattern: true, registrationExample: true, registrationAuthority: true } });
+      const problem = registrationProblem(parsed.cacNumber, { pattern: profile?.registrationPattern, example: profile?.registrationExample, authority: profile?.registrationAuthority, country });
+      if (problem) throw new BadRequestException(problem);
+    }
 
     // A PATCH patches. Previously every optional field was written on every
     // save, so a caller that sent only the name silently nulled the address,

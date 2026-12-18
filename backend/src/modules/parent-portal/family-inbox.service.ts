@@ -7,6 +7,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { armName } from "../fee-management/fees.shared";
 import { openSubmission, submissionTypes } from "../guardian-management/submission-intake";
+import { MAX_PROOF_CHARS } from "../../common/family-proof";
 import { currentTerm, fullName } from "../student-records/records.shared";
 import { formatDay } from "../../common/date-format";
 import { dayAt } from "../../../../src/lib/school-clock";
@@ -24,6 +25,11 @@ const submitSchema = z.object({
   detail: z.string().trim().min(8, "Say a little more — the person who reads it has only your words."),
   evidence: z.string().trim().max(300).optional(),
   dates: z.union([z.string(), z.array(z.string())]).optional().transform((value) => (value === undefined ? [] : Array.isArray(value) ? value : [value])),
+  /** A photograph or scan of the paper that backs it up — a hospital card, a bank slip. */
+  proof: z.object({
+    name: z.string().trim().max(160),
+    data: z.string().max(MAX_PROOF_CHARS, "That file is too large. Keep it under 1.5 MB."),
+  }).optional(),
   collector: z.object({ name: z.string().trim().min(2, "Who will collect?"), relation: z.string().trim().min(2, "Their relation to the child."), phone: z.string().trim().min(7, "A number the school can check."), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Which day?") }).optional(),
 });
 
@@ -184,6 +190,7 @@ export class FamilyInboxService {
     const made = await openSubmission(child?.schoolId ?? named?.schoolId ?? guardian.schoolId, {
       guardianId: child?.guardianId ?? named?.id ?? guardian.id, childId: child?.studentId, type: input.type, detail: input.detail, channel: "Portal", evidence: input.evidence, dates: input.type === "Absence explanation" ? input.dates : [],
       payload: input.type === "Collection change" ? input.collector : undefined,
+      proof: input.proof,
     });
     return made;
   }

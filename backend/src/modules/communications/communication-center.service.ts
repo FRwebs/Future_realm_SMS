@@ -18,6 +18,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { mergeBody, type Channel } from "../../../../src/lib/messaging/merge";
 import { FamilyDispatchService } from "./family-dispatch.service";
+import { WITHDRAWN_NOTE } from "../approvals/hub.shared";
 
 /**
  * M12 Communication Center.
@@ -27,9 +28,15 @@ import { FamilyDispatchService } from "./family-dispatch.service";
  * reached *before* quoting a cost, so a send never promises more than it does.
  */
 
-/** What one SMS costs a school, in naira. Credits are one per recipient. */
-const SMS_NAIRA = 3.8;
-/** What one WhatsApp message costs a school, in naira. */
+/** What one SMS costs a school, in naira. Credits are one per recipient. One figure, shared with every screen that quotes it. */
+import { SMS_NAIRA } from "../../../../src/lib/domain/message-rates";
+/**
+ * What one WhatsApp message costs a school, in naira.
+ *
+ * NOTE: this does not agree with the price list in billing.shared (CHANNEL_RATES.WHATSAPP, 4.4), so the
+ * office is quoted one figure here and charged another at top-up. Left as it stands rather than changed
+ * to the other: which of the two is the real price is the school's commercial decision, not a guess.
+ */
 const WHATSAPP_NAIRA = 2.1;
 
 /** What the registry writes into a required phone column when none is known. */
@@ -827,6 +834,13 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
       });
       if (!stopped.count) throw new BadRequestException("This send is already on its way, so it cannot be cancelled.");
       await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "MessageCampaign", entityId: id, metadata: { name: campaign.name, summary: `Scheduled message cancelled · ${campaign.name}`, ...(parsed.note ? { reason: parsed.note } : {}) } } });
+      return { id, status: MessageCampaignStatus.CANCELLED };
+    }
+    // Whoever wrote it may always take it back while it is still waiting: that is not a decision, so it needs no approver.
+    if (!decider && parsed.action === "CANCEL" && campaign.status === MessageCampaignStatus.AWAITING_APPROVAL) {
+      if (campaign.createdById !== session.userId) throw new ForbiddenException("Only whoever wrote it can take this send back.");
+      await prisma.messageCampaign.update({ where: { id }, data: { status: MessageCampaignStatus.CANCELLED, decisionNote: parsed.note?.trim() || WITHDRAWN_NOTE } });
+      await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.UPDATE, entityType: "MessageCampaign", entityId: id, metadata: { name: campaign.name, summary: `Send withdrawn before a decision · ${campaign.name}`, ...(parsed.note ? { reason: parsed.note } : {}) } } });
       return { id, status: MessageCampaignStatus.CANCELLED };
     }
     if (!decider) throw new ForbiddenException("A send waiting for approval is decided by a Principal or Proprietor.");

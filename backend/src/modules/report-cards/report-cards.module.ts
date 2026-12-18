@@ -13,6 +13,7 @@ import { ReportCardsController } from "./report-cards.controller";
   imports: [RolesManagementModule, AttendanceManagementModule],
   controllers: [ReportCardsController],
   providers: [RemarksService, CompletionService, ArchiveService, CardService, PermissionsGuard],
-  exports: [CardService]
+  // The Approvals hub grants a publication and then asks Report Cards to write it.
+  exports: [CardService, CompletionService]
 })
 export class ReportCardsModule {}

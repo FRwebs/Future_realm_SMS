@@ -1,6 +1,6 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
-import { bulkDrawer, decideDrawer, HUB, itemHref, messageDrawer, routeHref } from "@/lib/modules/live/m13-forms";
+import { bulkDrawer, decideDrawer, HUB, itemHref, messageDrawer, routeHref, withdrawDrawer } from "@/lib/modules/live/m13-forms";
 import type { ItemPage, ItemView, QueueOverview } from "@/lib/modules/live/m13-types";
 import { dayLong, plural } from "@/lib/modules/live/m7-format";
 import { name as nameCell, pill, text, type PanelRow, type PanelTone, type TabContent, type TableRow } from "@/lib/modules/panels";
@@ -96,7 +96,7 @@ export function queueTab(o: QueueOverview): TabContent {
     cols: "1fr 1fr",
     panels: [
       {
-        type: "list", title: "Raised by me", sub: "Where everything I submitted currently sits, and who it is waiting on.",
+        type: "list", title: "Raised by me", sub: "Where everything I submitted currently sits, and who it is waiting on. Open one still waiting to take it back.",
         items: o.raised.map((entry) => ({ label: entry.title, sub: entry.line, pill: entry.state, tone: stateTone(entry.state), viewLabel: "Open", href: itemHref(entry.key) })),
         foot: o.raised.length ? undefined : "Nothing you raised is waiting, and nothing you raised was decided lately.",
       },
@@ -136,7 +136,7 @@ const clock = (iso: string) => stampAt(iso);
 
 export function itemPage(p: ItemPage, section: Section): ItemPageView {
   const decided = p.decided;
-  const dec = { key: p.key, title: p.title, typeName: p.typeName, approver: p.approver, second: p.second, step: p.step, requester: p.requester, blocking: p.blocking };
+  const dec = { key: p.key, title: p.title, typeName: p.typeName, approver: p.approver, second: p.second, step: p.step, requester: p.requester, blocking: p.blocking, coverOptions: p.coverOptions };
   const rows: PanelRow[] = [];
   if (decided) rows.push({ cols: "1fr", panels: [{ type: "note", tone: decided.outcome === "Approved" ? "positive" : "attention", icon: CHECK, title: `${decided.outcome} by ${decided.by ?? "the system"}`, body: `${dayLong(decided.at)} · it took ${decided.tookDays} ${decided.tookDays === 1 ? "day" : "days"}.${decided.note ? ` “${decided.note}”` : ""}` }] });
   else if (p.overdue) rows.push({ cols: "1fr", panels: [{ type: "note", tone: "negative", icon: WARN, title: p.escalated ? "This has been escalated" : "This is past its routing period", body: `It has waited ${plural(p.age, "day")}; the route escalates after ${plural(p.route.escalateDays, "day")}.` }] });
@@ -175,6 +175,7 @@ export function itemPage(p: ItemPage, section: Section): ItemPageView {
       primary: p.can.decide && !decided ? { label: p.next ? "Approve and advance" : "Approve", icon: CHECK, drawer: decideDrawer(dec, "approve", p.next) } : { label: "Back to the queue", icon: CHECK, href: "/approvals-workflow/queue" },
       launchers: [
         ...(p.can.decide && !decided ? [{ label: "Return with a comment", drawer: decideDrawer(dec, "return", p.next) }, { label: "Decline with a reason", drawer: decideDrawer(dec, "decline", p.next) }] : []),
+        ...(p.can.withdraw && !decided ? [{ label: "Withdraw this request", drawer: withdrawDrawer({ key: p.key, title: p.title, typeName: p.typeName }) }] : []),
         { label: `Open it in ${p.typeName.toLowerCase()}`, href: p.href },
         { label: "See the route", href: routeHref(p.type) },
         ...(nextHref ? [{ label: "Skip to the next", href: nextHref }] : []),

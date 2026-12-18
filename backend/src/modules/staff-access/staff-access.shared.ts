@@ -102,3 +102,29 @@ export function formatDay(date: Date | string | null | undefined): string {
 export function monthYear(date: Date | null | undefined): string {
   return date ? date.toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "—";
 }
+
+/** What the add-staff wizard offers, and the account role each choice becomes. */
+export const ROLE_CHOICES: Record<string, UserRole> = {
+  "Subject Teacher": UserRole.SUBJECT_TEACHER,
+  "Teaching Assistant": UserRole.TEACHING_ASSISTANT,
+  "Cover / Substitute": UserRole.COVER_TEACHER,
+  "Form Master": UserRole.CLASS_TEACHER,
+  "Head of Department": UserRole.HEAD_OF_DEPARTMENT,
+  "Exam Officer": UserRole.EXAM_OFFICER,
+  Registrar: UserRole.ADMIN_OFFICER,
+  "Admissions Officer": UserRole.ADMISSIONS_OFFICER,
+  Bursar: UserRole.BURSAR,
+  Accountant: UserRole.ACCOUNTANT,
+  Librarian: UserRole.LIBRARIAN,
+  "School Nurse": UserRole.SCHOOL_NURSE,
+  Counsellor: UserRole.GUIDANCE_COUNSELLOR,
+  "ICT Officer": UserRole.ICT_CBT_ADMIN,
+  Receptionist: UserRole.RECEPTIONIST,
+  "Security Officer": UserRole.SECURITY_OFFICER,
+  "Maintenance Officer": UserRole.MAINTENANCE_OFFICER,
+  "Transport Coordinator": UserRole.TRANSPORT_COORDINATOR,
+  "Store Officer": UserRole.STORE_OFFICER,
+  "Vice Principal (Academics)": UserRole.VICE_PRINCIPAL_ACADEMICS,
+  "Vice Principal (Administration)": UserRole.VICE_PRINCIPAL_ADMINISTRATION,
+  Principal: UserRole.PRINCIPAL
+};

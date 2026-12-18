@@ -7,7 +7,7 @@ import type { ParentContent } from "@/lib/modules/live/parent/shared";
 import { correctionDrawer } from "@/lib/modules/live/parent/profile";
 
 type Item = {
-  id: string; type: string; detail: string; evidence: string | null; dates: string[]; childId: string | null; child: string | null;
+  id: string; type: string; detail: string; evidence: string | null; proof: { name: string; size: number } | null; dates: string[]; childId: string | null; child: string | null;
   state: string; open: boolean; owner: string | null; role: string | null; outcome: string | null;
   opened: string; closed: string | null; due: string | null; late: boolean; channel: string | null;
 };
@@ -102,24 +102,46 @@ export function requestItem(item: Item, withChild: boolean, data: Requests): Lis
 /** Every step the school's records hold: sent, who has it, and — once closed — the written answer. */
 function detailDrawer(item: Item, data: Requests): DrawerSpec {
   const facts: PanelFact[] = [
-    ["With", item.owner ?? (item.closed ? "Answered by the school" : "Not yet with anyone"), item.role ?? ""],
+    // Open, it says who has it; closed, it says who answered — "With" a person who has finished reads as though they still hold it.
+    item.closed
+      ? [item.state === "Withdrawn" ? "Closed by" : "Answered by", item.state === "Withdrawn" ? "You" : item.owner ?? "The school", item.state === "Withdrawn" ? "You withdrew it" : item.role ?? ""]
+      : ["With", item.owner ?? "Not yet with anyone", item.role ?? ""],
     ["Sent", dLong(item.opened), item.closed ? (age(item.opened, item.closed) === "today" ? "Closed the same day" : `${age(item.opened, item.closed)} from sent to closed`) : age(item.opened, data.today) === "today" ? "Today" : `${age(item.opened, data.today)} ago`],
     item.closed
       ? ["Closed", dLong(item.closed), item.state]
       : ["Answer promised by", item.due ? dLong(item.due) : "No date promised", item.late ? "That date has passed" : "The school’s own reply time", item.late ? "negative" : ""],
     ["Your words", item.detail, item.dates.length ? `Days: ${item.dates.map((day) => dShort(day)).join(", ")}` : item.evidence ? `Backed up by: ${item.evidence}` : ""],
     ...(item.outcome ? [["Outcome", item.outcome, "", item.state === "Resolved" ? "positive" : ""] as PanelFact] : []),
+    ...(item.proof ? [["What you attached", item.proof.name, `${Math.max(1, Math.round(item.proof.size / 1024))} KB · the school can open it`] as PanelFact] : []),
     ["Every step", `Sent ${dShort(item.opened)} through the portal`, [item.owner ? `Given to ${item.owner}` : "Waiting for someone at the school to take it", item.closed ? `Closed ${dShort(item.closed)}` : ""].filter(Boolean).join(" · ")],
   ];
+  // The family can look at their own paper again — the one answer to "did it go through?" that does not need the school.
+  const files = item.proof ? [{ label: "Open what you attached", href: `${PW}/requests/${item.id}/proof` }] : [];
   return item.open
     ? {
         mode: "commit", tone: "attention", kicker: item.type, title: `${item.type}${item.child ? ` · ${item.child}` : ""}`, sub: "This is with the school. You can withdraw it if you no longer need an answer.",
-        facts, commitLabel: "Withdraw this request", commitNote: "It closes now, with “Withdrawn by the family” as the outcome. You can send a new one any time.",
+        facts, ...(files.length ? { files } : {}), commitLabel: "Withdraw this request", commitNote: "It closes now, with “Withdrawn by the family” as the outcome. You can send a new one any time.",
         commitDone: "Request withdrawn", commitDoneBody: `${item.owner ?? "The school"} has been told.`,
         submit: { endpoint: `${PW}/requests/${item.id}/withdraw`, method: "POST" },
       }
-    : { mode: "view", readOnly: true, kicker: item.type, title: `${item.type}${item.child ? ` · ${item.child}` : ""}`, sub: item.state, facts };
+    : { mode: "view", readOnly: true, kicker: item.type, title: `${item.type}${item.child ? ` · ${item.child}` : ""}`, sub: item.state, facts, ...(files.length ? { files } : {}) };
 }
+
+const PROOF = "Anything that shows it";
+
+/** The kinds of request where paper exists to be shown: a card for an absence, a slip for money, a sheet for a mark. */
+const PAPER_KINDS = new Set(["Absence explanation", "Fee query", "Result query"]);
+
+/**
+ * The paper a family can put behind what they are saying — a hospital card, a bank slip.
+ *
+ * Never required: most of what a family writes in about has no paper at all, and a form that insists
+ * on one turns a two-minute message into a trip to the hospital for a copy.
+ */
+const proofField = (hint: string): FormField => ({
+  kind: "file", label: PROOF, optional: true, accept: "application/pdf,image/png,image/jpeg,image/webp", maxKb: 1500,
+  hint: `${hint} (PDF, PNG, JPEG or WebP, up to 1.5 MB). Where the photo was taken is removed before the school sees it.`,
+} as FormField);
 
 /** What a family may ask the school, and the one thing each type promises: an owner, and a clock. */
 const KINDS: Array<{ type: string; label: string; sub: string; need: "child" | "any" }> = [
@@ -195,6 +217,7 @@ function chooseDrawer(data: Requests, chosen?: string): DrawerSpec {
     ...(schools.length > 1 ? [{ kind: "select", label: "Which school, if it is not about one child?", value: schools[0]!.name, options: schools.map((entry) => entry.name) } as FormField] : []),
     { kind: "text", type: "date", label: "Which day?", required: true, value: "", when: { field: aboutLabel, equals: "Explain an absence" } } as FormField,
     { kind: "area", label: "What would you like to say?", required: true, value: "", placeholder: "Your own words — the person who reads it has only these" },
+    { ...proofField("A photo of a hospital card, a letter or a payment slip"), when: { field: aboutLabel, equals: ["Explain an absence", "Fees: a question or a payment", "Ask about a result"] } },
   ];
   const encode = {
     [aboutLabel]: Object.fromEntries(offered.map((kind) => [kind.label, kind.type])),
@@ -208,7 +231,7 @@ function chooseDrawer(data: Requests, chosen?: string): DrawerSpec {
     commitDoneBody: "You can follow it on this page. A request closes only with a written answer.",
     submit: {
       endpoint: "/api/v1/parent-portal/submissions", method: "POST",
-      map: { [aboutLabel]: "type", "Who is it about?": "child", ...(schools.length > 1 ? { "Which school, if it is not about one child?": "school" } : {}), "Which day?": "dates", "What would you like to say?": "detail" },
+      map: { [aboutLabel]: "type", "Who is it about?": "child", ...(schools.length > 1 ? { "Which school, if it is not about one child?": "school" } : {}), "Which day?": "dates", "What would you like to say?": "detail", [PROOF]: "proof" },
       encode,
     },
   };
@@ -229,6 +252,7 @@ function askDrawer(type: string, data: Requests, chosen?: string): DrawerSpec {
     ...(schools.length > 1 && !needsChild ? [{ kind: "select", label: "Which school, if it is not about one child?", value: schools[0]!.name, options: schools.map((entry) => entry.name), hint: "Leave it as it is when you have chosen a child above — it goes to that child’s school." } as FormField] : []),
     ...(type === "Absence explanation" ? [{ kind: "text", type: "date", label: "Which day?", required: true, value: "" } as FormField] : []),
     { kind: "area", label: "What would you like to say?", required: true, value: "", placeholder: "Your own words — the person who reads it has only these" },
+    ...(PAPER_KINDS.has(type) ? [proofField(type === "Absence explanation" ? "A photo of a hospital card or a letter" : "A photo of the receipt, slip or statement")] : []),
   ];
   const encode = {
     ...(kids.length ? { "Who is it about?": Object.fromEntries(kids.map((entry) => [entry.name, entry.id])) } : {}),
@@ -241,7 +265,7 @@ function askDrawer(type: string, data: Requests, chosen?: string): DrawerSpec {
     commitDoneBody: "You can follow it on this page. A request closes only with a written answer.",
     submit: {
       endpoint: "/api/v1/parent-portal/submissions", method: "POST",
-      map: { "Who is it about?": "child", ...(schools.length > 1 && !needsChild ? { "Which school, if it is not about one child?": "school" } : {}), "Which day?": "dates", "What would you like to say?": "detail" },
+      map: { "Who is it about?": "child", ...(schools.length > 1 && !needsChild ? { "Which school, if it is not about one child?": "school" } : {}), "Which day?": "dates", "What would you like to say?": "detail", ...(PAPER_KINDS.has(type) ? { [PROOF]: "proof" } : {}) },
       body: { type }, ...(Object.keys(encode).length ? { encode } : {}),
     },
   };

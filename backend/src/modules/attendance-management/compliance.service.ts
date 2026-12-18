@@ -9,7 +9,7 @@ import { enoughDays,
   type ArmRow, type Tally, type TermLike, add, armName, currentTerm, dayOf, emptyTally, focusDay, fullName, iso, lagosClock,
   closureOn, loadArms, loadPolicy, longDay, rate, schoolDaysBetween, shortDay, termCalendar, today, weekStart
 } from "./attendance.shared";
-import { buildLedger, entryFor, isBreach, teacherRecord } from "./ledger";
+import { buildLedger, entryFor, isTaken, teacherRecord } from "./ledger";
 import { CasesService } from "./cases.service";
 import { CorrectionsService } from "./corrections.service";
 import { flag } from "../../../../src/lib/domain/flag";
@@ -102,7 +102,10 @@ export class ComplianceService {
       };
     }).sort((a, b) => Number(a.state === "Marked") - Number(b.state === "Marked"));
 
-    const missing = arms.map((arm) => ({ name: arm.name, days: calendar.days.filter((day) => isBreach(entryFor(ledger, arm.id, day).state) && entryFor(ledger, arm.id, day).state === "MISSING").length })).filter((entry) => entry.days > 0).sort((a, b) => b.days - a.days);
+    // One rule for "unmarked", shared with the arm page: a register left as a draft is not on record, so it
+    // counts here as it counts there. This used to test for MISSING alone and so read one lower than the arm
+    // page for every arm holding a draft — the same registers, two figures.
+    const missing = arms.map((arm) => ({ name: arm.name, days: calendar.days.filter((day) => !isTaken(entryFor(ledger, arm.id, day).state)).length })).filter((entry) => entry.days > 0).sort((a, b) => b.days - a.days);
     const backdated = (await this.corrections.list(session)).backdated;
     const spans = registers.map((entry) => ((entry.submittedAt as Date).getTime() - entry.startedAt.getTime()) / 1000).filter((seconds) => seconds > 5 && seconds < 3 * 3600);
     const middle = median(spans);

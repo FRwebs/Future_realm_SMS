@@ -62,6 +62,9 @@ type SchoolRecord = {
   ownerPhone: string | null;
   cacNumber: string | null;
   ministryApprovalNumber: string | null;
+  /** Who issues a registration number in this school's country, and one written the way they write it. */
+  registrationAuthority?: string | null;
+  registrationExample?: string | null;
   subdomain: string | null;
   verifiedAt: string | null;
   estimatedStudentCount: number | null;
@@ -481,7 +484,10 @@ function addressDrawer(school: SchoolRecord) {
         kind: "text" as const,
         value: school.cacNumber ?? "",
         required: true,
-        hint: "As it appears on the school's certificate of registration",
+        hint: [
+          school.registrationAuthority ? `As the ${school.registrationAuthority} writes it on the school's certificate` : "As it appears on the school's certificate of registration",
+          school.registrationExample ? `One looks like ${school.registrationExample}.` : null,
+        ].filter(Boolean).join(". "),
       },
       {
         label: "Authority approval number",
@@ -2994,9 +3000,21 @@ export function curriculumDetailContent(
         ? sectionNames.map((name) => {
             const list = componentsBySection.get(name) ?? [];
             const total = sectionTotal(list);
+            // A maximum that is not a whole number cannot be marked out of, and every mark it carries prints
+            // as a fraction on the report card (SA-244). New ones are refused; one already set is named here,
+            // because nothing else on this page would tell the school why its cards read 6.67.
+            const fractional = list.filter((component) => !Number.isInteger(component.maxScore));
             return {
               cols: "1fr" as const,
               panels: [
+                ...(fractional.length
+                  ? [{
+                      type: "note" as const,
+                      tone: "attention" as const,
+                      title: `${fractional.length === 1 ? "A component is" : `${fractional.length} components are`} marked out of a fraction`,
+                      body: `${fractional.map((component) => `${component.name} is out of ${round1(component.maxScore)}`).join(", ")}. Nobody can mark a child out of a fraction, and every mark on a report card shows as one. Give each a whole maximum that adds up to the same figure — six components inside 40 marks are 7, 7, 7, 7, 6 and 6 — using “Edit the whole set”. Marks already entered keep the number they were given, so change these between terms where you can.`,
+                    }]
+                  : []),
                 {
                   type: "table" as const,
                   title: `Assessment components · ${sectionLabel(name)}`,
@@ -3012,7 +3030,7 @@ export function curriculumDetailContent(
                   rows: list.map((component) => ({
                     cells: [
                       nameCell(component.name, componentLabel(component.type).toLowerCase() === component.name.toLowerCase() ? undefined : componentLabel(component.type)),
-                      text(round1(component.maxScore), { mono: true }),
+                      { kind: "text" as const, text: round1(component.maxScore), mono: true, ...(Number.isInteger(component.maxScore) ? {} : { tone: "attention" as PanelTone }) },
                       text(`${round1(component.weight)}%`, { mono: true }),
                       text("Sum across term"),
                       { kind: "action" as const, label: "Edit", drawer: forNextTerm(componentDrawer(component, subjectSectionOptions, total), framework) },

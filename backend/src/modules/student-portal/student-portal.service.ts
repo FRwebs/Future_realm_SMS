@@ -648,7 +648,7 @@ export class StudentPortalService {
         // One item per event, not one per carrier.
         channel: "IN_APP"
       },
-      orderBy: { sentAt: "desc" },
+      orderBy: { sentAt: { sort: "desc", nulls: "last" } },
       take: 40
     });
 

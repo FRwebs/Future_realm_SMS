@@ -36,6 +36,7 @@ import {
 import { formatNigeriaClassName, normalizeNigeriaClassValue } from "../../../../src/lib/school-options";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { flag } from "../../../../src/lib/domain/flag";
+import { ON_THE_ROLL } from "../../common/on-the-roll";
 
 const nigeriaClassInputSchema = z
   .string()
@@ -79,11 +80,24 @@ const gradingSchemeSchema = z.object({
   bandsJson: z.string().optional()
 });
 
+/**
+ * What a component is marked out of: a whole number, always.
+ *
+ * The total a child gets is the plain sum of the marks entered — a component's `weight` is what the
+ * school divides 100 by, and is rightly fractional — so a school that wanted six class-work
+ * components inside 40 marks set each maximum to 6.67 and every mark on the report card came out
+ * fractional (SA-244: six components reading 6.67, an exam of 26.65, a total of 66.67). Nobody can
+ * mark a child out of 6.67. Whole maxima that add up to the same 40 (7, 7, 7, 7, 6, 6) say the same
+ * thing and can be marked.
+ */
+export const MAX_SCORE_WHOLE = "A component is marked out of a whole number. For six components inside 40 marks use 7, 7, 7, 7, 6 and 6 rather than 6.67 each — a child cannot be marked out of 6.67.";
+export const maxScoreField = () => z.coerce.number().int(MAX_SCORE_WHOLE).min(1).max(100);
+
 const assessmentComponentSchema = z.object({
   name: z.string().min(2).max(100),
   code: z.string().min(2).max(20),
   weight: z.coerce.number().min(1).max(100),
-  maxScore: z.coerce.number().min(1).max(100),
+  maxScore: maxScoreField(),
   order: z.coerce.number().int().min(1).default(1),
   termId: z.string().optional(),
   isActive: flag().default(true)
@@ -120,7 +134,7 @@ const sectionAssessmentComponentSchema = z.object({
   code: z.string().min(2).max(30),
   type: assessmentTypeSchema,
   weight: z.coerce.number().min(0).max(100),
-  maxScore: z.coerce.number().min(1).max(100),
+  maxScore: maxScoreField(),
   order: z.coerce.number().int().min(1).default(1),
   termId: z.string().optional(),
   academicSessionId: z.string().optional(),
@@ -135,7 +149,7 @@ const sectionWeightsSchema = z.object({
   section: schoolSectionSchema,
   termId: z.string().nullable().optional(),
   weights: z.record(z.string(), z.coerce.number().min(0).max(100)),
-  maxScores: z.record(z.string(), z.coerce.number().min(1).max(100)).optional(),
+  maxScores: z.record(z.string(), maxScoreField()).optional(),
   reason: z.string().trim().max(500).optional()
 });
 
@@ -151,7 +165,7 @@ const sectionAssessmentComponentSetSchema = z.object({
         code: z.string().min(2).max(30),
         type: assessmentTypeSchema,
         weight: z.coerce.number().min(0).max(100),
-        maxScore: z.coerce.number().min(1).max(100),
+        maxScore: maxScoreField(),
         order: z.coerce.number().int().min(1).optional()
       })
     )
@@ -163,7 +177,7 @@ const sectionAssessmentComponentPatchSchema = z.object({
   name: z.string().min(2).max(100).optional(),
   type: assessmentTypeSchema.optional(),
   weight: z.coerce.number().min(0).max(100).optional(),
-  maxScore: z.coerce.number().min(1).max(100).optional(),
+  maxScore: maxScoreField().optional(),
   order: z.coerce.number().int().min(1).optional(),
   isActive: flag().optional()
 });
@@ -189,7 +203,7 @@ const academicAssessmentSchema = z.object({
   subject: z.string().min(2).max(120).optional(),
   teacherId: z.string().optional(),
   assessmentType: assessmentTypeSchema,
-  maxScore: z.coerce.number().min(1).max(100),
+  maxScore: maxScoreField(),
   weight: z.coerce.number().min(0).max(100),
   assessmentDate: z.coerce.date(),
   submissionMode: submissionModeSchema,
@@ -3335,7 +3349,7 @@ export class AcademicsService {
     const [classes, subjects, term] = await Promise.all([
       prisma.classRoom.findMany({
         where: { schoolId },
-        select: { id: true, name: true, arm: true, _count: { select: { students: true } } },
+        select: { id: true, name: true, arm: true, _count: { select: { students: { where: ON_THE_ROLL } } } },
         orderBy: [{ name: "asc" }, { arm: "asc" }]
       }),
       prisma.subject.findMany({

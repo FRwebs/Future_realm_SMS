@@ -243,6 +243,14 @@ export class CardService {
     return out;
   }
 
+  /** The role that signs a card here: the Principal where one is appointed, otherwise whoever holds that authority. */
+  private async signsCards(schoolId: string): Promise<string> {
+    const principal = await prisma.user.count({ where: { schoolId, deletedAt: null, isActive: true, role: "PRINCIPAL" } });
+    if (principal) return "Principal";
+    const owner = await prisma.user.findFirst({ where: { schoolId, deletedAt: null, isActive: true, role: { in: ["PROPRIETOR", "SCHOOL_OWNER"] } }, select: { role: true } });
+    return owner?.role === "SCHOOL_OWNER" ? "School owner" : owner ? "Proprietor" : "Principal";
+  }
+
   private async compose(schoolId: string, term: Term, studentId: string, currentClassId: string | null) {
     const sheet = await prisma.resultSheet.findFirst({ where: { schoolId, studentId, termId: term.id }, select: { id: true, classId: true, status: true, publishedAt: true } });
     const classId = currentClassId ?? sheet?.classId;
@@ -252,6 +260,9 @@ export class CardService {
       prisma.school.findUnique({ where: { id: schoolId }, select: { name: true, address: true, city: true, mainPhone: true, ownerEmail: true, logoUrl: true, signatureUrl: true, stampUrl: true } }),
       prisma.reportCardRevision.findMany({ where: { schoolId, studentId, termId: term.id }, orderBy: { revision: "asc" }, select: { revision: true, kind: true, reason: true, createdAt: true, notified: true } })
     ]);
+    // Whose signature the card is really asking for. A school with no Principal appointed is signed by the
+    // authority that stands in for one, and the line says so rather than leaving a blank over the wrong title.
+    const signatory = await this.signsCards(schoolId);
     const published = sheet?.status === "PUBLISHED" || Boolean(sheet?.publishedAt) || card?.status === "PUBLISHED";
     let data: CardData | null = published && card && (card.data as { version?: number })?.version === 2 ? (card.data as unknown as CardData) : null;
     const earlier = published && card && !data ? readCard(card.data) : null;
@@ -273,7 +284,7 @@ export class CardService {
     const withheld = Boolean(card?.withheldAt) && !published;
     return {
       school: { name: school?.name ?? "", place: [school?.address, school?.city].filter(Boolean).join(", "), contact: [school?.mainPhone, school?.ownerEmail].filter(Boolean).join(" · "), logo: school?.logoUrl ?? null, signature: school?.signatureUrl ?? null, stamp: school?.stampUrl ?? null },
-      card: data, live, snapshot: !live,
+      card: data, live, snapshot: !live, signatory,
       state: (published ? (card && card.revision > 1 ? "Revised" : "Published") : withheld ? "Withheld" : "Draft") as "Published" | "Revised" | "Withheld" | "Draft",
       revision: card?.revision ?? 1, reference: card?.reference ?? cardReference(data.admissionNumber, term.name), published: card?.publishedAt?.toISOString() ?? sheet?.publishedAt?.toISOString() ?? null,
       withheldReason: card?.withheldReason ?? null, delivery: card?.deliveryState ?? null, revisions: revisions.map((entry) => ({ ...entry, createdAt: entry.createdAt.toISOString() })),

@@ -18,8 +18,7 @@ import { billNewArrivals } from "../../common/fee-billing";
 import { assertMayDecideOwn } from "../../common/self-approval";
 import { readSpreadsheet, writeWorkbook, type Cell } from "../../common/xlsx";
 import { armName } from "../attendance-management/attendance.shared";
-import { ConfigStore } from "../staff-access/staff-access.shared";
-import { ROLE_CHOICES } from "../staff-access/staff-access.service";
+import { ROLE_CHOICES, ConfigStore } from "../staff-access/staff-access.shared";
 import { FIELDS, KIND_LABEL, guessMapping, nameKey, phoneKey, readDate, readPhone, type Kind } from "./import.fields";
 import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 

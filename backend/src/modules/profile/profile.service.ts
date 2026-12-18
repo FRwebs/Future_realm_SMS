@@ -16,6 +16,7 @@ import { preferencesSchema, type Preferences } from "../../../../src/lib/prefere
 import { ensureUserCode } from "../../../../src/lib/auth/user-code";
 import { deviceName, hide } from "../student-portal/student-workspace.service";
 import { schoolIdleMinutes } from "../../common/idle-limit";
+import { ON_THE_ROLL } from "../../common/on-the-roll";
 
 const optionalText = z.string().trim().optional().or(z.literal(""));
 const optionalEmail = z.string().trim().email().optional().or(z.literal(""));
@@ -280,7 +281,7 @@ export class ProfileService {
             nextBillingAt: true,
             staffLimit: true,
             createdAt: true,
-            _count: { select: { students: true, users: true } }
+            _count: { select: { students: { where: ON_THE_ROLL }, users: true } }
           }
         },
         staffProfile: { include: { department: true, campus: true } },

@@ -222,6 +222,12 @@ export type DrawerSpec = {
   load?: string;
   /** Offered once it has gone through, for the page that follows from it — "Back to the register". */
   next?: { label: string; href: string };
+  /**
+   * Papers the record carries, opened straight from the drawer — the bank slip behind a reported
+   * payment, the hospital card behind an absence. A fact can only say a file is there; this is how
+   * the person reading it gets to look at the thing itself.
+   */
+  files?: Array<{ label: string; href: string }>;
   /** A record that can be read but never edited — an audit entry, say. */
   readOnly?: boolean;
   readOnlyNote?: string;
@@ -320,7 +326,7 @@ export type TableCellKind =
       /** The mockup shows a 24px initials avatar unless a cell opts out. */
       avatar?: false;
       avatarTone?: PanelTone;
-    }
+    } & Trigger
   | ({ kind: "pill"; label: string; tone?: PanelTone; /** A dot and the words, with no bubble round them — the People list's status. */ plain?: boolean } & Trigger)
   /** How full something is: a bar with the figure beside it, e.g. "34 / 32". */
   | { kind: "bar"; pct: number; label: string; tone?: PanelTone }

@@ -10,7 +10,7 @@ import { plansFeatures } from "../plans-features/plans-features.service";
 
 import { armName, fullName } from "../fee-management/fees.shared";
 
-export const SMS_NAIRA = 3.8;
+export { SMS_NAIRA } from "../../../../src/lib/domain/message-rates";
 /** Why a family was left out of a send that needs the guardian's agreement. Shown beside them, and counted before the cost. */
 export const NO_CONSENT = "Has not agreed to notifications";
 const bad = (body: string) => { const names = unknownAsWritten(body); return names.length ? `${names.join(", ")} ${names.length === 1 ? "is not a merge field" : "are not merge fields"} — use {Guardian}, {Child} or {Class}.` : null; };

@@ -1,5 +1,5 @@
 import { CORRECTION_KIND } from "../../../../src/lib/domain/attendance-words";
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
 
@@ -12,6 +12,7 @@ import { CasesService } from "./cases.service";
 import { flag } from "../../../../src/lib/domain/flag";
 import { peopleHolding, sayWhoDecides } from "../../common/who-decides";
 import { assertMayDecideOwn } from "../../common/self-approval";
+import { WITHDRAWN_NOTE } from "../approvals/hub.shared";
 
 /**
  * A saved register is never silently edited. A same-day change is free and logged; an earlier one
@@ -168,6 +169,17 @@ export class CorrectionsService {
     }
     if (!applied && !awaiting) throw new BadRequestException(skipped[0] ?? "Nothing was corrected.");
     return { applied, awaiting, skipped, fields: [["Applied at once", String(applied)], ["Waiting for an approver", String(awaiting)], ...(skipped.length ? [["Skipped", skipped.slice(0, 3).join("; ")]] : [])] };
+  }
+
+  /** The person who asked takes it back: the register keeps the mark it already had. */
+  async withdraw(session: SessionPayload, id: string, note?: string) {
+    const row = await prisma.attendanceCorrection.findFirst({ where: { id, schoolId: session.schoolId } });
+    if (!row) throw new NotFoundException("That correction is not in this school.");
+    if (row.requestedById !== session.userId) throw new ForbiddenException("Only the person who asked can take a correction back. Decline it instead.");
+    if (row.status !== "AWAITING") throw new BadRequestException("That correction has already been decided.");
+    await prisma.attendanceCorrection.update({ where: { id }, data: { status: "WITHDRAWN", decidedById: session.userId, decidedAt: new Date(), decisionNote: note?.trim() || WITHDRAWN_NOTE } });
+    await this.audit(session, AuditAction.UPDATE, id, { summary: `Register correction withdrawn · ${iso(row.date)}`, reason: note ?? "" });
+    return { state: "Withdrawn", fields: [["Decision", "Withdrawn"], ["The register", "Unchanged"]] as Array<[string, string]> };
   }
 
   async decide(session: SessionPayload, id: string, body: unknown) {

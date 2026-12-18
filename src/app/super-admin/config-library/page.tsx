@@ -59,6 +59,8 @@ function countryFields(row?: SuperAdminConfigLibrary["profiles"][number]) {
     { name: "defaultChannel", label: "Default parent channel", type: "select" as const, defaultValue: row?.defaultChannel ?? "", options: [{ label: "Not set", value: "" }, { label: "SMS", value: "SMS" }, { label: "Email", value: "EMAIL" }, { label: "WhatsApp", value: "WHATSAPP" }], section: "Phone and channel" },
     { name: "educationAuthority", label: "Education authority", defaultValue: row?.educationAuthority ?? "", section: "Authorities" },
     { name: "registrationAuthority", label: "Business registration authority", defaultValue: row?.registrationAuthority ?? "", section: "Authorities" },
+    { name: "registrationPattern", label: "Registration number pattern (regular expression)", defaultValue: row?.registrationPattern ?? "", note: "Left blank, a school here may write its registration number however its certificate does — no format is assumed.", section: "Authorities" },
+    { name: "registrationExample", label: "Registration number example", defaultValue: row?.registrationExample ?? "", note: "Shown to the school under the field, and checked against the pattern above when you save.", section: "Authorities" },
     { name: "dataProtectionRegime", label: "Data protection regime", defaultValue: row?.dataProtectionRegime ?? "", section: "Data protection" },
     { name: "consentAge", label: "Consent age", type: "number" as const, defaultValue: row?.consentAge ?? undefined, min: 0, max: 25, section: "Data protection" },
     { name: "verificationSources", label: "Verification sources (comma-separated)", type: "textarea" as const, parse: "csv" as const, defaultValue: row?.verificationSources.join(", ") ?? "", section: "Data protection" }

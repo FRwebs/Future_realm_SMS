@@ -33,7 +33,7 @@ export type QueueOverview = {
   featured: (ItemView & { facts: Fact[] }) | null;
   waiting: ItemView[];
   list: ItemView[];
-  raised: Array<{ key: string; title: string; state: string; line: string; age?: number | null }>;
+  raised: Array<{ key: string; title: string; typeName: string; canWithdraw: boolean; state: string; line: string; age?: number | null }>;
   types: Array<{ type: string; name: string }>;
   counts: Record<string, number>;
 };
@@ -50,7 +50,9 @@ export type ItemPage = ItemView & {
   position: number | null;
   of: number;
   route: RouteSummary;
-  can: { decide: boolean; comment: boolean };
+  can: { decide: boolean; comment: boolean; withdraw: boolean };
+  /** For leave that still needs cover: who the timetable says is free in every one of those periods. */
+  coverOptions?: string[];
   requestedAt: string;
 };
 

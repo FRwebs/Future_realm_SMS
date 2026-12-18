@@ -3,6 +3,7 @@ import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 
 import { prisma } from "../../../../src/lib/db/prisma";
+import { proofWithoutLocation, type ProofFile } from "../../common/family-proof";
 import { ConfigStore } from "../staff-access/staff-access.shared";
 import { fullName } from "../student-records/records.shared";
 import { notifyStaff } from "../attendance-management/attendance.shared";
@@ -33,6 +34,8 @@ export async function submissionTypes(schoolId: string): Promise<SubmissionType[
 export type Intake = {
   guardianId: string; childId?: string | null; type: string; detail: string; channel: string;
   evidence?: string | null; dates?: string[]; payload?: Prisma.InputJsonValue; deliveryId?: string | null; owner?: string | null;
+  /** The paper the family photographed to back it up — a bank slip, a hospital card. */
+  proof?: ProofFile | null;
   /** A reply to a message goes to the office whatever the school's list says — it is not a type a family chooses. */
   office?: boolean;
 };
@@ -64,12 +67,15 @@ export async function openSubmission(schoolId: string, input: Intake) {
     // A role the school has not filled is not a dead end: it falls to the owner, who is then the one the family is told has it.
     if (!owner) owner = await prisma.user.findFirst({ where: { schoolId, isActive: true, deletedAt: null, role: { in: ["PROPRIETOR", "SCHOOL_OWNER"] as never[] } }, orderBy: { createdAt: "asc" }, select: { id: true, firstName: true, lastName: true, role: true } });
   }
+  // The paper is read and cleaned before anything is written: a file the school cannot take must not leave a submission behind it.
+  const proof = input.proof ? proofWithoutLocation(input.proof, `${type.name} proof`) : null;
   const created = await prisma.guardianSubmission.create({
     data: {
       schoolId, guardianId: guardian.id, studentId: input.childId || null, type: type.name, detail: input.detail, state: owner ? "ASSIGNED" : "NEW", ownerUserId: owner?.id, ownerName: owner ? fullName(owner) : null, ownerRole: owner && (type.reviewer === "Form master" ? owner.id !== formMaster : !(REVIEWER_ROLES[type.reviewer] ?? []).includes(String(owner.role))) ? roleWords(owner.role) : type.reviewer,
       channel: input.channel, evidence: input.evidence || null, dates: input.dates ?? [], payload: input.payload, deliveryId: input.deliveryId || null,
     },
   });
+  if (proof) await prisma.submissionProof.create({ data: { submissionId: created.id, ...proof } });
   if (owner) await notifyStaff(schoolId, guardian.userId ?? owner.id, [owner.id], { title: `From ${fullName(guardian)}: ${type.name.toLowerCase()}`, body: input.detail.slice(0, 200), channels: ["In-app"], link: `/parents-guardians/submissions?find=${encodeURIComponent(fullName(guardian))}&open=${encodeURIComponent(created.id)}` });
   return { id: created.id, owner: owner ? fullName(owner) : null, type: type.name };
 }

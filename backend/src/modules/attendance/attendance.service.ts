@@ -7,6 +7,7 @@ import { loadPolicy } from "../attendance-management/attendance.shared";
 import type { AttendanceRecordView } from "../../../../src/lib/domain/types";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { formatNigeriaClassName, normalizeNigeriaClassValue } from "../../../../src/lib/school-options";
+import { ON_THE_ROLL } from "../../common/on-the-roll";
 
 const nigeriaClassInputSchema = z
   .string()
@@ -287,7 +288,7 @@ export class AttendanceService {
   async roster(schoolId: string, query: { classId?: string; date?: string }) {
     const classes = await prisma.classRoom.findMany({
       where: { schoolId },
-      select: { id: true, name: true, arm: true, _count: { select: { students: true } } },
+      select: { id: true, name: true, arm: true, _count: { select: { students: { where: ON_THE_ROLL } } } },
       orderBy: [{ name: "asc" }, { arm: "asc" }]
     });
 

@@ -22,3 +22,30 @@ export function instalmentsOwed(amounts: number[], balance: number): InstalmentS
     return { amount, paid, status: left[index] === 0 ? "PAID" : paid > 0 ? "PARTIALLY_PAID" : "PENDING" };
   });
 }
+
+/**
+ * How an instalment stands today, for the family and for the school alike.
+ *
+ * Lateness is the due date against today, never a stored status: `instalmentsOwed` recomputes every
+ * instalment from what the bill still owes and only ever returns PAID, PARTIALLY_PAID or PENDING, and
+ * nothing in the system ever writes OVERDUE onto an instalment. A screen that asked for that status
+ * read "Due" on an instalment months late — which is what the school's own collections screen did while
+ * the family's screen, which judged by the date, correctly said "Overdue". The bursar, the one person
+ * who has to chase it, was the one who could not see it.
+ */
+export type InstalmentStanding = "Paid" | "Cancelled" | "Overdue" | "Due";
+
+/** `dueOn` and `today` as ISO days (`YYYY-MM-DD`), so they compare as text. */
+export function instalmentStanding(status: string, dueOn: string, today: string): InstalmentStanding {
+  if (status === "PAID") return "Paid";
+  if (status === "CANCELLED") return "Cancelled";
+  return dueOn.slice(0, 10) < today.slice(0, 10) ? "Overdue" : "Due";
+}
+
+/** The one colour each standing carries, so the same instalment never looks calmer on one screen than another. */
+export const INSTALMENT_TONE: Record<InstalmentStanding, "positive" | "neutral" | "negative" | "attention"> = {
+  Paid: "positive",
+  Cancelled: "neutral",
+  Overdue: "negative",
+  Due: "attention",
+};

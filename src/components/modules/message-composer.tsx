@@ -257,7 +257,13 @@ export function MessageComposer({ arms, families, wallet, whatsappWallet = 0, wh
           <PanelHeader title="Before it leaves" sub="The cost is shown before every send, whatever the audience." tag={`${credits} credit${credits === 1 ? "" : "s"}`} tagTone={credits ? "attention" : "positive"} openDrawer={noop} />
           <dl className="grid gap-0 px-[16px]">
             {([
-              ["Recipients", String(reach), audience === "all" ? everyone : audience === "one" ? "One family" : "Selected families"],
+              // "1" beside the words "Every Primary 1 A family" reads as a contradiction, however plainly
+              // the row under it says four were left out. The audience says its own size here instead.
+              [
+                "Recipients",
+                String(reach),
+                `${audience === "all" ? everyone : audience === "one" ? "One family" : "Selected families"}${reach === chosen.length ? "" : `, less ${chosen.length - reach} who cannot be reached`}`,
+              ],
               ["Channel", channelName, channel === "SMS" ? "1 credit for each part of the message" : channel === "WHATSAPP" ? "1 credit a message, sent as the school’s approved WhatsApp template, only to families who chose WhatsApp" : "Free"],
               ["Cost", `${credits} credit${credits === 1 ? "" : "s"}${credits && channel === "SMS" ? ` · ₦${(credits * smsNaira).toFixed(2)}` : ""}`, channel === "SMS" || channel === "WHATSAPP" ? `School balance ${balance.toLocaleString("en-NG")} → ${Math.max(0, balance - credits).toLocaleString("en-NG")}` : "Nothing is charged"],
               ["Left out", String(left.length), left.length ? `${left[0]!.family.name}${left.length > 1 ? ` and ${left.length - 1} more` : ""} — ${(left[0]!.reason ?? "").replace(/ — nothing was sent\.$/, "").toLowerCase()}` : "Everybody chosen can be reached"],

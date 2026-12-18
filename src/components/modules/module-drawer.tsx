@@ -1123,6 +1123,26 @@ function DrawerPanel({
 
             {!committed && spec.facts?.length ? <FactRows facts={spec.facts} /> : null}
 
+            {!committed && spec.files?.length ? (
+              <div className="flex flex-wrap gap-[8px]">
+                {spec.files.map((file) => (
+                  <a
+                    key={file.href}
+                    href={file.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-[6px] rounded-[10px] border px-[11px] py-[7px] text-[12px] font-semibold"
+                    style={{ background: "#F7FAF8", borderColor: "#E6EEE9", color: INK }}
+                  >
+                    <svg aria-hidden viewBox="0 0 24 24" className="h-[14px] w-[14px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7zM14 3v4h4" />
+                    </svg>
+                    {file.label}
+                  </a>
+                ))}
+              </div>
+            ) : null}
+
             {steps.length && !committed && !(staged && reviewing) ? (
               <div className="grid gap-[7px]">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">

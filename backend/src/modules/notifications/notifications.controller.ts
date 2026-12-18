@@ -46,7 +46,7 @@ export class NotificationsController {
   mine(@CurrentSession() session: SessionPayload) {
     return ok(
       Promise.all([
-        prisma.notificationLog.findMany({ where: { schoolId: session.schoolId, channel: "IN_APP", OR: [{ userId: session.userId }, { userId: null }] }, orderBy: { sentAt: "desc" }, take: 50 }),
+        prisma.notificationLog.findMany({ where: { schoolId: session.schoolId, channel: "IN_APP", OR: [{ userId: session.userId }, { userId: null }] }, orderBy: { sentAt: { sort: "desc", nulls: "last" } }, take: 50 }),
         prisma.user.findUnique({ where: { id: session.userId }, select: { preferences: true } }),
       ]).then(([all, me]) => {
         // What this person asked not to hear about (Preferences → What reaches me) is left out of their bell; emergencies never are.

@@ -8,6 +8,7 @@ import { getInvoiceStatus, toMoney } from "../../../../src/lib/domain/finance";
 import { FinanceService } from "../finance/finance.service";
 import { RolesManagementService } from "../roles-management/roles-management.service";
 import { PAYMENT_MODE, armName, currentTerm, dayStart, daysSince, fullName, isoDay, num, utcDay } from "./fees.shared";
+import { WITHDRAWN_NOTE } from "../approvals/hub.shared";
 
 /**
  * Review: supervising the finance function without running it. Everything on this tab is read off
@@ -206,6 +207,17 @@ export class ReviewService {
   }
 
   /* ───────────────────────── waivers and discounts ───────────────────────── */
+
+  /** The person who asked takes it back: the bill is untouched, and nobody is recorded as having refused them. */
+  async withdrawWaiver(session: SessionPayload, id: string, note?: string) {
+    const waiver = await prisma.feeWaiver.findFirst({ where: { id, schoolId: session.schoolId } });
+    if (!waiver) throw new NotFoundException("That request does not exist.");
+    if (waiver.requestedById !== session.userId) throw new ForbiddenException("Only the person who asked can take a waiver back. Decline it instead.");
+    if (waiver.status !== "PENDING") throw new BadRequestException("That request has already been decided.");
+    await prisma.feeWaiver.update({ where: { id }, data: { status: "WITHDRAWN", approvedById: session.userId, approvedAt: new Date() } });
+    await this.audit(session, AuditAction.UPDATE, "FeeWaiver", id, { summary: `Waiver withdrawn · ${WITHDRAWN_NOTE}`, reason: note ?? "" });
+    return { state: "Withdrawn", fields: [["Decision", "Withdrawn"], ["The bill", "Unchanged"]] as Array<[string, string]> };
+  }
 
   async decideWaiver(session: SessionPayload, id: string, body: unknown) {
     const input = z.object({ decision: z.enum(["approve", "decline"]), note: z.string().trim().optional() }).parse(body);

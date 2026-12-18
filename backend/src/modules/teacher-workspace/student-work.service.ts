@@ -5,6 +5,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { formatNigeriaClassName } from "../../../../src/lib/school-options";
 import { notifyStudents } from "../student-portal/student-notify";
+import { ON_THE_ROLL } from "../../common/on-the-roll";
 
 /**
  * Homework, from the teacher's side: set it for an arm they teach, see what has been handed in, and mark it with a word back.
@@ -43,7 +44,7 @@ export class TeacherStudentWorkService {
       this.mine(session),
       prisma.assignment.findMany({
         where: { schoolId: session.schoolId, teacherId: session.userId },
-        include: { subject: { select: { name: true } }, classRoom: { select: { id: true, name: true, arm: true, _count: { select: { students: true } } } }, submissions: { select: { submittedAt: true, gradedAt: true } } },
+        include: { subject: { select: { name: true } }, classRoom: { select: { id: true, name: true, arm: true, _count: { select: { students: { where: ON_THE_ROLL } } } } }, submissions: { select: { submittedAt: true, gradedAt: true } } },
         orderBy: { dueAt: "desc" }, take: 80
       }),
       prisma.assignmentSubmission.findMany({

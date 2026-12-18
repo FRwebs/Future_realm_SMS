@@ -273,7 +273,8 @@ export class ChangesService {
         return { status: status as never };
       }
       case "Arm": {
-        const rooms = await prisma.classRoom.findMany({ where: { schoolId }, include: { _count: { select: { students: true } } } });
+        // Only the arm's name is wanted here, so no roll is counted: this is picking a room, not measuring one.
+        const rooms = await prisma.classRoom.findMany({ where: { schoolId }, select: { id: true, name: true, arm: true } });
         const room = rooms.find((entry) => armName(entry) === after || entry.id === after);
         if (!room) throw new BadRequestException(`There is no arm called ${after}.`);
         void studentId;

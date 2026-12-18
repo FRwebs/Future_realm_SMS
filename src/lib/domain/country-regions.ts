@@ -45,3 +45,37 @@ export function countryFitProblem(country: string, region: string | null | undef
   if (authorities && authority && !authorities.includes(authority)) return `“${authority}” does not regulate schools in ${country}. Choose one from the list for ${country}.`;
   return null;
 }
+
+/**
+ * What a school's registration number must look like where it is registered.
+ *
+ * The format is configuration, not a constant: it is recorded per country in Country Settings beside
+ * the phone pattern. Where nobody has recorded one, any text is kept — a registration format invented
+ * from memory would refuse real certificates, which is worse than asking no question at all. What is
+ * always said, when the country's registering body is known, is which body's number is being asked for.
+ */
+export type RegistrationRule = {
+  /** A regular expression source from Country Settings. Unset, nothing is refused. */
+  pattern?: string | null;
+  /** An example in the country's own format, for the words of the refusal. */
+  example?: string | null;
+  /** Who issues it there, e.g. "Corporate Affairs Commission". */
+  authority?: string | null;
+  country?: string | null;
+};
+
+/** In words the person typing can act on, or null when it fits or no format is recorded for the country. */
+export function registrationProblem(value: string | null | undefined, rule: RegistrationRule = {}): string | null {
+  const raw = String(value ?? "").trim();
+  if (!raw || !rule.pattern) return null;
+  let pattern: RegExp;
+  try {
+    pattern = new RegExp(rule.pattern);
+  } catch {
+    // A pattern somebody typed wrongly into Country Settings must not stop a school saving its own profile.
+    return null;
+  }
+  if (pattern.test(raw)) return null;
+  const who = rule.authority ? `the ${rule.authority}` : `the registering body in ${rule.country ?? "this country"}`;
+  return `That is not how ${who} writes a registration number${rule.example ? `. One looks like ${rule.example}` : ""}.`;
+}

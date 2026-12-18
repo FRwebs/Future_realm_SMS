@@ -172,6 +172,16 @@ export class ParentWorkspaceController {
     response.send(file.bytes);
   }
 
+  /** The paper a family attached to a request — a bank slip, a hospital card. */
+  @Get("requests/:id/proof")
+  async requestProof(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Res() response: Response) {
+    const file = await this.workspace.requestProof(session, id);
+    response.setHeader("Content-Type", file.mime);
+    response.setHeader("Content-Disposition", `inline; filename="${file.name.replace(/[^\w.\- ]/g, "_")}"`);
+    response.setHeader("Cache-Control", "private, no-store");
+    response.send(file.bytes);
+  }
+
   /** A request to correct what the school holds, or to add a person to those who may collect. */
   @Post("profile/requests")
   async requestChange(@CurrentSession() session: SessionPayload, @Body() body: unknown) {
