@@ -370,6 +370,10 @@ const triggerTiming: Record<string, string> = {
   "trial.ended": "The moment the trial ends",
   "trial.lock_reminder": "Days before the read-only window closes",
   "trial.locked": "When the read-only window closes",
+  "billing.invoice_issued": "When a Back Office person sends a drafted invoice",
+  "billing.overdue": "When an invoice is unpaid past its due date and the school becomes read-only",
+  "billing.suspended": "When a school is suspended by hand, or its reactivation period ends",
+  "billing.reactivated": "When a Super Admin reopens a school",
   "discount.reverify": "30 days before a discount ends",
   "discount.ended": "The day a discount runs out",
   "dormant.notice": "After the dormancy threshold with no sign-in",
@@ -392,7 +396,7 @@ const schoolRules: TriggerRule[] = [
 
 const GROUP_OF_PREFIX: Array<[RegExp, string]> = [
   [/^trial\./, "Trial & conversion"],
-  [/^discount\./, "Billing & commission"],
+  [/^(discount|billing)\./, "Billing & commission"],
   [/^(dormant|address)\./, "Lifecycle & compliance"]
 ];
 const GROUP_OF_SCHOOL_EVENT: Array<[RegExp, string]> = [
@@ -448,7 +452,8 @@ async function TriggersTab({ templates }: { templates: SuperAdminMessageTemplate
   );
   const grouped = GROUP_ORDER.map((title) => ({ title, rules: [...platformRules, ...familyRules, ...customEntries].filter((entry) => entry.group === title).map((entry) => entry.rule) })).filter((group) => group.rules.length > 0);
   const all = grouped.flatMap((g) => g.rules);
-  const channels = new Set(all.flatMap((r) => r.channel.split(/,| \+ /).map((c) => c.trim()))).size;
+  // Channels are counted by name (email, SMS, in-app), however a rule words them: "Guardian's preference" or "Email, falling back to SMS" is not a channel of its own.
+  const channels = new Set(all.flatMap((r) => [/email/i.test(r.channel) ? "Email" : null, /sms/i.test(r.channel) ? "SMS" : null, /in-app/i.test(r.channel) ? "In-app" : null].filter(Boolean))).size;
   const recipients = new Set(all.map((r) => r.recipient)).size;
   const behind = new Set(all.filter((r) => r.template).map((r) => r.template)).size;
   const withheld: TriggerRule[] = [{ event: "Third-party commercial offer to parents", recipient: "Parents", channel: "—", tier: "—", template: null, when: "Not permitted in version 1.0 in any form", enabled: false }];

@@ -4,8 +4,8 @@ import { AuditAction, type Prisma } from "@prisma/client";
 
 import { prisma } from "../../../../src/lib/db/prisma";
 import { REAL_STUDENTS } from "../super-admin/sample";
-import { renderTrigger, type TriggerKey } from "./triggers";
-import { sendEmail } from "../../../../src/lib/integrations/mailer";
+import { type TriggerKey } from "./triggers";
+import { tellSchoolOwners } from "./school-notice";
 import { PolicyService } from "./policy.service";
 import type { Policy } from "./policy.shared";
 import { schoolStage } from "../../../../src/lib/domain/school-stage";
@@ -136,7 +136,7 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
       prisma.user.updateMany({ where: { schoolId: school.id, role: { notIn: ["SUPER_ADMIN", "PLATFORM_OWNER"] }, isActive: true }, data: { isActive: false, suspendedAt: now } }),
       prisma.platformSession.updateMany({ where: { schoolId: school.id, revokedAt: null }, data: { revokedAt: now } }),
     ]);
-    await this.tell(school, "Your school has been suspended", `${school.name}'s reactivation period has ended, so the school is suspended again. Nothing has been deleted. Contact your account manager or support to have it reopened.`);
+    await this.tell(school, "Your school has been suspended", `${school.name}'s reactivation period has ended, so the school is suspended again. Nothing has been deleted. Contact your account manager or support to have it reopened.`, { key: "billing.suspended", vars: { school: school.name, reason: "its reactivation period ended" } });
     await this.note(school.id, "REACTIVATION_ENDED", "Reactivation period ended — school suspended");
   }
 
@@ -202,12 +202,8 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
     return applied;
   }
 
-  private async tell(school: { id: string; ownerEmail: string | null }, subjectIn: string, bodyIn: string, trigger?: { key: TriggerKey; vars: Record<string, string | number> }) {
-    if (trigger && (await this.policy.get()).messaging.disabledTriggers.includes(trigger.key)) return; // switched off by hand in Communications → Triggers
-    const { subject, body } = trigger ? await renderTrigger(trigger.key, trigger.vars, { subject: subjectIn, body: bodyIn }) : { subject: subjectIn, body: bodyIn };
-    const owners = await prisma.user.findMany({ where: { schoolId: school.id, isActive: true, deletedAt: null, role: { in: ["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL"] } }, select: { id: true } });
-    if (owners.length) await prisma.notificationLog.createMany({ data: owners.map((owner) => ({ schoolId: school.id, userId: owner.id, channel: "IN_APP" as const, title: subject, body, status: "QUEUED", sentAt: new Date() })) });
-    if (school.ownerEmail) await sendEmail({ to: school.ownerEmail, subject, text: body }).catch(() => undefined);
+  private tell(school: { id: string; ownerEmail: string | null }, subjectIn: string, bodyIn: string, trigger?: { key: TriggerKey; vars: Record<string, string | number> }) {
+    return tellSchoolOwners(school, subjectIn, bodyIn, trigger); // switched off by hand in Communications → Triggers, or worded from an attached template
   }
 
   private async note(schoolId: string, kind: LifecycleKind, summary: string, extra: Record<string, unknown> = {}) {
@@ -232,7 +228,7 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
       }
       case "OVERDUE_GRACE": {
         await prisma.school.update({ where: { id: school.id }, data: { status: "GRACE_PERIOD", billingStatus: "OVERDUE", statusReason: "Subscription invoice unpaid past its due date — read-only until it is paid", statusChangedAt: now, lifecycleNote: "Payment overdue: read-only", ...stamp } });
-        await this.tell(school, "Your subscription payment is overdue", `${school.name} is now read-only: everything can be read and exported, but nothing can be changed until the overdue invoice is paid. Pay in Subscription & Billing and editing switches back on at once.`);
+        await this.tell(school, "Your subscription payment is overdue", `${school.name} is now read-only: everything can be read and exported, but nothing can be changed until the overdue invoice is paid. Pay in Subscription & Billing and editing switches back on at once.`, { key: "billing.overdue", vars: { school: school.name } });
         await this.note(school.id, kind, "Invoice unpaid past its due date — school moved to Grace Period");
         break;
       }

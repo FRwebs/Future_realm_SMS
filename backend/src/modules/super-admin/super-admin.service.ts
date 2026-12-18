@@ -1,6 +1,7 @@
 import os from "os";
 import { CARRIERS } from "../notification-delivery/providers";
 import { TRIGGER_KEYS } from "../platform-policy/triggers";
+import { tellSchoolOwners } from "../platform-policy/school-notice";
 import { TRIGGERS } from "../../../../src/lib/domain/message-triggers";
 import { approvedToAct, supportAccess } from "../support-access/support-access.service";
 import { contrastOnWhite } from "../plans-features/branding";
@@ -1285,6 +1286,7 @@ export class SuperAdminService {
       where: { id: schoolId },
       data: { status: "SUSPENDED", billingStatus: "SUSPENDED", activeUntil: null, statusChangedAt: new Date(), users: { updateMany: { where: { role: { notIn: Array.from(platformRoles) } }, data: { isActive: false, suspendedAt: new Date() } } } }
     });
+    await tellSchoolOwners(school, `Your school has been suspended`, `${school.name} has been suspended (by FutureRealm). Nothing has been deleted. Contact your account manager or support to have it reopened.`, { key: "billing.suspended", vars: { school: school.name, reason: "by FutureRealm" } }).catch(() => undefined);
     await this.audit(session, "SUSPEND", "School", school.id, { reason: "Suspended by Super Admin" }, school.id);
     return this.response({ id: school.id, status: school.status }, "School suspended");
   }
@@ -1296,6 +1298,7 @@ export class SuperAdminService {
       where: { id: schoolId },
       data: { status: "ACTIVE", billingStatus: "ACTIVE", activeUntil: null, ...REOPENED, users: { updateMany: { where: BACK_ON, data: { isActive: true, suspendedAt: null } } } }
     });
+    await tellSchoolOwners(school, `Your school has been reopened`, `${school.name} is open again and everyone can sign in as before.`, { key: "billing.reactivated", vars: { school: school.name } }).catch(() => undefined);
     await this.audit(session, "ACTIVATE", "School", school.id, { reason: "Activated by Super Admin" }, school.id);
     return this.response({ id: school.id, status: school.status }, "School activated");
   }
@@ -2390,12 +2393,8 @@ export class SuperAdminService {
     const meta = (invoice.metadata ?? {}) as { kind?: string; units?: number };
     if (Number(invoice.amount) <= 0 || (meta.kind === "TERMLY" && !meta.units)) throw new BadRequestException("This invoice has no children to bill for, so it cannot be sent. Cancel it and draft a new one once the school has enrolled children.");
     const updated = await prisma.platformInvoice.update({ where: { id: invoiceId }, data: { status: "SENT" } });
-    await sendNotification({
-      channel: "EMAIL",
-      recipient: invoice.school.ownerEmail ?? "",
-      title: `Invoice ${invoice.invoiceNo} from FutureRealm SMS`,
-      body: `An invoice for ${Number(invoice.amount) + Number(invoice.taxAmount)} ${invoice.currency} is due ${invoice.dueAt.toDateString()}.`
-    });
+    const total = `${Number(invoice.amount) + Number(invoice.taxAmount)} ${invoice.currency}`;
+    await tellSchoolOwners(invoice.school, `Invoice ${invoice.invoiceNo} from FutureRealm SMS`, `An invoice for ${total} is due ${invoice.dueAt.toDateString()}.`, { key: "billing.invoice_issued", vars: { school: invoice.school.name, invoiceNo: invoice.invoiceNo, amount: total, dueDate: invoice.dueAt.toDateString() } }).catch(() => undefined);
     await this.audit(session, "UPDATE", "PlatformInvoice", invoice.id, { status: "SENT" }, invoice.schoolId);
     return this.response({ id: updated.id, status: updated.status }, "Invoice sent to school");
   }

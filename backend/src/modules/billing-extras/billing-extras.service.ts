@@ -10,6 +10,7 @@ import { sendNotification } from "../../../../src/lib/integrations/notifications
 import { inSchoolCurrency } from "../platform-policy/pricing-snapshot";
 import { PaymentsService } from "../subscription-billing/payments.service";
 import { platformPolicy } from "../platform-policy/policy.service";
+import { tellSchoolOwners } from "../platform-policy/school-notice";
 import { renderTrigger, type TriggerKey } from "../platform-policy/triggers";
 import { CHANNEL_RATES, TIERS, gatewayMode, json, nextInvoiceNo, quote, round2, schoolOf, taxRate, tierOf } from "../subscription-billing/billing.shared";
 import { flag } from "../../../../src/lib/domain/flag";
@@ -160,11 +161,12 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
 
   async sendDrafts(session: SessionPayload, body: unknown) {
     const { invoiceIds } = idsSchema.parse(body);
-    const drafts = await prisma.platformInvoice.findMany({ where: { id: { in: invoiceIds }, status: "DRAFT" }, include: { school: { select: { ownerEmail: true } } } });
+    const drafts = await prisma.platformInvoice.findMany({ where: { id: { in: invoiceIds }, status: "DRAFT" }, include: { school: { select: { ownerEmail: true, name: true } } } });
     if (!drafts.length) throw new BadRequestException("None of the ticked invoices is a draft — only drafts can be sent.");
     for (const invoice of drafts) {
       await prisma.platformInvoice.update({ where: { id: invoice.id }, data: { status: "SENT" } });
-      if (invoice.school.ownerEmail) await sendNotification({ channel: "EMAIL", recipient: invoice.school.ownerEmail, title: `Invoice ${invoice.invoiceNo} from FutureRealm SMS`, body: `An invoice for ${Number(invoice.amount) + Number(invoice.taxAmount)} ${invoice.currency} is due ${invoice.dueAt.toDateString()}.` }).catch(() => undefined);
+      const total = `${Number(invoice.amount) + Number(invoice.taxAmount)} ${invoice.currency}`;
+      await tellSchoolOwners({ id: invoice.schoolId, ownerEmail: invoice.school.ownerEmail }, `Invoice ${invoice.invoiceNo} from FutureRealm SMS`, `An invoice for ${total} is due ${invoice.dueAt.toDateString()}.`, { key: "billing.invoice_issued", vars: { school: invoice.school.name, invoiceNo: invoice.invoiceNo, amount: total, dueDate: invoice.dueAt.toDateString() } }).catch(() => undefined);
       await this.audit(session, AuditAction.UPDATE, "PlatformInvoice", invoice.id, { status: "SENT", bulk: true }, invoice.schoolId);
     }
     return { sent: drafts.length };
