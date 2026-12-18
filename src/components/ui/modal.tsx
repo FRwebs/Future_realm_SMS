@@ -11,6 +11,8 @@ type ModalProps = {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** What a screen reader announces when the dialog draws no visible title of its own. */
+  accessibleName?: string;
   subtitle?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
@@ -30,6 +32,7 @@ export function Modal({
   open,
   onClose,
   title,
+  accessibleName,
   subtitle,
   children,
   footer,
@@ -54,7 +57,7 @@ export function Modal({
               MODAL_MAX_WIDTH[size],
             )}
           >
-            {title ? null : <Dialog.Title className="sr-only">Dialog</Dialog.Title>}
+            {title ? null : <Dialog.Title className="sr-only">{accessibleName ?? "Dialog"}</Dialog.Title>}
             {title || showCloseButton ? (
               <div className="relative overflow-hidden px-[23.5px] py-[20px]" style={{ background: "#0d2315" }}>
                 <div className="pointer-events-none absolute right-[-63px] top-[-99px] h-[252px] w-[252px] rounded-full border border-[rgba(95,214,180,0.14)]" />
@@ -85,7 +88,7 @@ export function Modal({
 
             {/* A scrolling region must be reachable by keyboard so its content can be scrolled without a mouse (axe: scrollable-region-focusable). */}
             {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-            <div tabIndex={0} className="min-h-0 flex-1 overflow-y-auto outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--color-accent-primary) px-[23.5px] py-[20px]">{children}</div>
+            <div tabIndex={0} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--color-accent-primary) px-[23.5px] py-[20px]">{children}</div>
 
             {footer ? (
               <div className="border-t border-[#EDF3EF] bg-[#FBFDFC] px-[23.5px] py-[13.5px]">{footer}</div>

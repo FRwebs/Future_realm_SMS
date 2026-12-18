@@ -1179,6 +1179,9 @@ export class SuperAdminService {
   async createSchool(session: SessionPayload, payload: unknown) {
     assertSuperAdmin(session);
     const parsed = schoolCreateSchema.parse(payload);
+    // A school is added only where the platform is open for signup; opening a country is a decision made under Country Settings.
+    const profile = await prisma.countryProfile.findUnique({ where: { country: parsed.country }, select: { isLive: true } });
+    if (!profile?.isLive) throw new BadRequestException(`FutureRealm is not open for signup in ${parsed.country} yet. Open it under Country Settings first.`);
     // The address the Back Office checked is the one issued. Only when none was chosen does the
     // name decide it, and then it is the plain name or nothing: a clash is told to the person, never hidden behind random characters.
     const slug = parsed.slug ?? slugify(parsed.name);

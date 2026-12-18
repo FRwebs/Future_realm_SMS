@@ -991,7 +991,7 @@ async function FlagsSection() {
                     { name: "rolloutStatus", label: "Move to", type: "select", defaultValue: item.rolloutStatus, options: rolloutOptions, section: "Stage" },
                     { name: "rolloutPercent", label: "Percent (for Partial)", type: "number", defaultValue: item.rolloutPercent, min: 0, max: 100, section: "Stage" },
                     { name: "pilotSchoolIds", label: "Pilot schools (for Pilot)", type: "multiselect", options: schoolOptions, defaultValue: item.pilotSchoolIds ?? [], section: "Stage" },
-                    { name: "note", label: "Exit criterion met", type: "textarea", placeholder: item.exitCriteria ?? "Required when moving up past Pilot", section: "Evidence" },
+                    { name: "note", label: "Exit criterion met", type: "textarea", placeholder: item.exitCriteria ?? "Say which exit criterion was met (needed past Pilot). The criteria themselves are written before a flag leaves Off", section: "Evidence" },
                     { name: "skipWindowReason", label: "Waive the observation window (Super Admin only)", type: "textarea", placeholder: "Leave empty unless moving up early — say why", section: "Evidence" }
                   ]}
                 />
