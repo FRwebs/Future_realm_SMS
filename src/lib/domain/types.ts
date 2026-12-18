@@ -2818,7 +2818,7 @@ export interface SuperAdminConfigLibrary {
   reportCards: Array<{ id: string; name: string; layout: string; bestFor: string; status: string; applicableCurricula: string[]; availableToTiers: string[]; isActive: boolean; schools: number; author: string | null; reviewer: string | null; reviewedAt: string | null; reviewNotes: string | null; targetRelease: string | null; spec: CardSpecView | null; portability: PortabilityRunView | null }>;
   frameworks: Array<{ id: string; name: string; components: Array<{ code: string; name: string; max: number; weight: number }>; typicalUser: string | null; isCustom: boolean; isActive: boolean; schools: number }>;
   portabilityRuns: PortabilityRunView[];
-  mappings: Array<{ id: string; template: string; fromVersion: string; toVersion: string; fromSubject: string; toSubject: string; relationship: string; at: string }>;
+  mappings: Array<{ id: string; template: string; fromVersion: string; toVersion: string; fromSubject: string; toSubject: string; relationship: string; at: string; retiredAt?: string | null; retiredReason?: string | null }>;
   profiles: Array<{ id: string; country: string; currency: string; phonePattern: string | null; phonePrefixes: string[]; educationAuthority: string | null; registrationAuthority: string | null; defaultChannel: string | null; consentAge: number | null; dataProtectionRegime: string | null; verificationSources: string[]; isLive: boolean; schools: number; updatedAt: string }>;
   adoptions: Array<{ id: string; school: string; kind: string; template: string; version: string; at: string }>;
   unprofiled: Array<{ country: string; schools: number }>;
