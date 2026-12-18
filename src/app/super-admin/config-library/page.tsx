@@ -234,7 +234,7 @@ export default async function SuperAdminConfigLibraryPage({ searchParams }: { se
                 : <span className="inline-flex rounded-full bg-(--color-warning-dim) px-[9px] py-[3px] text-[11px] font-bold text-(--color-warning)">Partial</span>
             }
           ]}
-          footnote="Partial means the platform does not yet do all of it: a score record carries no curriculum-version tag of its own, so a past report card is rebuilt from the school’s own copy rather than from a stored version. Publishing a new version tells the owner and principal of every school that took the old one; nothing is applied to them."
+          footnote="Partial means the platform does not yet do all of it. A report card, once published, is stored exactly as it was issued and reprints as issued; a correction adds a revision beside it. A school cannot change maximums, weights or grade bands once a term holds marks: a change is asked for with a reason, approved by a leader other than the person asking, and takes effect from the next term. What is not yet done: a score record carries no curriculum-version tag of its own, so the version a past result was worked out under is known from the term, not from a tag on the record. Publishing a new version tells the owner and principal of every school that took the old one; nothing is applied to them."
         />
 
         <FlowSteps
