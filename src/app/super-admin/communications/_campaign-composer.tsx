@@ -76,6 +76,8 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
 
   const [preview, setPreview] = useState<AudiencePreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  // A failed estimate is said, not shown as 0: a count of 0 reads as "nobody matches".
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const [testing, setTesting] = useState(false);
 
@@ -91,6 +93,7 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
 
     const timer = setTimeout(async () => {
       setPreviewLoading(true);
+      setPreviewFailed(false);
       try {
         const response = await fetch("/api/super-admin/communications/audience-preview", {
           method: "POST",
@@ -100,8 +103,9 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
         });
         const json = (await response.json()) as { data?: AudiencePreview };
         if (response.ok && json.data) setPreview(json.data);
+        else setPreviewFailed(true);
       } catch {
-        // Reach estimate is a convenience — a failed preview just leaves the last known count showing.
+        setPreviewFailed(true);
       } finally {
         setPreviewLoading(false);
       }
@@ -262,10 +266,16 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
         <div className="mt-4 rounded-[11px] bg-[#0D2315] p-4 text-white">
           <p className="mb-1.5 text-[11px] text-white/60">Estimated reach</p>
           <p className="font-(--font-display) text-[23.5px] font-bold">
-            {previewLoading ? "…" : (preview?.recipientCount ?? 0).toLocaleString()}
+            {previewLoading ? "…" : previewFailed ? "—" : (preview?.recipientCount ?? 0).toLocaleString()}
           </p>
           <p className="mt-1.5 text-[11px] text-white/65">
+            {previewFailed && !previewLoading
+              ? "The estimate could not be worked out just now. Change a filter or reopen this window to try again."
+              : (
+                <>
             {(preview?.schoolCount ?? 0).toLocaleString()} school{(preview?.schoolCount ?? 0) === 1 ? "" : "s"} · {type === "PROMOTIONAL" ? `only the ${(preview?.recipientCount ?? 0).toLocaleString()} of ${(preview?.audienceSize ?? 0).toLocaleString()} matching who opted in on ${channel === "EMAIL" ? "email" : channel === "SMS" ? "SMS" : "WhatsApp"}` : "everyone the audience matches"}
+                </>
+              )}
           </p>
         </div>
       </section>
