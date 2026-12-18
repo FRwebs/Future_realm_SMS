@@ -9,6 +9,7 @@ import { tellPlatformLeads } from "../../common/platform-alert";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { runGolden } from "./golden";
 import type { SuperAdminComputationMonitoring } from "../../../../src/lib/domain/types";
+import { HEALTH_THRESHOLDS, responseLevel, uptimeLevel } from "../../../../src/lib/domain/health-thresholds";
 
 /**
  * Thresholds for flagging a stuck computation-pipeline stage. There is no formal
@@ -43,10 +44,10 @@ export function apiBreaches(requests: Array<{ status: number; durationMs: number
   if (requests.length < MIN_SAMPLES) return [];
   const out: ApiBreach[] = [];
   const uptime = Math.round((requests.filter((item) => item.status < 500).length / requests.length) * 1000) / 10;
-  if (uptime < 99.5) out.push({ metric: "uptime", level: uptime < 99 ? "CRITICAL" : "WARNING", text: `${uptime}% of requests succeeded in the last 24 hours (target 99.5%).` });
+  if (uptimeLevel(uptime) === "WARNING" || uptimeLevel(uptime) === "CRITICAL") out.push({ metric: "uptime", level: uptimeLevel(uptime) === "CRITICAL" ? "CRITICAL" : "WARNING", text: `${uptime}% of requests succeeded in the last 24 hours (target ${HEALTH_THRESHOLDS.apiUptime.warnBelow}%).` });
   const timed = requests.filter((item) => typeof item.durationMs === "number");
   const average = timed.length ? Math.round(timed.reduce((sum, item) => sum + (item.durationMs ?? 0), 0) / timed.length) : 0;
-  if (average > 1500) out.push({ metric: "response", level: average > 3000 ? "CRITICAL" : "WARNING", text: `Requests took ${average}ms on average in the last 24 hours (warning above 1,500ms).` });
+  if (responseLevel(average) === "WARNING" || responseLevel(average) === "CRITICAL") out.push({ metric: "response", level: responseLevel(average) === "CRITICAL" ? "CRITICAL" : "WARNING", text: `Requests took ${average}ms on average in the last 24 hours (warning above ${HEALTH_THRESHOLDS.responseMs.warnAbove.toLocaleString("en")}ms).` });
   return out;
 }
 

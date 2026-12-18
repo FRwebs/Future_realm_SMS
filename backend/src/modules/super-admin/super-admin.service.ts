@@ -29,7 +29,7 @@ import { z } from "zod";
 import { hashPassword } from "../../../../src/lib/auth/password";
 import { phoneProblem } from "../../../../src/lib/domain/contact";
 import { plainRecord, plainWords } from "../../../../src/lib/domain/plain-words";
-import { isStageKey, schoolStage, STAGE_KEYS, STAGE_TENANT, type SchoolStageKey } from "../../../../src/lib/domain/school-stage";
+import { isStageKey, RETAINED_STATUSES, schoolStage, STAGE_KEYS, STAGE_TENANT, type SchoolStageKey } from "../../../../src/lib/domain/school-stage";
 import { createSessionToken, SessionPayload } from "../../../../src/lib/auth/session-core";
 import { platformIdentity } from "../../../../src/lib/platform-identity";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -45,6 +45,7 @@ import { objectStore } from "../../../../src/lib/integrations/object-store";
 import { platformPolicy } from "../platform-policy/policy.service";
 import { roundAmount } from "../platform-policy/policy.shared";
 import { REAL_STUDENTS } from "./sample";
+import { HEALTH_THRESHOLDS, deliveryFailureLevel, responseLevel, syncFailureLevel, uptimeLevel } from "../../../../src/lib/domain/health-thresholds";
 import { PLAN_TO_TIER, TIERS, nextInvoiceNo, rateOf, taxRate, tierOf } from "../subscription-billing/billing.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
@@ -612,7 +613,9 @@ const riskClosureSchema = z.object({
 });
 
 const privacyStatusSchema = z.object({
-  status: z.enum(["OPEN", "IN_REVIEW", "COMPLETED", "REJECTED"])
+  status: z.enum(["OPEN", "IN_REVIEW", "COMPLETED", "REJECTED"]),
+  /** Said when a request is turned down, so there is a record of why. */
+  reason: z.string().trim().max(1000).optional()
 });
 
 const securityIncidentSchema = z.object({
@@ -2777,7 +2780,8 @@ export class SuperAdminService {
     ] = await Promise.all([
       prisma.school.groupBy({ by: ["status"], where: { deletedAt: null, isPersonalWorkspace: false }, _count: true }),
       prisma.user.groupBy({ by: ["role"], where: { deletedAt: null }, _count: true }),
-      prisma.student.count({ where: { school: { deletedAt: null }, ...REAL_STUDENTS } }),
+      // The same count the Directory rows add up to: enrolled pupils in real schools, not sample pupils or withdrawn ones.
+      prisma.student.count({ where: { status: "ACTIVE", school: { deletedAt: null, isPersonalWorkspace: false }, ...REAL_STUDENTS } }),
       prisma.school.count({ where: { createdAt: { gte: sevenDays }, deletedAt: null, isPersonalWorkspace: false } }),
       prisma.school.count({ where: { createdAt: { gte: thirtyDays }, deletedAt: null, isPersonalWorkspace: false } }),
       prisma.user.count({ where: { lastLoginAt: { gte: thirtyDays }, deletedAt: null } }),
@@ -2818,7 +2822,8 @@ export class SuperAdminService {
       }),
       prisma.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
       prisma.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] }, priority: "CRITICAL" } }),
-      prisma.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] }, slaDueAt: { lt: new Date() } } }),
+      // A ticket past its due time that is not resolved or closed — the Support Board's "SLA breached", counted the same way.
+      prisma.supportTicket.count({ where: { status: { notIn: ["RESOLVED", "CLOSED"] }, slaDueAt: { lt: new Date() } } }),
       prisma.supportTicket.findMany({ where: { resolvedAt: { gte: thisWeek } }, select: { createdAt: true, resolvedAt: true } }),
       prisma.supportTicket.findMany({ where: { resolvedAt: { gte: lastWeekStart, lt: thisWeek } }, select: { createdAt: true, resolvedAt: true } }),
       prisma.apiUsageLog.findMany({ where: { createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } }, select: { status: true, durationMs: true } }),
@@ -2920,8 +2925,12 @@ export class SuperAdminService {
     const apiUptime = apiUsage.length ? Math.round((successfulApiRequests / apiUsage.length) * 1000) / 10 : null;
     const responseSamples = apiUsage.filter((item) => typeof item.durationMs === "number");
     const averageResponseMs = responseSamples.length ? Math.round(responseSamples.reduce((sum, item) => sum + (item.durationMs ?? 0), 0) / responseSamples.length) : null;
+    // Counted the way Infrastructure › Delivery counts it: only messages that were actually tried. Waiting and simulated ones are neither a delivery nor a failure,
+    // and with nothing tried there is no rate to call healthy.
     const deliveredNotifications = notificationLogs.filter((item) => ["SENT", "DELIVERED", "SUCCESS", "COMPLETED"].includes(item.status.toUpperCase())).length;
-    const notificationDeliveryRate = notificationLogs.length ? Math.round((deliveredNotifications / notificationLogs.length) * 1000) / 10 : 100;
+    const failedNotifications = notificationLogs.filter((item) => item.status.toUpperCase() === "FAILED").length;
+    const attemptedNotifications = deliveredNotifications + failedNotifications;
+    const notificationDeliveryRate = attemptedNotifications ? Math.round((deliveredNotifications / attemptedNotifications) * 1000) / 10 : null;
     const geography = Array.from(
       geographySchools.reduce((map, school) => {
         const state = school.state?.trim() || "Unspecified";
@@ -2965,11 +2974,11 @@ export class SuperAdminService {
       lastBackup && !objectStore()
         ? { id: "backup-local", severity: "warning", title: "Backups are not stored offsite", detail: "Copies are kept on the server only, and are lost with it. Connect a storage bucket.", actionHref: "/super-admin/system?tab=backups" }
         : null,
-      apiUptime !== null && apiUptime < 99.5
-        ? { id: "api-uptime", severity: apiUptime < 99 ? "danger" : "warning", title: apiUptime < 99 ? "API uptime is critical" : "API uptime is below target", detail: `${apiUptime}% of requests succeeded over the period measured (target 99.5%).`, actionHref: "/super-admin/system" }
+      uptimeLevel(apiUptime) === "WARNING" || uptimeLevel(apiUptime) === "CRITICAL"
+        ? { id: "api-uptime", severity: uptimeLevel(apiUptime) === "CRITICAL" ? "danger" : "warning", title: uptimeLevel(apiUptime) === "CRITICAL" ? "API uptime is critical" : "API uptime is below target", detail: `${apiUptime}% of requests succeeded over the period measured (target ${HEALTH_THRESHOLDS.apiUptime.warnBelow}%).`, actionHref: "/super-admin/system" }
         : null,
-      averageResponseMs !== null && averageResponseMs > 1500
-        ? { id: "api-slow", severity: averageResponseMs > 3000 ? "danger" : "warning", title: "The API is slow", detail: `Requests are taking ${averageResponseMs}ms on average (warning above 1.5s).`, actionHref: "/super-admin/system" }
+      responseLevel(averageResponseMs) === "WARNING" || responseLevel(averageResponseMs) === "CRITICAL"
+        ? { id: "api-slow", severity: responseLevel(averageResponseMs) === "CRITICAL" ? "danger" : "warning", title: "The API is slow", detail: `Requests are taking ${averageResponseMs}ms on average (warning above ${HEALTH_THRESHOLDS.responseMs.warnAbove / 1000}s).`, actionHref: "/super-admin/system" }
         : null,
       failedBackups
         ? { id: "backup-failed", severity: "danger", title: "Backup failed", detail: `${failedBackups} backup run(s) failed in the last 7 days.`, actionHref: "/super-admin/system" }
@@ -3062,7 +3071,8 @@ export class SuperAdminService {
           averageResponseMs,
           syncFailureRate24h: pendingSyncDrafts > 0 ? Math.round((failedSyncDrafts / pendingSyncDrafts) * 1000) / 10 : 0,
           notificationDeliveryRate,
-          activeInfrastructureAlerts: supportCriticalOpen + supportSlaBreaching
+          // The alerts that send you to Infrastructure — not support tickets, which have their own card.
+          activeInfrastructureAlerts: (alerts as Array<{ actionHref?: string } | null>).filter((alert) => alert?.actionHref?.startsWith("/super-admin/system")).length
         },
         geography,
         alerts
@@ -4219,11 +4229,21 @@ export class SuperAdminService {
   async updatePrivacyRequestStatus(session: SessionPayload, requestId: string, payload: unknown) {
     assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "PLATFORM_ADMIN", "SUPER_ADMIN"]));
     const parsed = privacyStatusSchema.parse(payload);
+    if (parsed.status === "REJECTED" && (parsed.reason ?? "").length < 10) {
+      throw new BadRequestException("Say why this request is being rejected (at least a sentence), so the person and the regulator can be told.");
+    }
+    const before = parsed.status === "REJECTED" ? await prisma.dataPrivacyRequest.findUnique({ where: { id: requestId }, select: { details: true } }) : null;
     const request = await prisma.dataPrivacyRequest.update({
       where: { id: requestId },
-      data: { status: parsed.status, handledById: session.userId, resolvedAt: parsed.status === "REJECTED" ? new Date() : undefined }
+      data: {
+        status: parsed.status,
+        handledById: session.userId,
+        resolvedAt: parsed.status === "REJECTED" ? new Date() : undefined,
+        // The reason stays with the request, under what the person wrote.
+        ...(parsed.status === "REJECTED" ? { details: `${before?.details ? `${before.details}\n\n` : ""}Rejected ${new Date().toISOString().slice(0, 10)}: ${parsed.reason}` } : {})
+      }
     });
-    await this.audit(session, "UPDATE", "DataPrivacyRequest", request.id, { status: parsed.status }, request.schoolId);
+    await this.audit(session, "UPDATE", "DataPrivacyRequest", request.id, { status: parsed.status, ...(parsed.status === "REJECTED" ? { reason: parsed.reason } : {}) }, request.schoolId);
     return this.response({ id: request.id, status: request.status }, "Privacy request updated");
   }
 
@@ -4856,14 +4876,14 @@ export class SuperAdminService {
       signedUpThisWeek,
       signedUpLastWeek
     ] = await Promise.all([
-      prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, createdAt: true, status: true, featureFlags: true } }),
-      prisma.school.count({ where: { deletedAt: null } }),
+      prisma.school.findMany({ where: { deletedAt: null, isPersonalWorkspace: false }, select: { id: true, createdAt: true, status: true, featureFlags: true } }),
+      prisma.school.count({ where: { deletedAt: null, isPersonalWorkspace: false } }),
       prisma.supportTicket.findMany({ where: { category: "FEATURE_REQUEST" }, include: { school: { select: { plan: true } } } }),
       prisma.auditLog.groupBy({ by: ["schoolId"], where: { action: "LOGIN", createdAt: { gte: sevenDaysAgo } }, _count: true }),
       // Week-over-week funnel movement — inflow into each stage during the current vs
       // previous 7-day window, not the cumulative stage total above.
-      prisma.school.count({ where: { deletedAt: null, createdAt: { gte: sevenDaysAgo } } }),
-      prisma.school.count({ where: { deletedAt: null, createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } })
+      prisma.school.count({ where: { deletedAt: null, isPersonalWorkspace: false, createdAt: { gte: sevenDaysAgo } } }),
+      prisma.school.count({ where: { deletedAt: null, isPersonalWorkspace: false, createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } })
     ]);
 
     // Product adoption heatmap: average enabled-module adoption across schools per module.
@@ -4904,13 +4924,13 @@ export class SuperAdminService {
       changePct: row.lastWeek > 0 ? Math.round(((row.thisWeek - row.lastWeek) / row.lastWeek) * 1000) / 10 : row.thisWeek > 0 ? 100 : 0
     }));
 
-    // Cohort retention: group by join month, count still-active.
+    // Cohort retention: group by join month, count the schools kept. "Kept" is the same reading the month columns use (RETAINED_STATUSES), so the totals and the columns agree.
     const cohortMap = new Map<string, { joined: number; active: number }>();
     for (const s of schools) {
-      const key = `${s.createdAt.getFullYear()}-${String(s.createdAt.getMonth() + 1).padStart(2, "0")}`;
+      const key = s.createdAt.toISOString().slice(0, 7);
       const c = cohortMap.get(key) ?? { joined: 0, active: 0 };
       c.joined += 1;
-      if (s.status === "ACTIVE") c.active += 1;
+      if ((RETAINED_STATUSES as readonly string[]).includes(s.status)) c.active += 1;
       cohortMap.set(key, c);
     }
     const cohorts = Array.from(cohortMap.entries())
@@ -5291,12 +5311,11 @@ export class SuperAdminService {
       // MOCK_SENT rows are from before delivery was real — neither is a delivery or a failure.
       const attempted = sent + failed;
       const failureRate = attempted ? Math.round((failed / attempted) * 1000) / 10 : 0;
-      const threshold = ch === "WHATSAPP" ? 15 : 10;
       const queued = count("QUEUED", "HELD", "SENDING");
       // A channel with no provider connected has not failed — nothing was ever tried — but it is not healthy either: while messages
       // wait on it, it is Critical, and with nothing waiting it simply reads Not connected. Healthy is only ever said of a working channel.
       const connected = ch === "EMAIL" ? Boolean(process.env.SMTP_HOST) : process.env.DELIVERY_ENABLED === "true" && CARRIERS[ch === "SMS" ? "SMS" : "WHATSAPP"].configured();
-      const status = !connected ? (queued ? "CRITICAL" : "NOT_CONNECTED") : failureRate > threshold ? "CRITICAL" : failureRate > threshold / 2 ? "WARNING" : "HEALTHY";
+      const status = !connected ? (queued ? "CRITICAL" : "NOT_CONNECTED") : deliveryFailureLevel(ch, failureRate) === "NOT_MEASURED" ? "HEALTHY" : deliveryFailureLevel(ch, failureRate);
       return { channel: ch, total: logs.length, sent, failed, queued, simulated: count("MOCK_SENT"), failureRate, status };
     });
 
@@ -5328,8 +5347,8 @@ export class SuperAdminService {
         apiUptime,
         avgResponseMs,
         // Nothing measured is "not measured", never "Healthy": a figure with no requests behind it says so.
-        apiUptimeStatus: apiUptime === null ? "NOT_MEASURED" : apiUptime < 99 ? "CRITICAL" : apiUptime < 99.5 ? "WARNING" : "HEALTHY",
-        responseStatus: avgResponseMs === null ? "NOT_MEASURED" : avgResponseMs > 3000 ? "CRITICAL" : avgResponseMs > 1500 ? "WARNING" : "HEALTHY",
+        apiUptimeStatus: uptimeLevel(apiUptime),
+        responseStatus: responseLevel(avgResponseMs),
         requestsLast24h: apiUsage.length
       },
       syncQueue: {
@@ -5338,7 +5357,7 @@ export class SuperAdminService {
         oldestAgeHours: oldestSyncAgeHours,
         oldestSchool: oldestSync?.school.name ?? null,
         failureRate: syncFailureRate,
-        status: oldestSyncAgeHours > 6 || syncFailureRate > 15 ? "CRITICAL" : oldestSyncAgeHours > 2 || syncFailureRate > 5 ? "WARNING" : "HEALTHY",
+        status: oldestSyncAgeHours > 6 || syncFailureLevel(syncFailureRate) === "CRITICAL" ? "CRITICAL" : oldestSyncAgeHours > 2 || syncFailureLevel(syncFailureRate) === "WARNING" ? "WARNING" : "HEALTHY",
         avgQueueAgeHours: avgQueueAgeHours,
         schoolsWithPending: bySchool.size,
         perSchool: perSchoolSync

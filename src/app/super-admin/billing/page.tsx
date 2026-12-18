@@ -1,5 +1,6 @@
 import { AlertTriangle, Calendar, CreditCard, DollarSign, Repeat2, TrendingUp } from "lucide-react";
 import type { Route } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { DetailTabs } from "@/components/data-display/detail-tabs";
@@ -167,6 +168,24 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
   const arpu = revenue.totalPaidSchools > 0 ? revenue.mrr / revenue.totalPaidSchools : 0;
   const activePlans = (plansEnvelope.data ?? []).filter((item) => item.isActive).sort((a, b) => planDisplayRank(a) - planDisplayRank(b) || a.monthlyPrice - b.monthlyPrice);
   const planByTier = new Map(activePlans.map((item) => [item.plan, item]));
+
+  const priceListTable = (title: string, description: string) => (
+    <TableCard
+      title={title}
+      description={description}
+      items={activePlans}
+      emptyState="No active plans. Configure one in Plans & Features."
+      getRowKey={(plan) => plan.id}
+      columns={[
+        { key: "tier", header: "Tier", render: (plan) => <span className="font-bold text-(--color-text-primary)">{planLabel(plan.plan)}</span> },
+        { key: "range", header: "Student range", render: (plan) => studentRangeLabel(plan) },
+        { key: "naira", header: "Naira", render: (plan) => planPriceLabel(plan) },
+        { key: "usd", header: "USD", render: (plan) => planUsd(plan, usdRate) },
+        { key: "addons", header: "Key add-ons unlocked", render: (plan) => planAddOns(plan, trialPolicy.days) }
+      ]}
+    />
+  );
+
   const schoolsWithRevenue = revenue.schoolsByPlan.filter((item) => item.count > 0);
   const maxTierMrr = Math.max(...revenue.schoolsByPlan.map((row) => planByTier.get(row.plan)?.termRevenue ?? 0), 1);
   const churnRatePct = report.renewalRate === null ? null : Math.round((100 - report.renewalRate) * 10) / 10;
@@ -288,20 +307,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
                 </>
               }
             />
-          <TableCard
-            title="Subscription structure"
-            description="Per term · the tier follows the student count confirmed each term"
-            items={activePlans}
-            emptyState="No active plans. Configure one in Plans & Features."
-            getRowKey={(plan) => plan.id}
-            columns={[
-              { key: "tier", header: "Tier", render: (plan) => <span className="font-bold text-(--color-text-primary)">{planLabel(plan.plan)}</span> },
-              { key: "range", header: "Student range", render: (plan) => studentRangeLabel(plan) },
-              { key: "naira", header: "Naira", render: (plan) => planPriceLabel(plan) },
-              { key: "usd", header: "USD", render: (plan) => planUsd(plan, usdRate) },
-              { key: "addons", header: "Key add-ons unlocked", render: (plan) => planAddOns(plan, trialPolicy.days) }
-            ]}
-          />
+          {priceListTable("Subscription structure", "Per term · the tier follows the student count confirmed each term")}
           </section>
 
           <TableCard
@@ -389,7 +395,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
       {activeTab === "invoices" ? <InvoicesTab billing={billing} params={params} allInvoices={allInvoices} /> : null}
       {activeTab === "trials" ? <TrialsTab trialBilling={trialBilling} trialPolicy={trialPolicy} /> : null}
       {activeTab === "wallets" ? <WalletsTab billing={billing} /> : null}
-      {activeTab === "pricing" ? <PricingPromotionsTab billing={billing} /> : null}
+      {activeTab === "pricing" ? <PricingPromotionsTab billing={billing} priceList={priceListTable("Plan price list", "What each plan costs per student per term. Change a price in Plans & Features.")} /> : null}
     </div>
   );
 }
@@ -1078,7 +1084,7 @@ async function WalletsTab({ billing }: { billing: SuperAdminBillingRow[] }) {
   );
 }
 
-async function PricingPromotionsTab({ billing }: { billing: SuperAdminBillingRow[] }) {
+async function PricingPromotionsTab({ billing, priceList }: { billing: SuperAdminBillingRow[]; priceList: ReactNode }) {
   const codes = (await apiGetEnvelope<SuperAdminPromoCodeRow[]>("/api/super-admin/billing/promo-codes")).data ?? [];
   const schoolOptions = billing.map((item) => ({ label: item.schoolName, value: item.schoolId }));
   const now = Date.now();
@@ -1097,6 +1103,8 @@ async function PricingPromotionsTab({ billing }: { billing: SuperAdminBillingRow
   );
 
   return (
+    <div className="grid gap-[14px]">
+    {priceList}
     <TableCard
       title="Promo codes"
       description="Discount codes, the campaign each belongs to, and how they have been used."
@@ -1153,5 +1161,6 @@ async function PricingPromotionsTab({ billing }: { billing: SuperAdminBillingRow
         { key: "status", header: "Status", render: (code) => <StatusBadge status={stateOf(code)} /> }
       ]}
     />
+    </div>
   );
 }

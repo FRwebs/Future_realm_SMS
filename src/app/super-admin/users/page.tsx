@@ -34,6 +34,13 @@ import type {
 import { deviceLabel } from "@/lib/utils/device";
 import { formatDate } from "@/lib/utils/formatters";
 
+/** How long a support session lasted, in the same words in every log that lists it. */
+function sessionDuration(item: { blocked?: string | null; durationSeconds?: number | null; windowEnded?: boolean }) {
+  if (item.blocked) return "—";
+  if (item.durationSeconds != null) return `${Math.max(1, Math.round(item.durationSeconds / 60))} min — ended`;
+  return item.windowEnded ? "30 min — auto-expired" : "In progress · 30 min max";
+}
+
 function caseInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
@@ -971,7 +978,7 @@ async function SupportAccessTab() {
           { key: "summary", header: "Asked", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.summary}</span> },
           { key: "when", header: "Requested", render: (row) => formatDate(row.requestedAt) },
           { key: "status", header: "School's answer", render: (row) => <div><StatusPill bg={row.usable ? "var(--color-success-dim)" : row.status === "PENDING" ? "var(--color-warning-dim)" : "var(--color-bg-subtle)"} fg={row.usable ? "var(--color-success)" : row.status === "PENDING" ? "var(--color-warning)" : "var(--color-text-muted)"} label={row.usable ? "Approved — usable" : row.status.charAt(0) + row.status.slice(1).toLowerCase()} />{row.decidedBy ? <p className="mt-1 text-[11px] text-(--color-text-muted)">{row.decidedBy}{row.decidedAt ? ` · ${formatDate(row.decidedAt)}` : ""}{row.note ? ` — ${row.note}` : ""}</p> : null}</div> },
-          { key: "ref", header: "Approval reference", render: (row) => (row.usable ? <span className="select-all font-(--font-mono) text-[11px]">{row.id}</span> : <span className="text-(--color-text-muted)">—</span>) }
+          { key: "ref", header: "Approval reference", render: (row) => <span className="select-all font-(--font-mono) text-[11px]">{row.id}</span> }
         ]}
       />
 
@@ -1017,7 +1024,7 @@ async function SupportAccessTab() {
           { key: "by", header: "Agent", render: (item) => <span className="inline-flex items-center gap-1.5 font-semibold text-(--color-text-primary)"><LifeBuoy className="h-3.5 w-3.5 text-(--color-text-muted)" />{item.impersonatedBy}</span> },
           { key: "target", header: "Target user", render: (item) => <div><p>{item.targetRole ? roleLabel(item.targetRole) : "User"} — {item.schoolName}</p><p className="text-[11px] text-(--color-text-muted)">{item.targetEmail}</p></div> },
           { key: "reason", header: "Reason", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.reason ?? "—"}</span> },
-          { key: "duration", header: "Duration", render: (item) => (item.blocked ? "—" : item.durationSeconds != null ? `${Math.max(1, Math.round(item.durationSeconds / 60))} min — ended` : item.windowEnded ? "30 min — auto-expired" : "In progress · 30 min max") },
+          { key: "duration", header: "Duration", render: (item) => sessionDuration(item) },
           { key: "mode", header: "Mode", render: (item) => (item.blocked ? <StatusPill bg="var(--color-danger-dim)" fg="var(--color-danger)" label="Blocked" /> : item.elevated ? <StatusPill bg="var(--color-warning-dim)" fg="var(--color-warning)" label="Elevated" /> : <StatusPill bg="var(--color-success-dim)" fg="var(--color-success)" label="Read-only" />) },
           { key: "school", header: "School log", render: (item) => (item.blocked ? <StatusPill bg="var(--color-danger-dim)" fg="var(--color-danger)" label={/safeguarding/i.test(item.blocked) ? "Safeguarding restriction" : "Open dispute"} /> : item.elevated && item.confirmedBy ? <StatusPill bg="var(--color-success-dim)" fg="var(--color-success)" label={`Confirmed by ${item.confirmedBy}`} /> : <StatusPill bg="var(--color-success-dim)" fg="var(--color-success)" label="Visible" />) }
         ]}
@@ -1060,7 +1067,7 @@ async function SupportAccessTab() {
           { key: "admin", header: "Admin", render: (item) => <div><p className="font-semibold text-(--color-text-primary)">{item.impersonatedBy}</p><p className="text-[11px] capitalize text-(--color-text-muted)">{item.agentRole ?? ""}</p></div> },
           { key: "target", header: "Target user", render: (item) => <div><p>{item.targetEmail}</p><p className="text-[11px] text-(--color-text-muted)">{item.schoolName}</p></div> },
           { key: "reason", header: "Reason", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.reason ?? "—"}</span> },
-          { key: "duration", header: "Duration", render: (item) => (item.blocked ? "—" : item.windowEnded ? "30 min · expired" : "In progress") },
+          { key: "duration", header: "Duration", render: (item) => sessionDuration(item) },
           { key: "mode", header: "Mode", render: (item) => (item.blocked ? <StatusPill bg="var(--color-danger-dim)" fg="var(--color-danger)" label="Blocked" /> : item.elevated ? <StatusPill bg="var(--color-warning-dim)" fg="var(--color-warning)" label="Write escalated" /> : <StatusPill bg="var(--color-success-dim)" fg="var(--color-success)" label="Read-only" />) }
         ]}
       />

@@ -799,7 +799,7 @@ export interface SuperAdminAnalyticsOverview {
       apiUptime: number | null;
       averageResponseMs: number | null;
       syncFailureRate24h: number;
-      notificationDeliveryRate: number;
+      notificationDeliveryRate: number | null;
       activeInfrastructureAlerts: number;
     };
     geography: Array<{

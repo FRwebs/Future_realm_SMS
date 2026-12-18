@@ -56,7 +56,8 @@ export function ImpersonationBanner({ session }: { session: SessionUser }) {
             </p>
             <p className="mt-0.5 text-[12px] font-medium text-amber-900/80">
               Started by {impersonation.impersonatorName}
-              {expiresAt ? ` · Expires ${expiresAt}` : ""}. Actions are performed inside this user account.
+              {expiresAt ? ` · Expires ${expiresAt}` : ""}.{" "}
+              {impersonation.elevated ? "The school approved changes in this session; what you change is recorded." : "Look only: nothing can be changed, and what you view is recorded."}
             </p>
           </div>
         </div>

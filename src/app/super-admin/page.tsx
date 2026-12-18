@@ -14,6 +14,7 @@ import { formatCurrency, formatDate } from "@/lib/utils/formatters";
 import Link from "next/link";
 import type { Route } from "next";
 import { Sparkles } from "lucide-react";
+import { HEALTH_THRESHOLDS, deliveryFailureLevel, infrastructureAlertLevel, responseLevel, seconds, syncFailureLevel, uptimeLevel, type HealthLevel } from "@/lib/domain/health-thresholds";
 
 type DashboardPrivacyRequest = {
   id: string;
@@ -182,22 +183,11 @@ function StatusPill({ tone, label }: { tone: HealthTone; label: string }) {
   );
 }
 
-function systemHealthTone(key: string, value: number): { tone: HealthTone; label: string } {
-  if (Number.isNaN(value)) return { tone: "warn", label: "Not measured" };
-  const bands: Record<string, { good: number; warn: number; lowerIsBetter?: boolean }> = {
-    apiUptime: { good: 99.5, warn: 98 },
-    averageResponseMs: { good: 800, warn: 1500, lowerIsBetter: true },
-    syncFailureRate24h: { good: 2, warn: 5, lowerIsBetter: true },
-    notificationDeliveryRate: { good: 97, warn: 90 },
-    activeInfrastructureAlerts: { good: 0, warn: 2, lowerIsBetter: true }
-  };
-  const band = bands[key];
-  if (!band) return { tone: "good", label: "Healthy" };
-  const passes = band.lowerIsBetter ? value <= band.good : value >= band.good;
-  const watches = band.lowerIsBetter ? value <= band.warn : value >= band.warn;
-  if (passes) return { tone: "good", label: "Healthy" };
-  if (watches) return { tone: "warn", label: "Watch" };
-  return { tone: "danger", label: "Critical" };
+/** The pill for a health figure: the level comes from the shared thresholds, the same ones Infrastructure › Health applies. */
+function healthPill(level: HealthLevel): { tone: HealthTone; label: string } {
+  if (level === "NOT_MEASURED") return { tone: "warn", label: "Not measured" };
+  if (level === "HEALTHY") return { tone: "good", label: "Healthy" };
+  return level === "WARNING" ? { tone: "warn", label: "Watch" } : { tone: "danger", label: "Critical" };
 }
 
 /** The obligations the command centre always shows, due or not — the ones a regulator asks about first. */
@@ -298,7 +288,7 @@ export default async function SuperAdminDashboardPage() {
       apiUptime: null,
       averageResponseMs: null,
       syncFailureRate24h: 0,
-      notificationDeliveryRate: 100,
+      notificationDeliveryRate: null,
       activeInfrastructureAlerts: 0
     },
     geography: [],
@@ -447,20 +437,16 @@ export default async function SuperAdminDashboardPage() {
 
   const geographyMax = Math.max(...commandCenter.geography.map((item) => item.schoolCount), 1);
 
-  const systemHealthRows = [
-    { key: "apiUptime", label: "API uptime", value: commandCenter.systemHealth.apiUptime === null ? "Not measured" : formatPercent(commandCenter.systemHealth.apiUptime) },
-    { key: "averageResponseMs", label: "Avg response time", value: commandCenter.systemHealth.averageResponseMs === null ? "Not measured" : `${commandCenter.systemHealth.averageResponseMs}ms` },
-    { key: "syncFailureRate24h", label: "Sync failure rate (24h)", value: formatPercent(commandCenter.systemHealth.syncFailureRate24h) },
-    { key: "notificationDeliveryRate", label: "Notification delivery", value: formatPercent(commandCenter.systemHealth.notificationDeliveryRate) },
-    { key: "activeInfrastructureAlerts", label: "Infrastructure alerts", value: commandCenter.systemHealth.activeInfrastructureAlerts }
+  const health = commandCenter.systemHealth;
+  const T = HEALTH_THRESHOLDS;
+  const deliveryFailure = health.notificationDeliveryRate === null ? null : Math.round((100 - health.notificationDeliveryRate) * 10) / 10;
+  const systemHealthRows: Array<{ key: string; label: string; value: string | number; level: HealthLevel; threshold: string }> = [
+    { key: "apiUptime", label: "API uptime", value: health.apiUptime === null ? "Not measured" : formatPercent(health.apiUptime), level: uptimeLevel(health.apiUptime), threshold: `warn below ${T.apiUptime.warnBelow}%, critical below ${T.apiUptime.criticalBelow}%` },
+    { key: "averageResponseMs", label: "Avg response time", value: health.averageResponseMs === null ? "Not measured" : `${health.averageResponseMs}ms`, level: responseLevel(health.averageResponseMs), threshold: `warn above ${seconds(T.responseMs.warnAbove)}, critical above ${seconds(T.responseMs.criticalAbove)}` },
+    { key: "syncFailureRate24h", label: "Sync failure rate (24h)", value: formatPercent(health.syncFailureRate24h), level: syncFailureLevel(health.syncFailureRate24h), threshold: `warn above ${T.syncFailureRate.warnAbove}%, critical above ${T.syncFailureRate.criticalAbove}%` },
+    { key: "notificationDeliveryRate", label: "Notification delivery", value: health.notificationDeliveryRate === null ? "Not measured" : formatPercent(health.notificationDeliveryRate), level: deliveryFailureLevel("EMAIL", deliveryFailure), threshold: `warn above ${T.deliveryFailure.EMAIL.warnAbove}% failed, critical above ${T.deliveryFailure.EMAIL.criticalAbove}%` },
+    { key: "activeInfrastructureAlerts", label: "Infrastructure alerts", value: health.activeInfrastructureAlerts, level: infrastructureAlertLevel(health.activeInfrastructureAlerts), threshold: `warn at ${T.infrastructureAlerts.warnAtLeast}, critical at ${T.infrastructureAlerts.criticalAtLeast}` }
   ];
-  const systemHealthThreshold: Record<string, string> = {
-    apiUptime: "critical below 99.5%",
-    averageResponseMs: "warn > 1.5s",
-    syncFailureRate24h: "warn > 5%",
-    notificationDeliveryRate: "warn < 90%",
-    activeInfrastructureAlerts: "warn ≥ 2"
-  };
 
   const activityFeed = overview.recentActivity.slice(0, 7);
 
@@ -759,7 +745,7 @@ export default async function SuperAdminDashboardPage() {
             <div className="flex items-center justify-between border-b border-(--color-border-muted) py-2.5 last:border-b-0">
               <div className="flex items-center gap-2.5">
                 <span className="h-[6.5px] w-[6.5px] shrink-0 rounded-full" style={{ background: "var(--color-danger)" }} />
-                <span className="text-[12px] text-(--color-text-secondary)">Breaching target now</span>
+                <span className="text-[12px] text-(--color-text-secondary)">Past their SLA</span>
               </div>
               <span className="font-(--font-heading) text-[14px] font-bold" style={{ color: "var(--color-danger)" }}>{commandCenter.supportQueue.ticketsBreachingSla}</span>
             </div>
@@ -774,7 +760,7 @@ export default async function SuperAdminDashboardPage() {
           {commandCenter.supportQueue.ticketsBreachingSla > 0 ? (
             <div className="mt-3.5 rounded-[9px] border px-3.5 py-2.5" style={{ borderColor: "#f6dede", background: "var(--color-danger-dim)" }}>
               <p className="text-[11px] font-semibold" style={{ color: "var(--color-danger)" }}>
-                {commandCenter.supportQueue.ticketsBreachingSla} ticket{commandCenter.supportQueue.ticketsBreachingSla === 1 ? "" : "s"} breach target within the hour
+                {commandCenter.supportQueue.ticketsBreachingSla} ticket{commandCenter.supportQueue.ticketsBreachingSla === 1 ? " is" : "s are"} past {commandCenter.supportQueue.ticketsBreachingSla === 1 ? "its" : "their"} SLA — marked “SLA breached” on the Support Board
               </p>
             </div>
           ) : null}
@@ -848,13 +834,13 @@ export default async function SuperAdminDashboardPage() {
           <CardHeader title="System health indicators" meta="Module 12 · real-time" />
           <div className="mt-3.5 grid gap-0">
             {systemHealthRows.map((item) => {
-              const { tone, label } = systemHealthTone(item.key, typeof item.value === "string" ? Number.parseFloat(item.value) : item.value);
+              const { tone, label } = healthPill(item.level);
               return (
                 <div key={item.label} className="grid grid-cols-[1.4fr_0.8fr_1fr] items-center gap-3 border-b border-(--color-border-muted) py-2.5 last:border-b-0">
                   <span className="text-[12px] text-(--color-text-secondary)">{item.label}</span>
                   <span className="font-(--font-heading) text-[13px] font-bold text-(--color-text-primary)">{item.value}</span>
                   <div className="flex items-center justify-end gap-2">
-                    <span className="text-[11px] text-(--color-text-muted)">{systemHealthThreshold[item.key]}</span>
+                    <span className="text-[11px] text-(--color-text-muted)">{item.threshold}</span>
                     <StatusPill tone={tone} label={label} />
                   </div>
                 </div>

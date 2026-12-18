@@ -927,7 +927,7 @@ function RequestsTab({ privacy, schools }: { privacy: PrivacyRequest[]; schools:
                       method="PATCH"
                       variant="primary"
                       submitLabel="Route to school"
-                      fields={[{ name: "schoolId", label: "School", type: "select", defaultValue: "", options: [{ label: "Choose a school", value: "" }, ...schools.map((school) => ({ label: school.name, value: school.id }))] }]}
+                      fields={[{ name: "schoolId", label: "School", type: "select", defaultValue: "", options: [{ label: "Choose a school", value: "" }, ...schools.filter((school) => school.status !== "ARCHIVED" && school.stage !== "ARCHIVED").map((school) => ({ label: school.name, value: school.id }))] }]}
                     />
                   ) : null}
                   <ResourceActionDialog
@@ -945,7 +945,8 @@ function RequestsTab({ privacy, schools }: { privacy: PrivacyRequest[]; schools:
                         type: "select",
                         defaultValue: item.status,
                         options: item.type === "ERASURE" ? privacyStatusOptions.filter((option) => option.value !== "COMPLETED") : privacyStatusOptions
-                      }
+                      },
+                      { name: "reason", label: "Why it is rejected", type: "textarea", required: true, showWhen: { field: "status", equals: ["REJECTED"] }, placeholder: "e.g. We hold no records about this person", note: "Kept with the request and in the audit log." }
                     ]}
                   />
                   {item.type === "ERASURE" ? (

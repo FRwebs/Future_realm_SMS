@@ -415,6 +415,8 @@ export function ResourceForm({
       setTone("success");
       setMessage("Your export has started — it will download in a moment.");
       onSuccess?.();
+      // The export is recorded as it is made; read the page again so what it says about the export is the one just made.
+      window.setTimeout(() => router.refresh(), 2000);
       return;
     }
 

@@ -6,6 +6,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
+import { RETAINED_STATUSES } from "../../../../src/lib/domain/school-stage";
 
 const DAY = 86_400_000;
 const WINDOW_DAYS = 60;
@@ -137,7 +138,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const [modules, snapshots, schools] = await Promise.all([
       prisma.moduleSnapshot.findMany({ orderBy: { day: "asc" } }),
       prisma.schoolSnapshot.findMany({ select: { day: true, schoolId: true, status: true } }),
-      prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, createdAt: true } })
+      prisma.school.findMany({ where: { deletedAt: null, isPersonalWorkspace: false }, select: { id: true, createdAt: true } })
     ]);
     const weeks = Array.from(new Set(modules.map((row) => row.day))).sort().slice(-12);
     const series = CORE_MODULES.map((module) => ({ module, points: weeks.map((week) => { const row = modules.find((r) => r.day === week && r.module === module); return row && row.total ? Math.round((row.using / row.total) * 1000) / 10 : null; }) }));
@@ -152,7 +153,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const cohorts = Array.from(new Set(schools.map((school) => cohortOf(school.createdAt)))).sort();
     const retention = cohorts.map((cohort) => {
       const members = schools.filter((school) => cohortOf(school.createdAt) === cohort);
-      return { cohort, joined: members.length, readings: monthsSeen.filter((month) => month >= cohort).map((month) => { const day = firstOfMonth.get(month)!; const on = statusOn.get(day); const present = members.filter((m) => on?.has(m.id)); return { month, day, measured: present.length, active: present.filter((m) => ["ACTIVE", "TRIAL", "GRACE_PERIOD"].includes(on!.get(m.id)!)).length }; }) };
+      return { cohort, joined: members.length, readings: monthsSeen.filter((month) => month >= cohort).map((month) => { const day = firstOfMonth.get(month)!; const on = statusOn.get(day); const present = members.filter((m) => on?.has(m.id)); return { month, day, measured: present.length, active: present.filter((m) => (RETAINED_STATUSES as readonly string[]).includes(on!.get(m.id)!)).length }; }) };
     });
     return { weeks, series, retention, firstSnapshot: days[0] ?? null, snapshotDays: days.length };
   }
