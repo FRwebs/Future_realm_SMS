@@ -4054,6 +4054,26 @@ export class SuperAdminService {
     return this.response({ id: asset.id, status: "APPLIED" }, "Branding applied to the school's live account");
   }
 
+  /**
+   * Branding the plan does not include must stop reaching report cards and receipts. Withdrawing marks the asset withdrawn and puts the school's
+   * colours back to the platform's own; the school's logo is its identity, not a plan feature, so it stays. The reason is kept.
+   */
+  async withdrawBrandingAsset(session: SessionPayload, assetId: string, payload: unknown) {
+    assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "SUPER_ADMIN"]), "Withdrawing branding from a live account requires Super Admin confirmation.");
+    const { reason } = z.object({ reason: z.string().trim().min(10, "Say why, in at least a sentence, so the school can be told.") }).parse(payload ?? {});
+    const asset = await prisma.brandingAsset.findUnique({ where: { id: assetId } });
+    if (!asset) throw new NotFoundException("Branding asset not found.");
+    if (asset.status !== "APPLIED") throw new BadRequestException("Only branding that is applied can be withdrawn.");
+    const school = await prisma.school.findUnique({ where: { id: asset.schoolId }, select: { primaryColor: true, secondaryColor: true } });
+    const sameColours = school?.primaryColor === asset.primaryColour && school?.secondaryColor === asset.secondaryColour;
+    await prisma.$transaction([
+      prisma.brandingAsset.update({ where: { id: assetId }, data: { status: "WITHDRAWN" } }),
+      ...(sameColours ? [prisma.school.update({ where: { id: asset.schoolId }, data: { primaryColor: null, secondaryColor: null } })] : [])
+    ]);
+    await this.audit(session, "UPDATE", "BrandingAsset", asset.id, { withdrawn: true, reason, coloursReset: sameColours }, asset.schoolId);
+    return this.response({ id: asset.id, status: "WITHDRAWN" }, sameColours ? "Branding withdrawn; the school's colours are back to the platform's own" : "Branding withdrawn");
+  }
+
   async listCommunications(session: SessionPayload) {
     assertSuperAdmin(session);
     const [announcements, maintenance] = await Promise.all([

@@ -102,7 +102,7 @@ export default async function SuperAdminFeatureFlagsPage({ searchParams }: { sea
   const activeOverrideCount = (overridesForBadge ?? []).filter(
     (item) => item.status === "APPROVED" && (!item.expiryDate || new Date(item.expiryDate).getTime() > now)
   ).length;
-  const activeBrandingCount = (brandingForBadge ?? []).filter((item) => item.status === "APPLIED").length;
+  const activeBrandingCount = (brandingForBadge ?? []).filter((item) => item.status === "APPLIED" && item.entitled === false).length;
   const exceptionsCount = activeOverrideCount + activeBrandingCount;
 
   const members = await apiGet("/api/super-admin/internal-team", observe<SuperAdminInternalMember[]>(SuperAdminInternalMemberListSchema)).catch(() => [] as SuperAdminInternalMember[]);
@@ -723,6 +723,21 @@ function brandingDecisions(item: SuperAdminBrandingAssetRow): ReactNode {
       />
     );
   }
+  if (item.status === "APPLIED" && item.entitled === false) {
+    return (
+      <ResourceActionDialog
+        triggerLabel="Withdraw"
+        title={`Withdraw the branding from ${item.schoolName}`}
+        description="The school’s plan does not include custom branding. Its brand colours go back to the platform’s own on report cards and receipts; its logo stays. Record an exception instead if it should keep this."
+        recorded={{ line: `You · Withdraw branding · ${item.schoolName}`, before: "Applied", after: "Withdrawn" }}
+        endpoint={`/api/super-admin/feature-flags/branding/${item.id}/withdraw`}
+        method="PATCH"
+        variant="secondary"
+        submitLabel="Withdraw branding"
+        fields={[{ name: "reason", label: "Why", type: "textarea", required: true, placeholder: "e.g. Plan no longer includes custom branding" }]}
+      />
+    );
+  }
   return <p className="text-[11px] text-(--color-text-muted)">Closed — {item.status.toLowerCase()}, no further action.</p>;
 }
 
@@ -805,7 +820,7 @@ async function ExceptionsCaseBoard() {
   const activeOverrideCount = overrideRows.filter(
     (item) => item.status === "APPROVED" && (!item.expiryDate || new Date(item.expiryDate).getTime() > now)
   ).length;
-  const activeBrandingCount = brandingRows.filter((item) => item.status === "APPLIED").length;
+  const activeBrandingCount = brandingRows.filter((item) => item.status === "APPLIED" && item.entitled === false).length;
 
   const types: CaseTypeFilter[] = [
     { label: "All open", value: "all", count: activeOverrideCount },
@@ -830,7 +845,7 @@ async function ExceptionsCaseBoard() {
   return (
     <div className="grid gap-[14px]">
       <section className="grid gap-[11px] md:grid-cols-3 lg:grid-cols-5">
-        <StatCard label="Exceptions in force" value={activeOverrideCount + activeBrandingCount} detail={`${activeOverrideCount} override(s) · ${activeBrandingCount} branding`} icon={ShieldCheck} tone="dark" />
+        <StatCard label="Exceptions in force" value={activeOverrideCount + activeBrandingCount} detail={`${activeOverrideCount} override(s) · ${activeBrandingCount} branding outside the plan`} icon={ShieldCheck} tone="dark" />
         <StatCard label="Waiting on a decision" value={waitingCount} detail="Pending overrides and branding" icon={Clock3} tone={waitingCount ? "warning" : "neutral"} />
         <StatCard label="Ending in the next 30 days" value={endingSoonCount} detail="Approved overrides nearing expiry" icon={ShieldAlert} tone={endingSoonCount ? "warning" : "neutral"} />
         <StatCard label="Granted more than twice this year" value={repeatedFlagCount} detail="A flag repeatedly overridden may belong on the plan" icon={Repeat2} tone={repeatedFlagCount ? "warning" : "neutral"} />
@@ -893,7 +908,7 @@ async function ExceptionsCaseBoard() {
           { key: "applied", header: "Applied to", render: (row) => row.appliedTo },
           { key: "status", header: "Status", render: (row) => (<div><StatusBadge status={row.status} />{row.status === "APPLIED" && row.entitled === false ? <p className="mt-1 max-w-[220px] text-[11px] text-(--color-danger)">Not allowed now — {row.entitledWhy} Record an exception or withdraw it.</p> : null}</div>) },
           { key: "preview", header: "", sortable: false, render: (row) => <BrandingPreview branding={{ schoolName: row.schoolName, logoUrl: row.logoUrl, primaryColour: row.primaryColour, secondaryColour: row.secondaryColour, status: row.status }} /> },
-          { key: "decision", header: "", sortable: false, render: (row) => (row.status === "PENDING" || row.status === "APPROVED" ? brandingDecisions(row) : null) }
+          { key: "decision", header: "", sortable: false, render: (row) => (row.status === "PENDING" || row.status === "APPROVED" || (row.status === "APPLIED" && row.entitled === false) ? brandingDecisions(row) : null) }
         ]}
       />
     </div>

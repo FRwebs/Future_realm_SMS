@@ -48,7 +48,7 @@ export default async function SuperAdminSystemPage({ searchParams }: { searchPar
           <ResourceActionDialog
             triggerLabel="Run manual backup"
             title="Run a manual backup"
-            description="Takes a real pg_dump of the whole database now, fingerprints it, and can read it back and restore it into a scratch database to prove it works. A failed run is logged as a high-severity incident and the platform team is emailed."
+            description="Takes a full copy of the whole database now, fingerprints it, and can read it back and restore it into a separate test database to prove it works. A failed run is logged as a high-severity incident and the platform team is emailed."
             endpoint="/api/super-admin/system/backups"
             method="POST"
             variant="heroWhite"
@@ -64,11 +64,11 @@ export default async function SuperAdminSystemPage({ searchParams }: { searchPar
                 label: "Last successful restore test",
                 type: "static",
                 placeholder: data.backups.lastRestoreTestAt ? formatDate(data.backups.lastRestoreTestAt) : "Never",
-                note: data.backups.lastRestoreTestAt ? (data.backups.lastRestoreResult ?? "Restored into a scratch database and checked.") : "No backup has been restored yet — until one is, none is proven restorable.",
+                note: data.backups.lastRestoreTestAt ? (data.backups.lastRestoreResult ?? "Restored into a temporary test database and checked.") : "No backup has been restored yet — until one is, none is proven restorable.",
                 section: "Scope"
               },
-              { name: "verifyArchive", label: "Verify the archive afterwards", type: "switch", on: true, note: "Reads the dump back with pg_restore and compares its SHA-256 fingerprint", section: "Verification" },
-              { name: "restoreTest", label: "Run a restore test into staging", type: "switch", on: false, note: "Restores into a scratch database, then drops it. Slower on a large database; never touches the live one", section: "Verification" },
+              { name: "verifyArchive", label: "Verify the archive afterwards", type: "switch", on: true, note: "Reads the copy back and checks its fingerprint matches, so a damaged file is caught", section: "Verification" },
+              { name: "restoreTest", label: "Run a restore test into staging", type: "switch", on: false, note: "Restores into a temporary test database, then removes it. Slower on a large database; never touches the live one", section: "Verification" },
               {
                 name: "notifyOnCompletion",
                 label: "Notify Infrastructure on completion",
@@ -378,7 +378,7 @@ function BackupsTab({ data }: { data: SuperAdminInfraMonitoring }) {
         title="Backup and disaster recovery schedule"
         description="How backups are made, where they go, and how they are proven."
         items={[
-          { type: "Full database (pg_dump)", frequency: backups.scheduled ? `Every ${backups.everyHours ?? 6} hours, automatic` : "Manual only — no automatic backup is scheduled yet", retention: `${backups.retentionDays ?? 14} days of archives kept, then deleted`, verification: "Read back and fingerprinted after every run; restored into an empty database once a quarter or on request", last: lastOk ? formatDate(lastOk.startedAt) : "-" }
+          { type: "Full database copy", frequency: backups.scheduled ? `Every ${backups.everyHours ?? 6} hours, automatic` : "Manual only — no automatic backup is scheduled yet", retention: `${backups.retentionDays ?? 14} days of archives kept, then deleted`, verification: "Read back and fingerprinted after every run; restored into an empty database once a quarter or on request", last: lastOk ? formatDate(lastOk.startedAt) : "-" }
         ]}
         getRowKey={(row) => row.type}
         columns={[

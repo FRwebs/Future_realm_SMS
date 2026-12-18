@@ -746,7 +746,8 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
   } catch {
     // the stage table falls back to the defaults it ships with
   }
-  const neverLoggedInCount = dormancySchools.filter((school) => school.lastSuccessfulLoginAt === null).length;
+  // The tab's badge counts the rows its register lists: every school with no sign-in in the last 30 days, not only those that never signed in.
+  const neverLoggedInCount = dormancySchools.filter((school) => !school.lastSuccessfulLoginAt || Date.now() - new Date(school.lastSuccessfulLoginAt).getTime() > 30 * 24 * 60 * 60 * 1000).length;
 
   // M2.10 — the address registry and its dispute queue. Fetched defensively: these are
   // newly-added modules, so an unreachable endpoint shouldn't take down the rest of the page.

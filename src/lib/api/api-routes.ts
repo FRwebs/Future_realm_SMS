@@ -704,6 +704,7 @@ export const API_ROUTES = [
   "PATCH /api/super-admin/feature-flags/{flagId}/rollout",
   "PATCH /api/super-admin/feature-flags/branding/{assetId}/apply",
   "PATCH /api/super-admin/feature-flags/branding/{assetId}/approve",
+  "PATCH /api/super-admin/feature-flags/branding/{assetId}/withdraw",
   "PATCH /api/super-admin/feature-flags/overrides/{overrideId}/approve",
   "PATCH /api/super-admin/internal-team/profiles/{userId}",
   "PATCH /api/super-admin/internal-team/sessions/{sessionId}/revoke",

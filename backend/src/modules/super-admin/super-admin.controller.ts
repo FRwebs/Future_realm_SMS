@@ -700,6 +700,11 @@ export class SuperAdminController {
     return this.superAdminService.applyBrandingAsset(session, assetId);
   }
 
+  @Patch("feature-flags/branding/:assetId/withdraw")
+  withdrawBrandingAsset(@CurrentSession() session: SessionPayload, @Param("assetId") assetId: string, @Body() body: unknown) {
+    return this.superAdminService.withdrawBrandingAsset(session, assetId, body);
+  }
+
   @Patch("feature-flags/:flagId/rollout")
   updateFeatureFlagRollout(@CurrentSession() session: SessionPayload, @Param("flagId") flagId: string, @Body() body: unknown) {
     return this.superAdminService.updateFeatureFlagRollout(session, flagId, body);
