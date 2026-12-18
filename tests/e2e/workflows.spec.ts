@@ -52,16 +52,18 @@ test("a parent chooses a language and the whole page changes to it", async ({ pa
   await signIn(page, "kemi-adeyemi-0001@parents.greenfieldcollege.ng");
   try {
     await page.goto("/portals/parent/account");
-    const picker = page.getByLabel("Language").first();
-    await expect(picker).toBeVisible(SLOW);
     // Yorùbá, Hausa and Igbo are drafts nobody fluent has signed off, so they are offered only where NEXT_PUBLIC_ENABLE_DRAFT_LOCALES is
-    // set. Where they are off the picker holds English alone and says so; where they are on, choosing one changes the page.
-    const offered = await picker.locator("option").allInnerTexts();
-    if (!offered.includes("Yorùbá")) {
-      expect(offered).toEqual(["English"]);
-      await expect(page.getByText(/not switched on yet/i).first()).toBeVisible();
+    // set. Where they are off there is nothing to choose, so the page states English and says the others are not switched on, instead of
+    // showing a one-option picker; where they are on, choosing one changes the page.
+    const picker = page.getByLabel("Language").first();
+    const hint = page.getByText(/not switched on yet/i).first();
+    await expect(picker.or(hint)).toBeVisible(SLOW);
+    if (!(await picker.isVisible())) {
+      await expect(hint).toBeVisible();
       return;
     }
+    const offered = await picker.locator("option").allInnerTexts();
+    expect(offered).toContain("Yorùbá");
     await picker.selectOption({ label: "Yorùbá" });
     await page.getByRole("button", { name: /Save language|Fi èdè pamọ́/i }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "yo", SLOW);
