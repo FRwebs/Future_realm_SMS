@@ -291,7 +291,7 @@ export default async function SuperAdminSchoolDetailPage({
               title="Risk assessment"
               fields={[
                 { label: "Assessment", value: <span style={{ color: verificationColor }}>{verification.label}</span> },
-                { label: "Open signal", value: school.flaggedForReviewReason ?? "No open signal" },
+                { label: school.verifiedAt ? "Signal (closed)" : "Open signal", value: school.verifiedAt ? (school.flaggedForReviewReason ? `Closed when cleared: ${school.flaggedForReviewReason}` : "No open signal") : school.flaggedForReviewReason ?? "No open signal" },
                 { label: "CAC number", value: school.cacNumber ?? "Not supplied" },
                 { label: "Ministry approval", value: school.ministryApprovalNumber ?? "Not supplied" },
                 { label: "Primary administrator", value: school.ownerName ?? "Not recorded" },

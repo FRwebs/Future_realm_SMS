@@ -25,6 +25,7 @@ import {
 } from "@nestjs/common";
 import { AuditAction, Prisma, SchoolCategory, SubscriptionPlan, TenantStatus, UserRole } from "@prisma/client";
 import { z } from "zod";
+import { phoneText } from "../../common/contact-check";
 
 import { hashPassword } from "../../../../src/lib/auth/password";
 import { phoneProblem } from "../../../../src/lib/domain/contact";
@@ -80,17 +81,38 @@ const zOptionalId = () => z.string().trim().optional().transform((value) => (val
 /** The page tells the new administrator their link is good for 24 hours, so it is good for 24 hours. */
 const FOUNDING_INVITE_HOURS = 24;
 
-const schoolCreateSchema = z.object({
-  name: z.string().trim().min(2),
-  adminName: z.string().trim().min(2).optional(),
+/**
+ * The phone signal is read against the number as it stands now and the country's own format, so a valid number is never reported as wrong
+ * (and one that really is too short still is). Other signals are left as they were stored.
+ */
+async function readRiskSignals(school: { riskSignals: unknown; ownerPhone: string | null; country: string | null }) {
+  if (!Array.isArray(school.riskSignals)) return school.riskSignals;
+  const country = school.country ?? "Nigeria";
+  const profile = await prisma.countryProfile.findUnique({ where: { country }, select: { phonePattern: true } });
+  const phoneOk = school.ownerPhone ? phoneProblem(school.ownerPhone, { country, pattern: profile?.phonePattern ?? null }) === null : false;
+  return (school.riskSignals as Array<{ label: string; weight: number; triggered: boolean }>).map((signal) => (/^Phone number missing/.test(signal.label) && signal.triggered ? { ...signal, triggered: !phoneOk } : signal));
+}
+
+/** A name is words: it may not carry markup, and it needs at least one letter (not "1" or "2"). */
+const personOrSchoolName = (label: string) =>
+  z.string().trim().min(2, `${label} needs at least two characters.`).superRefine((value, ctx) => {
+    if (/[<>]/.test(value)) ctx.addIssue({ code: "custom", message: `${label} cannot contain < or >.` });
+    else if (!/\p{L}/u.test(value)) ctx.addIssue({ code: "custom", message: `${label} needs letters, not only numbers or marks.` });
+  });
+const requiredPlace = (label: string) => z.string().trim().min(2, `${label} is required.`).refine((value) => !/[<>]/.test(value), `${label} cannot contain < or >.`);
+
+export const schoolCreateSchema = z.object({
+  name: personOrSchoolName("The school name"),
+  adminName: personOrSchoolName("The administrator's name").optional(),
   adminEmail: z.string().trim().email().optional(),
-  ownerName: z.string().trim().min(2),
+  ownerName: personOrSchoolName("The administrator's name"),
   ownerEmail: z.string().trim().email(),
-  ownerPhone: z.string().trim().optional(),
-  address: z.string().trim().optional(),
-  city: z.string().trim().optional(),
+  // The invitation can go by SMS or WhatsApp, so the number is required and must be a real mobile number.
+  ownerPhone: phoneText("mobile").refine((value) => value.length > 0, "The administrator's phone number is required."),
+  address: requiredPlace("The address"),
+  city: requiredPlace("The city"),
   lga: z.string().trim().optional(),
-  state: z.string().trim().optional(),
+  state: requiredPlace("The state"),
   country: z.string().trim().default("Nigeria"),
   category: z.enum(["NURSERY", "PRIMARY", "SECONDARY", "COLLEGE", "MIXED"]).default("MIXED"),
   plan: planSchema.default("BASIC"),
@@ -1064,7 +1086,7 @@ export class SuperAdminService {
       ministryApprovalNumber: school.ministryApprovalNumber,
       flaggedForReviewReason: school.flaggedForReviewReason,
       riskScore: school.riskScore,
-      riskSignals: school.riskSignals,
+      riskSignals: await readRiskSignals(school),
       verifiedAt: school.verifiedAt?.toISOString() ?? null,
       verificationRejectedAt: school.verificationRejectedAt?.toISOString() ?? null,
       verificationRejectionReason: school.verificationRejectionReason,
@@ -1420,11 +1442,24 @@ export class SuperAdminService {
     assertSuperAdmin(session);
     // Clearing a flag is a decision about a school's honesty: it needs the method used and what was found, under the reviewer's name.
     const parsed = verificationClearSchema.parse(payload ?? {});
+    const existing = await prisma.school.findFirst({ where: { id: schoolId, deletedAt: null }, select: { riskSignals: true } });
+    if (!existing) throw new NotFoundException("School not found.");
+    // A review cannot read Cleared while a signal is still open: clearing closes each open signal under the reviewer's name and evidence,
+    // so what the Risk section shows afterwards is a closed signal with its answer, never a live one beside a "Verified" tag.
+    const closedAt = new Date().toISOString();
+    const open: string[] = [];
+    const signals = Array.isArray(existing.riskSignals)
+      ? (existing.riskSignals as Array<Record<string, unknown>>).map((signal) => {
+          if (!signal || signal.triggered !== true) return signal;
+          open.push(String(signal.label ?? "Signal"));
+          return { ...signal, triggered: false, closedAt, closedBy: session.userId, closedWith: parsed.evidence };
+        })
+      : existing.riskSignals;
     const school = await prisma.school.update({
       where: { id: schoolId },
-      data: { verifiedAt: new Date(), verificationRejectedAt: null, verificationRejectionReason: null }
+      data: { verifiedAt: new Date(), verificationRejectedAt: null, verificationRejectionReason: null, ...(open.length ? { riskSignals: signals as Prisma.InputJsonValue } : {}) }
     });
-    await this.audit(session, "UPDATE", "School", school.id, { action: "VERIFY", method: parsed.method, evidence: parsed.evidence, reviewedBy: session.userId }, school.id);
+    await this.audit(session, "UPDATE", "School", school.id, { action: "VERIFY", method: parsed.method, evidence: parsed.evidence, reviewedBy: session.userId, signalsClosed: open }, school.id);
     return this.response({ id: school.id, verifiedAt: school.verifiedAt?.toISOString() }, "School verified");
   }
 
