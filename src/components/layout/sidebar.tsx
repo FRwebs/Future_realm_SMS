@@ -140,7 +140,7 @@ function SidebarContent({
   // refusal simply finds nothing.
   const [people, setPeople] = useState<{ for: string; items: Array<{ id: string; name: string; detail: string; href: string }> }>({ for: "", items: [] });
   useEffect(() => {
-    if (portalType !== "school" || query.length < 2) return;
+    if ((portalType !== "school" && portalType !== "super_admin") || query.length < 2) return;
     const controller = new AbortController();
     const ask = async (url: string, to: (id: string) => string) => {
       const response = await fetch(`${url}?q=${encodeURIComponent(query)}`, { credentials: "include", signal: controller.signal });
@@ -148,9 +148,22 @@ function SidebarContent({
       const body = (await response.json()) as { data?: Array<{ id: string; name: string; detail: string }> };
       return (body.data ?? []).map((item) => ({ ...item, href: to(item.id) }));
     };
+    // The back office looks up schools and people by name, the way the school portal looks up children and staff.
+    const askBackOffice = async <Row,>(url: string, toItem: (row: Row) => { id: string; name: string; detail: string; href: string }) => {
+      const response = await fetch(`${url}${url.includes("?") ? "&" : "?"}search=${encodeURIComponent(query)}&limit=5`, { credentials: "include", signal: controller.signal });
+      if (!response.ok) return [];
+      const body = (await response.json()) as { data?: Row[] };
+      return (body.data ?? []).map(toItem);
+    };
     const timer = window.setTimeout(() => {
       // Each list is asked for on its own: a refusal or a slow answer from one must not hide what the other found.
-      void Promise.allSettled([ask("/api/v1/student-records/search", (id) => `/student-records/registry/${id}`), ask("/api/v1/staff-access/search", (id) => `/staff-access/directory/${id}`)])
+      const lists = portalType === "super_admin"
+        ? [
+            askBackOffice<{ id: string; name: string; city?: string; state?: string; ownerName?: string }>("/api/super-admin/schools", (row) => ({ id: row.id, name: row.name, detail: ["School", [row.city, row.state].filter(Boolean).join(", ")].filter(Boolean).join(" · "), href: `/super-admin/schools/${row.id}` })),
+            askBackOffice<{ id: string; name: string; email: string; role: string; schoolName: string }>("/api/super-admin/users", (row) => ({ id: row.id, name: row.name, detail: `${row.role.replaceAll("_", " ").toLowerCase()} · ${row.schoolName} · ${row.email}`, href: `/super-admin/users/${row.id}` }))
+          ]
+        : [ask("/api/v1/student-records/search", (id) => `/student-records/registry/${id}`), ask("/api/v1/staff-access/search", (id) => `/staff-access/directory/${id}`)];
+      void Promise.allSettled(lists)
         .then((answers) => {
           if (controller.signal.aborted) return;
           setPeople({ for: query, items: answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : [])) });
@@ -161,7 +174,7 @@ function SidebarContent({
   const found = query.length >= 2 && people.for === query ? people.items : [];
   // Until the people lists have answered, "nothing matches" is not yet true: saying it while the question is still out is what made a child
   // look unsearchable.
-  const asking = portalType === "school" && query.length >= 2 && people.for !== query;
+  const asking = (portalType === "school" || portalType === "super_admin") && query.length >= 2 && people.for !== query;
 
   async function handleSignOut() {
     setSigningOut(true);

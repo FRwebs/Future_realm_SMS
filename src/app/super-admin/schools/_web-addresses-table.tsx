@@ -28,6 +28,7 @@ interface RegistryRecord {
   reservedReason: string | null;
   changeReason: string | null;
   issuedAt: string;
+  releaseEligibleAt?: string | null;
 }
 
 const registryStateTone: Record<string, { bg: string; fg: string; label: string }> = {
@@ -197,7 +198,7 @@ export function WebAddressesTable({ schools, registryRecords, disputes }: WebAdd
           header: "Note",
           render: (school) => {
             const record = recordBySchoolId.get(school.id);
-            const note = record?.reservedReason ?? record?.changeReason;
+            const note = record?.state === "HELD" && record.releaseEligibleAt ? `Account closed. Held until ${formatDate(record.releaseEligibleAt)}, then released.` : (record?.reservedReason ?? record?.changeReason);
             return note ? <span className="text-[11px] text-(--color-text-secondary)">{note}</span> : <span className="text-(--color-text-muted)">—</span>;
           }
         },

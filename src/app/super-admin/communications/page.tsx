@@ -163,7 +163,7 @@ async function CampaignsTab({ campaigns }: { campaigns: SuperAdminCampaignRow[] 
                   <ResourceActionDialog
                     triggerLabel="Approve"
                     title={`Approve ${item.name}`}
-                    description={item.type === "PROMOTIONAL" ? "Promotional campaigns require Super Admin / Marketing Lead sign-off." : "Operational campaigns require department-lead approval."}
+                    description={item.type === "PROMOTIONAL" ? "Promotional campaigns need a Super Admin or a Sales / Account Manager to approve them, and not the person who wrote them." : "Operational campaigns are approved by a Super Admin."}
                     endpoint={`/api/super-admin/communications/campaigns/${item.id}/approve`}
                     method="PATCH"
                     variant="menu"
@@ -214,7 +214,7 @@ async function CampaignsTab({ campaigns }: { campaigns: SuperAdminCampaignRow[] 
         <section className="rounded-[14px] border border-[#E6EEE9] bg-[#F7FAF8] p-[18px]">
           <h2 className="mb-[7px] text-[12px] font-semibold text-[#0D2315]">Approval path</h2>
           <p className="text-pretty text-[12px] leading-[1.6] text-[#435048]">
-            Operational campaigns require Department Lead approval. Promotional campaigns to school staff require Marketing Lead sign-off, from someone other than the person who wrote them. Third-party commercial campaigns to parents cannot be scheduled at all in version 1.0 — the audience builder returns zero recipients for them.
+            Operational campaigns are approved by a Super Admin. Promotional campaigns to school staff are approved by a Super Admin or a Sales / Account Manager, from someone other than the person who wrote them. Third-party commercial campaigns to parents cannot be scheduled at all in version 1.0 — the audience builder returns zero recipients for them.
           </p>
         </section>
       </div>

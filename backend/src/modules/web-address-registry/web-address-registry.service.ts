@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { syncClosedAddresses } from "./closed-addresses";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { ADDRESS_MAX, ADDRESS_MIN, ADDRESS_PATTERN, ADDRESS_RULE, addressProblem, reservedEntries, usesReservedWord } from "../../../../src/lib/domain/reserved-addresses";
 
@@ -205,6 +206,7 @@ export class WebAddressRegistryService {
   async listRegistry(session: SessionPayload) {
     assertPlatformRole(session);
     await this.backfillRegistry();
+    await syncClosedAddresses(prisma);
     await this.loadReservedWords();
     const records = await prisma.webAddressRecord.findMany({
       include: { school: { select: { id: true, name: true } } },

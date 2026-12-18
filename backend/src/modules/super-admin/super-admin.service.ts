@@ -45,6 +45,7 @@ import { objectStore } from "../../../../src/lib/integrations/object-store";
 import { platformPolicy } from "../platform-policy/policy.service";
 import { roundAmount } from "../platform-policy/policy.shared";
 import { REAL_STUDENTS } from "./sample";
+import { syncClosedAddresses } from "../web-address-registry/closed-addresses";
 import { HEALTH_THRESHOLDS, deliveryFailureLevel, responseLevel, syncFailureLevel, uptimeLevel } from "../../../../src/lib/domain/health-thresholds";
 import { PLAN_TO_TIER, TIERS, nextInvoiceNo, rateOf, taxRate, tierOf } from "../subscription-billing/billing.shared";
 import { flag } from "../../../../src/lib/domain/flag";
@@ -1358,6 +1359,8 @@ export class SuperAdminService {
       });
       // A locked school is closed to its people at once: whoever is signed in is signed out (as the lifecycle engine does when a trial runs out).
       if (stage === "LOCKED") await tx.platformSession.updateMany({ where: { schoolId, revokedAt: null }, data: { revokedAt: now } });
+      // A closed account's address moves to Held with its release date; a reopened one gets it back.
+      await syncClosedAddresses(tx, schoolId);
       return updated;
     });
     forgetReadOnly(schoolId);
@@ -2810,7 +2813,10 @@ export class SuperAdminService {
       prisma.school.count({ where: { deletedAt: null, healthScore: { lt: 50 } } }),
       prisma.school.count({ where: { deletedAt: null, billingStatus: { in: ["OVERDUE", "SUSPENDED"] } } }),
       prisma.school.count({ where: { deletedAt: null, status: "TRIAL", updatedAt: { lt: fiveDays } } }),
-      prisma.school.count({ where: { deletedAt: null, status: "ACTIVE", updatedAt: { gte: thisWeek } } }),
+      // A school converts when its first payment is reconciled — the funnel's own rule — not when its record last changed.
+      prisma.platformBillingTransaction
+        .groupBy({ by: ["schoolId"], where: { reconciledAt: { not: null }, status: { in: ["SUCCESS", "PAID", "COMPLETED"] }, school: { isPersonalWorkspace: false, deletedAt: null } }, _min: { reconciledAt: true } })
+        .then((rows) => rows.filter((row) => row._min.reconciledAt && row._min.reconciledAt >= thisWeek).length),
       // M2.9.4 — the internal review SLA, surfaced here at 7 days remaining and escalated
       // (below) at 3 days. flaggedForReviewReason is cleared by verify/reject, so an unset
       // verifiedAt/verificationRejectedAt with a flag still means "awaiting review."
@@ -4594,9 +4600,9 @@ export class SuperAdminService {
   async approveCampaign(session: SessionPayload, campaignId: string) {
     const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
     if (!campaign) throw new NotFoundException("Campaign not found.");
-    // Operational campaigns: any department lead / platform role. Promotional: Super Admin or Marketing (Sales) lead.
+    // Operational campaigns: a Super Admin. Promotional: a Super Admin or a Sales / Account Manager.
     if (campaign.type === "PROMOTIONAL") {
-      assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "SALES_MANAGER", "SUPER_ADMIN"]), "Promotional campaigns require Super Admin or Marketing Lead sign-off.");
+      assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "SALES_MANAGER", "SUPER_ADMIN"]), "Promotional campaigns need a Super Admin or a Sales / Account Manager to approve them.");
     } else {
       assertSuperAdmin(session);
     }

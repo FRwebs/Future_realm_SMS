@@ -509,6 +509,8 @@ export interface SuperAdminSetupProgress {
   stalled: Array<{ schoolId?: string; schoolName: string; daysSinceSignup: number; incompleteCount: number; stalledStep?: number; stalledLabel?: string; accountManager?: string | null }>;
   medianHoursToComplete?: number | null;
   schoolsFinished?: number;
+  /** Every school the tiles count: the ones on a trial or paying, each once. */
+  schoolsInSetup?: number;
 }
 
 export interface SuperAdminSchoolDetail {

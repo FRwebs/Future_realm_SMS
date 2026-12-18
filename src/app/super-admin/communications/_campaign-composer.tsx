@@ -204,12 +204,12 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
   const approvalNote =
     type === "PROMOTIONAL"
       ? {
-          title: "Super Admin or Marketing Lead sign-off required",
+          title: "Super Admin or Sales / Account Manager sign-off required",
           body: "Promotional campaigns are opt-in only — opted-out recipients are excluded automatically for this channel and cannot be manually overridden. There is no third-party commercial campaign type in this build, so a send to parents on behalf of another organisation isn't possible in any form.",
           style: { background: "#FDF6E7", border: "1px solid #F2E4C6", color: "#8A6410" }
         }
       : {
-          title: "Department Lead approval required",
+          title: "Super Admin approval required",
           body: "Operational campaigns cover platform management and school success — maintenance notices, renewal reminders, feature alerts. They bypass opt-out status and are always delivered to the computed audience.",
           style: { background: "#E4F1EC", border: "1px solid #CFE4DB", color: "#17604F" }
         };
