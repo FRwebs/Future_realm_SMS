@@ -705,6 +705,9 @@ const schoolAdminRoles: UserRole[] = [
   "ADMIN_OFFICER"
 ];
 
+/** A platform campaign goes to the people who run a school. Families hear from their own school, and a student is never written to. */
+const FAMILY_ROLES = new Set<UserRole>(["PARENT", "STUDENT"]);
+
 const platformRoles = new Set<UserRole>([
   "PLATFORM_OWNER",
   "PLATFORM_ADMIN",
@@ -1716,6 +1719,15 @@ export class SuperAdminService {
     if (bucket.toUpperCase() === "WEEK") return { lastLoginAt: { gte: new Date(now - 7 * 24 * 60 * 60 * 1000) } };
     if (bucket.toUpperCase() === "30D") return { lastLoginAt: { gte: new Date(now - 30 * 24 * 60 * 60 * 1000) } };
     return {};
+  }
+
+  /** A campaign role is one of the staff choices; a typo or a family role is refused, not turned into "everyone". */
+  private assertCampaignRole(role?: string) {
+    if (!role?.trim()) return;
+    const value = role.trim().toUpperCase();
+    const known = value === "SCHOOL_ADMIN" || value === "TEACHER" || Object.values(UserRole).includes(value as UserRole);
+    if (!known) throw new BadRequestException(`“${role}” is not a role. Choose one from the list.`);
+    if (FAMILY_ROLES.has(value as UserRole) || platformRoles.has(value as UserRole)) throw new BadRequestException("A campaign goes to school staff. Families hear from their own school.");
   }
 
   private roleFilter(role?: string): UserRole[] | undefined {
@@ -4544,7 +4556,7 @@ export class SuperAdminService {
       isActive: true,
       school: { deletedAt: null, ...(filter.plan ? { plan: filter.plan } : {}), ...(filter.state ? { state: { equals: filter.state, mode: "insensitive" } } : {}), ...(filter.city ? { city: { equals: filter.city, mode: "insensitive" } } : {}) },
       // A campaign goes to schools' people, never to the platform's own team.
-      role: roleIn ? { in: roleIn.filter((role) => !platformRoles.has(role)) } : { notIn: Array.from(platformRoles) },
+      role: roleIn ? { in: roleIn.filter((role) => !platformRoles.has(role) && !FAMILY_ROLES.has(role)) } : { notIn: [...platformRoles, ...FAMILY_ROLES] },
       ...(filter.lastLoginWithinDays ? { lastLoginAt: { gte: new Date(Date.now() - filter.lastLoginWithinDays * 24 * 60 * 60 * 1000) } } : {})
     };
   }
@@ -4552,14 +4564,20 @@ export class SuperAdminService {
   async previewAudience(session: SessionPayload, payload: unknown) {
     assertSuperAdmin(session);
     const filter = audienceFilterSchema.parse(payload);
-    const where = this.buildAudienceWhere(filter);
-    const [count, sample, schools] = await Promise.all([
+    this.assertCampaignRole(filter.role);
+    const { type, channel } = z.object({ type: z.enum(["OPERATIONAL", "PROMOTIONAL"]).optional(), channel: z.enum(["EMAIL", "SMS", "WHATSAPP"]).optional() }).parse(payload);
+    const matched = this.buildAudienceWhere(filter);
+    // A promotional campaign reaches only people who said yes on that channel: no record is not a yes.
+    const where: Prisma.UserWhereInput = type === "PROMOTIONAL" ? { AND: [matched, { consentRecords: { some: { channel: channel ?? "EMAIL", optedIn: true } } }] } : matched;
+    const [count, sample, schools, audience] = await Promise.all([
       prisma.user.count({ where }),
       prisma.user.findMany({ where, select: { id: true, firstName: true, lastName: true, email: true, role: true, school: { select: { name: true } } }, take: 10 }),
-      prisma.user.findMany({ where, select: { schoolId: true }, distinct: ["schoolId"] })
+      prisma.user.findMany({ where, select: { schoolId: true }, distinct: ["schoolId"] }),
+      prisma.user.count({ where: matched })
     ]);
     return this.response({
       recipientCount: count,
+      audienceSize: audience,
       schoolCount: schools.length,
       sample: sample.map((u) => ({ name: `${u.firstName} ${u.lastName}`, email: u.email, role: u.role, school: u.school.name }))
     });
@@ -4599,6 +4617,7 @@ export class SuperAdminService {
       if (template.approvalStatus !== "APPROVED") throw new BadRequestException("That template has not been approved, so it cannot be used. A second person must approve it first.");
       if (parsed.channel === "WHATSAPP" && (template.channel !== "WHATSAPP" || !template.metaTemplateId)) throw new BadRequestException("That is not a WhatsApp template Meta has approved. Submit one to Meta from Templates first.");
     }
+    this.assertCampaignRole(parsed.role);
     const audienceFilter = audienceFilterSchema.parse({
       role: parsed.role,
       plan: parsed.plan,
@@ -4690,10 +4709,11 @@ export class SuperAdminService {
     let recipients = await prisma.user.findMany({ where: this.buildAudienceWhere(filter), select: { id: true, schoolId: true, email: true, phone: true, role: true } });
     let withheld = 0;
     if (campaign.type === "PROMOTIONAL") {
-      const optedOut = await prisma.consentRecord.findMany({ where: { channel: campaign.channel, optedIn: false, userId: { in: recipients.map((r) => r.id) } }, select: { userId: true } });
-      const out = new Set(optedOut.map((o) => o.userId));
+      // Only people who said yes on this channel: having no record is not a yes.
+      const optedIn = await prisma.consentRecord.findMany({ where: { channel: campaign.channel, optedIn: true, userId: { in: recipients.map((r) => r.id) } }, select: { userId: true } });
+      const yes = new Set(optedIn.map((o) => o.userId));
       const before = recipients.length;
-      recipients = recipients.filter((r) => !out.has(r.id) && r.role !== "STUDENT");
+      recipients = recipients.filter((r) => yes.has(r.id) && r.role !== "STUDENT");
       withheld = before - recipients.length;
     }
     // WhatsApp only reaches people who said yes to it, whatever the campaign is for.

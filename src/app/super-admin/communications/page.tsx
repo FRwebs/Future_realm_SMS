@@ -271,7 +271,7 @@ async function TemplatesTab({ group, channel, status }: { group?: string; channe
             { name: "category", label: "Group", type: "select", defaultValue: "OPERATIONAL", options: templateCategoryOptions, section: "Name and group" },
             { name: "channel", label: "Send on", type: "select", defaultValue: "EMAIL", options: channelOptions, note: "Email has no length limit and needs no pre-approval; WhatsApp needs Meta’s approval first", section: "Send on" },
             { name: "wa", label: "A WhatsApp template cannot be sent until Meta approves it", type: "locked", note: "Submitted from the template’s menu; the state comes back on the record", section: "Constraints the channels impose" },
-            { name: "consent", label: "Marketing consent is checked per recipient at send time", type: "locked", note: "A promotional template simply does not go to anyone who opted out", section: "Constraints the channels impose" },
+            { name: "consent", label: "Marketing consent is checked per recipient at send time", type: "locked", note: "A promotional template goes only to people who opted in on that channel; no record is not a yes", section: "Constraints the channels impose" },
             { name: "body", label: "Body", type: "textarea", required: true, note: "Use {{placeholders}} for fields such as school name or amount due", section: "The message" },
             { name: "triggerKey", label: "Attach to a platform trigger", type: "select", defaultValue: "", options: [{ label: "None — used by campaigns only", value: "" }, ...TRIGGERS.map((t) => ({ label: `${t.label} — {{${t.vars.join("}}, {{")}}}`, value: t.key }))], note: "Email only. Once approved, the platform’s own notice for that moment is worded from this template instead of the built-in text", section: "Route it" },
             { name: "metaTemplateId", label: "Meta template ID", note: "WhatsApp only — once Meta has issued one", section: "Route it" }
@@ -758,7 +758,7 @@ async function ConsentTab() {
         sub="Set by who a campaign’s audience is, not decided at send time"
         items={[
           { label: "Operational — to school staff", detail: "Maintenance, billing, security notices. Bypasses promotional opt-out, because it concerns the service the school is paying for.", tone: "good" },
-          { label: "Promotional — FutureRealm's own offers, to school staff only", detail: "Tier upgrade offers, training, feature launches. Excludes anyone opted out.", tone: "warn" },
+          { label: "Promotional — FutureRealm's own offers, to school staff only", detail: "Tier upgrade offers, training, feature launches. Goes only to people who opted in on that channel.", tone: "warn" },
           { label: "Third-party commercial — to parents", detail: "Not permitted in this build, in any form.", tone: "bad" },
           { label: "No role may override an opt-out", detail: "The function does not exist, so it cannot be granted to anyone", tone: "bad" },
           { label: "Where consent was captured by the school", detail: "The record stores which school captured it, how, and when — that is the chain we would have to evidence", tone: "teal" }

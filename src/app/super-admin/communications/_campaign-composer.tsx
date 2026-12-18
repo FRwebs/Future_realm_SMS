@@ -41,7 +41,7 @@ interface CampaignComposerProps {
   platformName: string;
 }
 
-type AudiencePreview = { recipientCount: number; schoolCount: number; sample: Array<{ name: string; email: string; role: string; school: string }> };
+type AudiencePreview = { recipientCount: number; audienceSize?: number; schoolCount: number; sample: Array<{ name: string; email: string; role: string; school: string }> };
 
 const channelDefs = [
   { key: "EMAIL", label: "Email", dot: "#2B5F8F" },
@@ -86,6 +86,8 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
     if (state.trim()) filters.state = state.trim();
     if (city.trim()) filters.city = city.trim();
     if (lastLoginWithinDays) filters.lastLoginWithinDays = Number(lastLoginWithinDays);
+    filters.type = type;
+    filters.channel = channel;
 
     const timer = setTimeout(async () => {
       setPreviewLoading(true);
@@ -105,7 +107,7 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
       }
     }, 400);
     return () => clearTimeout(timer);
-  }, [role, plan, state, city, lastLoginWithinDays]);
+  }, [role, plan, state, city, lastLoginWithinDays, type, channel]);
 
   function closeComposer() {
     router.push("/super-admin/communications?tab=campaigns");
@@ -179,7 +181,19 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
   }
 
   const audienceFilters = [
-    { label: "Role", node: <input {...form.register("role")} placeholder="e.g. SCHOOL_ADMIN, PARENT" style={fieldInputStyle} /> },
+    {
+      label: "Role",
+      node: (
+        // A list, not free text: a campaign goes to school staff, and a typo must not widen it to everyone.
+        <select {...form.register("role")} style={fieldInputStyle}>
+          <option value="">All school staff</option>
+          <option value="SCHOOL_ADMIN">Owners and administrators</option>
+          <option value="PRINCIPAL">Principals</option>
+          <option value="BURSAR">Bursars</option>
+          <option value="TEACHER">Teachers</option>
+        </select>
+      )
+    },
     {
       label: "Plan tier",
       node: (
@@ -251,7 +265,7 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
             {previewLoading ? "…" : (preview?.recipientCount ?? 0).toLocaleString()}
           </p>
           <p className="mt-1.5 text-[11px] text-white/65">
-            {(preview?.schoolCount ?? 0).toLocaleString()} school{(preview?.schoolCount ?? 0) === 1 ? "" : "s"} · {type === "PROMOTIONAL" ? "opted-in recipients only" : "everyone the audience matches"}
+            {(preview?.schoolCount ?? 0).toLocaleString()} school{(preview?.schoolCount ?? 0) === 1 ? "" : "s"} · {type === "PROMOTIONAL" ? `only the ${(preview?.recipientCount ?? 0).toLocaleString()} of ${(preview?.audienceSize ?? 0).toLocaleString()} matching who opted in on ${channel === "EMAIL" ? "email" : channel === "SMS" ? "SMS" : "WhatsApp"}` : "everyone the audience matches"}
           </p>
         </div>
       </section>
