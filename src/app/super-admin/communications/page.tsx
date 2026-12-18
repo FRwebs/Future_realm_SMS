@@ -392,7 +392,9 @@ const schoolRules: TriggerRule[] = [
   { event: "Payment recorded / receipt ready", recipient: "Guardian", channel: "Guardian's preference", tier: "All tiers", template: null, when: "When staff record a payment", enabled: true },
   { event: "Student marked absent", recipient: "Parent", channel: "SMS", tier: "All tiers", template: null, when: "When the teacher marks the register", enabled: true },
   { event: "Admissions lifecycle (submitted, screening, decision, offer, enrolment)", recipient: "Guardian", channel: "Email, falling back to SMS", tier: "All tiers", template: null, when: "When staff advance the application", enabled: true },
-  { event: "Welcome email at signup", recipient: "New account owner", channel: "Email", tier: "All tiers", template: null, when: "Once, at signup", enabled: true }
+  { event: "Welcome email at signup", recipient: "New account owner", channel: "Email", tier: "All tiers", template: null, when: "Once, at signup", enabled: true },
+  // Always on: this is the only way the new owner gets into their school, so it cannot be switched off or reworded away from its sign-in link.
+  { event: "Administrator invitation from Add school", recipient: "New school owner", channel: "Email, SMS or WhatsApp — as ticked in Add school", tier: "All tiers", template: null, when: "The moment a school is added; the sign-in link works once and expires. Always on", enabled: true }
 ];
 
 const GROUP_OF_PREFIX: Array<[RegExp, string]> = [
@@ -403,7 +405,7 @@ const GROUP_OF_PREFIX: Array<[RegExp, string]> = [
 const GROUP_OF_SCHOOL_EVENT: Array<[RegExp, string]> = [
   [/^(Invoice|Payment)/, "Billing & commission"],
   [/^(Student|Admissions)/, "Academics & operations"],
-  [/^Welcome/, "Onboarding & provisioning"]
+  [/^(Welcome|Administrator invitation)/, "Onboarding & provisioning"]
 ];
 const GROUP_ORDER = ["Onboarding & provisioning", "Trial & conversion", "Billing & commission", "Academics & operations", "Lifecycle & compliance"];
 const GROUP_SUB = "Event → recipient → channel → tier → template → when. A notice with an approved template attached is worded from it; with none it uses the built-in wording.";
