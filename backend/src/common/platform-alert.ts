@@ -8,10 +8,18 @@ import { sendEmail } from "../../../src/lib/integrations/mailer";
  * somebody to open the Back Office. Each gets an in-app notice and an email; the email leaves only where a mail server is
  * connected. Returns how many people were told. An alert never breaks the work that raised it.
  */
+/** Where each kind of platform notice opens in the Back Office, so every item in the bell has somewhere to go. */
+const PLATFORM_LINKS: Record<string, string> = {
+  BACKUP_FAILED: "/super-admin/system?tab=backups",
+  INFRA_ALERT: "/super-admin/system",
+  DPA_MISSING: "/super-admin/security",
+  SLOW_PROVISIONING: "/super-admin/schools?tab=provisioning"
+};
+
 export async function tellPlatformLeads(title: string, body: string, metadata: Record<string, unknown>): Promise<number> {
   const people = await prisma.user.findMany({ where: { role: { in: ["PLATFORM_OWNER", "SUPER_ADMIN"] }, isActive: true, deletedAt: null }, select: { id: true, email: true, schoolId: true } });
   for (const person of people) {
-    await prisma.notificationLog.create({ data: { schoolId: person.schoolId, userId: person.id, channel: "IN_APP", title, body, status: "SENT", metadata: metadata as Prisma.InputJsonValue } });
+    await prisma.notificationLog.create({ data: { schoolId: person.schoolId, userId: person.id, channel: "IN_APP", title, body, status: "SENT", metadata: ({ link: PLATFORM_LINKS[String(metadata.kind ?? "")], ...metadata }) as Prisma.InputJsonValue } });
     if (person.email) await sendEmail({ to: person.email, subject: title, text: body }).catch(() => undefined);
   }
   return people.length;
