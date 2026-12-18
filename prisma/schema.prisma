@@ -6948,6 +6948,8 @@ model InternalAnomaly {
   reviewedById String?
   reviewedAt   DateTime?
   note         String?
+  assignedToId String?
+  assignedAt   DateTime?
 
   @@index([status, detectedAt])
   @@index([userId, kind, detectedAt])

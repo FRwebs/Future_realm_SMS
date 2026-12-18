@@ -119,6 +119,13 @@ export class TeamAccessController {
     return ok(this.team.review(session, id, body), "Flag reviewed");
   }
 
+  @Post("anomalies/:id/assign")
+  @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
+  @Roles(...adminRoles)
+  assign(@CurrentSession() session: SessionPayload, @Param("id") id: string, @Body() body: unknown) {
+    return ok(this.team.assign(session, id, body), "Flag assigned");
+  }
+
   @Post("anomalies/scan")
   @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
   @Roles(...adminRoles)

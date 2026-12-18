@@ -13,7 +13,8 @@ const PLATFORM_LINKS: Record<string, string> = {
   BACKUP_FAILED: "/super-admin/system?tab=backups",
   INFRA_ALERT: "/super-admin/system",
   DPA_MISSING: "/super-admin/security",
-  SLOW_PROVISIONING: "/super-admin/schools?tab=provisioning"
+  SLOW_PROVISIONING: "/super-admin/schools?tab=provisioning",
+  SECURITY_FLAG: "/super-admin/internal-team?tab=security"
 };
 
 export async function tellPlatformLeads(title: string, body: string, metadata: Record<string, unknown>): Promise<number> {

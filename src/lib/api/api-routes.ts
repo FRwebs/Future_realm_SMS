@@ -879,6 +879,7 @@ export const API_ROUTES = [
   "POST /api/super-admin/infra-extras/regression/run",
   "POST /api/super-admin/internal-team",
   "POST /api/super-admin/internal-team/access-grants",
+  "POST /api/super-admin/internal-team/anomalies/{id}/assign",
   "POST /api/super-admin/internal-team/anomalies/{id}/review",
   "POST /api/super-admin/internal-team/anomalies/scan",
   "POST /api/super-admin/internal-team/departments",
