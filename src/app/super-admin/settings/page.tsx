@@ -8,7 +8,7 @@ import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { SuperAdminInfraMonitoringSchema, SuperAdminSettingsViewSchema } from "@/lib/domain/types.zod";
 import type { SuperAdminInfraMonitoring, SuperAdminSettingsView } from "@/lib/domain/types";
-import { formatDay } from "@/lib/date-format";
+import { formatDate } from "@/lib/utils/formatters";
 import { ADDRESS_RULE } from "@/lib/domain/reserved-addresses";
 import { SCHOOL_STAGES, type SchoolStageKey } from "@/lib/domain/school-stage";
 
@@ -277,7 +277,7 @@ async function PlatformTab() {
           { key: "school", header: "School", render: (item) => <span className="font-bold text-(--color-text-primary)">{item.school}</span> },
           { key: "status", header: "Status now", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{SCHOOL_STAGES[item.status as SchoolStageKey]?.label ?? item.status.replaceAll("_", " ").toLowerCase()}</span> },
           { key: "kind", header: "What happens", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{LIFECYCLE_LABEL[item.kind] ?? item.kind}</span> },
-          { key: "login", header: "Last sign-in", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{item.lastLoginAt ? formatDay(new Date(item.lastLoginAt), { day: "2-digit", month: "2-digit", year: "numeric" }) : "Never"}</span> }
+          { key: "login", header: "Last sign-in", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{item.lastLoginAt ? formatDate(new Date(item.lastLoginAt)) : "Never"}</span> }
         ]}
       />
     </section>

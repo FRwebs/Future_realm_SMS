@@ -2805,7 +2805,7 @@ export interface SuperAdminInfraMonitoring {
 }
 
 export interface SuperAdminComputationMonitoring {
-  computation?: { trace?: { checked: number; matched: number; pct: number | null }; regression?: { ranAt: string; passed: number; total: number; trigger: string; failures: Array<{ name: string }> } | null; recomputes?: Array<{ school: string; reason: string; at: string }>; runsToday: number; schoolsToday: number; medianMs: number | null; p95Ms: number | null; failingFrameworks: Array<{ school: string; section: string; total: number }>; bySchool: Array<{ school: string; runs: number; records: number; medianMs: number | null; recomputes: number; state: string }> };
+  computation?: { trace?: { checked: number; matched: number; pct: number | null }; regression?: { ranAt: string; passed: number; total: number; trigger: string; failures: Array<{ name: string }> } | null; recomputes?: Array<{ school: string; reason: string; at: string }>; runsToday: number; schoolsToday: number; medianMs: number | null; p95Ms: number | null; failingFrameworks: Array<{ school: string; section: string; total: number }>; bySchool: Array<{ school: string; runs: number; records: number; medianMs: number | null; recomputes: number; untraced?: number; state: string }> };
   assessments: { pendingApproval: number; oldestAgeHours: number | null; oldestLabel: string | null; status: string };
   broadsheets: { pending: number; oldestAgeHours: number | null; oldestLabel: string | null; status: string; avgCompileHours: number | null };
   reportCards: { pending: number; oldestAgeHours: number | null; oldestLabel: string | null; status: string };

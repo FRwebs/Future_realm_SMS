@@ -3,11 +3,14 @@ export function formatCurrency(value: number, currency = "NGN") {
   return new Intl.NumberFormat("en-NG", {
     style: "currency",
     currency,
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2
   }).format(value);
 }
 
+/** A short form for big figures on a tile (₦1.5M); under a thousand it is the full amount, so zero reads ₦0.00 here as everywhere else. */
 export function formatCompactCurrency(value: number, currency = "NGN") {
+  if (Math.abs(value) < 1000) return formatCurrency(value, currency);
   return new Intl.NumberFormat("en-NG", {
     style: "currency",
     currency,

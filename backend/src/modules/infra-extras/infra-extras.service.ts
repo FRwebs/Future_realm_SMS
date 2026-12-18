@@ -210,10 +210,12 @@ export class InfraExtrasService implements OnModuleInit, OnModuleDestroy {
     const percentile = (values: number[], q: number) => (values.length ? values.slice().sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * q))] : null);
     const today = runs.filter((run) => run.createdAt >= startOfDay);
     const schoolNames = new Map((await prisma.school.findMany({ where: { id: { in: Array.from(new Set(runs.map((run) => run.schoolId))) } }, select: { id: true, name: true } })).map((school) => [school.id, school.name]));
-    const bySchool = new Map<string, { records: number; durations: number[]; recomputes: number }>();
+    const bySchool = new Map<string, { records: number; durations: number[]; recomputes: number; untraced: number }>();
     for (const run of runs) {
-      const row = bySchool.get(run.schoolId) ?? { records: 0, durations: [], recomputes: 0 };
+      const row = bySchool.get(run.schoolId) ?? { records: 0, durations: [], recomputes: 0, untraced: 0 };
       row.records += run.records;
+      // Results a run checked but could not tie back to the recorded scores, kept per school so the page can say whose they are.
+      if (run.traceChecked !== null) row.untraced += Math.max(0, run.traceChecked - (run.traceMatched ?? 0));
       row.durations.push(run.durationMs);
       if (run.recompute) row.recomputes += 1;
       bySchool.set(run.schoolId, row);
@@ -239,7 +241,7 @@ export class InfraExtrasService implements OnModuleInit, OnModuleDestroy {
       medianMs: percentile(runs.map((run) => run.durationMs), 0.5),
       p95Ms: percentile(runs.map((run) => run.durationMs), 0.95),
       failingFrameworks,
-      bySchool: Array.from(bySchool.entries()).map(([schoolId, row]) => ({ school: schoolNames.get(schoolId) ?? "A school", runs: row.durations.length, records: row.records, medianMs: percentile(row.durations, 0.5), recomputes: row.recomputes, state: row.recomputes >= 4 ? "INVESTIGATE" : percentile(row.durations, 0.95)! > 15_000 ? "SLOW" : "HEALTHY" })).sort((a, b) => b.recomputes - a.recomputes || b.records - a.records).slice(0, 12)
+      bySchool: Array.from(bySchool.entries()).map(([schoolId, row]) => ({ school: schoolNames.get(schoolId) ?? "A school", runs: row.durations.length, records: row.records, medianMs: percentile(row.durations, 0.5), recomputes: row.recomputes, untraced: row.untraced, state: row.untraced > 0 ? "NEEDS ATTENTION" : row.recomputes >= 4 ? "INVESTIGATE" : percentile(row.durations, 0.95)! > 15_000 ? "SLOW" : "HEALTHY" })).sort((a, b) => b.untraced - a.untraced || b.recomputes - a.recomputes || b.records - a.records).slice(0, 12)
     };
 
     return {

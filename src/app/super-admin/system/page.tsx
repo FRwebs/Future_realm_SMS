@@ -16,7 +16,7 @@ import { HEALTH_THRESHOLDS, cpuLevel, dbPingLevel, pageLoadLevel, seconds } from
 
 function statusTone(status: string): "success" | "warning" | "danger" | "neutral" {
   if (status === "HEALTHY") return "success";
-  if (status === "WARNING" || status === "SLOW" || status === "INVESTIGATE" || status === "PARTIAL") return "warning";
+  if (status === "WARNING" || status === "SLOW" || status === "INVESTIGATE" || status === "PARTIAL" || status === "NEEDS ATTENTION") return "warning";
   if (status === "CRITICAL") return "danger";
   if (status === "NOT_MEASURED") return "warning";
   return "neutral";
@@ -303,10 +303,11 @@ async function ComputationTab() {
           { key: "records", header: "Records", render: (row) => row.records.toLocaleString() },
           { key: "duration", header: "Duration (median)", render: (row) => (row.medianMs == null ? "-" : row.medianMs >= 1000 ? `${(row.medianMs / 1000).toFixed(1)}s` : `${row.medianMs}ms`) },
           { key: "recomputes", header: "Recomputes", render: (row) => row.recomputes },
+          { key: "untraced", header: "Not traced", render: (row) => (row.untraced ? <span className="font-bold text-danger">{row.untraced.toLocaleString()}</span> : 0) },
           { key: "state", header: "State", render: (row) => <StatusBadge status={row.state} tone={statusTone(row.state)} /> }
         ]}
         emptyState="No computation has been run in the last 30 days."
-        footnote="A recompute is a run over a class and term that already had a run; its reason is listed below."
+        footnote="A recompute is a run over a class and term that already had a run; its reason is listed below. “Not traced” counts results a run could not tie back to the recorded scores; a school with any is marked Needs attention."
       />
 
       {comp?.failingFrameworks.length ? (

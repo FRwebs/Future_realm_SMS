@@ -265,7 +265,7 @@ async function PlansTab() {
         footnote="The rate is fixed when the term opens and never moves inside it — a live rate would mean two schools in the same country paying differently in the same week."
         columns={[
           { key: "tier", header: "Tier", render: (row) => <span className="font-bold text-(--color-text-primary)">{row.name}</span> },
-          { key: "ngn", header: "Nigeria (₦)", render: (row) => `₦${row.ngn.toLocaleString("en-NG")}` },
+          { key: "ngn", header: "Nigeria (₦)", render: (row) => formatCurrency(row.ngn) },
           { key: "usd", header: "USD", render: (row) => fx(row.usd, "$") },
           { key: "ghs", header: "Ghana", render: (row) => fx(row.ghs, "GH₵") },
           { key: "kes", header: "Kenya", render: (row) => fx(row.kes, "KSh ") },
