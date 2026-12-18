@@ -17,6 +17,7 @@ export const TRIGGERS = [
   { key: "trial.day14", label: "Trial day 14 — progress summary", vars: ["school", "students", "teachers", "setup"] },
   { key: "trial.pricing", label: "Trial — days left, plus pricing for their student count", vars: ["school", "days", "students"] },
   { key: "billing.invoice_issued", label: "Invoice sent to the school", vars: ["school", "invoiceNo", "amount", "dueDate"] },
+  { key: "billing.due_soon", label: "Payment due soon", vars: ["school", "invoiceNo", "amount", "dueDate"] },
   { key: "billing.overdue", label: "Payment overdue (school becomes read-only)", vars: ["school"] },
   { key: "billing.suspended", label: "School has been suspended", vars: ["school", "reason"] },
   { key: "billing.reactivated", label: "School has been reopened", vars: ["school"] }

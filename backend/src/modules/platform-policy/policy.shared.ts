@@ -31,6 +31,8 @@ export const policySchema = z.object({
     rounding: z.enum(["NONE", "NEAREST_NAIRA", "NEAREST_FIVE", "NEAREST_TEN"]),
     /** A paying school moves to Grace Period (read-only) this many days after an invoice of ours falls due unpaid. 0 = the day it falls due. */
     graceAfterDueDays: z.number().int().min(0).max(60),
+    /** The owner is reminded this many days before an invoice of ours falls due. 0 = no reminder. */
+    dueSoonDays: z.number().int().min(0).max(30),
   }),
   /** DeliveryService: when and how often a message may leave. */
   messaging: z.object({
@@ -81,7 +83,7 @@ export type Policy = z.infer<typeof policySchema>;
 export const DEFAULT_POLICY: Policy = {
   trial: { days: 30, readOnlyDays: 7, lockReminderDays: 3 },
   dormancy: { watchDays: 60, dormantDays: 120, noticeDays: 30, trialWatchDays: 10, trialDormantDays: 21, trialNoticeDays: 7 },
-  invoice: { netDays: 14, rounding: "NONE", graceAfterDueDays: 0 },
+  invoice: { netDays: 14, rounding: "NONE", graceAfterDueDays: 0, dueSoonDays: 3 },
   messaging: { quietFrom: "21:00", quietTo: "06:00", quietHoursOn: false, dailyCapPerRecipient: 0, maxAttempts: 3, providerCostSms: 0, providerCostSmsInternational: 0, providerCostWhatsapp: 0, providerCostEmail: 0, disabledTriggers: [] },
   identity: { platformName: "FutureRealm SMS", supportEmail: "", supportPhone: "", timeZone: "Africa/Lagos" },
   pricing: { anchor: "NGN", usd: { STANDARD: 0, PREMIUM: 0, ELITE: 0 }, ratesFor: "", ngnPerUsd: 0, ngnPerGhs: 0, ngnPerKes: 0, ngnPerGbp: 0, shockPercent: 15, source: "", pending: null },

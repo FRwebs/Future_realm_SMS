@@ -22,7 +22,7 @@ import { schoolStage } from "../../../../src/lib/domain/school-stage";
 
 const DAY = 86_400_000;
 
-export type LifecycleKind = "REACTIVATION_ENDED" | "CONCESSION_DUE" | "CONCESSION_EXPIRED" | "TRIAL_ENDING" | "TRIAL_READ_ONLY" | "TRIAL_LOCK_DUE" | "TRIAL_LOCK" | "DORMANT_WATCH" | "DORMANT" | "RECOVERED" | "ADDRESS_RELEASE" | "OVERDUE_GRACE";
+export type LifecycleKind = "REACTIVATION_ENDED" | "CONCESSION_DUE" | "CONCESSION_EXPIRED" | "TRIAL_ENDING" | "TRIAL_READ_ONLY" | "TRIAL_LOCK_DUE" | "TRIAL_LOCK" | "DORMANT_WATCH" | "DORMANT" | "RECOVERED" | "ADDRESS_RELEASE" | "OVERDUE_GRACE" | "INVOICE_DUE_SOON";
 
 export type SchoolFacts = {
   status: string; billingStatus: string; isPersonalWorkspace: boolean;
@@ -30,6 +30,8 @@ export type SchoolFacts = {
   dormantAt: Date | null; dormancyNoticeAt: Date | null; addressReleaseDueAt: Date | null;
   /** The due date of the oldest platform invoice still unpaid, if any. */
   overdueSince?: Date | null;
+  /** The due date of the soonest platform invoice that is unpaid and not yet due, if any. */
+  nextDueAt?: Date | null;
 };
 
 export type Done = { kind: LifecycleKind; at: Date };
@@ -55,6 +57,12 @@ export function decide(school: SchoolFacts, lastLoginAt: Date | null, policy: Po
 
   /* a subscription that lapsed: an Active school with one of our invoices unpaid past its due date moves to Grace Period (read-only) */
   if (school.status === "ACTIVE" && school.billingStatus !== "TRIAL" && school.overdueSince && now.getTime() >= school.overdueSince.getTime() + policy.invoice.graceAfterDueDays * DAY) out.push("OVERDUE_GRACE");
+
+  /* an invoice of ours is about to fall due: remind the owner once per invoice */
+  if (school.status === "ACTIVE" && school.billingStatus !== "TRIAL" && school.nextDueAt && policy.invoice.dueSoonDays > 0) {
+    const windowStart = new Date(school.nextDueAt.getTime() - policy.invoice.dueSoonDays * DAY);
+    if (now >= windowStart && now < school.nextDueAt && !sent("INVOICE_DUE_SOON", windowStart)) out.push("INVOICE_DUE_SOON");
+  }
 
   /* silence */
   const reference = lastLoginAt ?? school.createdAt;
@@ -97,11 +105,13 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
     const policy = await this.policy.get();
     const schools = await prisma.school.findMany({ where: { deletedAt: null, isPersonalWorkspace: false, status: { notIn: ["ARCHIVED", "DELETED"] } }, select: { id: true, name: true, slug: true, subdomain: true, status: true, billingStatus: true, lifecycleNote: true, isPersonalWorkspace: true, trialEndsAt: true, createdAt: true, dormantAt: true, dormancyNoticeAt: true, addressReleaseDueAt: true, ownerEmail: true, accountManagerId: true } });
     const ids = schools.map((school) => school.id);
-    const [logins, history, owing] = await Promise.all([
+    const [logins, history, owing, upcoming] = await Promise.all([
       prisma.loginAttempt.groupBy({ by: ["schoolId"], where: { schoolId: { in: ids }, success: true }, _max: { createdAt: true } }),
       prisma.auditLog.findMany({ where: { schoolId: { in: ids }, entityType: "Lifecycle" }, select: { schoolId: true, metadata: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 5000 }),
       prisma.platformInvoice.groupBy({ by: ["schoolId"], where: { schoolId: { in: ids }, status: { in: ["PENDING", "SENT", "OVERDUE", "PARTIALLY_PAID"] }, dueAt: { lt: now } }, _min: { dueAt: true } }),
+      prisma.platformInvoice.groupBy({ by: ["schoolId"], where: { schoolId: { in: ids }, status: { in: ["PENDING", "SENT", "PARTIALLY_PAID"] }, dueAt: { gte: now } }, _min: { dueAt: true } }),
     ]);
+    const nextDueOf = new Map(upcoming.map((row) => [row.schoolId, row._min.dueAt]));
     const overdueOf = new Map(owing.map((row) => [row.schoolId, row._min.dueAt]));
     const lastLogin = new Map(logins.filter((row) => row.schoolId).map((row) => [row.schoolId as string, row._max.createdAt]));
     const doneOf = new Map<string, Done[]>();
@@ -109,7 +119,7 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
       const kind = (row.metadata as { kind?: LifecycleKind } | null)?.kind;
       if (kind && row.schoolId) doneOf.set(row.schoolId, [...(doneOf.get(row.schoolId) ?? []), { kind, at: row.createdAt }]);
     }
-    return schools.map((school) => ({ school, lastLoginAt: lastLogin.get(school.id) ?? null, actions: decide({ ...school, overdueSince: overdueOf.get(school.id) ?? null }, lastLogin.get(school.id) ?? null, policy, now, doneOf.get(school.id) ?? []) })).filter((entry) => entry.actions.length);
+    return schools.map((school) => ({ school, lastLoginAt: lastLogin.get(school.id) ?? null, actions: decide({ ...school, overdueSince: overdueOf.get(school.id) ?? null, nextDueAt: nextDueOf.get(school.id) ?? null }, lastLogin.get(school.id) ?? null, policy, now, doneOf.get(school.id) ?? []) })).filter((entry) => entry.actions.length);
   }
 
   /** Concessions that need a reminder (30 days out) or have run out. */
@@ -230,6 +240,14 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
         await prisma.school.update({ where: { id: school.id }, data: { status: "GRACE_PERIOD", billingStatus: "OVERDUE", statusReason: "Subscription invoice unpaid past its due date — read-only until it is paid", statusChangedAt: now, lifecycleNote: "Payment overdue: read-only", ...stamp } });
         await this.tell(school, "Your subscription payment is overdue", `${school.name} is now read-only: everything can be read and exported, but nothing can be changed until the overdue invoice is paid. Pay in Subscription & Billing and editing switches back on at once.`, { key: "billing.overdue", vars: { school: school.name } });
         await this.note(school.id, kind, "Invoice unpaid past its due date — school moved to Grace Period");
+        break;
+      }
+      case "INVOICE_DUE_SOON": {
+        const invoice = await prisma.platformInvoice.findFirst({ where: { schoolId: school.id, status: { in: ["PENDING", "SENT", "PARTIALLY_PAID"] }, dueAt: { gte: now } }, orderBy: { dueAt: "asc" } });
+        if (!invoice) break;
+        const total = `${Number(invoice.amount) + Number(invoice.taxAmount)} ${invoice.currency}`;
+        await this.tell(school, "An invoice is due soon", `Invoice ${invoice.invoiceNo} of ${total} for ${school.name} falls due on ${day(invoice.dueAt)}. Pay it in Subscription & Billing to keep editing switched on.`, { key: "billing.due_soon", vars: { school: school.name, invoiceNo: invoice.invoiceNo, amount: total, dueDate: day(invoice.dueAt) } });
+        await this.note(school.id, kind, `Invoice ${invoice.invoiceNo} falls due soon — owner reminded`, { invoiceNo: invoice.invoiceNo });
         break;
       }
       case "TRIAL_LOCK_DUE": {

@@ -371,6 +371,7 @@ const triggerTiming: Record<string, string> = {
   "trial.lock_reminder": "Days before the read-only window closes",
   "trial.locked": "When the read-only window closes",
   "billing.invoice_issued": "When a Back Office person sends a drafted invoice",
+  "billing.due_soon": "Days before an invoice falls due, as set in Settings",
   "billing.overdue": "When an invoice is unpaid past its due date and the school becomes read-only",
   "billing.suspended": "When a school is suspended by hand, or its reactivation period ends",
   "billing.reactivated": "When a Super Admin reopens a school",

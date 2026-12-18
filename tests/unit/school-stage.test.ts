@@ -52,3 +52,26 @@ describe("a subscription that lapsed", () => {
     expect(decide(facts({ status: "GRACE_PERIOD", billingStatus: "OVERDUE", overdueSince: ago(5) }), now, DEFAULT_POLICY, now)).toEqual([]);
   });
 });
+
+describe("an invoice about to fall due", () => {
+  const soon = (days: number) => new Date(now.getTime() + days * day);
+
+  it("reminds the owner once, inside the days before the due date the policy sets", () => {
+    expect(decide(facts({ nextDueAt: soon(2) }), now, DEFAULT_POLICY, now)).toEqual(["INVOICE_DUE_SOON"]);
+    expect(decide(facts({ nextDueAt: soon(5) }), now, DEFAULT_POLICY, now)).toEqual([]);
+    const reminded = [{ kind: "INVOICE_DUE_SOON" as const, at: ago(0.5) }];
+    expect(decide(facts({ nextDueAt: soon(2) }), now, DEFAULT_POLICY, now, reminded)).toEqual([]);
+  });
+
+  it("reminds again for the next invoice, not for the one already reminded", () => {
+    const earlier = [{ kind: "INVOICE_DUE_SOON" as const, at: ago(40) }];
+    expect(decide(facts({ nextDueAt: soon(2) }), now, DEFAULT_POLICY, now, earlier)).toEqual(["INVOICE_DUE_SOON"]);
+  });
+
+  it("sends nothing when the setting is 0, to a trial, or to a school already read-only", () => {
+    const off = { ...DEFAULT_POLICY, invoice: { ...DEFAULT_POLICY.invoice, dueSoonDays: 0 } };
+    expect(decide(facts({ nextDueAt: soon(1) }), now, off, now)).toEqual([]);
+    expect(decide(facts({ status: "TRIAL", billingStatus: "TRIAL", nextDueAt: soon(1), createdAt: ago(5) }), now, DEFAULT_POLICY, now)).toEqual([]);
+    expect(decide(facts({ status: "GRACE_PERIOD", billingStatus: "OVERDUE", nextDueAt: soon(1) }), now, DEFAULT_POLICY, now)).toEqual([]);
+  });
+});
