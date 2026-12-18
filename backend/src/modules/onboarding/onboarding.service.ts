@@ -65,7 +65,9 @@ const registerSchoolSchema = z.object({
   /** The reference code of the partner who introduced the school, carried on their link. */
   partnerCode: z.string().trim().optional(),
   /** The person signing up accepted the data processing agreement shown to them. */
-  acceptAgreement: z.boolean().default(false)
+  acceptAgreement: z.boolean().default(false),
+  /** The ways the person agreed to hear product news and offers. Nothing is ticked for them: absent means none. */
+  newsChannels: z.array(z.enum(["EMAIL", "SMS", "WHATSAPP"])).default([])
 });
 
 // The six positions the mockup offers a solo teacher signup don't all have a matching real
@@ -530,6 +532,10 @@ export class OnboardingService {
     await rememberPassword(owner.id, passwordHash);
     // Recorded before anything is loaded into the school, in the owner's own name.
     if (parsed.acceptAgreement) await acceptDpa({ userId: owner.id, schoolId: school.id, role: "SCHOOL_OWNER" } as SessionPayload);
+    // Only a ticked box is a yes. The answer is kept per way of reaching them, with where it was given.
+    for (const channel of new Set(parsed.newsChannels)) {
+      await prisma.consentRecord.upsert({ where: { userId_channel: { userId: owner.id, channel } }, create: { userId: owner.id, channel, schoolId: school.id, source: "School signup", optedIn: true }, update: { optedIn: true, optedOutAt: null, source: "School signup" } });
+    }
     const address = `${school.slug}.futurerealm.school`;
     await partnerEngine.attributeAtSignup(school.id, school.name, parsed.partnerCode).catch(() => undefined);
     const academics = await this.provisioning.academics(school.id, owner.id, { country: parsed.country, levels: parsed.levels, withSample: true });
