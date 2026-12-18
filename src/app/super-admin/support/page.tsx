@@ -83,6 +83,13 @@ type Knowledge = {
   articles: Array<{ id: string; title: string; category: string; status: string; views: number; updatedAt: string }>;
 };
 
+/** Who a ticket is waiting on, so a breached one says whose move it is. */
+function waitingOn(ticket: { status: string; assignedTo?: string | null }) {
+  if (ticket.status === "AWAITING_SCHOOL_RESPONSE") return "waiting on the school";
+  // The list gives the word "Unassigned" where nobody holds the ticket.
+  return ticket.assignedTo && ticket.assignedTo !== "Unassigned" ? `waiting on ${ticket.assignedTo}` : "waiting on nobody — no agent assigned";
+}
+
 function StatusPill({ bg, fg, label }: { bg: string; fg: string; label: string }) {
   return (
     <span className="inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: bg, color: fg }}>
@@ -208,7 +215,7 @@ async function TicketBoardTab({ board }: { board: Board }) {
                           <p className="mt-2 text-[11px] text-(--color-text-muted)">{ticket.schoolName} · {ticket.assignedTo || "Unassigned"}</p>
                           {ticket.status === "ESCALATED" ? <p className="mt-1 text-[11px] font-bold text-danger">Escalated</p> : null}
                           {ticket.slaDueAt && !["RESOLVED", "CLOSED"].includes(ticket.status) ? (
-                            <p className="mt-1 text-[11px] font-semibold" style={{ color: ticket.slaBreached ? "var(--color-danger)" : "var(--color-text-muted)" }}>{ticket.slaBreached ? "SLA breached" : `Due ${formatDate(ticket.slaDueAt)}`}</p>
+                            <p className="mt-1 text-[11px] font-semibold" style={{ color: ticket.slaBreached ? "var(--color-danger)" : "var(--color-text-muted)" }}>{ticket.slaBreached ? `SLA breached · ${waitingOn(ticket)}` : `Due ${formatDate(ticket.slaDueAt)}`}</p>
                           ) : null}
                         </Link>
                       );
@@ -351,7 +358,7 @@ async function TicketQueueTab({ params, schoolOptions, agents, board }: { params
             header: "SLA",
             render: (item) =>
               item.slaDueAt ? (
-                ["RESOLVED", "CLOSED"].includes(item.status) ? <span className="text-(--color-text-muted)">Done</span> : item.slaBreached ? <span className="font-bold text-danger">Breached — {formatDate(item.slaDueAt)}</span> : formatDate(item.slaDueAt)
+                ["RESOLVED", "CLOSED"].includes(item.status) ? <span className="text-(--color-text-muted)">Done</span> : item.slaBreached ? <span className="font-bold text-danger">Breached — {formatDate(item.slaDueAt)}<span className="block text-[11px] font-semibold">{waitingOn(item)}</span></span> : formatDate(item.slaDueAt)
               ) : "Not set"
           }
         ]}
