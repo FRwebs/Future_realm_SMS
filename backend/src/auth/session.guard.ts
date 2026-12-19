@@ -17,6 +17,7 @@ import {
 import { isPlatformRole } from "../../../src/lib/auth/role-architecture";
 import { isOwnAccountRequest, scopedScreenFor } from "../../../src/lib/domain/data-scope";
 import { prisma } from "../../../src/lib/db/prisma";
+import { needsSecondStep } from "../common/two-step";
 import { memberships } from "../modules/memberships/memberships.service";
 import { schoolIdleMinutes } from "../common/idle-limit";
 import { dataScopeFor, refusal } from "../common/data-scope";
@@ -121,6 +122,33 @@ async function holdToAuthenticator(session: { userId: string; role: unknown }, r
   if (!user?.mfaEnabled) throw new ForbiddenException("Add an authenticator app on your profile before using the Back Office.");
 }
 
+/** The paths a person must still reach with no second step: signing out, and the profile where the app is set up. */
+const SETTING_IT_UP = /\/(auth\/logout|profile\/me)(\/|$|\?)/;
+
+/**
+ * The same for a school's own leaders, who hold children's records and move money.
+ *
+ * Their second step is a code emailed at every sign-in, and it is skipped while no mail server is connected,
+ * because a code that cannot be sent would shut a school out of its own records. With
+ * REQUIRE_SCHOOL_AUTHENTICATOR on, a leader uses an authenticator app instead and so has a second step either
+ * way — which closes the gap without waiting for a mail server (SA-006, BA-087, BA-011).
+ *
+ * Off by default, and deliberately: switching it on while leaders have no app set up stops them reaching their
+ * school until they add one, so it is a decision with a date behind it, not a default. They keep their profile
+ * and the way out while they set it up.
+ */
+async function holdSchoolLeaderToAuthenticator(session: { userId: string; role: unknown }, request: Request) {
+  if (process.env.REQUIRE_SCHOOL_AUTHENTICATOR !== "on") return;
+  const role = String(session.role);
+  if (isPlatformRole(session.role as never) || !needsSecondStep(role)) return;
+  const path = request.originalUrl ?? request.url ?? "";
+  if (SETTING_IT_UP.test(path)) return;
+  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { mfaEnabled: true } });
+  if (!user?.mfaEnabled) {
+    throw new ForbiddenException("Your role needs a second step at every sign-in. Add an authenticator app on My account to carry on.");
+  }
+}
+
 @Injectable()
 export class SessionGuard implements CanActivate {
   async canActivate(context: ExecutionContext) {
@@ -149,6 +177,7 @@ export class SessionGuard implements CanActivate {
     }
     await holdToScope(session, request);
     await holdToAuthenticator(session, request);
+    await holdSchoolLeaderToAuthenticator(session, request);
     // Fire-and-forget so request latency is unaffected; keeps "online now" widgets and
     // session-based suspicious-activity detection working off real activity data.
     prisma.platformSession
