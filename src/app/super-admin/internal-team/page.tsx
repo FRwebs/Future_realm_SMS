@@ -376,7 +376,7 @@ async function RolesTab() {
           { key: "modules", header: "Modules set", render: (item) => item.modules },
           { key: "updated", header: "Updated", render: (item) => formatDate(item.updatedAt) }
         ]}
-        emptyState="No role templates yet."
+        emptyState="No template has been written, so every role uses its built-in default — shown in the grid above, and in Modules open beside each role. Write one here to depart from it."
       />
 
       {/*

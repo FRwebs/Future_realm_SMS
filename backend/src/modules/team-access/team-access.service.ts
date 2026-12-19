@@ -8,6 +8,7 @@ import { deviceLabel } from "../../../../src/lib/utils/device";
 import { tellPlatformLeads } from "../../common/platform-alert";
 import { effectiveScope, PLATFORM_SCOPE_KEYS } from "../../../../src/lib/domain/platform-scope";
 import { ACTIONS, type ActionId, actionAllowed, actionsFor, BACK_OFFICE_MODULES, RANK, forgetAccess, levelFor, levelsFor, type Level } from "./access";
+import { defaultGridFor } from "./role-matrix";
 
 const DAY = 86_400_000;
 /** Flags raised before devices were written in plain words still carry the browser's own string; it reads as a name here. */
@@ -208,7 +209,10 @@ export class TeamAccessService implements OnModuleInit, OnModuleDestroy {
     const holderRole = new Map(customHolders.map((row) => [row.userId, row.customRoleId as string]));
     const byUser = new Map<string, Record<string, string>>();
     for (const row of rows.filter((r) => r.accessLevel !== "INHERIT")) byUser.set(row.userId, { ...(byUser.get(row.userId) ?? {}), [row.moduleId]: row.accessLevel });
-    const template = new Map(templates.map((t) => [t.roleName, (t.defaultGrid ?? {}) as Record<string, string>]));
+    // The same order `levelFor` reads: a platform template if one was written, else the role's own default. The
+    // grid showed only what somebody had typed, so every role read "0 of 14" however much access it really had.
+    const written = new Map(templates.map((t) => [t.roleName, (t.defaultGrid ?? {}) as Record<string, string>]));
+    const template = { get: (role: string) => written.get(role) ?? defaultGridFor(role) };
     return {
       modules: BACK_OFFICE_MODULES.map((m) => m.id),
       labels: Object.fromEntries(BACK_OFFICE_MODULES.map((m) => [m.id, m.label])),

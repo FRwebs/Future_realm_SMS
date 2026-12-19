@@ -1,40 +1,6 @@
 import { prisma } from "../../../../src/lib/db/prisma";
-
-/** The Back Office modules a person's access is set against, in sidebar order. */
-export const BACK_OFFICE_MODULES = [
-  { id: "schools", label: "School Accounts" },
-  { id: "migration", label: "Onboarding & Migration" },
-  { id: "billing", label: "Subscriptions & Billing" },
-  { id: "partners", label: "Partners & Commission" },
-  { id: "users", label: "Users" },
-  { id: "communications", label: "Communications" },
-  { id: "support", label: "Support" },
-  { id: "curriculum", label: "Curriculum & Academics" },
-  { id: "plans", label: "Plans & Features" },
-  { id: "infrastructure", label: "Infrastructure" },
-  { id: "security", label: "Security & Compliance" },
-  { id: "team", label: "Team & Access" },
-  { id: "analytics", label: "Analytics & BI" },
-  { id: "settings", label: "Settings" }
-] as const;
-
-/** The six things a person can do in a module. A level is a shorthand for a set of these; a person can also be given an exact set. */
-export const ACTIONS = [
-  { id: "view", label: "View" },
-  { id: "export", label: "Export" },
-  { id: "create", label: "Create" },
-  { id: "edit", label: "Edit" },
-  { id: "approve", label: "Approve or decide" },
-  { id: "delete", label: "Delete" }
-] as const;
-export type ActionId = (typeof ACTIONS)[number]["id"];
-/** What each level allows. Viewing and exporting what you can see go together; Full adds deleting. */
-export const LEVEL_ACTIONS: Record<string, readonly ActionId[]> = {
-  NONE: [],
-  VIEW: ["view", "export"],
-  EDIT: ["view", "export", "create", "edit", "approve"],
-  FULL: ["view", "export", "create", "edit", "approve", "delete"]
-};
+import { ACTIONS, BACK_OFFICE_MODULES, LEVEL_ACTIONS, LEVELS, RANK, type ActionId, type Level } from "./access.shared";
+import { defaultGridFor } from "./role-matrix";
 
 /** Which of the six a request is, from its method and path. */
 export function actionOfRequest(method: string, path: string): ActionId {
@@ -44,10 +10,6 @@ export function actionOfRequest(method: string, path: string): ActionId {
   if (/(approve|reject|decide|settle|validate|publish|sign-off|confirm|escalat|countersign|revoke|elevat|dismiss|suspend|reactivate)/i.test(path)) return "approve";
   return m === "POST" ? "create" : "edit";
 }
-
-export type Level = "NONE" | "VIEW" | "EDIT" | "FULL";
-export const RANK: Record<Level, number> = { NONE: 0, VIEW: 1, EDIT: 2, FULL: 3 };
-const LEVELS = new Set<string>(["NONE", "VIEW", "EDIT", "FULL"]);
 
 /** The first path segment after /api/super-admin/ decides which module a request belongs to. */
 const SEGMENT_MODULE: Record<string, string> = {
@@ -90,7 +52,10 @@ async function load(userId: string, role: string) {
     at: Date.now(),
     grid: Object.fromEntries(rows.filter((row) => row.accessLevel !== "INHERIT").map((row) => [row.moduleId, row.accessLevel])),
     custom: Object.fromEntries(rows.filter((row) => row.customActions).map((row) => [row.moduleId, row.actions])),
-    template: customRole && typeof customRole.grid === "object" && customRole.grid ? (customRole.grid as Record<string, string>) : builtTemplate && typeof builtTemplate.defaultGrid === "object" && builtTemplate.defaultGrid ? (builtTemplate.defaultGrid as Record<string, string>) : {},
+    // A custom role the person was put on, else a template the platform wrote for their role, else the role's
+    // own default. Before there was a default, a role nobody had typed a template for reached everything its
+    // endpoints happened to allow, and the grid showed nothing at all (BA-076).
+    template: customRole && typeof customRole.grid === "object" && customRole.grid ? (customRole.grid as Record<string, string>) : builtTemplate && typeof builtTemplate.defaultGrid === "object" && builtTemplate.defaultGrid ? (builtTemplate.defaultGrid as Record<string, string>) : defaultGridFor(role),
     grants: new Set(grants.map((g) => g.moduleId))
   };
   cache.set(userId, entry);
@@ -149,3 +114,5 @@ export async function customActionsFor(userId: string, role: string, moduleId: s
   if (ALWAYS_FULL.has(role)) return null;
   return (await load(userId, role)).custom[moduleId] ?? null;
 }
+
+export { ACTIONS, BACK_OFFICE_MODULES, LEVEL_ACTIONS, RANK, type ActionId, type Level } from "./access.shared";
