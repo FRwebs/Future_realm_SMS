@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { walletIsLow } from "../../../../src/lib/domain/wallet-floor";
 import { AnnouncementView } from "../../../../src/lib/domain/types";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { isForStudents, notifyStudents } from "../student-portal/student-notify";
@@ -88,7 +89,7 @@ export class CommunicationsService {
       smsBalance: wallet?.smsBalance ?? 0,
       whatsappBalance: wallet?.whatsappBalance ?? 0,
       lowBalanceThreshold: wallet?.lowBalanceThreshold ?? 0,
-      low: wallet ? wallet.smsBalance <= wallet.lowBalanceThreshold : false,
+      low: walletIsLow(wallet),
       lastToppedUpAt: wallet?.lastToppedUpAt?.toISOString() ?? null,
       guardians,
       announcements,

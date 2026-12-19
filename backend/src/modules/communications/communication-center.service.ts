@@ -16,6 +16,7 @@ import { policyDefinition } from "../../../../src/lib/modules/school-policies";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { walletIsLow } from "../../../../src/lib/domain/wallet-floor";
 import { mergeBody, type Channel } from "../../../../src/lib/messaging/merge";
 import { FamilyDispatchService } from "./family-dispatch.service";
 import { WITHDRAWN_NOTE } from "../approvals/hub.shared";
@@ -434,7 +435,7 @@ export class CommunicationCenterService implements OnModuleInit, OnModuleDestroy
     return {
       drafts: drafts.map((row) => ({ id: row.id, name: row.name, channel: row.channel, to: String((row.audience as { key?: unknown } | null)?.key ?? "Guardians"), savedAt: row.updatedAt.toISOString(), mine: row.createdById === session.userId })),
       threshold: Number.isFinite(threshold) ? threshold : null,
-      wallet: wallet ? { sms: wallet.smsBalance, low: wallet.smsBalance <= wallet.lowBalanceThreshold } : null,
+      wallet: wallet ? { sms: wallet.smsBalance, low: walletIsLow(wallet) } : null,
       stats: {
         campaigns: rows.length,
         creditsUsed,

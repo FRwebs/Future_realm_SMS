@@ -93,3 +93,38 @@ describe("the policy", () => {
     expect(roundAmount(1236, "NEAREST_TEN")).toBe(1240);
   });
 });
+
+/**
+ * BA-021. The Dormancy register gave two schools seven days' notice and marked them dormant 38 days after their
+ * last sign-in, against a stated 120. Both faults came from the same place: `billingStatus` stays "TRIAL" after
+ * a trial has ended, so the trial's short timings were read for schools on no trial — and a school somebody had
+ * switched off on purpose was swept for dormancy at all.
+ */
+describe("who the dormancy clock is for", () => {
+  const silent = (days: number, over: Partial<SchoolFacts> = {}) => decide(school(over), ago(days), DEFAULT_POLICY, now);
+
+  it("leaves a suspended school out of the register entirely, however long it has been quiet", () => {
+    expect(silent(200, { status: "SUSPENDED", billingStatus: "SUSPENDED" })).toEqual([]);
+    expect(silent(200, { status: "SUSPENDED", billingStatus: "TRIAL", trialEndsAt: ago(150) })).toEqual([]);
+  });
+
+  it("does not release a suspended school's web address, even past its release date", () => {
+    const due = { status: "SUSPENDED", dormantAt: ago(31), dormancyNoticeAt: ago(31), addressReleaseDueAt: ago(1) };
+    expect(silent(160, due)).toEqual([]);
+  });
+
+  it("gives a school whose trial is over the ordinary 60 and 120 days, not the trial's 10 and 21", () => {
+    // The shape that caused it: the trial flag is never cleared when the school moves on, so the row still
+    // reads billingStatus TRIAL long after the trial ended and the school went on paying.
+    const ended = { status: "ACTIVE", billingStatus: "TRIAL", trialEndsAt: ago(40) } satisfies Partial<SchoolFacts>;
+    expect(silent(38, ended)).toEqual([]);
+    expect(silent(70, ended)).toEqual(["DORMANT_WATCH"]);
+    expect(silent(130, ended)).toEqual(["DORMANT"]);
+  });
+
+  it("still chases a school whose trial is running on the trial's own timings", () => {
+    const running = { status: "TRIAL", billingStatus: "TRIAL", trialEndsAt: new Date(now.getTime() + 5 * day) } satisfies Partial<SchoolFacts>;
+    expect(silent(12, running)).toEqual(["DORMANT_WATCH"]);
+    expect(silent(25, running)).toEqual(["DORMANT"]);
+  });
+});

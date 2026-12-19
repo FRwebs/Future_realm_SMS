@@ -16,6 +16,7 @@ import { AddSchoolWizard } from "@/components/super-admin/add-school-wizard";
 import { SchoolBulkTable } from "@/components/super-admin/school-bulk-table";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { apiGetEnvelope } from "@/lib/api/server";
+import { SCHOOL_STAGES, STAGE_KEYS } from "@/lib/domain/school-stage";
 
 import { ReservedWordsTable, WebAddressesTable } from "./_web-addresses-table";
 import type {
@@ -143,17 +144,13 @@ const schoolTypeOptions = [
   { label: "College", value: "COLLEGE" }
 ];
 
-const statusFilterOptions = [
-  { label: "All statuses", value: "" },
-  { label: "Active", value: "ACTIVE" },
-  { label: "Trial", value: "TRIAL" },
-  { label: "Trial ended", value: "TRIAL_ENDED" },
-  { label: "Grace period", value: "GRACE_PERIOD" },
-  { label: "Suspended", value: "SUSPENDED" },
-  { label: "Locked", value: "LOCKED" },
-  { label: "Dormant", value: "DORMANT" },
-  { label: "Archived", value: "ARCHIVED" }
-];
+/**
+ * Every stage a school can be in, named as the rest of the console names it. Written out by hand this list
+ * drifted: it called a closed school "Archived" where Change status and the school's own page call it
+ * "Deactivated / Closed", and it left out Provisioned and Deleted altogether, so those schools could be seen
+ * but not filtered for (BA-021). Reading `SCHOOL_STAGES` means it cannot drift again.
+ */
+const statusFilterOptions = [{ label: "All statuses", value: "" }, ...STAGE_KEYS.map((key) => ({ label: SCHOOL_STAGES[key].label, value: key }))];
 
 const planFilterOptions = [{ label: "All tiers", value: "" }, ...planOptions];
 

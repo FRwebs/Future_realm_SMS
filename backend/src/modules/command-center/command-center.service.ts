@@ -9,6 +9,7 @@ import { endOfDay, startOfDay } from "date-fns";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { attendanceRate, tallyCounts } from "../../../../src/lib/domain/attendance-rate";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { walletIsLow } from "../../../../src/lib/domain/wallet-floor";
 import { closedDays } from "../../common/school-calendar";
 import { currentTerm, isSchoolDay, today } from "../attendance-management/attendance.shared";
 
@@ -193,7 +194,7 @@ export class CommandCenterService {
         sms: wallet?.smsBalance ?? 0,
         whatsapp: wallet?.whatsappBalance ?? 0,
         threshold: wallet?.lowBalanceThreshold ?? 0,
-        low: wallet ? wallet.smsBalance <= wallet.lowBalanceThreshold : false,
+        low: walletIsLow(wallet),
         // A school with no wallet row has not set messaging up at all, which
         // the card has to say differently from a wallet that has run dry.
         configured: Boolean(wallet),

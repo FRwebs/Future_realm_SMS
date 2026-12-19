@@ -905,7 +905,7 @@ async function TrialsTab({ trialBilling, trialPolicy }: { trialBilling: SuperAdm
 
 type WalletsView = {
   kpis: { heldValue: number; belowFloor: number; alerted: number; autoCount: number; autoValue: number; autoPaid: number; failed: number; failedSchools: number; failing: number; byHand: number; byHandCredits: number; withReason: number };
-  rows: Array<{ schoolId: string; school: string; tier: string; sms: number; whatsapp: number; floor: number; smsTone: string; below: boolean; auto: string; autoTone: string; lastTopUp: string | null; lastKind: string | null; burn30: number }>;
+  rows: Array<{ schoolId: string; school: string; tier: string; sms: number; whatsapp: number; floor: number; smsTone: string; below: boolean; lowOn: string; auto: string; autoTone: string; lastTopUp: string | null; lastKind: string | null; burn30: number }>;
   history: Array<{ id: string; at: string; school: string; channel: string; amount: string; trigger: string; gateway: string; reference: string; outcome: string; tone: string }>;
   rate: Array<{ channel: string; cost: string; price: string; margin: { text: string; tone: string } }>;
   providerCost: { sms: number; smsInternational: number; whatsapp: number; email: number };
@@ -978,6 +978,11 @@ async function WalletsTab({ billing }: { billing: SuperAdminBillingRow[] }) {
           { key: "tier", header: "Tier", render: (item) => item.tier },
           { key: "sms", header: "SMS", render: (item) => pill(item.sms.toLocaleString("en-NG"), item.smsTone) },
           { key: "whatsapp", header: "WhatsApp", render: (item) => item.whatsapp.toLocaleString("en-NG") },
+          {
+            key: "floor",
+            header: "Against its floor",
+            render: (item) => (item.below ? pill(`${item.lowOn} at or under ${item.floor.toLocaleString("en-NG")}`, "warn") : <span className="text-(--color-text-muted)">Above {item.floor.toLocaleString("en-NG")}</span>)
+          },
           { key: "auto", header: "Automatic top-up", render: (item) => pill(item.auto, item.autoTone) },
           { key: "last", header: "Last top-up", render: (item) => (item.lastTopUp ? `${formatDate(item.lastTopUp)}${item.lastKind ? ` · ${item.lastKind}` : ""}` : "Never"), sortValue: (item) => item.lastTopUp },
           {

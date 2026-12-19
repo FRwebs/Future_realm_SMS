@@ -39,6 +39,26 @@ import { flag } from "../../../../src/lib/domain/flag";
  * is arithmetic — students × rate — so the estimate is the form, and the payment follows it.
  */
 
+/**
+ * How many children a term may be billed for.
+ *
+ * The form asks the school to estimate, because a term is billed before it starts and a new intake is real.
+ * But an estimate is not a free number: a school was once invoiced for 2,000 children with nobody at all on
+ * its roll (BA-006). The ceiling is what the school's own records already support — the children enrolled
+ * today, plus those it has accepted for the coming term — and a school with none of either is not invoiced,
+ * rather than invoiced for a guess.
+ */
+export function billableCount(asked: number, facts: { roll: number; accepted: number }): number {
+  const ceiling = facts.roll + facts.accepted;
+  const children = (count: number) => `${count.toLocaleString("en-NG")} ${count === 1 ? "child" : "children"}`;
+  if (ceiling < 1) throw new BadRequestException("There are no enrolled children to bill a term for yet.");
+  if (asked > ceiling)
+    throw new BadRequestException(
+      `This school has ${children(facts.roll)} enrolled${facts.accepted ? ` and ${children(facts.accepted)} accepted for the coming term` : ""}, so a term cannot be billed for ${asked.toLocaleString("en-NG")}.`
+    );
+  return asked;
+}
+
 const renewSchema = z.object({
   students: z.coerce.number().int().positive("Say how many students you expect."),
   estimateFrom: z.string().optional(),
@@ -217,7 +237,8 @@ export class PlanService {
     const discount = input.renewFor.startsWith("A full") ? 0.05 : 0;
     const chosen = (facts.startsNow || facts.trialCovers) && input.plan ? (Object.keys(TIERS) as TierKey[]).find((key) => input.plan!.startsWith(TIERS[key].name)) : undefined;
     const rate = chosen ? TIERS[chosen].rate : facts.rate;
-    const amount = round2(inSchoolCurrency(round2(input.students * rate * terms) * (1 - discount), school.currency));
+    const students = billableCount(input.students, facts);
+    const amount = round2(inSchoolCurrency(round2(students * rate * terms) * (1 - discount), school.currency));
     const vat = await taxRate(school.country);
     const tax = round2(amount * vat);
     const label = facts.target?.label ?? "Next term";
@@ -226,7 +247,7 @@ export class PlanService {
       prisma.platformInvoice.findFirst({ where: { schoolId, status: "PAID", metadata: { path: ["termLabel"], equals: label } } }),
     ]);
     const rows: Array<[string, string, string]> = [
-      ["Term", label, `${input.students.toLocaleString("en-NG")} students × ${terms} ${terms === 1 ? "term" : "terms"}${discount ? " · 5% off" : ""}`],
+      ["Term", label, `${students.toLocaleString("en-NG")} students × ${terms} ${terms === 1 ? "term" : "terms"}${discount ? " · 5% off" : ""}`],
       ...(facts.target ? ([[terms > 1 ? "First term runs" : "Runs", `${formatDay(facts.target.start, { day: "numeric", month: "short", year: "numeric" })} to ${formatDay(facts.target.end, { day: "numeric", month: "short", year: "numeric" })}`, facts.trialCovers ? `Your free trial already covers the rest of ${facts.current}, so it is not charged for` : facts.startsNow ? "From today, charged as a whole term" : ""]] as Array<[string, string, string]>) : []),
       ["Subtotal", naira(amount), ""],
       ["VAT", naira(tax), `${round2(vat * 100)}%`],
@@ -250,10 +271,11 @@ export class PlanService {
     const rate = chosen ? TIERS[chosen].rate : facts.rate;
     const tierName = TIERS[tierKey].name;
     const label = facts.target?.label ?? "Next term";
-    const gross = round2(input.students * rate * terms);
+    const students = billableCount(input.students, facts);
+    const gross = round2(students * rate * terms);
     const amount = round2(inSchoolCurrency(gross * (1 - discount), school.currency));
     const tax = round2(amount * (await taxRate(school.country)));
-    const description = `${label}${terms > 1 ? ` + ${terms - 1} more` : ""} · ${input.students.toLocaleString("en-NG")} students`;
+    const description = `${label}${terms > 1 ? ` + ${terms - 1} more` : ""} · ${students.toLocaleString("en-NG")} students`;
     const open = await prisma.platformInvoice.findFirst({ where: { schoolId, status: { not: "PAID" }, metadata: { path: ["termLabel"], equals: label } } });
     const paid = await prisma.platformInvoice.findFirst({ where: { schoolId, status: "PAID", metadata: { path: ["termLabel"], equals: label } } });
     if (paid) throw new BadRequestException(`${label} is already paid for (${paid.invoiceNo}).`);
@@ -261,7 +283,7 @@ export class PlanService {
     const targetTerm = facts.target ? await prisma.term.findUnique({ where: { id: facts.target.id }, select: { academicSessionId: true, startDate: true } }) : null;
     const coveredTerms = targetTerm ? await prisma.term.findMany({ where: { schoolId, academicSessionId: targetTerm.academicSessionId, startDate: { gte: targetTerm.startDate } }, orderBy: { startDate: "asc" }, select: { endDate: true } }) : [];
     const coversUntil = coveredTerms[Math.min(terms, coveredTerms.length) - 1]?.endDate ?? (facts.target ? new Date(facts.target.end) : null);
-    const meta = { kind: "TERMLY", description, termLabel: label, units: input.students, rate, tier: tierName, tierKey, terms, discount, invoiceTo: input.invoiceTo ?? null, estimatedFrom: input.estimateFrom ?? null, starts: facts.target?.start ?? null, startsNow: facts.startsNow, coversUntil: coversUntil?.toISOString() ?? null };
+    const meta = { kind: "TERMLY", description, termLabel: label, units: students, rolledAt: facts.roll, acceptedAt: facts.accepted, rate, tier: tierName, tierKey, terms, discount, invoiceTo: input.invoiceTo ?? null, estimatedFrom: input.estimateFrom ?? null, starts: facts.target?.start ?? null, startsNow: facts.startsNow, coversUntil: coversUntil?.toISOString() ?? null };
     // Paying from a trial is for a term already running, so the invoice is due on receipt (three days' grace), not seven days before a term that has begun.
     const dueAt = facts.startsNow ? new Date(Date.now() + 3 * 86_400_000) : facts.target ? new Date(new Date(facts.target.start).getTime() - 7 * 86_400_000) : (await platformPolicy.invoiceTerms(0)).dueAt;
     const invoice = open

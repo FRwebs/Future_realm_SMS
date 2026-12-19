@@ -65,9 +65,22 @@ export function decide(school: SchoolFacts, lastLoginAt: Date | null, policy: Po
   }
 
   /* silence */
+  /*
+   * Dormancy is about an account nobody is using. A school that was switched off on purpose is not dormant: it
+   * was suspended or locked, and its web address is not the dormancy engine's to release. A suspended school
+   * used to be swept here all the same, and sat in the Dormancy register with a release date (BA-021).
+   */
+  if (school.status === "SUSPENDED") return out;
   const reference = lastLoginAt ?? school.createdAt;
   const inactiveDays = (now.getTime() - reference.getTime()) / DAY;
-  const onTrial = school.billingStatus === "TRIAL";
+  /*
+   * The short trial timings apply to a school that is on a trial — one the engine has not yet moved on.
+   * `billingStatus` stays "TRIAL" after the trial ends and until a plan is paid for, so reading it alone gave
+   * schools whose trial was over the trial's 21-day dormancy and 7-day notice instead of the ordinary 120 and
+   * 30: that is how two schools on no trial at all were given a week's notice and marked dormant 38 days after
+   * their last sign-in (BA-021). A trial with no end date on record is read as still running, not as over.
+   */
+  const onTrial = school.status === "TRIAL" && (school.trialEndsAt === null || school.trialEndsAt.getTime() > now.getTime());
   const watchAfter = onTrial ? policy.dormancy.trialWatchDays : policy.dormancy.watchDays;
   const dormantAfter = onTrial ? policy.dormancy.trialDormantDays : policy.dormancy.dormantDays;
   if (school.dormantAt && lastLoginAt && lastLoginAt > school.dormantAt) {
@@ -308,8 +321,12 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
           break;
         }
         const address = school.subdomain ?? school.slug;
-        const wasTrial = (await prisma.school.findUnique({ where: { id: school.id }, select: { billingStatus: true } }))?.billingStatus === "TRIAL";
-        const silentDays = wasTrial ? policy.dormancy.trialDormantDays + policy.dormancy.trialNoticeDays : policy.dormancy.dormantDays + policy.dormancy.noticeDays;
+        const clock = await prisma.school.findUnique({ where: { id: school.id }, select: { dormantAt: true, addressReleaseDueAt: true } });
+        const onTrialThen =
+          clock?.dormantAt != null &&
+          clock.addressReleaseDueAt != null &&
+          clock.addressReleaseDueAt.getTime() - clock.dormantAt.getTime() <= policy.dormancy.trialNoticeDays * DAY;
+        const silentDays = onTrialThen ? policy.dormancy.trialDormantDays + policy.dormancy.trialNoticeDays : policy.dormancy.dormantDays + policy.dormancy.noticeDays;
         await prisma.$transaction([
           prisma.webAddressRecord.updateMany({ where: { OR: [{ schoolId: school.id }, { address }] }, data: { state: "RETIRED", schoolId: null, retiredAt: now, releaseEligibleAt: now, changeReason: "Released after dormancy" } }),
           // Only the address goes back. The school is not archived (dormancy never does that); clearing the due date stops a second release.

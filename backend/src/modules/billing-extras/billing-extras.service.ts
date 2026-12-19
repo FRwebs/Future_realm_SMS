@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { lowChannelLabel, lowChannels, WALLET_CHANNELS } from "../../../../src/lib/domain/wallet-floor";
 import { daysUntil } from "../../../../src/lib/school-clock";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { inSchoolCurrency } from "../platform-policy/pricing-snapshot";
@@ -486,13 +487,14 @@ export class BillingExtrasService implements OnModuleInit, OnModuleDestroy, OnAp
       if (stopped) stoppedNow.add(school.id);
       const sms = wallet?.smsBalance ?? 0;
       const wa = wallet?.whatsappBalance ?? 0;
-      const usedChannels = new Set(ledger.filter((row) => row.schoolId === school.id).map((row) => String(row.channel)));
-      const lowestInUse = Math.min(...([["SMS", sms], ["WHATSAPP", wa]] as const).filter(([channel, balance]) => balance > 0 || usedChannels.has(channel)).map(([, balance]) => balance), Number.POSITIVE_INFINITY);
+      const sent = new Set(ledger.filter((row) => row.schoolId === school.id).map((row) => String(row.channel)));
+      // The one rule every other screen now reads too, so this count and a school's own page agree (BA-027).
+      const low = lowChannels(wallet ? { smsBalance: sms, whatsappBalance: wa, lowBalanceThreshold: floor } : null, WALLET_CHANNELS.filter((channel) => sent.has(channel)));
       const burn30 = ledger.filter((row) => row.schoolId === school.id && row.kind === "USED" && row.createdAt >= new Date(Date.now() - 30 * DAY)).reduce((sum, row) => sum + Math.abs(row.credits), 0);
       const lastAuto = lastCredit?.invoiceId ? attempts.find((a) => a.invoiceId === lastCredit.invoiceId) : null;
       return {
         schoolId: school.id, school: school.name, tier: TIERS[tierOf(school)].name, sms, whatsapp: wa, floor,
-        smsTone: sms < floor / 2 ? "bad" : sms < floor ? "warn" : "good", below: lowestInUse < floor && Boolean(wallet),
+        smsTone: sms < floor / 2 ? "bad" : sms < floor ? "warn" : "good", below: low.length > 0, lowOn: lowChannelLabel(low),
         auto: stopped ? `Failed · ${stopped.attempt} unpaid` : auto?.on ? `On · ${(auto.quantity ?? 10_000).toLocaleString("en-NG")} ${label(auto.channel ?? "SMS")}` : "Off",
         autoTone: stopped ? "bad" : auto?.on ? "good" : "warn",
         lastTopUp: lastCredit?.createdAt.toISOString() ?? wallet?.lastToppedUpAt?.toISOString() ?? null,

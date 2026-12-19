@@ -32,6 +32,7 @@ import { hashPassword } from "../../../../src/lib/auth/password";
 import { phoneProblem } from "../../../../src/lib/domain/contact";
 import { plainRecord, plainWords } from "../../../../src/lib/domain/plain-words";
 import { isStageKey, RETAINED_STATUSES, schoolStage, STAGE_KEYS, STAGE_TENANT, type SchoolStageKey } from "../../../../src/lib/domain/school-stage";
+import { walletIsLow } from "../../../../src/lib/domain/wallet-floor";
 import { createSessionToken, SessionPayload } from "../../../../src/lib/auth/session-core";
 import { platformIdentity } from "../../../../src/lib/platform-identity";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -1082,7 +1083,7 @@ export class SuperAdminService {
     const values = await getSchoolValues();
     return this.response({
       tier: values.tier(school),
-      credits: wallet ? { sms: wallet.smsBalance, whatsapp: wallet.whatsappBalance, low: wallet.smsBalance <= wallet.lowBalanceThreshold, lastToppedUpAt: wallet.lastToppedUpAt?.toISOString() ?? null } : null,
+      credits: wallet ? { sms: wallet.smsBalance, whatsapp: wallet.whatsappBalance, low: walletIsLow(wallet), lastToppedUpAt: wallet.lastToppedUpAt?.toISOString() ?? null } : null,
       trialStartedAt: school.trialStartedAt?.toISOString() ?? null,
       id: school.id,
       name: school.name,
@@ -2346,6 +2347,11 @@ export class SuperAdminService {
     const invoiceNo = await nextInvoiceNo();
     const terms = await platformPolicy.invoiceTerms(parsed.amount);
     const rounding = (await platformPolicy.get()).invoice.rounding;
+    // Nothing falls due while the school still has free trial left, however the invoice was raised: a date
+    // typed by hand used to go straight on, which is how a school on trial until 19 Dec was given 5 Dec (BA-006).
+    const asked = parsed.dueAt ?? terms.dueAt;
+    const trialLeft = school.trialEndsAt && school.trialEndsAt.getTime() > Date.now() ? school.trialEndsAt : null;
+    const dueAt = trialLeft && trialLeft > asked ? trialLeft : asked;
     const invoice = await prisma.platformInvoice.create({
       data: {
         schoolId: parsed.schoolId,
@@ -2353,12 +2359,15 @@ export class SuperAdminService {
         amount: terms.amount,
         taxAmount: roundAmount(parsed.taxAmount ?? 0, rounding),
         status: "DRAFT",
-        dueAt: parsed.dueAt ?? terms.dueAt,
+        dueAt,
         metadata: { kind: "ONE_OFF", description: parsed.note ? `One-off invoice — ${parsed.note}` : "One-off invoice entered by hand", ...(parsed.note ? { note: parsed.note } : {}) }
       }
     });
-    await this.audit(session, "CREATE", "PlatformInvoice", invoice.id, { schoolId: parsed.schoolId, amount: parsed.amount }, parsed.schoolId);
-    return this.response({ id: invoice.id, invoiceNo: invoice.invoiceNo }, "Invoice drafted");
+    await this.audit(session, "CREATE", "PlatformInvoice", invoice.id, { schoolId: parsed.schoolId, amount: parsed.amount, dueAt: dueAt.toISOString(), ...(dueAt !== asked ? { dueMovedToTrialEnd: true } : {}) }, parsed.schoolId);
+    return this.response(
+      { id: invoice.id, invoiceNo: invoice.invoiceNo },
+      dueAt === asked ? "Invoice drafted" : `Invoice drafted, due ${dueAt.toISOString().slice(0, 10)} — the school's free trial runs until then.`
+    );
   }
 
   /**
@@ -2686,7 +2695,7 @@ export class SuperAdminService {
       smsBalance: wallet.smsBalance,
       whatsappBalance: wallet.whatsappBalance,
       lowBalanceThreshold: wallet.lowBalanceThreshold,
-      isLow: wallet.smsBalance < wallet.lowBalanceThreshold || wallet.whatsappBalance < wallet.lowBalanceThreshold,
+      isLow: walletIsLow(wallet),
       lastToppedUpAt: wallet.lastToppedUpAt?.toISOString() ?? null
     });
   }
