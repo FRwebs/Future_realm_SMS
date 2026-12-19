@@ -1963,8 +1963,16 @@ export class SuperAdminService {
     });
   }
 
+  /** The Users directory holds school accounts only; a back-office person is managed from Team & Access, so these actions refuse them. */
+  private async assertSchoolAccount(userId: string) {
+    const found = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { role: true } });
+    if (!found) throw new NotFoundException("User not found.");
+    if (platformRoles.has(found.role)) throw new BadRequestException("A back-office account is managed from Team & Access, not from here.");
+  }
+
   async resetPassword(session: SessionPayload, userId: string) {
     assertSuperAdmin(session);
+    await this.assertSchoolAccount(userId);
     const tempPassword = `FutureRealm${Math.floor(100000 + Math.random() * 900000)}!`;
     const user = await prisma.user.update({
       where: { id: userId },
@@ -1976,6 +1984,7 @@ export class SuperAdminService {
 
   async suspendUser(session: SessionPayload, userId: string) {
     assertSuperAdmin(session);
+    await this.assertSchoolAccount(userId);
     const user = await prisma.user.update({ where: { id: userId }, data: { isActive: false, suspendedAt: new Date() } });
     await this.audit(session, "SUSPEND", "User", user.id, { email: user.email }, user.schoolId);
     return this.response({ id: user.id }, "User suspended");
@@ -1983,6 +1992,7 @@ export class SuperAdminService {
 
   async reinstateUser(session: SessionPayload, userId: string) {
     assertSuperAdmin(session);
+    await this.assertSchoolAccount(userId);
     const user = await prisma.user.update({ where: { id: userId }, data: { isActive: true, suspendedAt: null } });
     await this.audit(session, "ACTIVATE", "User", user.id, { email: user.email }, user.schoolId);
     return this.response({ id: user.id }, "User reinstated");
@@ -2022,6 +2032,7 @@ export class SuperAdminService {
     const parsed = accountRecoverySchema.parse(payload);
     const user = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
     if (!user) throw new NotFoundException("User not found.");
+    if (platformRoles.has(user.role)) throw new BadRequestException("A back-office account is managed from Team & Access, not from here.");
 
     const tempPassword = `FutureRealm${Math.floor(100000 + Math.random() * 900000)}!`;
     const record = await prisma.$transaction(async (tx) => {
