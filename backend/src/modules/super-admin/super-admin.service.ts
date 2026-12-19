@@ -33,6 +33,7 @@ import { phoneProblem } from "../../../../src/lib/domain/contact";
 import { plainRecord, plainWords } from "../../../../src/lib/domain/plain-words";
 import { isStageKey, RETAINED_STATUSES, schoolStage, STAGE_KEYS, STAGE_TENANT, type SchoolStageKey } from "../../../../src/lib/domain/school-stage";
 import { walletIsLow } from "../../../../src/lib/domain/wallet-floor";
+import { platformLedger } from "../subscription-billing/platform-ledger";
 import { createSessionToken, SessionPayload } from "../../../../src/lib/auth/session-core";
 import { platformIdentity } from "../../../../src/lib/platform-identity";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -777,6 +778,10 @@ function pagination(page: number, limit: number, total: number) {
  * What each school pays Future Realm for a term: its enrolled children × its rate per child. One price model, read the same way by
  * every screen — the school's own billing works it out the same way. A school that pays nothing (still on its trial, suspended,
  * archived, or not paying) adds nothing to revenue.
+ *
+ * Nor does a school that has never paid. Revenue is money that arrived, not money a plan says is due: a school could be Active and
+ * billing-Active from the day it was set up and carry a full term's value into the revenue figures while Billing, counting the same
+ * thing properly, said "No school has paid yet" (BA-005). What such a school is worth if it pays is a pipeline figure, not revenue.
  */
 type ValueSchool = { id: string; plan: string; status: string; billingStatus?: string | null };
 const NON_PAYING = new Set(["TRIAL", "SUSPENDED", "ARCHIVED", "DEACTIVATED"]);
@@ -793,15 +798,19 @@ async function getSchoolValues() {
   const [counts, subs, schools] = await Promise.all([
     prisma.student.groupBy({ by: ["schoolId"], where: { status: "ACTIVE", ...REAL_STUDENTS }, _count: { _all: true } }),
     prisma.schoolSubscription.findMany(),
-    prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, plan: true } })
+    prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, plan: true, lastPaymentAt: true } })
   ]);
   const studentsOf = new Map(counts.map((row) => [row.schoolId, row._count._all]));
   const subOf = new Map(subs.map((row) => [row.schoolId, row]));
   const planOf = new Map(schools.map((row) => [row.id, row.plan]));
+  const hasPaid = new Set(schools.filter((row) => row.lastPaymentAt !== null).map((row) => row.id));
   const students = (school: ValueSchool) => studentsOf.get(school.id) ?? 0;
   const rate = (school: ValueSchool) => rateOf({ plan: planOf.get(school.id) ?? school.plan, schoolSubscription: (subOf.get(school.id) ?? null) as never });
-  /** The termly value of a school that is paying. */
-  const of = (school: ValueSchool) => (NON_PAYING.has(school.status) || (school.billingStatus && school.billingStatus !== "ACTIVE") ? 0 : Math.round(students(school) * rate(school) * 100) / 100);
+  /** The termly value of a school that is paying: on a paying status, billing in good standing, and has paid at least once. */
+  const of = (school: ValueSchool) =>
+    NON_PAYING.has(school.status) || (school.billingStatus && school.billingStatus !== "ACTIVE") || !hasPaid.has(school.id)
+      ? 0
+      : Math.round(students(school) * rate(school) * 100) / 100;
   return { of, students, rate, tier: (school: ValueSchool) => TIERS[tierOf({ plan: planOf.get(school.id) ?? school.plan, schoolSubscription: (subOf.get(school.id) ?? null) as never })].name };
 }
 
@@ -852,8 +861,6 @@ function unknownCampaignFields(body: string): string[] {
   return Array.from(new Set(found.filter((key) => !(CAMPAIGN_FIELDS as readonly string[]).includes(key.toLowerCase()))));
 }
 
-/** An invoice that has been issued and not yet settled: what is owed. A draft has not been sent and is not owed; one that is paid or cancelled is not either. Every owed, overdue and receivable figure reads this one list. */
-const OWED = ["PENDING", "SENT", "OVERDUE", "PARTIALLY_PAID"] as const;
 // Nothing writes OVERDUE, so an invoice unpaid past its due date is read as overdue wherever its status is shown (BA-057).
 const UNPAID_BEFORE_DUE = ["PENDING", "SENT", "ISSUED", "PARTIALLY_PAID"] as const;
 function invoiceStatusNow(status: string, dueAt: Date, now = new Date()) {
@@ -2849,8 +2856,7 @@ export class SuperAdminService {
       lastBackup,
       currentMonthPayments,
       previousMonthPayments,
-      currentTermInvoices,
-      overdueInvoices,
+      ledger,
       notificationCreditThisMonth,
       notificationCreditLastMonth,
       notificationCreditRecent,
@@ -2900,8 +2906,9 @@ export class SuperAdminService {
       prisma.backupRecord.findFirst({ where: { status: { in: ["SUCCESS", "COMPLETED", "COMPLETED_SUCCESSFULLY"] } }, orderBy: { endedAt: "desc" } }),
       prisma.platformBillingTransaction.aggregate({ where: { status: { in: ["SUCCESS", "PAID", "COMPLETED"] }, processedAt: { gte: monthStart } }, _sum: { amount: true } }),
       prisma.platformBillingTransaction.aggregate({ where: { status: { in: ["SUCCESS", "PAID", "COMPLETED"] }, processedAt: { gte: previousMonthStart, lte: previousMonthEnd } }, _sum: { amount: true } }),
-      prisma.platformInvoice.aggregate({ where: { issuedAt: { gte: monthStart }, status: { not: "DRAFT" } }, _sum: { amount: true } }),
-      prisma.platformInvoice.findMany({ where: { status: { in: [...OWED] }, dueAt: { lt: new Date() } }, select: { schoolId: true, amount: true, dueAt: true } }),
+      // One ledger: what was raised this month and what is overdue come from the same rows, so overdue can never
+      // exceed what has been billed — which is what "0 of ₦27,000 invoiced · Overdue ₦36,900" was (BA-005).
+      platformLedger(monthStart),
       prisma.platformBillingTransaction.aggregate({ where: { status: "SUCCESS", metadata: { path: ["type"], equals: "notification_credit" }, processedAt: { gte: monthStart } }, _sum: { amount: true } }),
       prisma.platformBillingTransaction.aggregate({ where: { status: "SUCCESS", metadata: { path: ["type"], equals: "notification_credit" }, processedAt: { gte: previousMonthStart, lte: previousMonthEnd } }, _sum: { amount: true } }),
       prisma.platformBillingTransaction.findMany({ where: { status: "SUCCESS", metadata: { path: ["type"], equals: "notification_credit" }, processedAt: { gte: eightWeeksAgo } }, select: { amount: true, processedAt: true } }),
@@ -2962,7 +2969,8 @@ export class SuperAdminService {
         where: { status: { in: ["OPEN", "IN_REVIEW"] }, createdAt: { lt: dsrWarningFrom } }
       })
     ]);
-    const overdueTotal = overdueInvoices.reduce((sum, invoice) => sum + Number(invoice.amount), 0);
+    const overdueInvoices = ledger.overdueRows;
+    const overdueTotal = ledger.overdue.amount;
     const overdueAgingBuckets = {
       "0-30 days": { amount: 0, schoolIds: new Set<string>() },
       "31-60 days": { amount: 0, schoolIds: new Set<string>() },
@@ -3135,7 +3143,7 @@ export class SuperAdminService {
         revenueSnapshot: {
           currentMonthRevenue,
           currentTermCollected: currentMonthRevenue,
-          currentTermInvoiced: Number(currentTermInvoices._sum.amount ?? 0),
+          currentTermInvoiced: ledger.invoiced.amount,
           overdueBalances: overdueTotal,
           overdueAging,
           overdueSchoolCount,
@@ -3262,10 +3270,10 @@ export class SuperAdminService {
     // Only DRAFT, SENT, PARTIALLY_PAID, PAID, CANCELLED are ever actually
     // written to PlatformInvoice.status — SENT/PARTIALLY_PAID are the only
     // "still owed" states.
-    const [schools, unpaidInvoices, unpaidInvoiceSchools, notificationRevenue, renewedRecently, activeSchoolCount, priceMap] = await Promise.all([
+    const [schools, ledger, notificationRevenue, renewedRecently, activeSchoolCount, priceMap] = await Promise.all([
       prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, plan: true, status: true, state: true, city: true, billingStatus: true, createdAt: true } }),
-      prisma.platformInvoice.aggregate({ where: { status: { in: [...OWED] } }, _sum: { amount: true, taxAmount: true } }),
-      prisma.platformInvoice.findMany({ where: { status: { in: [...OWED] } }, select: { schoolId: true }, distinct: ["schoolId"] }),
+      // The same ledger the Command Center reads, so receivables there and here are one number (BA-005).
+      platformLedger(),
       prisma.platformBillingTransaction.aggregate({ where: { status: "SUCCESS", metadata: { path: ["type"], equals: "notification_credit" } }, _sum: { amount: true } }),
       // Only a school that has paid before can fail to renew: one still on its free trial has nothing to renew yet.
       prisma.school.count({ where: { deletedAt: null, lastPaymentAt: { gte: ninetyDaysAgo } } }),
@@ -3323,8 +3331,9 @@ export class SuperAdminService {
       };
     });
 
-    const outstandingReceivables = Number(unpaidInvoices._sum.amount ?? 0) + Number(unpaidInvoices._sum.taxAmount ?? 0);
-    const unpaidSchoolCount = new Set(unpaidInvoiceSchools.map((invoice) => invoice.schoolId)).size;
+    // What the schools are actually asked for, tax included — the same rows the Command Center ages into bands.
+    const outstandingReceivables = ledger.receivables.total;
+    const unpaidSchoolCount = ledger.receivables.schools;
     const notificationCreditRevenue = Number(notificationRevenue._sum.amount ?? 0);
     const paidSchoolCount = schools.filter((school) => priceMap.of(school) > 0).length;
 
