@@ -303,7 +303,7 @@ function academic({ d, termResult, wrap }: Body): RecordPage {
         ? [{
             cols: "1fr",
             panels: [{
-              type: "table" as const, title: "Results from before the platform", sub: "Brought in from the school's old records. They are kept on the record and do not change the averages, positions or report cards above.", meta: `${plural(pastResults.length, "term")}`,
+              type: "table" as const, title: "Results from before the platform", sub: "Brought in from the school's old records. A term the platform holds no result for also has its own report card, listed with the other terms; nothing here changes an average or position the platform worked out.", meta: `${plural(pastResults.length, "term")}`,
               head: ["Term", "Session", "Class", "Subjects", "Average"], noun: "term", nounPlural: "terms",
               rows: pastResults.map((entry): TableRow => ({ cells: [text(entry.term, { strong: true }), text(entry.session), text(entry.className), text(entry.subjects.map((row) => `${row.subject} ${row.total} (${row.grade})`).join(" · ")), text(String(entry.average), { mono: true })] })),
               empty: "Nothing was brought in.",

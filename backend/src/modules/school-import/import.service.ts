@@ -21,6 +21,7 @@ import { armName } from "../attendance-management/attendance.shared";
 import { gradeOf, loadBands } from "../score-results/scores.shared";
 import { ROLE_CHOICES, ConfigStore } from "../staff-access/staff-access.shared";
 import { FIELDS, KIND_LABEL, guessMapping, nameKey, phoneKey, readAmount, readDate, readMark, readPhone, type Kind } from "./import.fields";
+import { issuePastCards } from "./past-cards";
 import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 /**
@@ -39,7 +40,7 @@ type State = "UPLOADED" | "CHECKED" | "AWAITING_APPROVAL" | "IMPORTED" | "SIGNED
 type Finding = { row: number; name: string; status: "ready" | "problem" | "duplicate"; notes: string[] };
 type Landing = Record<string, string>;
 type Summary = { total: number; ready: number; problem: number; duplicate: number; newGuardians: number; linkedGuardians: number };
-type Created = { students: string[]; guardians: string[]; links: Array<{ studentId: string; guardianId: string }>; users: string[]; staff: string[]; attendance?: string[]; invoices?: string[]; results?: string[] };
+type Created = { students: string[]; guardians: string[]; links: Array<{ studentId: string; guardianId: string }>; users: string[]; staff: string[]; attendance?: string[]; invoices?: string[]; results?: string[]; sheets?: string[]; cards?: string[] };
 type Reconciliation = { fileRows: number; imported: number; leftOut: Finding[]; newGuardians: number; linkedGuardians: number; issued: Array<{ row: number; name: string; number: string }>; groups: Array<[string, number]> };
 type Batch = {
   kind: Kind; fileName: string; headers: string[]; rows: string[][]; mapping: Record<string, string>; state: State;
@@ -614,6 +615,7 @@ export class SchoolImportService {
     const schoolId = session.schoolId;
     const created: Created = { students: [], guardians: [], links: [], users: [], staff: [], attendance: [], invoices: [], results: [] };
     const issued: Reconciliation["issued"] = [];
+    let keptOwn = 0;
     const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { admissionPrefix: true, shortName: true, name: true } });
     const current = await prisma.academicSession.findFirst({ where: { schoolId, isCurrent: true }, select: { id: true } });
     const prefix = admissionPrefixFor(school ?? {});
@@ -709,6 +711,11 @@ export class SchoolImportService {
           const row = await tx.seniorSecondaryResultArchive.create({ data: { schoolId, studentId: plan.studentId, academicSessionId: plan.sessionId, termId: plan.termId, classId: plan.classId, subjectId: plan.subjectId, sessionLabel: plan.sessionLabel, className: plan.className, subject: plan.subject, total: plan.total, grade: plan.grade, remark: plan.remark, data: { source: "import", importedBy: session.userId } } });
           created.results!.push(row.id);
         }
+        // The marks are also put on each child's report card for that term, where the child has no result of their own for it.
+        const past = await issuePastCards(tx, { schoolId, userId: session.userId, results: analysis.results });
+        created.sheets = past.sheets;
+        created.cards = past.cards;
+        keptOwn = past.kept.length;
       }
     }, { timeout: 120_000, maxWait: 10_000 });
 
@@ -724,6 +731,8 @@ export class SchoolImportService {
     for (const plan of analysis.staff) groups.set(plan.roleLabel, (groups.get(plan.roleLabel) ?? 0) + 1);
     for (const plan of analysis.attendance) groups.set(plan.termName, (groups.get(plan.termName) ?? 0) + 1);
     for (const plan of analysis.results) { const label = `${plan.termName} ${plan.sessionLabel}`.trim(); groups.set(label, (groups.get(label) ?? 0) + 1); }
+    if (created.cards?.length) groups.set("Report cards issued for those terms", created.cards.length);
+    if (keptOwn) groups.set("Terms that already had a result of their own, left as they were", keptOwn);
     if (analysis.fees.length) groups.set(`Owing ${naira(analysis.fees.reduce((sum, plan) => sum + plan.amount, 0))} in all`, analysis.fees.length);
     const reconciliation: Reconciliation = { fileRows: batch.rows.length, imported, leftOut: analysis.findings.filter((entry) => entry.status !== "ready"), newGuardians: created.guardians.length, linkedGuardians: analysis.summary.linkedGuardians, issued, groups: [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])) };
     return { created, reconciliation };
@@ -763,6 +772,10 @@ export class SchoolImportService {
       await count("behaviour entries", prisma.behaviorLog.count({ where }));
       await count("record changes", prisma.studentChangeRequest.count({ where }));
     }
+    if (created.cards?.length) {
+      await count("report cards revised since", prisma.reportCard.count({ where: { id: { in: created.cards }, OR: [{ revision: { gt: 1 } }, { withheldAt: { not: null } }] } }));
+      await count("scores entered against these terms", prisma.scoreEntry.count({ where: { resultSheetId: { in: created.sheets ?? [] } } }));
+    }
     if (created.invoices?.length) {
       await count("payments against these balances", prisma.payment.count({ where: { invoiceId: { in: created.invoices }, isReversed: false } }));
       await count("waivers or adjustments on these balances", prisma.invoiceAdjustment.count({ where: { invoiceId: { in: created.invoices } } }));
@@ -789,6 +802,11 @@ export class SchoolImportService {
     const used = await this.inUse(session.schoolId, created);
     if (used.length) throw new BadRequestException(`This import is already in use (${used.join(", ")}), so taking it out would lose that work. Correct the records one by one instead.`);
     await prisma.$transaction(async (tx) => {
+      if (created.cards?.length) {
+        await tx.reportCardRevision.deleteMany({ where: { schoolId: session.schoolId, cardId: { in: created.cards } } });
+        await tx.reportCard.deleteMany({ where: { schoolId: session.schoolId, id: { in: created.cards } } });
+      }
+      if (created.sheets?.length) await tx.resultSheet.deleteMany({ where: { schoolId: session.schoolId, id: { in: created.sheets } } });
       if (created.results?.length) await tx.seniorSecondaryResultArchive.deleteMany({ where: { schoolId: session.schoolId, id: { in: created.results } } });
       if (created.attendance?.length) await tx.studentAttendance.deleteMany({ where: { schoolId: session.schoolId, id: { in: created.attendance } } });
       if (created.invoices?.length) {
