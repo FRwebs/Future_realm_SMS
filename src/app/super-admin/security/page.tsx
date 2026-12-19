@@ -562,6 +562,9 @@ function ObligationState({ state }: { state: string }) {
 
 async function ComplianceTab({ incidents, privacy, overview }: { incidents: SecurityIncident[]; privacy: PrivacyRequest[]; overview: ComplianceOverview }) {
   const report = await apiGet("/api/super-admin/security/compliance-report", observe<ComplianceReport>(localContracts["src/app/super-admin/security/page.tsx#6f2ddcb3"]));
+  // An owner is chosen from the team, not typed, so a requirement always names someone who can sign in and answer for it.
+  const teamEnvelope = await apiGetEnvelope<Array<{ name: string; status: string }>>("/api/super-admin/internal-team").catch(() => ({ data: [] as Array<{ name: string; status: string }> }));
+  const teamNames = (teamEnvelope.data ?? []).filter((member) => member.status === "ACTIVE").map((member) => member.name);
   const openRequests = privacy.filter((request) => request.status === "OPEN" || request.status === "IN_REVIEW").length;
   const shortestClockDays = privacy
     .filter((request) => request.status === "OPEN" || request.status === "IN_REVIEW")
@@ -670,7 +673,7 @@ async function ComplianceTab({ incidents, privacy, overview }: { incidents: Secu
                 submitLabel="Save"
                 fields={[
                   { name: "status", label: "Status", type: "select", defaultValue: row.status, options: [{ label: "Not started", value: "NOT_STARTED" }, { label: "In progress", value: "IN_PROGRESS" }, { label: "Compliant", value: "COMPLIANT" }] },
-                  { name: "ownerRole", label: "Owner (role or name)", type: "text", defaultValue: row.ownerRole },
+                  { name: "ownerRole", label: "Owner", type: "select", defaultValue: row.ownerRole, options: [...new Set([row.ownerRole, ...teamNames])].map((name) => ({ label: name === row.ownerRole && !teamNames.includes(name) ? `${name} (current)` : name, value: name })) },
                   { name: "dueAt", label: "Next due", type: "date", defaultValue: row.dueAt?.slice(0, 10) },
                   { name: "lastDoneAt", label: "Last done", type: "date", defaultValue: row.lastDoneAt?.slice(0, 10) },
                   { name: "reference", label: "Reference / proof", defaultValue: row.reference ?? "", placeholder: "Filing receipt, document name or link" },
