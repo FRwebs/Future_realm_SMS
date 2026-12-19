@@ -1918,6 +1918,8 @@ export class SuperAdminService {
       }
     });
     if (!user) throw new NotFoundException("User not found.");
+    // The Users directory holds school accounts only; a back-office person is opened from Team & Access, so an old link here finds no one.
+    if (platformRoles.has(user.role)) throw new NotFoundException("User not found. Back-office team members are opened from Team & Access.");
 
     const termStart = new Date();
     termStart.setDate(termStart.getDate() - 90);
