@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
+import { ticketReachWhere } from "../team-access/team-access.service";
 import { addWorkingHours, parseWorkingHours, workingHoursBetween, type WorkingHours } from "./working-time";
 
 const HOUR = 3_600_000;
@@ -139,17 +140,18 @@ export class SupportDeskService implements OnApplicationBootstrap, OnModuleDestr
 
   /* ───────────────────────── the board ───────────────────────── */
 
-  async board() {
+  async board(session: SessionPayload) {
+    const reach = await ticketReachWhere(session);
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const weekAgo = new Date(Date.now() - 7 * DAY);
     const twoWeeks = new Date(Date.now() - 14 * DAY);
     const [open, resolvedToday, resolvedWeek, resolvedPrev, csat] = await Promise.all([
-      prisma.supportTicket.findMany({ where: { status: { in: [...OPEN] } }, select: { priority: true, slaDueAt: true } }),
-      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: todayStart } }, select: { resolvedAt: true, slaDueAt: true } }),
-      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: weekAgo } }, select: { createdAt: true, resolvedAt: true, schoolId: true } }),
-      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: twoWeeks, lt: weekAgo } }, select: { createdAt: true, resolvedAt: true, schoolId: true } }),
-      prisma.ticketCsatResponse.aggregate({ where: { submittedAt: { gte: weekAgo } }, _avg: { score: true }, _count: { _all: true } })
+      prisma.supportTicket.findMany({ where: { status: { in: [...OPEN] }, AND: [reach] }, select: { priority: true, slaDueAt: true } }),
+      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: todayStart }, AND: [reach] }, select: { resolvedAt: true, slaDueAt: true } }),
+      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: weekAgo }, AND: [reach] }, select: { createdAt: true, resolvedAt: true, schoolId: true } }),
+      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: twoWeeks, lt: weekAgo }, AND: [reach] }, select: { createdAt: true, resolvedAt: true, schoolId: true } }),
+      prisma.ticketCsatResponse.aggregate({ where: { submittedAt: { gte: weekAgo }, ticket: reach }, _avg: { score: true }, _count: { _all: true } })
     ]);
     const hm = await this.hoursFor([...resolvedWeek, ...resolvedPrev].map((t) => t.schoolId));
     const hours = (rows: Array<{ createdAt: Date; resolvedAt: Date | null; schoolId: string }>) => avg(rows.filter((r) => r.resolvedAt).map((r) => spent(hm, r)));
@@ -210,18 +212,19 @@ export class SupportDeskService implements OnApplicationBootstrap, OnModuleDestr
 
   /* ───────────────────────── analytics ───────────────────────── */
 
-  async analytics() {
+  async analytics(session: SessionPayload) {
+    const reach = await ticketReachWhere(session);
     const now = Date.now();
     const weekAgo = new Date(now - 7 * DAY);
     const twoWeeks = new Date(now - 14 * DAY);
     const month = new Date(now - 30 * DAY);
     const [openedWeek, openedPrev, resolvedWeek, resolved30, csat30, recent, agents] = await Promise.all([
-      prisma.supportTicket.count({ where: { createdAt: { gte: weekAgo } } }),
-      prisma.supportTicket.count({ where: { createdAt: { gte: twoWeeks, lt: weekAgo } } }),
-      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: weekAgo } }, select: { createdAt: true, resolvedAt: true, slaDueAt: true, assignedToId: true } }),
-      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: month } }, select: { createdAt: true, resolvedAt: true, priority: true, slaDueAt: true, schoolId: true } }),
-      prisma.ticketCsatResponse.findMany({ where: { submittedAt: { gte: month } }, select: { score: true, ticket: { select: { assignedToId: true } } } }),
-      prisma.supportTicket.findMany({ where: { createdAt: { gte: new Date(now - 60 * DAY) } }, select: { id: true, schoolId: true, category: true, createdAt: true, assignedToId: true } }),
+      prisma.supportTicket.count({ where: { createdAt: { gte: weekAgo }, AND: [reach] } }),
+      prisma.supportTicket.count({ where: { createdAt: { gte: twoWeeks, lt: weekAgo }, AND: [reach] } }),
+      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: weekAgo }, AND: [reach] }, select: { createdAt: true, resolvedAt: true, slaDueAt: true, assignedToId: true } }),
+      prisma.supportTicket.findMany({ where: { resolvedAt: { gte: month }, AND: [reach] }, select: { createdAt: true, resolvedAt: true, priority: true, slaDueAt: true, schoolId: true } }),
+      prisma.ticketCsatResponse.findMany({ where: { submittedAt: { gte: month }, ticket: reach }, select: { score: true, ticket: { select: { assignedToId: true } } } }),
+      prisma.supportTicket.findMany({ where: { createdAt: { gte: new Date(now - 60 * DAY) }, AND: [reach] }, select: { id: true, schoolId: true, category: true, createdAt: true, assignedToId: true } }),
       prisma.user.findMany({ where: { OR: [{ role: "SUPPORT_AGENT" }, { assignedSupportTickets: { some: { createdAt: { gte: month } } } }] }, select: { id: true, firstName: true, lastName: true, role: true } })
     ]);
     const within = (rows: Array<{ resolvedAt: Date | null; slaDueAt: Date | null }>) => (rows.length ? Math.round((rows.filter((r) => !r.slaDueAt || (r.resolvedAt as Date) <= r.slaDueAt).length / rows.length) * 100) : null);
@@ -270,7 +273,7 @@ export class SupportDeskService implements OnApplicationBootstrap, OnModuleDestr
     const input = assignSchema.parse(body);
     const agent = await prisma.user.findUnique({ where: { id: input.assignedToId }, select: { id: true, firstName: true, lastName: true } });
     if (!agent) throw new NotFoundException("That person does not exist.");
-    const tickets = await prisma.supportTicket.findMany({ where: { id: { in: input.ticketIds }, status: { notIn: FINISHED as never } } });
+    const tickets = await prisma.supportTicket.findMany({ where: { id: { in: input.ticketIds }, status: { notIn: FINISHED as never }, AND: [await ticketReachWhere(session)] } });
     for (const ticket of tickets) {
       await prisma.supportTicket.update({ where: { id: ticket.id }, data: { assignedToId: agent.id, status: ticket.status === "OPEN" ? "TRIAGED" : ticket.status } });
       await this.audit(session, "SupportTicket", ticket.id, { assignedToId: agent.id, bulk: true }, ticket.schoolId);
@@ -281,7 +284,7 @@ export class SupportDeskService implements OnApplicationBootstrap, OnModuleDestr
   /** A new priority starts a new clock, measured from when the ticket was opened. */
   async changePriorityMany(session: SessionPayload, body: unknown) {
     const input = prioritySchema.parse(body);
-    const tickets = await prisma.supportTicket.findMany({ where: { id: { in: input.ticketIds }, status: { notIn: FINISHED as never } } });
+    const tickets = await prisma.supportTicket.findMany({ where: { id: { in: input.ticketIds }, status: { notIn: FINISHED as never }, AND: [await ticketReachWhere(session)] } });
     for (const ticket of tickets) {
       await prisma.supportTicket.update({ where: { id: ticket.id }, data: { priority: input.priority, slaDueAt: await this.slaDueAt(ticket.schoolId, input.priority, ticket.createdAt) } });
       await this.audit(session, "SupportTicket", ticket.id, { priority: input.priority, was: ticket.priority, bulk: true }, ticket.schoolId);
@@ -292,7 +295,7 @@ export class SupportDeskService implements OnApplicationBootstrap, OnModuleDestr
   /** Closing needs a real category: a ticket left as Other has to be reclassified first. */
   async closeMany(session: SessionPayload, body: unknown) {
     const input = idsSchema.parse(body);
-    const tickets = await prisma.supportTicket.findMany({ where: { id: { in: input.ticketIds } } });
+    const tickets = await prisma.supportTicket.findMany({ where: { id: { in: input.ticketIds }, AND: [await ticketReachWhere(session)] } });
     const skipped: Array<{ ticket: string; why: string }> = [];
     let closed = 0;
     for (const ticket of tickets) {

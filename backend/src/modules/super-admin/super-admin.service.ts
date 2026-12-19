@@ -6,7 +6,7 @@ import { TRIGGERS } from "../../../../src/lib/domain/message-triggers";
 import { approvedToAct, supportAccess } from "../support-access/support-access.service";
 import { contrastOnWhite } from "../plans-features/branding";
 import { forgetAccess } from "../team-access/access";
-import { schoolScopeWhere, scopedSchoolIds, teamAccess } from "../team-access/team-access.service";
+import { schoolScopeWhere, scopedSchoolIds, teamAccess, ticketReachWhere } from "../team-access/team-access.service";
 import { analytics } from "../analytics-bi/analytics.service";
 import { templates } from "../config-library/templates.service";
 import { supportDesk } from "../support-desk/support-desk.service";
@@ -484,7 +484,9 @@ const audienceFilterSchema = z.object({
   state: z.string().trim().optional(),
   city: z.string().trim().optional(),
   lastLoginWithinDays: z.coerce.number().int().positive().optional(),
-  optedInOnly: flag().optional()
+  optedInOnly: flag().optional(),
+  // Set by the server from the sender's data scope, never from the request: a narrowed account writes to the schools it may reach.
+  schoolIds: z.array(z.string()).optional()
 });
 
 const campaignSchema = z.object({
@@ -3694,9 +3696,8 @@ export class SuperAdminService {
   }
 
   /** The tickets an account may read: those of schools within its data scope, and those assigned to it. */
-  private async ticketReach(session: SessionPayload): Promise<Prisma.SupportTicketWhereInput> {
-    const reach = await scopedSchoolIds(session);
-    return reach ? { OR: [{ schoolId: { in: reach } }, { assignedToId: session.userId }] } : {};
+  private ticketReach(session: SessionPayload): Promise<Prisma.SupportTicketWhereInput> {
+    return ticketReachWhere(session);
   }
 
   private async assertTicketReach(session: SessionPayload, ticketId: string) {
@@ -4684,7 +4685,7 @@ export class SuperAdminService {
     return {
       deletedAt: null,
       isActive: true,
-      school: { deletedAt: null, ...(filter.plan ? { plan: filter.plan } : {}), ...(filter.state ? { state: { equals: filter.state, mode: "insensitive" } } : {}), ...(filter.city ? { city: { equals: filter.city, mode: "insensitive" } } : {}) },
+      school: { deletedAt: null, ...(filter.schoolIds ? { id: { in: filter.schoolIds } } : {}), ...(filter.plan ? { plan: filter.plan } : {}), ...(filter.state ? { state: { equals: filter.state, mode: "insensitive" } } : {}), ...(filter.city ? { city: { equals: filter.city, mode: "insensitive" } } : {}) },
       // A campaign goes to schools' people, never to the platform's own team.
       role: roleIn ? { in: roleIn.filter((role) => !platformRoles.has(role) && !FAMILY_ROLES.has(role)) } : { notIn: [...platformRoles, ...FAMILY_ROLES] },
       ...(filter.lastLoginWithinDays ? { lastLoginAt: { gte: new Date(Date.now() - filter.lastLoginWithinDays * 24 * 60 * 60 * 1000) } } : {})
@@ -4693,7 +4694,7 @@ export class SuperAdminService {
 
   async previewAudience(session: SessionPayload, payload: unknown) {
     assertSuperAdmin(session);
-    const filter = audienceFilterSchema.parse(payload);
+    const filter = { ...audienceFilterSchema.parse(payload), schoolIds: (await scopedSchoolIds(session)) ?? undefined };
     this.assertCampaignRole(filter.role);
     const { type, channel } = z.object({ type: z.enum(["OPERATIONAL", "PROMOTIONAL"]).optional(), channel: z.enum(["EMAIL", "SMS", "WHATSAPP"]).optional() }).parse(payload);
     const matched = this.buildAudienceWhere(filter);
@@ -4753,7 +4754,8 @@ export class SuperAdminService {
       plan: parsed.plan,
       state: parsed.state,
       city: parsed.city,
-      lastLoginWithinDays: parsed.lastLoginWithinDays
+      lastLoginWithinDays: parsed.lastLoginWithinDays,
+      schoolIds: (await scopedSchoolIds(session)) ?? undefined
     });
     const recipientCount = await prisma.user.count({ where: this.buildAudienceWhere(audienceFilter) });
     const campaign = await prisma.campaign.create({

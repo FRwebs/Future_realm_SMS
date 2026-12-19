@@ -22,8 +22,8 @@ export class SupportDeskController {
   constructor(private readonly desk: SupportDeskService) {}
 
   @Get("board")
-  board() {
-    return ok(this.desk.board());
+  board(@CurrentSession() session: SessionPayload) {
+    return ok(this.desk.board(session));
   }
 
   @Get("service-levels")
@@ -32,8 +32,8 @@ export class SupportDeskController {
   }
 
   @Get("analytics")
-  analytics() {
-    return ok(this.desk.analytics());
+  analytics(@CurrentSession() session: SessionPayload) {
+    return ok(this.desk.analytics(session));
   }
 
   @Get("knowledge")

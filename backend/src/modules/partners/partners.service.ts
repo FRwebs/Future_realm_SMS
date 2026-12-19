@@ -248,12 +248,13 @@ export class PartnersService implements OnApplicationBootstrap, OnModuleDestroy 
     return { grossRevenue, commissionOwed };
   }
 
-  async listDeals(status?: string): Promise<SuperAdminPartnerDealRow[]> {
+  /** `reach`: the schools a narrowed back-office account may see; a deal not yet tied to a school (a prospect) is shown to everyone. */
+  async listDeals(status?: string, reach?: string[] | null): Promise<SuperAdminPartnerDealRow[]> {
     const statusFilter =
       status && (Object.values(PartnerDealStatus) as string[]).includes(status) ? (status as PartnerDealStatus) : undefined;
 
     const deals = await prisma.partnerDeal.findMany({
-      where: statusFilter ? { status: statusFilter } : undefined,
+      where: { ...(statusFilter ? { status: statusFilter } : {}), ...(reach ? { OR: [{ schoolId: null }, { schoolId: { in: reach } }] } : {}) },
       orderBy: { registeredAt: "desc" },
       include: { partner: true, school: { select: { id: true, name: true } } }
     });

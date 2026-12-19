@@ -89,6 +89,11 @@ export async function scopedSchoolIds(session: SessionPayload): Promise<string[]
   if (!where) return null;
   return (await prisma.school.findMany({ where: { deletedAt: null, ...where }, select: { id: true } })).map((school) => school.id);
 }
+/** The tickets a person may reach: those of the schools in their reach, and any assigned to them. Empty for the whole platform. */
+export async function ticketReachWhere(session: SessionPayload): Promise<Prisma.SupportTicketWhereInput> {
+  const reach = await scopedSchoolIds(session);
+  return reach ? { OR: [{ schoolId: { in: reach } }, { assignedToId: session.userId }] } : {};
+}
 export const forgetScope = (userId: string) => scopeCache.delete(userId);
 
 @Injectable()

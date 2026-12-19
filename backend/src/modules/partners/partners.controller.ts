@@ -8,6 +8,7 @@ import { CurrentSession } from "../../auth/current-session.decorator";
 import { Roles } from "../../auth/roles.decorator";
 import { RolesGuard } from "../../auth/roles.guard";
 import { SessionGuard } from "../../auth/session.guard";
+import { scopedSchoolIds } from "../team-access/team-access.service";
 import { PartnerEngineService } from "./partner-engine.service";
 import { PartnersService } from "./partners.service";
 
@@ -121,8 +122,8 @@ export class PartnersController {
   }
 
   @Get("deals")
-  async listDeals(@Query("status") status?: string) {
-    return { ok: true, data: await this.partnersService.listDeals(status) };
+  async listDeals(@CurrentSession() session: SessionPayload, @Query("status") status?: string) {
+    return { ok: true, data: await this.partnersService.listDeals(status, await scopedSchoolIds(session)) };
   }
 
   @Post("deals")
@@ -166,8 +167,8 @@ export class PartnersController {
   }
 
   @Get(":id/schools")
-  async schoolsOf(@Param("id") id: string) {
-    return { ok: true, data: await this.engine.schoolsOf(id) };
+  async schoolsOf(@CurrentSession() session: SessionPayload, @Param("id") id: string) {
+    return { ok: true, data: await this.engine.schoolsOf(id, await scopedSchoolIds(session)) };
   }
 
   @Patch(":id")

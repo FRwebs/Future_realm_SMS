@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { scopedSchoolIds } from "../team-access/team-access.service";
 import { markSetupStepsFromRealData } from "../../common/setup-steps";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 
@@ -173,6 +174,17 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
     if (this.timer) clearInterval(this.timer);
   }
 
+  /** A narrowed back-office account sees and works the schools in its reach only; everyone else gets no limit. */
+  private async inReach(session: SessionPayload): Promise<{ schoolId?: { in: string[] } }> {
+    const reach = await scopedSchoolIds(session);
+    return reach ? { schoolId: { in: reach } } : {};
+  }
+
+  private async assertJobInReach(session: SessionPayload, schoolId: string) {
+    const reach = await scopedSchoolIds(session);
+    if (reach && !reach.includes(schoolId)) throw new NotFoundException("Migration job not found.");
+  }
+
   private async actorId(session: SessionPayload) {
     return (await prisma.user.findFirst({ where: { OR: [{ id: session.userId }, { email: session.email }] }, select: { id: true } }))?.id ?? null;
   }
@@ -199,7 +211,7 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
   async retention(session: SessionPayload) {
     assertPlatformRole(session);
     const jobs = await prisma.migrationJob.findMany({
-      where: { signedOffAt: { not: null }, sourceFilesDeletedAt: null, status: { not: "ROLLED_BACK" } },
+      where: { signedOffAt: { not: null }, sourceFilesDeletedAt: null, status: { not: "ROLLED_BACK" }, ...(await this.inReach(session)) },
       include: { school: { select: { id: true, name: true } } },
       orderBy: { signedOffAt: "asc" }
     });
@@ -288,7 +300,8 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
   async nudgeSetup(session: SessionPayload, payload: unknown) {
     assertPlatformRole(session);
     const input = nudgeSchema.parse(payload);
-    const school = await prisma.school.findFirst({ where: { id: input.schoolId, deletedAt: null }, select: { id: true, name: true, ownerEmail: true } });
+    const reach = await scopedSchoolIds(session);
+    const school = await prisma.school.findFirst({ where: { id: input.schoolId, deletedAt: null, ...(reach ? { id: { in: reach } } : {}) }, select: { id: true, name: true, ownerEmail: true } });
     if (!school) throw new NotFoundException("That school does not exist.");
     const open = await prisma.onboardingChecklistItem.findMany({ where: { schoolId: school.id, completedAt: null }, select: { label: true } });
     const text = input.message || `Your setup is waiting on: ${open.map((item) => item.label).join(", ") || "nothing — you are done"}. Reply to this email and your Account Manager will do it with you.`;
@@ -302,6 +315,7 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
   async listJobs(session: SessionPayload) {
     assertPlatformRole(session);
     const jobs = await prisma.migrationJob.findMany({
+      where: await this.inReach(session),
       include: jobInclude,
       orderBy: { createdAt: "desc" }
     });
@@ -350,6 +364,7 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
 
     const existing = await prisma.migrationJob.findUnique({ where: { id: jobId } });
     if (!existing) throw new NotFoundException("Migration job not found.");
+    await this.assertJobInReach(session, existing.schoolId);
 
     if (parsed.specialistId) {
       const specialist = await prisma.user.findFirst({
@@ -429,6 +444,7 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
 
     const existing = await prisma.migrationJob.findUnique({ where: { id: jobId } });
     if (!existing) throw new NotFoundException("Migration job not found.");
+    await this.assertJobInReach(session, existing.schoolId);
     if (existing.status !== "INVITED" && existing.status !== "FILES_AWAITED") {
       throw new BadRequestException("Files can only be marked received while a job is awaiting them.");
     }
@@ -493,7 +509,7 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
     // The schools that are in setup: live schools on a trial or paying. A suspended, closed or personal workspace is not being set up by anyone,
     // so it is in none of the tiles — they all count the same set of schools.
     const items = await prisma.onboardingChecklistItem.findMany({
-      where: { school: { deletedAt: null, isPersonalWorkspace: false, status: { in: ["TRIAL", "ACTIVE", "GRACE_PERIOD"] } } },
+      where: { ...(await this.inReach(session)), school: { deletedAt: null, isPersonalWorkspace: false, status: { in: ["TRIAL", "ACTIVE", "GRACE_PERIOD"] } } },
       select: { key: true, label: true, completedAt: true, schoolId: true, school: { select: { name: true, createdAt: true } } }
     });
 

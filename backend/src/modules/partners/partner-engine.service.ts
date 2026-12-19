@@ -397,8 +397,9 @@ export class PartnerEngineService {
   }
 
   /** How many real students a school has — what the partner sheet shows beside each school it brought. */
-  async schoolsOf(partnerId: string) {
-    const deals = await prisma.partnerDeal.findMany({ where: { partnerId, schoolId: { not: null }, status: { in: ["CONVERTED", "COMMISSION_PAID"] } }, include: { school: { select: { id: true, name: true, city: true, state: true, plan: true, status: true, createdAt: true, _count: { select: { students: { where: REAL_STUDENTS } } } } } } });
+  /** `reach` is the schools a narrowed back-office account may see; the partner's own portal passes none and sees all of its own. */
+  async schoolsOf(partnerId: string, reach?: string[] | null) {
+    const deals = await prisma.partnerDeal.findMany({ where: { partnerId, schoolId: reach ? { in: reach } : { not: null }, status: { in: ["CONVERTED", "COMMISSION_PAID"] } }, include: { school: { select: { id: true, name: true, city: true, state: true, plan: true, status: true, createdAt: true, _count: { select: { students: { where: REAL_STUDENTS } } } } } } });
     const accruals = await prisma.partnerAccrual.groupBy({ by: ["schoolId"], where: { partnerId, voidedAt: null }, _sum: { commission: true } });
     const earned = new Map(accruals.map((row) => [row.schoolId, num(row._sum.commission)]));
     return deals.filter((deal) => deal.school).map((deal) => ({ id: deal.school!.id, name: deal.school!.name, location: [deal.school!.city, deal.school!.state].filter(Boolean).join(", "), plan: deal.school!.plan, status: deal.school!.status, students: deal.school!._count.students, since: deal.school!.createdAt.toISOString(), stream: deal.stream ?? "B", commission: earned.get(deal.school!.id) ?? 0 }));
