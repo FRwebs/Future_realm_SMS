@@ -7,12 +7,13 @@ import { CurrentSession } from "../../auth/current-session.decorator";
 import { Roles } from "../../auth/roles.decorator";
 import { RolesGuard } from "../../auth/roles.guard";
 import { SessionGuard } from "../../auth/session.guard";
+import { WholePlatformGuard } from "../../common/whole-platform.guard";
 import { ok } from "../student-records/records.shared";
 import { ConcessionsService } from "./concessions.service";
 
 @ApiTags("super-admin")
 @Controller("super-admin/billing/concessions")
-@UseGuards(SessionGuard, RolesGuard)
+@UseGuards(SessionGuard, RolesGuard, WholePlatformGuard)
 @Roles("PLATFORM_OWNER", "PLATFORM_ADMIN", "FINANCE_MANAGER", "SALES_MANAGER", "SUPER_ADMIN")
 export class ConcessionsController {
   constructor(private readonly concessions: ConcessionsService) {}

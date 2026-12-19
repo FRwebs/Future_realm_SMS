@@ -8,6 +8,7 @@ import { CurrentSession } from "../../auth/current-session.decorator";
 import { Roles } from "../../auth/roles.decorator";
 import { RolesGuard } from "../../auth/roles.guard";
 import { SessionGuard } from "../../auth/session.guard";
+import { WholePlatformGuard } from "../../common/whole-platform.guard";
 import { ok } from "../student-records/records.shared";
 import { BillingExtrasService } from "./billing-extras.service";
 
@@ -16,7 +17,7 @@ const financeRoles = ["PLATFORM_OWNER", "FINANCE_MANAGER", "PLATFORM_ADMIN", "SU
 
 @ApiTags("super-admin-billing-extras")
 @Controller("super-admin/billing-extras")
-@UseGuards(SessionGuard, RolesGuard)
+@UseGuards(SessionGuard, RolesGuard, WholePlatformGuard)
 @Roles(...readRoles)
 export class BillingExtrasController {
   constructor(private readonly extras: BillingExtrasService) {}

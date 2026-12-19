@@ -1307,6 +1307,7 @@ export class SuperAdminService {
 
   async updateSchool(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const parsed = schoolUpdateSchema.parse(payload);
     if (parsed.state !== undefined || parsed.lga !== undefined || parsed.country !== undefined) {
       // Checked against what the school will say after this change, not against what was sent alone.
@@ -1337,6 +1338,7 @@ export class SuperAdminService {
 
   async suspendSchool(session: SessionPayload, schoolId: string) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const school = await prisma.school.update({
       where: { id: schoolId },
       data: { status: "SUSPENDED", billingStatus: "SUSPENDED", activeUntil: null, statusChangedAt: new Date(), users: { updateMany: { where: { role: { notIn: Array.from(platformRoles) } }, data: { isActive: false, suspendedAt: new Date() } } } }
@@ -1346,8 +1348,17 @@ export class SuperAdminService {
     return this.response({ id: school.id, status: school.status }, "School suspended");
   }
 
+  /** A person whose data scope is narrower than the whole platform can act on the schools in their reach, and only those. */
+  private async assertSchoolInReach(session: SessionPayload, schoolId: string) {
+    const scope = await schoolScopeWhere(session);
+    if (!scope) return;
+    const found = await prisma.school.findFirst({ where: { id: schoolId, AND: [scope] }, select: { id: true } });
+    if (!found) throw new NotFoundException("School not found.");
+  }
+
   async activateSchool(session: SessionPayload, schoolId: string) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     await this.assertNoUnresolvedRiskFlag(schoolId);
     const school = await prisma.school.update({
       where: { id: schoolId },
@@ -1360,6 +1371,7 @@ export class SuperAdminService {
 
   async softDeleteSchool(session: SessionPayload, schoolId: string) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const school = await prisma.school.update({
       where: { id: schoolId },
       data: {
@@ -1387,6 +1399,7 @@ export class SuperAdminService {
 
   async updateSchoolStatus(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const parsed = schoolStatusChangeSchema.parse(payload);
     // Every choice in the form is one of the ten stages of a school's life; the database keeps six statuses and the stage marks the rest.
     const stage: SchoolStageKey = isStageKey(parsed.status) ? parsed.status : (parsed.status as SchoolStageKey);
@@ -1501,6 +1514,7 @@ export class SuperAdminService {
 
   async verifySchool(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     // Clearing a flag is a decision about a school's honesty: it needs the method used and what was found, under the reviewer's name.
     const parsed = verificationClearSchema.parse(payload ?? {});
     const existing = await prisma.school.findFirst({ where: { id: schoolId, deletedAt: null }, select: { riskSignals: true } });
@@ -1526,6 +1540,7 @@ export class SuperAdminService {
 
   async rejectSchoolVerification(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const parsed = verificationRejectSchema.parse(payload);
     const school = await prisma.school.update({
       where: { id: schoolId },
@@ -1588,6 +1603,7 @@ export class SuperAdminService {
 
   async assignAccountManager(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const parsed = accountManagerSchema.parse(payload);
     const manager = await prisma.user.findFirst({
       where: { email: parsed.accountManagerEmail.toLowerCase(), role: { in: Array.from(platformRoles) }, deletedAt: null }
@@ -1600,6 +1616,7 @@ export class SuperAdminService {
 
   async listSchoolContacts(session: SessionPayload, schoolId: string) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const contacts = await prisma.schoolContact.findMany({ where: { schoolId }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] });
     return this.response(contacts.map((contact) => ({
       id: contact.id,
@@ -1614,6 +1631,7 @@ export class SuperAdminService {
 
   async addSchoolContact(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const parsed = schoolContactSchema.parse(payload);
     const contact = await prisma.schoolContact.create({ data: { schoolId, ...parsed } });
     await this.audit(session, "CREATE", "SchoolContact", contact.id, parsed as Prisma.InputJsonValue, schoolId);
@@ -1622,6 +1640,7 @@ export class SuperAdminService {
 
   async removeSchoolContact(session: SessionPayload, schoolId: string, contactId: string) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const contact = await prisma.schoolContact.findFirst({ where: { id: contactId, schoolId } });
     if (!contact) throw new NotFoundException("Contact not found.");
     await prisma.schoolContact.delete({ where: { id: contactId } });
@@ -1704,6 +1723,7 @@ export class SuperAdminService {
 
   async linkSchoolToGroup(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const parsed = linkSchoolGroupSchema.parse(payload);
     const group = await prisma.schoolGroup.findUnique({ where: { id: parsed.schoolGroupId } });
     if (!group) throw new NotFoundException("School group not found.");
@@ -1714,6 +1734,7 @@ export class SuperAdminService {
 
   async unlinkSchoolFromGroup(session: SessionPayload, schoolId: string) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const school = await prisma.school.update({ where: { id: schoolId }, data: { schoolGroupId: null } });
     await this.audit(session, "UPDATE", "School", school.id, { schoolGroupId: null }, school.id);
     return this.response({ id: school.id }, "School removed from group");
@@ -1721,6 +1742,7 @@ export class SuperAdminService {
 
   async exportSchoolData(session: SessionPayload, schoolId: string, query: unknown) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     // A school's data leaves only for its closure or on its own documented instruction; the reason is kept and the school is told.
     const why = schoolExportSchema.parse(query ?? {});
     const school = await prisma.school.findFirst({ where: { id: schoolId, deletedAt: null } });
@@ -1920,6 +1942,7 @@ export class SuperAdminService {
     if (!user) throw new NotFoundException("User not found.");
     // The Users directory holds school accounts only; a back-office person is opened from Team & Access, so an old link here finds no one.
     if (platformRoles.has(user.role)) throw new NotFoundException("User not found. Back-office team members are opened from Team & Access.");
+    await this.assertSchoolInReach(session, user.schoolId);
 
     const termStart = new Date();
     termStart.setDate(termStart.getDate() - 90);
@@ -1964,15 +1987,16 @@ export class SuperAdminService {
   }
 
   /** The Users directory holds school accounts only; a back-office person is managed from Team & Access, so these actions refuse them. */
-  private async assertSchoolAccount(userId: string) {
-    const found = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { role: true } });
+  private async assertSchoolAccount(session: SessionPayload, userId: string) {
+    const found = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { role: true, schoolId: true } });
     if (!found) throw new NotFoundException("User not found.");
     if (platformRoles.has(found.role)) throw new BadRequestException("A back-office account is managed from Team & Access, not from here.");
+    await this.assertSchoolInReach(session, found.schoolId);
   }
 
   async resetPassword(session: SessionPayload, userId: string) {
     assertSuperAdmin(session);
-    await this.assertSchoolAccount(userId);
+    await this.assertSchoolAccount(session, userId);
     const tempPassword = `FutureRealm${Math.floor(100000 + Math.random() * 900000)}!`;
     const user = await prisma.user.update({
       where: { id: userId },
@@ -1984,7 +2008,7 @@ export class SuperAdminService {
 
   async suspendUser(session: SessionPayload, userId: string) {
     assertSuperAdmin(session);
-    await this.assertSchoolAccount(userId);
+    await this.assertSchoolAccount(session, userId);
     const user = await prisma.user.update({ where: { id: userId }, data: { isActive: false, suspendedAt: new Date() } });
     await this.audit(session, "SUSPEND", "User", user.id, { email: user.email }, user.schoolId);
     return this.response({ id: user.id }, "User suspended");
@@ -1992,7 +2016,7 @@ export class SuperAdminService {
 
   async reinstateUser(session: SessionPayload, userId: string) {
     assertSuperAdmin(session);
-    await this.assertSchoolAccount(userId);
+    await this.assertSchoolAccount(session, userId);
     const user = await prisma.user.update({ where: { id: userId }, data: { isActive: true, suspendedAt: null } });
     await this.audit(session, "ACTIVATE", "User", user.id, { email: user.email }, user.schoolId);
     return this.response({ id: user.id }, "User reinstated");
@@ -2005,6 +2029,7 @@ export class SuperAdminService {
     const existing = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
     if (!existing) throw new NotFoundException("That account was not found or is already removed.");
     if (platformRoles.has(existing.role)) throw new BadRequestException("A back-office account is removed from Team & Access, not from here.");
+    await this.assertSchoolInReach(session, existing.schoolId);
     // A school is never left with nobody who can run it.
     if (existing.role === "SCHOOL_OWNER" || existing.role === "PROPRIETOR") {
       const others = await prisma.user.count({ where: { schoolId: existing.schoolId, id: { not: existing.id }, role: { in: ["SCHOOL_OWNER", "PROPRIETOR"] }, isActive: true, deletedAt: null } });
@@ -2033,6 +2058,7 @@ export class SuperAdminService {
     const user = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
     if (!user) throw new NotFoundException("User not found.");
     if (platformRoles.has(user.role)) throw new BadRequestException("A back-office account is managed from Team & Access, not from here.");
+    await this.assertSchoolInReach(session, user.schoolId);
 
     const tempPassword = `FutureRealm${Math.floor(100000 + Math.random() * 900000)}!`;
     const record = await prisma.$transaction(async (tx) => {
@@ -2272,6 +2298,7 @@ export class SuperAdminService {
 
   async updateBilling(session: SessionPayload, schoolId: string, payload: unknown) {
     assertAnyPlatformRole(session, new Set<UserRole>([...billingRoles, ...salesRoles]), "Plan changes are restricted to commercial and finance platform roles.");
+    await this.assertSchoolInReach(session, schoolId);
     const parsed = billingUpdateSchema.parse(payload);
     const before = await prisma.school.findUnique({ where: { id: schoolId }, select: { plan: true } });
     const school = await prisma.school.update({ where: { id: schoolId }, data: { plan: parsed.plan, billingStatus: "ACTIVE", status: "ACTIVE" } });
@@ -2283,6 +2310,7 @@ export class SuperAdminService {
 
   async extendTrial(session: SessionPayload, schoolId: string, payload: unknown) {
     assertAnyPlatformRole(session, salesRoles, "Trial extensions are restricted to owner, platform admin, and sales roles.");
+    await this.assertSchoolInReach(session, schoolId);
     const parsed = trialSchema.parse(payload);
     const school = await prisma.school.findUnique({ where: { id: schoolId } });
     if (!school) throw new NotFoundException("School not found.");
@@ -2301,6 +2329,7 @@ export class SuperAdminService {
 
   async suspendBilling(session: SessionPayload, schoolId: string) {
     assertAnyPlatformRole(session, billingRoles, "Billing suspension is restricted to platform finance roles.");
+    await this.assertSchoolInReach(session, schoolId);
     const school = await prisma.school.update({ where: { id: schoolId }, data: { billingStatus: "OVERDUE", status: "SUSPENDED", activeUntil: null } });
     await this.audit(session, "BILLING_UPDATE", "School", school.id, { billingStatus: "OVERDUE" }, school.id);
     return this.response({ schoolId: school.id }, "Billing suspended");
@@ -2706,6 +2735,7 @@ export class SuperAdminService {
 
   async getNotificationWallet(session: SessionPayload, schoolId: string) {
     assertAnyPlatformRole(session, new Set<UserRole>([...billingRoles, ...salesRoles]), "Notification wallet views are restricted to commercial and finance platform roles.");
+    await this.assertSchoolInReach(session, schoolId);
     const wallet = await prisma.notificationWallet.upsert({
       where: { schoolId },
       create: { schoolId },
@@ -2723,6 +2753,7 @@ export class SuperAdminService {
 
   async topUpNotificationWallet(session: SessionPayload, schoolId: string, payload: unknown) {
     assertAnyPlatformRole(session, billingRoles, "Topping up notification credits is restricted to platform finance roles.");
+    await this.assertSchoolInReach(session, schoolId);
     const parsed = walletTopUpSchema.parse(payload);
     const wallet = await prisma.notificationWallet.upsert({
       where: { schoolId },
@@ -3523,6 +3554,7 @@ export class SuperAdminService {
     const user = await prisma.user.findFirst({ where: { id: userId, deletedAt: null, isActive: true }, include: { school: true } });
     if (!user) throw new NotFoundException("User not found or inactive.");
     if (platformRoles.has(user.role)) throw new BadRequestException("Cannot impersonate another platform admin account.");
+    await this.assertSchoolInReach(session, user.schoolId);
     const blocked = await supportAccess.blockedReason(user.id);
     if (blocked) {
       // A refused attempt is a record too: who tried, which account, and which gate stopped it.
@@ -3639,6 +3671,7 @@ export class SuperAdminService {
 
   async getFeatures(session: SessionPayload, schoolId: string) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { id: true, name: true, featureFlags: true } });
     if (!school) throw new NotFoundException("School not found.");
     return this.response({ schoolId: school.id, schoolName: school.name, features: { ...featureDefaults(), ...jsonRecord(school.featureFlags) } });
@@ -3646,6 +3679,7 @@ export class SuperAdminService {
 
   async updateFeatures(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
+    await this.assertSchoolInReach(session, schoolId);
     const raw = featurePayloadSchema.parse(payload);
     const parsed = ("features" in raw ? raw.features : raw) as Record<string, boolean>;
     const invalidModules = Object.keys(parsed).filter((key) => !platformModules.includes(key as (typeof platformModules)[number]));

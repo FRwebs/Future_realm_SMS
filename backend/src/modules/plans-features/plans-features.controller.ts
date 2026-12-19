@@ -7,6 +7,7 @@ import { CurrentSession } from "../../auth/current-session.decorator";
 import { Roles } from "../../auth/roles.decorator";
 import { RolesGuard } from "../../auth/roles.guard";
 import { SessionGuard } from "../../auth/session.guard";
+import { WholePlatformGuard } from "../../common/whole-platform.guard";
 import { ok } from "../student-records/records.shared";
 import { PlansFeaturesService } from "./plans-features.service";
 
@@ -98,14 +99,14 @@ export class PlansFeaturesController {
   }
 
   @Get("price-locks")
-  @UseGuards(SessionGuard, RolesGuard)
+  @UseGuards(SessionGuard, RolesGuard, WholePlatformGuard)
   @Roles(...planRoles)
   priceLocks() {
     return ok(this.service.priceLocks(), "Price locks loaded");
   }
 
   @Post("price-locks/:schoolId/release")
-  @UseGuards(SessionGuard, CsrfGuard, RolesGuard)
+  @UseGuards(SessionGuard, CsrfGuard, RolesGuard, WholePlatformGuard)
   @Roles(...planRoles)
   releasePriceLock(@CurrentSession() session: SessionPayload, @Param("schoolId") schoolId: string) {
     return ok(this.service.releasePriceLock(session, schoolId), "Price released");
