@@ -27,10 +27,10 @@ type PartnerRow = {
   primaryContactName: string | null; primaryContactPhone: string | null; opsContactName: string | null; opsContactPhone: string | null; partnerManagerId: string | null;
   minRegistrationsPerTerm: number | null; minRetentionPercent: number | null; bank: string | null; createdAt: string; schools: number; accrued: number;
 };
-type Registry = { kpis: { partners: number; active: number; dormant: number; suspended: number; attributedSchools: number; attributedShare: number | null; liability: number; settled: number; settledStatements: number; clawbacks: number; clawbackCount: number }; partners: PartnerRow[] };
+type Registry = { kpis: { partners: number; active: number; dormant: number; suspended: number; attributedSchools: number; attributedShare: number | null; liability: number; held: number; settled: number; settledStatements: number; clawbacks: number; clawbackCount: number }; partners: PartnerRow[] };
 type Performance = { rows: Array<{ id: string; name: string; code: string | null; registered: number; converted: number; conversion: number | null; retention: number | null; ticketsPer100: number | null; schools: number; recentRegistrations: number; condition: "MET" | "BREACHED" | "NONE" | "NOT_ASSESSED"; conditionNote: string | null }>; direct: { schools: number; retention: number | null; ticketsPer100: number | null }; overall: { schools: number; retention: number | null; ticketsPer100: number | null }; totals: { activeBase: number; breachedNames: string[]; partnerSchools: number; conversion: number | null; breached: number } };
 type Deal = SuperAdminPartnerDealRow & { rejectedReason?: string | null; expectedStudents?: number | null; contactName?: string | null };
-type Commission = { kpis: { liability: number; settled: number; settledStatements: number; clawbacks: number; clawbackCount: number }; lines: Array<{ id: string; school: string; partner: string; stream: string; kind: string; collected: number; year: number | null; rate: number; commission: number; reconciledAt: string; statemented: boolean; note: string | null }> };
+type Commission = { kpis: { liability: number; settled: number; settledStatements: number; clawbacks: number; clawbackCount: number }; lines: Array<{ id: string; school: string; partner: string; stream: string; kind: string; collected: number; year: number | null; rate: number; commission: number; reconciledAt: string; statemented: boolean; held: boolean; note: string | null }> };
 type Statement = { id: string; ref: string; partnerId: string; partner: string; code: string | null; period: string; gross: number; clawbacks: number; net: number; invoices: number; status: string; issuedAt: string; dueAt: string; settledAt: string | null; paymentRef: string | null };
 type StatementDetail = Statement & { lines: Array<{ school: string; invoice: string | null; kind: string; stream: string; collected: number; rate: number; year: number | null; commission: number; reconciledAt: string; note: string | null }>; agreement: string | null; rate: number; bank: string | null; contact: string | null };
 type Dispute = { id: string; schoolId: string; school: string; raisedBy: string; counterparty: string; grounds: string; evidence: string | null; status: string; outcome: string | null; decidedAt: string | null; createdAt: string };
@@ -131,7 +131,7 @@ export default async function PartnersPage({ searchParams }: { searchParams?: Pr
             <ResourceActionDialog
               triggerLabel="Issue statements"
               title="Issue statements for a period"
-              description="One statement per partner, issued whether or not the amount is positive. Every reconciled, unstatemented accrual in the period goes on it."
+              description="One statement per partner, issued whether or not the amount is positive. Every reconciled, unstatemented accrual in the period goes on it. A partner that has not countersigned gets none: its commission is held."
               endpoint="/api/super-admin/partners/statements/generate"
               submitLabel="Issue statements"
               variant="heroWhite"
@@ -174,7 +174,7 @@ async function PartnersTab({ registry, focus }: { registry: Registry; focus?: st
       <section className="grid gap-3 md:grid-cols-3 lg:grid-cols-5">
         <StatCard label="Partners on the registry" value={k.partners} detail={`${k.active} active · ${k.dormant} dormant · ${k.suspended} suspended`} icon={Handshake} tone="dark" />
         <StatCard label="Attributed schools" value={k.attributedSchools} detail={k.attributedShare === null ? "No schools yet" : `${k.attributedShare}% of the schools on the platform`} icon={Link2} tone="info" />
-        <StatCard label="Commission liability accrued" value={compactCurrency(k.liability)} detail="Earned and not yet on a statement" icon={PiggyBank} tone="success" />
+        <StatCard label="Commission liability accrued" value={compactCurrency(k.liability)} detail={k.held > 0 ? `Earned and not yet on a statement · ${compactCurrency(k.held)} held until the partner countersigns` : "Earned and not yet on a statement"} icon={PiggyBank} tone="success" />
         <StatCard label="Commission settled (last term)" value={compactCurrency(k.settled)} detail={`Across ${k.settledStatements} statement${k.settledStatements === 1 ? "" : "s"} · last 120 days`} icon={BadgeCheck} tone="info" />
         <StatCard label="Clawbacks this term" value={compactCurrency(Math.abs(k.clawbacks))} detail={`${k.clawbackCount} reversed payment${k.clawbackCount === 1 ? "" : "s"} · last 120 days`} icon={Undo2} tone="neutral" />
       </section>
@@ -468,7 +468,7 @@ async function CommissionTab() {
           { key: "year", header: "Yr", render: (line) => line.year ?? dash },
           { key: "rate", header: "Rate", render: (line) => formatPercent(line.rate) },
           { key: "commission", header: "Commission", render: (line) => <span className="font-bold" style={{ color: line.commission < 0 ? "var(--color-danger)" : undefined }}>{formatCurrency(line.commission)}</span> },
-          { key: "reconciled", header: "Reconciled", render: (line) => <span className="text-[11px] text-(--color-text-muted)">{formatDate(line.reconciledAt)}{line.kind === "CLAWBACK" ? " · clawback" : ""}{line.statemented ? " · on a statement" : ""}</span> }
+          { key: "reconciled", header: "Reconciled", render: (line) => <span className="text-[11px] text-(--color-text-muted)">{formatDate(line.reconciledAt)}{line.kind === "CLAWBACK" ? " · clawback" : ""}{line.statemented ? " · on a statement" : ""}{line.held ? " · held until the partner countersigns" : ""}</span> }
         ]}
         footnote="Clawback: a reconciled payment later reversed, refunded or charged back creates a negative accrual against the next settlement. A rate change mid-term applies to invoices reconciled after the change, never retrospectively."
       />

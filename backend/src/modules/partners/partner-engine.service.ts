@@ -201,7 +201,14 @@ export class PartnerEngineService {
     if (to < from) throw new BadRequestException("The period ends before it starts.");
     const partners = await prisma.partner.findMany({ where: { ...(input.partnerId ? { id: input.partnerId } : {}), status: { not: "SUSPENDED" } } });
     const made: Array<{ partner: string; ref: string; net: number }> = [];
+    // Commission is earned as payments reconcile, but it is not put on a statement, and so not paid, until the partner has countersigned.
+    const held: Array<{ partner: string; amount: number }> = [];
     for (const partner of partners) {
+      if (!partner.countersignedAt) {
+        const waiting = await prisma.partnerAccrual.aggregate({ where: { partnerId: partner.id, statementId: null, voidedAt: null }, _sum: { commission: true } });
+        held.push({ partner: partner.name, amount: money(num(waiting._sum.commission)) });
+        continue;
+      }
       const already = await prisma.partnerStatement.findFirst({ where: { partnerId: partner.id, period: input.period, status: { not: "VOID" } } });
       if (already) continue;
       const accruals = await prisma.partnerAccrual.findMany({ where: { partnerId: partner.id, statementId: null, voidedAt: null, reconciledAt: { gte: from, lte: to } }, orderBy: { reconciledAt: "asc" } });
@@ -220,7 +227,7 @@ export class PartnerEngineService {
       made.push({ partner: partner.name, ref: statement.ref, net: num(statement.net) });
       await this.audit(session, "PartnerStatement", statement.id, `Statement issued · ${partner.name} · ${input.period}`, { net: num(statement.net) });
     }
-    return { issued: made.length, statements: made };
+    return { issued: made.length, statements: made, held };
   }
 
   /** The person who issues a statement cannot be the person who pays it. */
@@ -230,6 +237,7 @@ export class PartnerEngineService {
     const row = await prisma.partnerStatement.findUnique({ where: { id }, include: { partner: true } });
     if (!row) throw new NotFoundException("That statement does not exist.");
     if (row.status !== "ISSUED") throw new BadRequestException(row.status === "SETTLED" ? "That statement is already settled." : "A void statement cannot be settled.");
+    if (!row.partner.countersignedAt) throw new BadRequestException(`${row.partner.name} has not countersigned its agreement, so its commission is held and cannot be paid.`);
     if (row.issuedById === session.userId) throw new BadRequestException("The person who issued a statement cannot also settle it.");
     await prisma.partnerStatement.update({ where: { id }, data: { status: "SETTLED", settledAt: new Date(), settledById: session.userId, paymentRef: input.paymentRef } });
     // Deals whose commission this statement paid move to COMMISSION_PAID.
@@ -284,7 +292,7 @@ export class PartnerEngineService {
 
   async commission() {
     const [accruals, unstated, settledStatements, clawbacks] = await Promise.all([
-      prisma.partnerAccrual.findMany({ where: { voidedAt: null }, orderBy: { reconciledAt: "desc" }, take: 200, include: { partner: { select: { name: true } } } }),
+      prisma.partnerAccrual.findMany({ where: { voidedAt: null }, orderBy: { reconciledAt: "desc" }, take: 200, include: { partner: { select: { name: true, countersignedAt: true } } } }),
       prisma.partnerAccrual.aggregate({ where: { voidedAt: null, statementId: null }, _sum: { commission: true } }),
       prisma.partnerStatement.aggregate({ where: { status: "SETTLED" }, _sum: { net: true }, _count: true }),
       prisma.partnerAccrual.aggregate({ where: { voidedAt: null, kind: "CLAWBACK", reconciledAt: { gte: new Date(Date.now() - 120 * DAY) } }, _sum: { commission: true }, _count: true }),
@@ -292,7 +300,7 @@ export class PartnerEngineService {
     const schools = new Map((await prisma.school.findMany({ where: { id: { in: accruals.map((row) => row.schoolId) } }, select: { id: true, name: true } })).map((school) => [school.id, school.name]));
     return {
       kpis: { liability: money(num(unstated._sum.commission)), settled: money(num(settledStatements._sum.net)), settledStatements: settledStatements._count, clawbacks: money(num(clawbacks._sum.commission)), clawbackCount: clawbacks._count },
-      lines: accruals.map((row) => ({ id: row.id, school: schools.get(row.schoolId) ?? "A school", partner: row.partner.name, stream: row.stream, kind: row.kind, collected: num(row.collected), year: row.relationshipYear, rate: num(row.ratePercent), commission: num(row.commission), reconciledAt: row.reconciledAt.toISOString(), statemented: Boolean(row.statementId), note: row.note })),
+      lines: accruals.map((row) => ({ id: row.id, school: schools.get(row.schoolId) ?? "A school", partner: row.partner.name, stream: row.stream, kind: row.kind, collected: num(row.collected), year: row.relationshipYear, rate: num(row.ratePercent), commission: num(row.commission), reconciledAt: row.reconciledAt.toISOString(), statemented: Boolean(row.statementId), held: !row.statementId && !row.partner.countersignedAt, note: row.note })),
     };
   }
 

@@ -157,9 +157,11 @@ export class PartnersService implements OnApplicationBootstrap, OnModuleDestroy 
         partners: partners.length, active: partners.filter((partner) => partner.status === "ACTIVE" && partner.countersignedAt).length, dormant: partners.filter((partner) => partner.status === "DORMANT").length, suspended: partners.filter((partner) => partner.status === "SUSPENDED").length,
         attributedSchools: attributedTotal, attributedShare: schools ? Math.round((attributedTotal / schools) * 100) : null,
         liability: Math.round(Array.from(owed.values()).reduce((sum, value) => sum + value, 0) * 100) / 100,
+        // Earned, but not payable until the partner has countersigned its agreement.
+        held: Math.round(partners.filter((partner) => !partner.countersignedAt).reduce((sum, partner) => sum + (owed.get(partner.id) ?? 0), 0) * 100) / 100,
         settled: toNumber(settled._sum.net), settledStatements: settled._count, clawbacks: toNumber(clawbacks._sum.commission), clawbackCount: clawbacks._count
       },
-      partners: partners.map((partner) => ({ ...this.view(partner), schools: schoolsOf.get(partner.id) ?? 0, accrued: owed.get(partner.id) ?? 0 }))
+      partners: partners.map((partner) => ({ ...this.view(partner), schools: schoolsOf.get(partner.id) ?? 0, accrued: owed.get(partner.id) ?? 0, held: partner.countersignedAt ? 0 : owed.get(partner.id) ?? 0 }))
     };
   }
 
