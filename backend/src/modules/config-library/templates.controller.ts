@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
@@ -146,9 +146,9 @@ export class TemplatesController {
     return ok(this.templates.addMapping(s, body), "Mapping saved");
   }
 
-  @Delete("mappings/:id")
-  removeMapping(@CurrentSession() s: SessionPayload, @Param("id") id: string) {
-    return ok(this.templates.removeMapping(s, id), "Mapping removed");
+  @Patch("mappings/:id/retire")
+  retireMapping(@CurrentSession() s: SessionPayload, @Param("id") id: string, @Body() body: unknown) {
+    return ok(this.templates.retireMapping(s, id, body), "Mapping retired");
   }
 
   @Get("class-assignments")

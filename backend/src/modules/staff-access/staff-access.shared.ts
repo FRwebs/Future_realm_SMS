@@ -128,3 +128,15 @@ export const ROLE_CHOICES: Record<string, UserRole> = {
   "Vice Principal (Administration)": UserRole.VICE_PRINCIPAL_ADMINISTRATION,
   Principal: UserRole.PRINCIPAL
 };
+
+/**
+ * The roles Add staff offers that no template covers at all. A few offered roles borrow another role's template
+ * (Accountant reads as Bursar, Admissions Officer as Registrar, a Vice Principal as Head of Department or Registrar):
+ * they are already described by that template and counted under it, so listing them again as having none, with nobody
+ * on them, would be wrong.
+ */
+export function rolesWithoutTemplate(templateNames: string[]): string[] {
+  return Object.entries(ROLE_CHOICES)
+    .filter(([name, role]) => !templateNames.includes(name) && !roleTemplateFor(role as never))
+    .map(([name]) => name);
+}

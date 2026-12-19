@@ -163,7 +163,7 @@ async function CampaignsTab({ campaigns }: { campaigns: SuperAdminCampaignRow[] 
                   <ResourceActionDialog
                     triggerLabel="Approve"
                     title={`Approve ${item.name}`}
-                    description={item.type === "PROMOTIONAL" ? "Promotional campaigns require Super Admin / Marketing Lead sign-off." : "Operational campaigns require department-lead approval."}
+                    description={item.type === "PROMOTIONAL" ? "Promotional campaigns need a Super Admin or a Sales / Account Manager to approve them, and not the person who wrote them." : "Operational campaigns are approved by a Super Admin."}
                     endpoint={`/api/super-admin/communications/campaigns/${item.id}/approve`}
                     method="PATCH"
                     variant="menu"
@@ -214,7 +214,7 @@ async function CampaignsTab({ campaigns }: { campaigns: SuperAdminCampaignRow[] 
         <section className="rounded-[14px] border border-[#E6EEE9] bg-[#F7FAF8] p-[18px]">
           <h2 className="mb-[7px] text-[12px] font-semibold text-[#0D2315]">Approval path</h2>
           <p className="text-pretty text-[12px] leading-[1.6] text-[#435048]">
-            Operational campaigns require Department Lead approval. Promotional campaigns to school staff require Marketing Lead sign-off, from someone other than the person who wrote them. Third-party commercial campaigns to parents cannot be scheduled at all in version 1.0 — the audience builder returns zero recipients for them.
+            Operational campaigns are approved by a Super Admin. Promotional campaigns to school staff are approved by a Super Admin or a Sales / Account Manager, from someone other than the person who wrote them. Third-party commercial campaigns to parents cannot be scheduled at all in version 1.0 — the audience builder returns zero recipients for them.
           </p>
         </section>
       </div>
@@ -271,7 +271,7 @@ async function TemplatesTab({ group, channel, status }: { group?: string; channe
             { name: "category", label: "Group", type: "select", defaultValue: "OPERATIONAL", options: templateCategoryOptions, section: "Name and group" },
             { name: "channel", label: "Send on", type: "select", defaultValue: "EMAIL", options: channelOptions, note: "Email has no length limit and needs no pre-approval; WhatsApp needs Meta’s approval first", section: "Send on" },
             { name: "wa", label: "A WhatsApp template cannot be sent until Meta approves it", type: "locked", note: "Submitted from the template’s menu; the state comes back on the record", section: "Constraints the channels impose" },
-            { name: "consent", label: "Marketing consent is checked per recipient at send time", type: "locked", note: "A promotional template simply does not go to anyone who opted out", section: "Constraints the channels impose" },
+            { name: "consent", label: "Marketing consent is checked per recipient at send time", type: "locked", note: "A promotional template goes only to people who opted in on that channel; no record is not a yes", section: "Constraints the channels impose" },
             { name: "body", label: "Body", type: "textarea", required: true, note: "Use {{placeholders}} for fields such as school name or amount due", section: "The message" },
             { name: "triggerKey", label: "Attach to a platform trigger", type: "select", defaultValue: "", options: [{ label: "None — used by campaigns only", value: "" }, ...TRIGGERS.map((t) => ({ label: `${t.label} — {{${t.vars.join("}}, {{")}}}`, value: t.key }))], note: "Email only. Once approved, the platform’s own notice for that moment is worded from this template instead of the built-in text", section: "Route it" },
             { name: "metaTemplateId", label: "Meta template ID", note: "WhatsApp only — once Meta has issued one", section: "Route it" }
@@ -370,6 +370,11 @@ const triggerTiming: Record<string, string> = {
   "trial.ended": "The moment the trial ends",
   "trial.lock_reminder": "Days before the read-only window closes",
   "trial.locked": "When the read-only window closes",
+  "billing.invoice_issued": "When a Back Office person sends a drafted invoice",
+  "billing.due_soon": "Days before an invoice falls due, as set in Settings",
+  "billing.overdue": "When an invoice is unpaid past its due date and the school becomes read-only",
+  "billing.suspended": "When a school is suspended by hand, or its reactivation period ends",
+  "billing.reactivated": "When a Super Admin reopens a school",
   "discount.reverify": "30 days before a discount ends",
   "discount.ended": "The day a discount runs out",
   "dormant.notice": "After the dormancy threshold with no sign-in",
@@ -387,18 +392,20 @@ const schoolRules: TriggerRule[] = [
   { event: "Payment recorded / receipt ready", recipient: "Guardian", channel: "Guardian's preference", tier: "All tiers", template: null, when: "When staff record a payment", enabled: true },
   { event: "Student marked absent", recipient: "Parent", channel: "SMS", tier: "All tiers", template: null, when: "When the teacher marks the register", enabled: true },
   { event: "Admissions lifecycle (submitted, screening, decision, offer, enrolment)", recipient: "Guardian", channel: "Email, falling back to SMS", tier: "All tiers", template: null, when: "When staff advance the application", enabled: true },
-  { event: "Welcome email at signup", recipient: "New account owner", channel: "Email", tier: "All tiers", template: null, when: "Once, at signup", enabled: true }
+  { event: "Welcome email at signup", recipient: "New account owner", channel: "Email", tier: "All tiers", template: null, when: "Once, at signup", enabled: true },
+  // Always on: this is the only way the new owner gets into their school, so it cannot be switched off or reworded away from its sign-in link.
+  { event: "Administrator invitation from Add school", recipient: "New school owner", channel: "Email, SMS or WhatsApp — as ticked in Add school", tier: "All tiers", template: null, when: "The moment a school is added; the sign-in link works once and expires. Always on", enabled: true }
 ];
 
 const GROUP_OF_PREFIX: Array<[RegExp, string]> = [
   [/^trial\./, "Trial & conversion"],
-  [/^discount\./, "Billing & commission"],
+  [/^(discount|billing)\./, "Billing & commission"],
   [/^(dormant|address)\./, "Lifecycle & compliance"]
 ];
 const GROUP_OF_SCHOOL_EVENT: Array<[RegExp, string]> = [
   [/^(Invoice|Payment)/, "Billing & commission"],
   [/^(Student|Admissions)/, "Academics & operations"],
-  [/^Welcome/, "Onboarding & provisioning"]
+  [/^(Welcome|Administrator invitation)/, "Onboarding & provisioning"]
 ];
 const GROUP_ORDER = ["Onboarding & provisioning", "Trial & conversion", "Billing & commission", "Academics & operations", "Lifecycle & compliance"];
 const GROUP_SUB = "Event → recipient → channel → tier → template → when. A notice with an approved template attached is worded from it; with none it uses the built-in wording.";
@@ -448,7 +455,8 @@ async function TriggersTab({ templates }: { templates: SuperAdminMessageTemplate
   );
   const grouped = GROUP_ORDER.map((title) => ({ title, rules: [...platformRules, ...familyRules, ...customEntries].filter((entry) => entry.group === title).map((entry) => entry.rule) })).filter((group) => group.rules.length > 0);
   const all = grouped.flatMap((g) => g.rules);
-  const channels = new Set(all.flatMap((r) => r.channel.split(/,| \+ /).map((c) => c.trim()))).size;
+  // Channels are counted by name (email, SMS, in-app), however a rule words them: "Guardian's preference" or "Email, falling back to SMS" is not a channel of its own.
+  const channels = new Set(all.flatMap((r) => [/email/i.test(r.channel) ? "Email" : null, /sms/i.test(r.channel) ? "SMS" : null, /in-app/i.test(r.channel) ? "In-app" : null].filter(Boolean))).size;
   const recipients = new Set(all.map((r) => r.recipient)).size;
   const behind = new Set(all.filter((r) => r.template).map((r) => r.template)).size;
   const withheld: TriggerRule[] = [{ event: "Third-party commercial offer to parents", recipient: "Parents", channel: "—", tier: "—", template: null, when: "Not permitted in version 1.0 in any form", enabled: false }];
@@ -753,7 +761,7 @@ async function ConsentTab() {
         sub="Set by who a campaign’s audience is, not decided at send time"
         items={[
           { label: "Operational — to school staff", detail: "Maintenance, billing, security notices. Bypasses promotional opt-out, because it concerns the service the school is paying for.", tone: "good" },
-          { label: "Promotional — FutureRealm's own offers, to school staff only", detail: "Tier upgrade offers, training, feature launches. Excludes anyone opted out.", tone: "warn" },
+          { label: "Promotional — FutureRealm's own offers, to school staff only", detail: "Tier upgrade offers, training, feature launches. Goes only to people who opted in on that channel.", tone: "warn" },
           { label: "Third-party commercial — to parents", detail: "Not permitted in this build, in any form.", tone: "bad" },
           { label: "No role may override an opt-out", detail: "The function does not exist, so it cannot be granted to anyone", tone: "bad" },
           { label: "Where consent was captured by the school", detail: "The record stores which school captured it, how, and when — that is the chain we would have to evidence", tone: "teal" }

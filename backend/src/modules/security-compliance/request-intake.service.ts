@@ -51,8 +51,9 @@ export class RequestIntakeService {
     const request = await prisma.dataPrivacyRequest.findUnique({ where: { id: requestId } });
     if (!request) throw new NotFoundException("Request not found.");
     if (request.schoolId) throw new BadRequestException("This request is already with a school.");
-    const school = await prisma.school.findFirst({ where: { id: schoolId, deletedAt: null }, select: { id: true, name: true, ownerEmail: true } });
+    const school = await prisma.school.findFirst({ where: { id: schoolId, deletedAt: null }, select: { id: true, name: true, ownerEmail: true, status: true } });
     if (!school) throw new NotFoundException("School not found.");
+    if (school.status === "ARCHIVED") throw new BadRequestException(`${school.name} is closed, so it cannot take this request. Choose a school that is open.`);
     await prisma.dataPrivacyRequest.update({ where: { id: requestId }, data: { schoolId: school.id, handledById: session.userId } });
     const reference = `DR-${request.id.slice(-8).toUpperCase()}`;
     await this.tellSchool(school, request.id, request.subject.split(" — ")[0] ?? "A person", request.type, reference, new Date(request.createdAt.getTime() + RESPONSE_WINDOW_DAYS * DAY));

@@ -48,6 +48,8 @@ type Payslips = {
 const ngn = (value: number) => `₦${value.toLocaleString("en-NG", { maximumFractionDigits: 2, minimumFractionDigits: 0 })}`;
 const long = (iso: string | null) => (iso ? formatDay(new Date(iso), { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" }) : "—");
 const short = (iso: string | null) => (iso ? formatDay(new Date(iso), { day: "numeric", month: "short", timeZone: "Africa/Lagos" }) : "—");
+/** What the decider's words are called: a refusal says why, and anything else is a note from whoever decided it. */
+export const leaveNoteHeading = (status: string) => (status === "Declined" ? "Why it was declined" : "Note from the decider");
 const leaveTone = (status: string): PanelTone => (status === "Approved" || status === "Taken" ? "positive" : status === "Declined" ? "negative" : "submitted");
 
 const phoneOnly = (panel: Panel): PanelRow => ({ ...row("1fr", [panel]), show: "phone" as const });
@@ -111,7 +113,7 @@ function leaveTab(v: Leave): TabContent {
                 ["State", entry.status],
                 // The decider's words used to hang under "State" as its hint, so a refusal arrived with no
                 // heading of its own. It is named after what it is, and after the state it explains.
-                ...(entry.note ? [[entry.status === "Declined" ? "Why it was declined" : `Note from whoever ${entry.status.toLowerCase()} it`, entry.note] as PanelFact] : []),
+                ...(entry.note ? [[leaveNoteHeading(entry.status), entry.note] as PanelFact] : []),
                 ["Days", String(entry.days), "Working days"],
                 ["Cover", entry.cover, entry.coverState],
                 ["Why you asked", entry.reason, ""],

@@ -1,6 +1,7 @@
 import os from "os";
 import { CARRIERS } from "../notification-delivery/providers";
 import { TRIGGER_KEYS } from "../platform-policy/triggers";
+import { tellSchoolOwners } from "../platform-policy/school-notice";
 import { TRIGGERS } from "../../../../src/lib/domain/message-triggers";
 import { approvedToAct, supportAccess } from "../support-access/support-access.service";
 import { contrastOnWhite } from "../plans-features/branding";
@@ -11,6 +12,7 @@ import { templates } from "../config-library/templates.service";
 import { supportDesk } from "../support-desk/support-desk.service";
 import { plansFeatures } from "../plans-features/plans-features.service";
 import { createHash, randomBytes } from "crypto";
+import { addressProblem } from "../../../../src/lib/domain/reserved-addresses";
 import { alignTierToPlan } from "../platform-sync/plan-sync";
 import { forgetAvailability } from "../platform-sync/availability";
 import { forgetReadOnly } from "../platform-policy/read-only.interceptor";
@@ -24,15 +26,19 @@ import {
 } from "@nestjs/common";
 import { AuditAction, Prisma, SchoolCategory, SubscriptionPlan, TenantStatus, UserRole } from "@prisma/client";
 import { z } from "zod";
+import { phoneText } from "../../common/contact-check";
 
 import { hashPassword } from "../../../../src/lib/auth/password";
 import { phoneProblem } from "../../../../src/lib/domain/contact";
 import { plainRecord, plainWords } from "../../../../src/lib/domain/plain-words";
-import { isStageKey, schoolStage, STAGE_KEYS, STAGE_TENANT, type SchoolStageKey } from "../../../../src/lib/domain/school-stage";
+import { isStageKey, RETAINED_STATUSES, schoolStage, STAGE_KEYS, STAGE_TENANT, type SchoolStageKey } from "../../../../src/lib/domain/school-stage";
 import { createSessionToken, SessionPayload } from "../../../../src/lib/auth/session-core";
 import { platformIdentity } from "../../../../src/lib/platform-identity";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { forgetAccountState } from "../../auth/session.guard";
+import { PLATFORM_IDLE_MINUTES } from "../auth/platform-auth.service";
+import { daysUntil } from "../../../../src/lib/school-clock";
+import { canExtendTrial } from "../../../../src/lib/domain/trial-rules";
 import type { Role } from "../../../../src/lib/domain/types";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { partnerEngine } from "../partners/partner-engine.service";
@@ -42,6 +48,8 @@ import { objectStore } from "../../../../src/lib/integrations/object-store";
 import { platformPolicy } from "../platform-policy/policy.service";
 import { roundAmount } from "../platform-policy/policy.shared";
 import { REAL_STUDENTS } from "./sample";
+import { syncClosedAddresses } from "../web-address-registry/closed-addresses";
+import { HEALTH_THRESHOLDS, deliveryFailureLevel, responseLevel, syncFailureLevel, uptimeLevel } from "../../../../src/lib/domain/health-thresholds";
 import { PLAN_TO_TIER, TIERS, nextInvoiceNo, rateOf, taxRate, tierOf } from "../subscription-billing/billing.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
@@ -75,17 +83,38 @@ const zOptionalId = () => z.string().trim().optional().transform((value) => (val
 /** The page tells the new administrator their link is good for 24 hours, so it is good for 24 hours. */
 const FOUNDING_INVITE_HOURS = 24;
 
-const schoolCreateSchema = z.object({
-  name: z.string().trim().min(2),
-  adminName: z.string().trim().min(2).optional(),
+/**
+ * The phone signal is read against the number as it stands now and the country's own format, so a valid number is never reported as wrong
+ * (and one that really is too short still is). Other signals are left as they were stored.
+ */
+async function readRiskSignals(school: { riskSignals: unknown; ownerPhone: string | null; country: string | null }) {
+  if (!Array.isArray(school.riskSignals)) return school.riskSignals;
+  const country = school.country ?? "Nigeria";
+  const profile = await prisma.countryProfile.findUnique({ where: { country }, select: { phonePattern: true } });
+  const phoneOk = school.ownerPhone ? phoneProblem(school.ownerPhone, { country, pattern: profile?.phonePattern ?? null }) === null : false;
+  return (school.riskSignals as Array<{ label: string; weight: number; triggered: boolean }>).map((signal) => (/^Phone number missing/.test(signal.label) && signal.triggered ? { ...signal, triggered: !phoneOk } : signal));
+}
+
+/** A name is words: it may not carry markup, and it needs at least one letter (not "1" or "2"). */
+const personOrSchoolName = (label: string) =>
+  z.string().trim().min(2, `${label} needs at least two characters.`).superRefine((value, ctx) => {
+    if (/[<>]/.test(value)) ctx.addIssue({ code: "custom", message: `${label} cannot contain < or >.` });
+    else if (!/\p{L}/u.test(value)) ctx.addIssue({ code: "custom", message: `${label} needs letters, not only numbers or marks.` });
+  });
+const requiredPlace = (label: string) => z.string().trim().min(2, `${label} is required.`).refine((value) => !/[<>]/.test(value), `${label} cannot contain < or >.`);
+
+export const schoolCreateSchema = z.object({
+  name: personOrSchoolName("The school name"),
+  adminName: personOrSchoolName("The administrator's name").optional(),
   adminEmail: z.string().trim().email().optional(),
-  ownerName: z.string().trim().min(2),
+  ownerName: personOrSchoolName("The administrator's name"),
   ownerEmail: z.string().trim().email(),
-  ownerPhone: z.string().trim().optional(),
-  address: z.string().trim().optional(),
-  city: z.string().trim().optional(),
+  // The invitation can go by SMS or WhatsApp, so the number is required and must be a real mobile number.
+  ownerPhone: phoneText("mobile").refine((value) => value.length > 0, "The administrator's phone number is required."),
+  address: requiredPlace("The address"),
+  city: requiredPlace("The city"),
   lga: z.string().trim().optional(),
-  state: z.string().trim().optional(),
+  state: requiredPlace("The state"),
   country: z.string().trim().default("Nigeria"),
   category: z.enum(["NURSERY", "PRIMARY", "SECONDARY", "COLLEGE", "MIXED"]).default("MIXED"),
   plan: planSchema.default("BASIC"),
@@ -138,10 +167,22 @@ const DAY_MS = 86_400_000;
 function stageFilter(value: string | undefined): Prisma.SchoolWhereInput {
   const key = (value ?? "").toUpperCase();
   if (!key) return {};
-  if (key === "TRIAL_ENDED") return { status: "GRACE_PERIOD", billingStatus: "TRIAL" };
-  if (key === "LOCKED") return { status: "SUSPENDED", OR: [{ lifecycleNote: { startsWith: "Locked", mode: "insensitive" } }, { lifecycleNote: { startsWith: "Trial ended: locked", mode: "insensitive" } }] };
-  if (key === "DORMANT") return { dormantAt: { not: null }, status: { notIn: ["ARCHIVED", "DELETED"] } };
-  return { status: key as TenantStatus };
+  /* A school is in exactly one stage (schoolStage reads them in this order), so each filter excludes what an earlier stage would claim:
+     a locked school is not "Suspended", a dormant one is not "Active" or "Grace Period", and a school whose trial ended is not in "Grace Period". */
+  const notDormant = { dormantAt: null };
+  const lockedNote = { OR: [{ lifecycleNote: { startsWith: "Locked", mode: "insensitive" as const } }, { lifecycleNote: { startsWith: "Trial ended: locked", mode: "insensitive" as const } }] };
+  const neverSignedIn = { loginAttempts: { none: { success: true } } };
+  switch (key) {
+    case "TRIAL_ENDED": return { status: "GRACE_PERIOD", billingStatus: "TRIAL", ...notDormant };
+    case "GRACE_PERIOD": return { status: "GRACE_PERIOD", billingStatus: { not: "TRIAL" }, ...notDormant };
+    case "LOCKED": return { status: "SUSPENDED", ...lockedNote };
+    case "SUSPENDED": return { status: "SUSPENDED", OR: [{ lifecycleNote: null }, { NOT: lockedNote }] };
+    case "DORMANT": return { dormantAt: { not: null }, status: { notIn: ["ARCHIVED", "DELETED", "SUSPENDED"] } };
+    case "PROVISIONED": return { status: "TRIAL", ...notDormant, ...neverSignedIn };
+    case "TRIAL": return { status: "TRIAL", ...notDormant, loginAttempts: { some: { success: true } } };
+    case "ACTIVE": return { status: "ACTIVE", ...notDormant };
+    default: return { status: key as TenantStatus };
+  }
 }
 
 /**
@@ -250,10 +291,11 @@ const editDraftSchema = z.object({
 });
 
 const recordPaymentSchema = z.object({
-  amount: z.coerce.number().positive(),
+  amount: z.coerce.number().positive("The amount received must be more than zero."),
   method: z.string().trim().min(2),
   reference: z.string().trim().min(2),
-  paidOn: z.coerce.date().default(() => new Date()),
+  // The day the money landed is part of the record, so it has to be given (BA-092).
+  paidOn: z.coerce.date({ error: "Say the date the money was received." }),
   payerName: z.string().trim().max(160).optional(),
   payerRole: z.string().trim().max(80).optional(),
   onBehalfOf: z.string().trim().max(160).optional(),
@@ -607,7 +649,9 @@ const riskClosureSchema = z.object({
 });
 
 const privacyStatusSchema = z.object({
-  status: z.enum(["OPEN", "IN_REVIEW", "COMPLETED", "REJECTED"])
+  status: z.enum(["OPEN", "IN_REVIEW", "COMPLETED", "REJECTED"]),
+  /** Said when a request is turned down, so there is a record of why. */
+  reason: z.string().trim().max(1000).optional()
 });
 
 const securityIncidentSchema = z.object({
@@ -672,6 +716,9 @@ const schoolAdminRoles: UserRole[] = [
   "HEAD_TEACHER",
   "ADMIN_OFFICER"
 ];
+
+/** A platform campaign goes to the people who run a school. Families hear from their own school, and a student is never written to. */
+const FAMILY_ROLES = new Set<UserRole>(["PARENT", "STUDENT"]);
 
 const platformRoles = new Set<UserRole>([
   "PLATFORM_OWNER",
@@ -806,6 +853,11 @@ function unknownCampaignFields(body: string): string[] {
 
 /** An invoice that has been issued and not yet settled: what is owed. A draft has not been sent and is not owed; one that is paid or cancelled is not either. Every owed, overdue and receivable figure reads this one list. */
 const OWED = ["PENDING", "SENT", "OVERDUE", "PARTIALLY_PAID"] as const;
+// Nothing writes OVERDUE, so an invoice unpaid past its due date is read as overdue wherever its status is shown (BA-057).
+const UNPAID_BEFORE_DUE = ["PENDING", "SENT", "ISSUED", "PARTIALLY_PAID"] as const;
+function invoiceStatusNow(status: string, dueAt: Date, now = new Date()) {
+  return (UNPAID_BEFORE_DUE as readonly string[]).includes(status) && dueAt.getTime() < now.getTime() ? "OVERDUE" : status;
+}
 
 /** A backup older than this (26 hours: a daily run and a little slack) counts as missed. */
 const BACKUP_STALE_MS = 26 * 60 * 60 * 1000;
@@ -905,6 +957,8 @@ export class SuperAdminService {
     const scope = await schoolScopeWhere(session);
     const where: Prisma.SchoolWhereInput = {
       deletedAt: null,
+      /* A teacher's own free workspace is not a school: it is counted under Users › Individual Teachers. */
+      isPersonalWorkspace: false,
       ...(scope ? { AND: [scope] } : {}),
       ...(parsed.search ? { name: { contains: parsed.search, mode: "insensitive" } } : {}),
       ...stageFilter(parsed.status),
@@ -1049,7 +1103,7 @@ export class SuperAdminService {
       ministryApprovalNumber: school.ministryApprovalNumber,
       flaggedForReviewReason: school.flaggedForReviewReason,
       riskScore: school.riskScore,
-      riskSignals: school.riskSignals,
+      riskSignals: await readRiskSignals(school),
       verifiedAt: school.verifiedAt?.toISOString() ?? null,
       verificationRejectedAt: school.verificationRejectedAt?.toISOString() ?? null,
       verificationRejectionReason: school.verificationRejectionReason,
@@ -1142,14 +1196,21 @@ export class SuperAdminService {
   async createSchool(session: SessionPayload, payload: unknown) {
     assertSuperAdmin(session);
     const parsed = schoolCreateSchema.parse(payload);
+    // A school is added only where the platform is open for signup; opening a country is a decision made under Country Settings.
+    const profile = await prisma.countryProfile.findUnique({ where: { country: parsed.country }, select: { isLive: true } });
+    if (!profile?.isLive) throw new BadRequestException(`FutureRealm is not open for signup in ${parsed.country} yet. Open it under Country Settings first.`);
     // The address the Back Office checked is the one issued. Only when none was chosen does the
-    // name decide it, and then a suffix keeps it unique rather than failing on a clash.
-    const slug = parsed.slug ?? `${slugify(parsed.name)}-${Date.now().toString(36)}`;
+    // name decide it, and then it is the plain name or nothing: a clash is told to the person, never hidden behind random characters.
+    const slug = parsed.slug ?? slugify(parsed.name);
+    if (!parsed.slug) {
+      const problem = addressProblem(slug, parsed.country);
+      if (problem) throw new BadRequestException(`Choose a web address for ${parsed.name}. ${problem}`);
+    }
     const clash = await prisma.school.findFirst({
       where: { deletedAt: null, OR: [{ slug }, { subdomain: slug }] },
       select: { id: true }
     });
-    if (clash) throw new BadRequestException(`The web address ${slug} already belongs to another school.`);
+    if (clash) throw new BadRequestException(`The web address ${slug} already belongs to another school. Choose another, for example ${slug}-lagos.`);
     assertLga(parsed.country, parsed.state, parsed.lga);
     // Both choices are checked before the school exists, so a refusal leaves nothing half made.
     const partner = parsed.partnerId ? await partnerEngine.assertCanAttribute(parsed.partnerId) : null;
@@ -1271,6 +1332,7 @@ export class SuperAdminService {
       where: { id: schoolId },
       data: { status: "SUSPENDED", billingStatus: "SUSPENDED", activeUntil: null, statusChangedAt: new Date(), users: { updateMany: { where: { role: { notIn: Array.from(platformRoles) } }, data: { isActive: false, suspendedAt: new Date() } } } }
     });
+    await tellSchoolOwners(school, `Your school has been suspended`, `${school.name} has been suspended (by FutureRealm). Nothing has been deleted. Contact your account manager or support to have it reopened.`, { key: "billing.suspended", vars: { school: school.name, reason: "by FutureRealm" } }).catch(() => undefined);
     await this.audit(session, "SUSPEND", "School", school.id, { reason: "Suspended by Super Admin" }, school.id);
     return this.response({ id: school.id, status: school.status }, "School suspended");
   }
@@ -1282,6 +1344,7 @@ export class SuperAdminService {
       where: { id: schoolId },
       data: { status: "ACTIVE", billingStatus: "ACTIVE", activeUntil: null, ...REOPENED, users: { updateMany: { where: BACK_ON, data: { isActive: true, suspendedAt: null } } } }
     });
+    await tellSchoolOwners(school, `Your school has been reopened`, `${school.name} is open again and everyone can sign in as before.`, { key: "billing.reactivated", vars: { school: school.name } }).catch(() => undefined);
     await this.audit(session, "ACTIVATE", "School", school.id, { reason: "Activated by Super Admin" }, school.id);
     return this.response({ id: school.id, status: school.status }, "School activated");
   }
@@ -1370,6 +1433,8 @@ export class SuperAdminService {
       });
       // A locked school is closed to its people at once: whoever is signed in is signed out (as the lifecycle engine does when a trial runs out).
       if (stage === "LOCKED") await tx.platformSession.updateMany({ where: { schoolId, revokedAt: null }, data: { revokedAt: now } });
+      // A closed account's address moves to Held with its release date; a reopened one gets it back.
+      await syncClosedAddresses(tx, schoolId);
       return updated;
     });
     forgetReadOnly(schoolId);
@@ -1397,7 +1462,7 @@ export class SuperAdminService {
           : school.riskSignals;
         // M2.9.4 — the internal SLA is "cleared before trial end", surfaced at 7 days
         // remaining and auto-escalated to the Onboarding Lead and Super Admin at 3 days.
-        const daysRemaining = school.trialEndsAt ? Math.ceil((school.trialEndsAt.getTime() - now) / (24 * 60 * 60 * 1000)) : null;
+        const daysRemaining = school.trialEndsAt ? daysUntil(school.trialEndsAt, now) : null;
         return {
           id: school.id,
           name: school.name,
@@ -1429,11 +1494,24 @@ export class SuperAdminService {
     assertSuperAdmin(session);
     // Clearing a flag is a decision about a school's honesty: it needs the method used and what was found, under the reviewer's name.
     const parsed = verificationClearSchema.parse(payload ?? {});
+    const existing = await prisma.school.findFirst({ where: { id: schoolId, deletedAt: null }, select: { riskSignals: true } });
+    if (!existing) throw new NotFoundException("School not found.");
+    // A review cannot read Cleared while a signal is still open: clearing closes each open signal under the reviewer's name and evidence,
+    // so what the Risk section shows afterwards is a closed signal with its answer, never a live one beside a "Verified" tag.
+    const closedAt = new Date().toISOString();
+    const open: string[] = [];
+    const signals = Array.isArray(existing.riskSignals)
+      ? (existing.riskSignals as Array<Record<string, unknown>>).map((signal) => {
+          if (!signal || signal.triggered !== true) return signal;
+          open.push(String(signal.label ?? "Signal"));
+          return { ...signal, triggered: false, closedAt, closedBy: session.userId, closedWith: parsed.evidence };
+        })
+      : existing.riskSignals;
     const school = await prisma.school.update({
       where: { id: schoolId },
-      data: { verifiedAt: new Date(), verificationRejectedAt: null, verificationRejectionReason: null }
+      data: { verifiedAt: new Date(), verificationRejectedAt: null, verificationRejectionReason: null, ...(open.length ? { riskSignals: signals as Prisma.InputJsonValue } : {}) }
     });
-    await this.audit(session, "UPDATE", "School", school.id, { action: "VERIFY", method: parsed.method, evidence: parsed.evidence, reviewedBy: session.userId }, school.id);
+    await this.audit(session, "UPDATE", "School", school.id, { action: "VERIFY", method: parsed.method, evidence: parsed.evidence, reviewedBy: session.userId, signalsClosed: open }, school.id);
     return this.response({ id: school.id, verifiedAt: school.verifiedAt?.toISOString() }, "School verified");
   }
 
@@ -1686,6 +1764,15 @@ export class SuperAdminService {
     return {};
   }
 
+  /** A campaign role is one of the staff choices; a typo or a family role is refused, not turned into "everyone". */
+  private assertCampaignRole(role?: string) {
+    if (!role?.trim()) return;
+    const value = role.trim().toUpperCase();
+    const known = value === "SCHOOL_ADMIN" || value === "TEACHER" || Object.values(UserRole).includes(value as UserRole);
+    if (!known) throw new BadRequestException(`“${role}” is not a role. Choose one from the list.`);
+    if (FAMILY_ROLES.has(value as UserRole) || platformRoles.has(value as UserRole)) throw new BadRequestException("A campaign goes to school staff. Families hear from their own school.");
+  }
+
   private roleFilter(role?: string): UserRole[] | undefined {
     if (!role) return undefined;
     const value = role.toUpperCase();
@@ -1784,7 +1871,8 @@ export class SuperAdminService {
       await Promise.all([
         prisma.user.groupBy({ by: ["role"], where: { deletedAt: null, school: { deletedAt: null }, role: { notIn: Array.from(platformRoles) } }, _count: true }),
         prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { notIn: Array.from(platformRoles) }, isActive: false } }),
-        prisma.school.count({ where: { deletedAt: null, status: "ACTIVE" } }),
+        // A school on its free trial or in grace is in use too: counting only paid-up ones read "0 active schools" while two were live (BA-084).
+        prisma.school.count({ where: { deletedAt: null, isPersonalWorkspace: false, status: { in: ["ACTIVE", "TRIAL", "GRACE_PERIOD"] } } }),
         prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: teacherRoles } } }),
         prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: teacherRoles }, lastLoginAt: { gte: sevenDaysAgo } } }),
         prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: parentStudentRoles } } }),
@@ -1889,10 +1977,32 @@ export class SuperAdminService {
     return this.response({ id: user.id }, "User reinstated");
   }
 
-  async softDeleteUser(session: SessionPayload, userId: string) {
+  async softDeleteUser(session: SessionPayload, userId: string, payload?: unknown) {
     assertSuperAdmin(session);
+    const reason = typeof (payload as { reason?: unknown } | null)?.reason === "string" ? String((payload as { reason: string }).reason).trim() : "";
+    if (reason.length < 5) throw new BadRequestException("Say why this account is being removed before it is.");
+    const existing = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
+    if (!existing) throw new NotFoundException("That account was not found or is already removed.");
+    if (platformRoles.has(existing.role)) throw new BadRequestException("A back-office account is removed from Team & Access, not from here.");
+    // A school is never left with nobody who can run it.
+    if (existing.role === "SCHOOL_OWNER" || existing.role === "PROPRIETOR") {
+      const others = await prisma.user.count({ where: { schoolId: existing.schoolId, id: { not: existing.id }, role: { in: ["SCHOOL_OWNER", "PROPRIETOR"] }, isActive: true, deletedAt: null } });
+      if (!others) throw new BadRequestException("This is the school's only owner. Add another owner first, or close the school instead.");
+    }
     const user = await prisma.user.update({ where: { id: userId }, data: { isActive: false, deletedAt: new Date() } });
-    await this.audit(session, "DELETE", "User", user.id, { email: user.email, softDelete: true }, user.schoolId);
+    await this.audit(session, "DELETE", "User", user.id, { email: user.email, role: user.role, reason: reason.slice(0, 500), softDelete: true }, user.schoolId);
+    // The school's own owners are told, with the reason, so removal is never unseen.
+    const owners = await prisma.user.findMany({ where: { schoolId: user.schoolId, id: { not: user.id }, isActive: true, deletedAt: null, role: { in: ["SCHOOL_OWNER", "PROPRIETOR"] } }, select: { id: true } });
+    if (owners.length) {
+      await prisma.notificationLog.createMany({
+        data: owners.map((owner) => ({
+          schoolId: user.schoolId, userId: owner.id, channel: "IN_APP" as const, status: "SENT" as const, sentAt: new Date(),
+          title: "Future Realm removed an account at your school",
+          body: `${user.firstName} ${user.lastName} (${user.role.replaceAll("_", " ").toLowerCase()}) was removed from your school: ${reason.replace(/[.\s]+$/, "")}.`,
+          metadata: { link: "/audit-security/audit-log" }
+        }))
+      });
+    }
     return this.response({ id: user.id }, "User soft-deleted");
   }
 
@@ -2156,7 +2266,7 @@ export class SuperAdminService {
     if (!school) throw new NotFoundException("School not found.");
     // This moves the school onto TRIAL, so on a school that is paying it would quietly undo the
     // sale. Extending something that is not running is not an extension.
-    if (school.status !== "TRIAL" && school.status !== "GRACE_PERIOD") {
+    if (!canExtendTrial(school)) {
       throw new BadRequestException(`${school.name} is not on a trial, so there is nothing to extend.`);
     }
     const baseDate = school.trialEndsAt && school.trialEndsAt > new Date() ? school.trialEndsAt : new Date();
@@ -2181,7 +2291,14 @@ export class SuperAdminService {
     const where: Prisma.PlatformInvoiceWhereInput = {
       ...(parsed.schoolId ? { schoolId: parsed.schoolId } : {}),
       ...(reach ? { AND: [{ schoolId: { in: reach } }] } : {}),
-      ...(parsed.status ? { status: parsed.status.toUpperCase() } : {})
+      ...(() => {
+        const wanted = parsed.status?.toUpperCase();
+        if (!wanted) return {};
+        const now = new Date();
+        if (wanted === "OVERDUE") return { OR: [{ status: "OVERDUE" }, { status: { in: [...UNPAID_BEFORE_DUE] }, dueAt: { lt: now } }] };
+        if ((UNPAID_BEFORE_DUE as readonly string[]).includes(wanted)) return { status: wanted, dueAt: { gte: now } };
+        return { status: wanted };
+      })()
     };
     const [invoices, total] = await Promise.all([
       prisma.platformInvoice.findMany({
@@ -2205,7 +2322,7 @@ export class SuperAdminService {
         taxAmount: Number(invoice.taxAmount),
         totalAmount: Number(invoice.amount) + Number(invoice.taxAmount),
         amountPaid: invoice.transactions.filter((t) => t.status === "SUCCESS").reduce((sum, t) => sum + Number(t.amount), 0),
-        status: invoice.status,
+        status: invoiceStatusNow(invoice.status, invoice.dueAt),
         issuedAt: invoice.issuedAt.toISOString(),
         dueAt: invoice.dueAt.toISOString(),
         paidAt: invoice.paidAt?.toISOString(),
@@ -2224,6 +2341,7 @@ export class SuperAdminService {
     const parsed = createInvoiceSchema.parse(payload);
     const school = await prisma.school.findFirst({ where: { id: parsed.schoolId, deletedAt: null } });
     if (!school) throw new NotFoundException("School not found.");
+    if (school.isPersonalWorkspace) throw new BadRequestException("A teacher's own free workspace is never invoiced.");
     if (!(parsed.amount > 0)) throw new BadRequestException("An invoice needs an amount above zero.");
     const invoiceNo = await nextInvoiceNo();
     const terms = await platformPolicy.invoiceTerms(parsed.amount);
@@ -2266,6 +2384,8 @@ export class SuperAdminService {
     const schools = await prisma.school.findMany({
       where: {
         deletedAt: null,
+        // A teacher's free personal workspace is never invoiced (BA-058).
+        isPersonalWorkspace: false,
         status: { notIn: statusNotIn },
         ...(parsed.schoolIds.length ? { id: { in: parsed.schoolIds } } : {}),
         ...(excludeUnverified ? { verifiedAt: { not: null } } : {})
@@ -2330,12 +2450,8 @@ export class SuperAdminService {
     const meta = (invoice.metadata ?? {}) as { kind?: string; units?: number };
     if (Number(invoice.amount) <= 0 || (meta.kind === "TERMLY" && !meta.units)) throw new BadRequestException("This invoice has no children to bill for, so it cannot be sent. Cancel it and draft a new one once the school has enrolled children.");
     const updated = await prisma.platformInvoice.update({ where: { id: invoiceId }, data: { status: "SENT" } });
-    await sendNotification({
-      channel: "EMAIL",
-      recipient: invoice.school.ownerEmail ?? "",
-      title: `Invoice ${invoice.invoiceNo} from FutureRealm SMS`,
-      body: `An invoice for ${Number(invoice.amount) + Number(invoice.taxAmount)} ${invoice.currency} is due ${invoice.dueAt.toDateString()}.`
-    });
+    const total = `${Number(invoice.amount) + Number(invoice.taxAmount)} ${invoice.currency}`;
+    await tellSchoolOwners(invoice.school, `Invoice ${invoice.invoiceNo} from FutureRealm SMS`, `An invoice for ${total} is due ${invoice.dueAt.toDateString()}.`, { key: "billing.invoice_issued", vars: { school: invoice.school.name, invoiceNo: invoice.invoiceNo, amount: total, dueDate: invoice.dueAt.toDateString() } }).catch(() => undefined);
     await this.audit(session, "UPDATE", "PlatformInvoice", invoice.id, { status: "SENT" }, invoice.schoolId);
     return this.response({ id: updated.id, status: updated.status }, "Invoice sent to school");
   }
@@ -2375,6 +2491,9 @@ export class SuperAdminService {
     const invoice = await prisma.platformInvoice.findUnique({ where: { id: invoiceId }, include: { school: true, transactions: true } });
     if (!invoice) throw new NotFoundException("Invoice not found.");
     if (invoice.status === "CANCELLED") throw new BadRequestException("Cannot record a payment against a cancelled invoice.");
+    if (parsed.paidOn.getTime() > Date.now() + 24 * 60 * 60 * 1000) throw new BadRequestException("The date received cannot be in the future.");
+    const owed = Math.round((Number(invoice.amount) + Number(invoice.taxAmount) - invoice.transactions.filter((t) => t.status === "SUCCESS").reduce((sum, t) => sum + Number(t.amount), 0)) * 100) / 100;
+    if (parsed.amount > owed + 0.005) throw new BadRequestException(`This invoice has ${owed.toLocaleString("en-NG", { minimumFractionDigits: 2 })} left to pay. Record no more than that.`);
 
     await prisma.platformBillingTransaction.create({
       data: {
@@ -2756,11 +2875,12 @@ export class SuperAdminService {
       failedBackups,
       dsrDueSoon
     ] = await Promise.all([
-      prisma.school.groupBy({ by: ["status"], where: { deletedAt: null }, _count: true }),
+      prisma.school.groupBy({ by: ["status"], where: { deletedAt: null, isPersonalWorkspace: false }, _count: true }),
       prisma.user.groupBy({ by: ["role"], where: { deletedAt: null }, _count: true }),
-      prisma.student.count({ where: { school: { deletedAt: null }, ...REAL_STUDENTS } }),
-      prisma.school.count({ where: { createdAt: { gte: sevenDays }, deletedAt: null } }),
-      prisma.school.count({ where: { createdAt: { gte: thirtyDays }, deletedAt: null } }),
+      // The same count the Directory rows add up to: enrolled pupils in real schools, not sample pupils or withdrawn ones.
+      prisma.student.count({ where: { status: "ACTIVE", school: { deletedAt: null, isPersonalWorkspace: false }, ...REAL_STUDENTS } }),
+      prisma.school.count({ where: { createdAt: { gte: sevenDays }, deletedAt: null, isPersonalWorkspace: false } }),
+      prisma.school.count({ where: { createdAt: { gte: thirtyDays }, deletedAt: null, isPersonalWorkspace: false } }),
       prisma.user.count({ where: { lastLoginAt: { gte: thirtyDays }, deletedAt: null } }),
       prisma.platformSession.findMany({
         where: { schoolId: { not: null }, revokedAt: null, expiresAt: { gt: new Date() }, lastActivityAt: { gte: thirtyMinutes } },
@@ -2787,7 +2907,10 @@ export class SuperAdminService {
       prisma.school.count({ where: { deletedAt: null, healthScore: { lt: 50 } } }),
       prisma.school.count({ where: { deletedAt: null, billingStatus: { in: ["OVERDUE", "SUSPENDED"] } } }),
       prisma.school.count({ where: { deletedAt: null, status: "TRIAL", updatedAt: { lt: fiveDays } } }),
-      prisma.school.count({ where: { deletedAt: null, status: "ACTIVE", updatedAt: { gte: thisWeek } } }),
+      // A school converts when its first payment is reconciled — the funnel's own rule — not when its record last changed.
+      prisma.platformBillingTransaction
+        .groupBy({ by: ["schoolId"], where: { reconciledAt: { not: null }, status: { in: ["SUCCESS", "PAID", "COMPLETED"] }, school: { isPersonalWorkspace: false, deletedAt: null } }, _min: { reconciledAt: true } })
+        .then((rows) => rows.filter((row) => row._min.reconciledAt && row._min.reconciledAt >= thisWeek).length),
       // M2.9.4 — the internal review SLA, surfaced here at 7 days remaining and escalated
       // (below) at 3 days. flaggedForReviewReason is cleared by verify/reject, so an unset
       // verifiedAt/verificationRejectedAt with a flag still means "awaiting review."
@@ -2799,7 +2922,8 @@ export class SuperAdminService {
       }),
       prisma.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
       prisma.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] }, priority: "CRITICAL" } }),
-      prisma.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] }, slaDueAt: { lt: new Date() } } }),
+      // A ticket past its due time that is not resolved or closed — the Support Board's "SLA breached", counted the same way.
+      prisma.supportTicket.count({ where: { status: { notIn: ["RESOLVED", "CLOSED"] }, slaDueAt: { lt: new Date() } } }),
       prisma.supportTicket.findMany({ where: { resolvedAt: { gte: thisWeek } }, select: { createdAt: true, resolvedAt: true } }),
       prisma.supportTicket.findMany({ where: { resolvedAt: { gte: lastWeekStart, lt: thisWeek } }, select: { createdAt: true, resolvedAt: true } }),
       prisma.apiUsageLog.findMany({ where: { createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } }, select: { status: true, durationMs: true } }),
@@ -2901,8 +3025,12 @@ export class SuperAdminService {
     const apiUptime = apiUsage.length ? Math.round((successfulApiRequests / apiUsage.length) * 1000) / 10 : null;
     const responseSamples = apiUsage.filter((item) => typeof item.durationMs === "number");
     const averageResponseMs = responseSamples.length ? Math.round(responseSamples.reduce((sum, item) => sum + (item.durationMs ?? 0), 0) / responseSamples.length) : null;
+    // Counted the way Infrastructure › Delivery counts it: only messages that were actually tried. Waiting and simulated ones are neither a delivery nor a failure,
+    // and with nothing tried there is no rate to call healthy.
     const deliveredNotifications = notificationLogs.filter((item) => ["SENT", "DELIVERED", "SUCCESS", "COMPLETED"].includes(item.status.toUpperCase())).length;
-    const notificationDeliveryRate = notificationLogs.length ? Math.round((deliveredNotifications / notificationLogs.length) * 1000) / 10 : 100;
+    const failedNotifications = notificationLogs.filter((item) => item.status.toUpperCase() === "FAILED").length;
+    const attemptedNotifications = deliveredNotifications + failedNotifications;
+    const notificationDeliveryRate = attemptedNotifications ? Math.round((deliveredNotifications / attemptedNotifications) * 1000) / 10 : null;
     const geography = Array.from(
       geographySchools.reduce((map, school) => {
         const state = school.state?.trim() || "Unspecified";
@@ -2946,11 +3074,11 @@ export class SuperAdminService {
       lastBackup && !objectStore()
         ? { id: "backup-local", severity: "warning", title: "Backups are not stored offsite", detail: "Copies are kept on the server only, and are lost with it. Connect a storage bucket.", actionHref: "/super-admin/system?tab=backups" }
         : null,
-      apiUptime !== null && apiUptime < 99.5
-        ? { id: "api-uptime", severity: apiUptime < 99 ? "danger" : "warning", title: apiUptime < 99 ? "API uptime is critical" : "API uptime is below target", detail: `${apiUptime}% of requests succeeded over the period measured (target 99.5%).`, actionHref: "/super-admin/system" }
+      uptimeLevel(apiUptime) === "WARNING" || uptimeLevel(apiUptime) === "CRITICAL"
+        ? { id: "api-uptime", severity: uptimeLevel(apiUptime) === "CRITICAL" ? "danger" : "warning", title: uptimeLevel(apiUptime) === "CRITICAL" ? "API uptime is critical" : "API uptime is below target", detail: `${apiUptime}% of requests succeeded over the period measured (target ${HEALTH_THRESHOLDS.apiUptime.warnBelow}%).`, actionHref: "/super-admin/system" }
         : null,
-      averageResponseMs !== null && averageResponseMs > 1500
-        ? { id: "api-slow", severity: averageResponseMs > 3000 ? "danger" : "warning", title: "The API is slow", detail: `Requests are taking ${averageResponseMs}ms on average (warning above 1.5s).`, actionHref: "/super-admin/system" }
+      responseLevel(averageResponseMs) === "WARNING" || responseLevel(averageResponseMs) === "CRITICAL"
+        ? { id: "api-slow", severity: responseLevel(averageResponseMs) === "CRITICAL" ? "danger" : "warning", title: "The API is slow", detail: `Requests are taking ${averageResponseMs}ms on average (warning above ${HEALTH_THRESHOLDS.responseMs.warnAbove / 1000}s).`, actionHref: "/super-admin/system" }
         : null,
       failedBackups
         ? { id: "backup-failed", severity: "danger", title: "Backup failed", detail: `${failedBackups} backup run(s) failed in the last 7 days.`, actionHref: "/super-admin/system" }
@@ -3043,7 +3171,8 @@ export class SuperAdminService {
           averageResponseMs,
           syncFailureRate24h: pendingSyncDrafts > 0 ? Math.round((failedSyncDrafts / pendingSyncDrafts) * 1000) / 10 : 0,
           notificationDeliveryRate,
-          activeInfrastructureAlerts: supportCriticalOpen + supportSlaBreaching
+          // The alerts that send you to Infrastructure — not support tickets, which have their own card.
+          activeInfrastructureAlerts: (alerts as Array<{ actionHref?: string } | null>).filter((alert) => alert?.actionHref?.startsWith("/super-admin/system")).length
         },
         geography,
         alerts
@@ -3243,13 +3372,21 @@ export class SuperAdminService {
   async exportUsersCsv(session: SessionPayload, query: unknown) {
     assertSuperAdmin(session);
     const parsed = pageSchema.parse(query);
+    // A file of people leaves the platform only for a stated purpose (BA-077).
+    const reason = typeof (query as Record<string, unknown> | null)?.reason === "string" ? String((query as Record<string, unknown>).reason).trim() : "";
+    if (reason.length < 5) throw new BadRequestException("Say why this export is needed (a few words naming the purpose and who asked) before the file is made.");
     const reach = await scopedSchoolIds(session);
-    const where: Prisma.UserWhereInput = reach ? { AND: [this.userListWhere(parsed), { schoolId: { in: reach } }] } : this.userListWhere(parsed);
-    const users = await prisma.user.findMany({
-      where,
-      include: { school: { select: { name: true, status: true } } },
-      orderBy: { createdAt: "desc" }
-    });
+    const listWhere: Prisma.UserWhereInput = reach ? { AND: [this.userListWhere(parsed), { schoolId: { in: reach } }] } : this.userListWhere(parsed);
+    // The accounts of children are never in this file: it lists staff and families, not pupils.
+    const where: Prisma.UserWhereInput = { AND: [listWhere, { role: { not: "STUDENT" } }] };
+    const [users, studentAccountsLeftOut] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        include: { school: { select: { name: true, status: true } } },
+        orderBy: { createdAt: "desc" }
+      }),
+      prisma.user.count({ where: { AND: [listWhere, { role: "STUDENT" }] } })
+    ]);
     const escape = (value: unknown) => `"${safeCell(value).replaceAll('"', '""')}"`;
     await this.audit(session, "EXPORT", "User", "registry", {
       search: parsed.search ?? null,
@@ -3257,8 +3394,9 @@ export class SuperAdminService {
       schoolId: parsed.schoolId ?? null,
       status: parsed.status ?? null,
       lastLogin: parsed.lastLogin ?? null,
-      reason: typeof (query as Record<string, unknown> | null)?.reason === "string" ? String((query as Record<string, unknown>).reason).slice(0, 500) : null,
-      rowCount: users.length
+      reason: reason.slice(0, 500),
+      rowCount: users.length,
+      studentAccountsLeftOut
     });
     return [
       ["Name", "Email", "Role", "School", "School status", "Account status", "Last login", "Created"].map(escape).join(","),
@@ -3342,6 +3480,7 @@ export class SuperAdminService {
       category: this.auditCategory(log.entityType, log.action),
       schoolId: log.schoolId,
       schoolName: log.school?.name,
+      ipAddress: log.ipAddress,
       details: log.metadata
     };
   }
@@ -4009,6 +4148,26 @@ export class SuperAdminService {
     return this.response({ id: asset.id, status: "APPLIED" }, "Branding applied to the school's live account");
   }
 
+  /**
+   * Branding the plan does not include must stop reaching report cards and receipts. Withdrawing marks the asset withdrawn and puts the school's
+   * colours back to the platform's own; the school's logo is its identity, not a plan feature, so it stays. The reason is kept.
+   */
+  async withdrawBrandingAsset(session: SessionPayload, assetId: string, payload: unknown) {
+    assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "SUPER_ADMIN"]), "Withdrawing branding from a live account requires Super Admin confirmation.");
+    const { reason } = z.object({ reason: z.string().trim().min(10, "Say why, in at least a sentence, so the school can be told.") }).parse(payload ?? {});
+    const asset = await prisma.brandingAsset.findUnique({ where: { id: assetId } });
+    if (!asset) throw new NotFoundException("Branding asset not found.");
+    if (asset.status !== "APPLIED") throw new BadRequestException("Only branding that is applied can be withdrawn.");
+    const school = await prisma.school.findUnique({ where: { id: asset.schoolId }, select: { primaryColor: true, secondaryColor: true } });
+    const sameColours = school?.primaryColor === asset.primaryColour && school?.secondaryColor === asset.secondaryColour;
+    await prisma.$transaction([
+      prisma.brandingAsset.update({ where: { id: assetId }, data: { status: "WITHDRAWN" } }),
+      ...(sameColours ? [prisma.school.update({ where: { id: asset.schoolId }, data: { primaryColor: null, secondaryColor: null } })] : [])
+    ]);
+    await this.audit(session, "UPDATE", "BrandingAsset", asset.id, { withdrawn: true, reason, coloursReset: sameColours }, asset.schoolId);
+    return this.response({ id: asset.id, status: "WITHDRAWN" }, sameColours ? "Branding withdrawn; the school's colours are back to the platform's own" : "Branding withdrawn");
+  }
+
   async listCommunications(session: SessionPayload) {
     assertSuperAdmin(session);
     const [announcements, maintenance] = await Promise.all([
@@ -4100,7 +4259,8 @@ export class SuperAdminService {
     assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "PLATFORM_ADMIN", "DEVELOPER", "SUPPORT_AGENT", "SUPER_ADMIN"]));
     const platformRoleList = [...technicalRoles, "SUPPORT_AGENT", "SALES_MANAGER", "FINANCE_MANAGER"] as UserRole[];
     const [sessions, attempts, privacy, backups, systemLogs, incidents, platformAccountCount, mfaEnabledCount] = await Promise.all([
-      prisma.platformSession.findMany({ where: { revokedAt: null, expiresAt: { gt: new Date() } }, include: { user: true, school: true }, orderBy: { lastActivityAt: "desc" }, take: 50 }),
+      // A sign-in left idle past the platform limit has ended in effect, so it is not listed as live (BA-026).
+      prisma.platformSession.findMany({ where: { revokedAt: null, expiresAt: { gt: new Date() }, lastActivityAt: { gte: new Date(Date.now() - PLATFORM_IDLE_MINUTES * 60_000) } }, include: { user: true, school: true }, orderBy: { lastActivityAt: "desc" }, take: 50 }),
       prisma.loginAttempt.findMany({ include: { school: true }, orderBy: { createdAt: "desc" }, take: 50 }),
       prisma.dataPrivacyRequest.findMany({ include: { school: true, handledBy: true }, orderBy: { createdAt: "desc" }, take: 50 }),
       prisma.backupRecord.findMany({ include: { school: { select: { id: true, name: true } } }, orderBy: { startedAt: "desc" }, take: 20 }),
@@ -4189,11 +4349,21 @@ export class SuperAdminService {
   async updatePrivacyRequestStatus(session: SessionPayload, requestId: string, payload: unknown) {
     assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "PLATFORM_ADMIN", "SUPER_ADMIN"]));
     const parsed = privacyStatusSchema.parse(payload);
+    if (parsed.status === "REJECTED" && (parsed.reason ?? "").length < 10) {
+      throw new BadRequestException("Say why this request is being rejected (at least a sentence), so the person and the regulator can be told.");
+    }
+    const before = parsed.status === "REJECTED" ? await prisma.dataPrivacyRequest.findUnique({ where: { id: requestId }, select: { details: true } }) : null;
     const request = await prisma.dataPrivacyRequest.update({
       where: { id: requestId },
-      data: { status: parsed.status, handledById: session.userId, resolvedAt: parsed.status === "REJECTED" ? new Date() : undefined }
+      data: {
+        status: parsed.status,
+        handledById: session.userId,
+        resolvedAt: parsed.status === "REJECTED" ? new Date() : undefined,
+        // The reason stays with the request, under what the person wrote.
+        ...(parsed.status === "REJECTED" ? { details: `${before?.details ? `${before.details}\n\n` : ""}Rejected ${new Date().toISOString().slice(0, 10)}: ${parsed.reason}` } : {})
+      }
     });
-    await this.audit(session, "UPDATE", "DataPrivacyRequest", request.id, { status: parsed.status }, request.schoolId);
+    await this.audit(session, "UPDATE", "DataPrivacyRequest", request.id, { status: parsed.status, ...(parsed.status === "REJECTED" ? { reason: parsed.reason } : {}) }, request.schoolId);
     return this.response({ id: request.id, status: request.status }, "Privacy request updated");
   }
 
@@ -4430,7 +4600,8 @@ export class SuperAdminService {
       deletedAt: null,
       isActive: true,
       school: { deletedAt: null, ...(filter.plan ? { plan: filter.plan } : {}), ...(filter.state ? { state: { equals: filter.state, mode: "insensitive" } } : {}), ...(filter.city ? { city: { equals: filter.city, mode: "insensitive" } } : {}) },
-      ...(roleIn ? { role: { in: roleIn } } : {}),
+      // A campaign goes to schools' people, never to the platform's own team.
+      role: roleIn ? { in: roleIn.filter((role) => !platformRoles.has(role) && !FAMILY_ROLES.has(role)) } : { notIn: [...platformRoles, ...FAMILY_ROLES] },
       ...(filter.lastLoginWithinDays ? { lastLoginAt: { gte: new Date(Date.now() - filter.lastLoginWithinDays * 24 * 60 * 60 * 1000) } } : {})
     };
   }
@@ -4438,14 +4609,20 @@ export class SuperAdminService {
   async previewAudience(session: SessionPayload, payload: unknown) {
     assertSuperAdmin(session);
     const filter = audienceFilterSchema.parse(payload);
-    const where = this.buildAudienceWhere(filter);
-    const [count, sample, schools] = await Promise.all([
+    this.assertCampaignRole(filter.role);
+    const { type, channel } = z.object({ type: z.enum(["OPERATIONAL", "PROMOTIONAL"]).optional(), channel: z.enum(["EMAIL", "SMS", "WHATSAPP"]).optional() }).parse(payload);
+    const matched = this.buildAudienceWhere(filter);
+    // A promotional campaign reaches only people who said yes on that channel: no record is not a yes.
+    const where: Prisma.UserWhereInput = type === "PROMOTIONAL" ? { AND: [matched, { consentRecords: { some: { channel: channel ?? "EMAIL", optedIn: true } } }] } : matched;
+    const [count, sample, schools, audience] = await Promise.all([
       prisma.user.count({ where }),
       prisma.user.findMany({ where, select: { id: true, firstName: true, lastName: true, email: true, role: true, school: { select: { name: true } } }, take: 10 }),
-      prisma.user.findMany({ where, select: { schoolId: true }, distinct: ["schoolId"] })
+      prisma.user.findMany({ where, select: { schoolId: true }, distinct: ["schoolId"] }),
+      prisma.user.count({ where: matched })
     ]);
     return this.response({
       recipientCount: count,
+      audienceSize: audience,
       schoolCount: schools.length,
       sample: sample.map((u) => ({ name: `${u.firstName} ${u.lastName}`, email: u.email, role: u.role, school: u.school.name }))
     });
@@ -4485,6 +4662,7 @@ export class SuperAdminService {
       if (template.approvalStatus !== "APPROVED") throw new BadRequestException("That template has not been approved, so it cannot be used. A second person must approve it first.");
       if (parsed.channel === "WHATSAPP" && (template.channel !== "WHATSAPP" || !template.metaTemplateId)) throw new BadRequestException("That is not a WhatsApp template Meta has approved. Submit one to Meta from Templates first.");
     }
+    this.assertCampaignRole(parsed.role);
     const audienceFilter = audienceFilterSchema.parse({
       role: parsed.role,
       plan: parsed.plan,
@@ -4543,9 +4721,9 @@ export class SuperAdminService {
   async approveCampaign(session: SessionPayload, campaignId: string) {
     const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
     if (!campaign) throw new NotFoundException("Campaign not found.");
-    // Operational campaigns: any department lead / platform role. Promotional: Super Admin or Marketing (Sales) lead.
+    // Operational campaigns: a Super Admin. Promotional: a Super Admin or a Sales / Account Manager.
     if (campaign.type === "PROMOTIONAL") {
-      assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "SALES_MANAGER", "SUPER_ADMIN"]), "Promotional campaigns require Super Admin or Marketing Lead sign-off.");
+      assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "SALES_MANAGER", "SUPER_ADMIN"]), "Promotional campaigns need a Super Admin or a Sales / Account Manager to approve them.");
     } else {
       assertSuperAdmin(session);
     }
@@ -4576,10 +4754,11 @@ export class SuperAdminService {
     let recipients = await prisma.user.findMany({ where: this.buildAudienceWhere(filter), select: { id: true, schoolId: true, email: true, phone: true, role: true } });
     let withheld = 0;
     if (campaign.type === "PROMOTIONAL") {
-      const optedOut = await prisma.consentRecord.findMany({ where: { channel: campaign.channel, optedIn: false, userId: { in: recipients.map((r) => r.id) } }, select: { userId: true } });
-      const out = new Set(optedOut.map((o) => o.userId));
+      // Only people who said yes on this channel: having no record is not a yes.
+      const optedIn = await prisma.consentRecord.findMany({ where: { channel: campaign.channel, optedIn: true, userId: { in: recipients.map((r) => r.id) } }, select: { userId: true } });
+      const yes = new Set(optedIn.map((o) => o.userId));
       const before = recipients.length;
-      recipients = recipients.filter((r) => !out.has(r.id) && r.role !== "STUDENT");
+      recipients = recipients.filter((r) => yes.has(r.id) && r.role !== "STUDENT");
       withheld = before - recipients.length;
     }
     // WhatsApp only reaches people who said yes to it, whatever the campaign is for.
@@ -4825,14 +5004,14 @@ export class SuperAdminService {
       signedUpThisWeek,
       signedUpLastWeek
     ] = await Promise.all([
-      prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, createdAt: true, status: true, featureFlags: true } }),
-      prisma.school.count({ where: { deletedAt: null } }),
+      prisma.school.findMany({ where: { deletedAt: null, isPersonalWorkspace: false }, select: { id: true, createdAt: true, status: true, featureFlags: true } }),
+      prisma.school.count({ where: { deletedAt: null, isPersonalWorkspace: false } }),
       prisma.supportTicket.findMany({ where: { category: "FEATURE_REQUEST" }, include: { school: { select: { plan: true } } } }),
       prisma.auditLog.groupBy({ by: ["schoolId"], where: { action: "LOGIN", createdAt: { gte: sevenDaysAgo } }, _count: true }),
       // Week-over-week funnel movement — inflow into each stage during the current vs
       // previous 7-day window, not the cumulative stage total above.
-      prisma.school.count({ where: { deletedAt: null, createdAt: { gte: sevenDaysAgo } } }),
-      prisma.school.count({ where: { deletedAt: null, createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } })
+      prisma.school.count({ where: { deletedAt: null, isPersonalWorkspace: false, createdAt: { gte: sevenDaysAgo } } }),
+      prisma.school.count({ where: { deletedAt: null, isPersonalWorkspace: false, createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } })
     ]);
 
     // Product adoption heatmap: average enabled-module adoption across schools per module.
@@ -4873,13 +5052,13 @@ export class SuperAdminService {
       changePct: row.lastWeek > 0 ? Math.round(((row.thisWeek - row.lastWeek) / row.lastWeek) * 1000) / 10 : row.thisWeek > 0 ? 100 : 0
     }));
 
-    // Cohort retention: group by join month, count still-active.
+    // Cohort retention: group by join month, count the schools kept. "Kept" is the same reading the month columns use (RETAINED_STATUSES), so the totals and the columns agree.
     const cohortMap = new Map<string, { joined: number; active: number }>();
     for (const s of schools) {
-      const key = `${s.createdAt.getFullYear()}-${String(s.createdAt.getMonth() + 1).padStart(2, "0")}`;
+      const key = s.createdAt.toISOString().slice(0, 7);
       const c = cohortMap.get(key) ?? { joined: 0, active: 0 };
       c.joined += 1;
-      if (s.status === "ACTIVE") c.active += 1;
+      if ((RETAINED_STATUSES as readonly string[]).includes(s.status)) c.active += 1;
       cohortMap.set(key, c);
     }
     const cohorts = Array.from(cohortMap.entries())
@@ -5260,12 +5439,11 @@ export class SuperAdminService {
       // MOCK_SENT rows are from before delivery was real — neither is a delivery or a failure.
       const attempted = sent + failed;
       const failureRate = attempted ? Math.round((failed / attempted) * 1000) / 10 : 0;
-      const threshold = ch === "WHATSAPP" ? 15 : 10;
       const queued = count("QUEUED", "HELD", "SENDING");
       // A channel with no provider connected has not failed — nothing was ever tried — but it is not healthy either: while messages
       // wait on it, it is Critical, and with nothing waiting it simply reads Not connected. Healthy is only ever said of a working channel.
       const connected = ch === "EMAIL" ? Boolean(process.env.SMTP_HOST) : process.env.DELIVERY_ENABLED === "true" && CARRIERS[ch === "SMS" ? "SMS" : "WHATSAPP"].configured();
-      const status = !connected ? (queued ? "CRITICAL" : "NOT_CONNECTED") : failureRate > threshold ? "CRITICAL" : failureRate > threshold / 2 ? "WARNING" : "HEALTHY";
+      const status = !connected ? (queued ? "CRITICAL" : "NOT_CONNECTED") : deliveryFailureLevel(ch, failureRate) === "NOT_MEASURED" ? "HEALTHY" : deliveryFailureLevel(ch, failureRate);
       return { channel: ch, total: logs.length, sent, failed, queued, simulated: count("MOCK_SENT"), failureRate, status };
     });
 
@@ -5297,8 +5475,8 @@ export class SuperAdminService {
         apiUptime,
         avgResponseMs,
         // Nothing measured is "not measured", never "Healthy": a figure with no requests behind it says so.
-        apiUptimeStatus: apiUptime === null ? "NOT_MEASURED" : apiUptime < 99 ? "CRITICAL" : apiUptime < 99.5 ? "WARNING" : "HEALTHY",
-        responseStatus: avgResponseMs === null ? "NOT_MEASURED" : avgResponseMs > 3000 ? "CRITICAL" : avgResponseMs > 1500 ? "WARNING" : "HEALTHY",
+        apiUptimeStatus: uptimeLevel(apiUptime),
+        responseStatus: responseLevel(avgResponseMs),
         requestsLast24h: apiUsage.length
       },
       syncQueue: {
@@ -5307,7 +5485,7 @@ export class SuperAdminService {
         oldestAgeHours: oldestSyncAgeHours,
         oldestSchool: oldestSync?.school.name ?? null,
         failureRate: syncFailureRate,
-        status: oldestSyncAgeHours > 6 || syncFailureRate > 15 ? "CRITICAL" : oldestSyncAgeHours > 2 || syncFailureRate > 5 ? "WARNING" : "HEALTHY",
+        status: oldestSyncAgeHours > 6 || syncFailureLevel(syncFailureRate) === "CRITICAL" ? "CRITICAL" : oldestSyncAgeHours > 2 || syncFailureLevel(syncFailureRate) === "WARNING" ? "WARNING" : "HEALTHY",
         avgQueueAgeHours: avgQueueAgeHours,
         schoolsWithPending: bySchool.size,
         perSchool: perSchoolSync

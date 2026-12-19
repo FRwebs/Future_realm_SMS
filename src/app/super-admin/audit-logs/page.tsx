@@ -3,7 +3,7 @@ import { TableCard } from "@/components/data-display/table-card";
 import { FilterToolbar } from "@/components/filters/filter-toolbar";
 import { apiGetEnvelope } from "@/lib/api/server";
 import type { SuperAdminAuditLogRow, SuperAdminSchoolRow } from "@/lib/domain/types";
-import { formatDate } from "@/lib/utils/formatters";
+import { addressPlace, formatDateTime } from "@/lib/utils/formatters";
 
 const actionOptions = [
   { label: "Any action", value: "" },
@@ -94,8 +94,9 @@ export default async function SuperAdminAuditLogsPage({ searchParams }: { search
           />
         }
         columns={[
-          { key: "timestamp", header: "Timestamp", render: (item) => formatDate(item.timestamp) },
+          { key: "timestamp", header: "Date and time", render: (item) => <span className="whitespace-nowrap">{formatDateTime(item.timestamp)}</span> },
           { key: "admin", header: "Who", render: (item) => item.superAdmin },
+          { key: "from", header: "From", render: (item) => (item.ipAddress ? <span className="text-[11px]">{item.ipAddress.replace(/^::ffff:/, "")}{addressPlace(item.ipAddress) ? <span className="block text-(--color-text-muted)">{addressPlace(item.ipAddress)}</span> : null}</span> : <span className="text-(--color-text-muted)">Not recorded</span>) },
           {
             key: "action",
             header: "Action",

@@ -50,7 +50,7 @@ export function DataRequestForm() {
       <div className="rounded-[14px] border border-[#cfe7d7] bg-[#f2fbf5] p-5" role="status">
         <h2 className="font-(--font-heading) text-[19px] font-bold">Request received</h2>
         <p className="mt-2 text-[14px] leading-6 text-[#435048]">
-          Your reference is <strong>{done.reference}</strong>. We have emailed you a confirmation.{" "}
+          Your reference is <strong>{done.reference}</strong>. Keep it and quote it if you write to us. We will answer at the email address you gave, within 30 days.{" "}
           {done.routed ? "We have passed it to the school." : "We are finding the school that holds your data and will pass it on."}
         </p>
       </div>

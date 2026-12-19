@@ -34,6 +34,13 @@ import type {
 import { deviceLabel } from "@/lib/utils/device";
 import { formatDate } from "@/lib/utils/formatters";
 
+/** How long a support session lasted, in the same words in every log that lists it. */
+function sessionDuration(item: { blocked?: string | null; durationSeconds?: number | null; windowEnded?: boolean }) {
+  if (item.blocked) return "—";
+  if (item.durationSeconds != null) return `${Math.max(1, Math.round(item.durationSeconds / 60))} min — ended`;
+  return item.windowEnded ? "30 min — auto-expired" : "In progress · 30 min max";
+}
+
 function caseInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
@@ -141,6 +148,7 @@ export default async function SuperAdminUsersPage({ searchParams }: { searchPara
               { name: "format", label: "Format", type: "static", placeholder: "CSV", section: "What leaves" },
               { name: "columns", label: "Columns", type: "static", placeholder: "Name, email, role, school, school status, account status, last login, created", section: "What leaves", full: true },
               { name: "records", label: "Student records and results", type: "locked", note: "Never included — this lists accounts, not records", section: "Withheld by policy" },
+              { name: "pupils", label: "Pupils' own accounts", type: "locked", note: "Left out of every export — children's accounts do not leave the platform this way", section: "Withheld by policy" },
               { name: "secrets", label: "Passwords and device data", type: "locked", note: "The function does not exist, so it cannot be granted", section: "Withheld by policy" },
               { name: "reason", label: "Why this export is needed", type: "textarea", required: true, placeholder: "Name the purpose, and who asked for it", section: "Reason (required)" }
             ]}
@@ -321,14 +329,14 @@ async function DirectoryTab({ params }: { params: Record<string, string | undefi
                 )}
                 <ResourceActionDialog
                   triggerLabel="Delete"
-                  title={`Soft-delete ${item.name}`}
-                  description="Soft-deletes this user account without removing historical school records."
+                  title={`Remove ${item.name}`}
+                  description="Switches this account off and keeps the school's history. The school's owners are told, with your reason, and it is written to the audit log."
                   endpoint={`/api/super-admin/users/${item.id}`}
                   method="DELETE"
                   variant="menuDanger"
-                  submitLabel="Delete user"
-                  confirmLabel="Confirm Delete"
-                  fields={[]}
+                  submitLabel="Remove account"
+                  confirmLabel="Confirm remove"
+                  fields={[{ name: "reason", label: "Why this account is being removed", type: "textarea", required: true, placeholder: "Name the reason, and who asked for it", section: "Reason (required)" }]}
                 />
               </ActionMenu>
               </div>
@@ -417,7 +425,7 @@ async function MembershipsSection() {
           { label: "Permission set and data scope", detail: "Set by that school, not inherited from another", tone: "teal" },
           { label: "The school-issued identifier", detail: "Alongside the single platform reference", tone: "teal" },
           { label: "Joined and left dates", detail: "Leaving is a membership event, never an account event", tone: "warn" },
-          { label: "Removal requires school admin confirmation", detail: "Support Lead action, never unilateral", tone: "bad" }
+          { label: "Removal needs a reason and the school is told", detail: "The reason is logged and sent to the school's owners", tone: "warn" }
         ]}
       />
     </>
@@ -970,7 +978,7 @@ async function SupportAccessTab() {
           { key: "summary", header: "Asked", render: (row) => <span className="text-[12px] text-(--color-text-secondary)">{row.summary}</span> },
           { key: "when", header: "Requested", render: (row) => formatDate(row.requestedAt) },
           { key: "status", header: "School's answer", render: (row) => <div><StatusPill bg={row.usable ? "var(--color-success-dim)" : row.status === "PENDING" ? "var(--color-warning-dim)" : "var(--color-bg-subtle)"} fg={row.usable ? "var(--color-success)" : row.status === "PENDING" ? "var(--color-warning)" : "var(--color-text-muted)"} label={row.usable ? "Approved — usable" : row.status.charAt(0) + row.status.slice(1).toLowerCase()} />{row.decidedBy ? <p className="mt-1 text-[11px] text-(--color-text-muted)">{row.decidedBy}{row.decidedAt ? ` · ${formatDate(row.decidedAt)}` : ""}{row.note ? ` — ${row.note}` : ""}</p> : null}</div> },
-          { key: "ref", header: "Approval reference", render: (row) => (row.usable ? <span className="select-all font-(--font-mono) text-[11px]">{row.id}</span> : <span className="text-(--color-text-muted)">—</span>) }
+          { key: "ref", header: "Approval reference", render: (row) => <span className="select-all font-(--font-mono) text-[11px]">{row.id}</span> }
         ]}
       />
 
@@ -1016,7 +1024,7 @@ async function SupportAccessTab() {
           { key: "by", header: "Agent", render: (item) => <span className="inline-flex items-center gap-1.5 font-semibold text-(--color-text-primary)"><LifeBuoy className="h-3.5 w-3.5 text-(--color-text-muted)" />{item.impersonatedBy}</span> },
           { key: "target", header: "Target user", render: (item) => <div><p>{item.targetRole ? roleLabel(item.targetRole) : "User"} — {item.schoolName}</p><p className="text-[11px] text-(--color-text-muted)">{item.targetEmail}</p></div> },
           { key: "reason", header: "Reason", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.reason ?? "—"}</span> },
-          { key: "duration", header: "Duration", render: (item) => (item.blocked ? "—" : item.durationSeconds != null ? `${Math.max(1, Math.round(item.durationSeconds / 60))} min — ended` : item.windowEnded ? "30 min — auto-expired" : "In progress · 30 min max") },
+          { key: "duration", header: "Duration", render: (item) => sessionDuration(item) },
           { key: "mode", header: "Mode", render: (item) => (item.blocked ? <StatusPill bg="var(--color-danger-dim)" fg="var(--color-danger)" label="Blocked" /> : item.elevated ? <StatusPill bg="var(--color-warning-dim)" fg="var(--color-warning)" label="Elevated" /> : <StatusPill bg="var(--color-success-dim)" fg="var(--color-success)" label="Read-only" />) },
           { key: "school", header: "School log", render: (item) => (item.blocked ? <StatusPill bg="var(--color-danger-dim)" fg="var(--color-danger)" label={/safeguarding/i.test(item.blocked) ? "Safeguarding restriction" : "Open dispute"} /> : item.elevated && item.confirmedBy ? <StatusPill bg="var(--color-success-dim)" fg="var(--color-success)" label={`Confirmed by ${item.confirmedBy}`} /> : <StatusPill bg="var(--color-success-dim)" fg="var(--color-success)" label="Visible" />) }
         ]}
@@ -1059,7 +1067,7 @@ async function SupportAccessTab() {
           { key: "admin", header: "Admin", render: (item) => <div><p className="font-semibold text-(--color-text-primary)">{item.impersonatedBy}</p><p className="text-[11px] capitalize text-(--color-text-muted)">{item.agentRole ?? ""}</p></div> },
           { key: "target", header: "Target user", render: (item) => <div><p>{item.targetEmail}</p><p className="text-[11px] text-(--color-text-muted)">{item.schoolName}</p></div> },
           { key: "reason", header: "Reason", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{item.reason ?? "—"}</span> },
-          { key: "duration", header: "Duration", render: (item) => (item.blocked ? "—" : item.windowEnded ? "30 min · expired" : "In progress") },
+          { key: "duration", header: "Duration", render: (item) => sessionDuration(item) },
           { key: "mode", header: "Mode", render: (item) => (item.blocked ? <StatusPill bg="var(--color-danger-dim)" fg="var(--color-danger)" label="Blocked" /> : item.elevated ? <StatusPill bg="var(--color-warning-dim)" fg="var(--color-warning)" label="Write escalated" /> : <StatusPill bg="var(--color-success-dim)" fg="var(--color-success)" label="Read-only" />) }
         ]}
       />

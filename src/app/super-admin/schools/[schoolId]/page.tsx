@@ -15,7 +15,7 @@ import { geoFor } from "@/lib/onboarding/geo";
 import { apiGet, apiGetEnvelope, observe } from "@/lib/api/server";
 import { SuperAdminSchoolDetailSchema } from "@/lib/domain/types.zod";
 import type { SuperAdminSchoolDetail, SuperAdminSchoolGroup } from "@/lib/domain/types";
-import { formatDate } from "@/lib/utils/formatters";
+import { formatDate, formatDateTime } from "@/lib/utils/formatters";
 
 const COUNT_LABELS: Record<string, string> = { users: "User accounts", students: "Active students", staffProfiles: "Staff", guardians: "Guardians", invoices: "Fee invoices", payments: "Fee payments" };
 
@@ -304,7 +304,7 @@ export default async function SuperAdminSchoolDetailPage({
               title="Risk assessment"
               fields={[
                 { label: "Assessment", value: <span style={{ color: verificationColor }}>{verification.label}</span> },
-                { label: "Open signal", value: school.flaggedForReviewReason ?? "No open signal" },
+                { label: school.verifiedAt ? "Signal (closed)" : "Open signal", value: school.verifiedAt ? (school.flaggedForReviewReason ? `Closed when cleared: ${school.flaggedForReviewReason}` : "No open signal") : school.flaggedForReviewReason ?? "No open signal" },
                 { label: "CAC number", value: school.cacNumber ?? "Not supplied" },
                 { label: "Ministry approval", value: school.ministryApprovalNumber ?? "Not supplied" },
                 { label: "Primary administrator", value: school.ownerName ?? "Not recorded" },
@@ -611,7 +611,9 @@ export default async function SuperAdminSchoolDetailPage({
             <h2 className="text-[13px] font-semibold text-(--color-text-primary)">Data export & closure</h2>
             <p className="mt-2 text-[12px] text-(--color-text-secondary)">
               {school.dataExportedAt
-                ? `Full data export completed ${formatDate(school.dataExportedAt)}. This school can now be deactivated or closed.`
+                ? ["TRIAL", "ACTIVE", "GRACE_PERIOD"].includes(school.status)
+                  ? `Last full export taken ${formatDateTime(school.dataExportedAt)}. It stays on record: this school is open, so nothing needs closing.`
+                  : `Last full export taken ${formatDateTime(school.dataExportedAt)}. This school can now be deactivated or closed.`
                 : "A full export of students, staff, and finance records is required before this school can be deactivated or closed."}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">

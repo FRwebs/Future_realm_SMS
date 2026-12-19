@@ -5,10 +5,11 @@ import { z } from "zod";
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 
 import { prisma } from "../../../../src/lib/db/prisma";
-import { tellPlatformLeads } from "../../common/platform-alert";
+import { howToldPlatform, tellPlatformLeads } from "../../common/platform-alert";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { runGolden } from "./golden";
 import type { SuperAdminComputationMonitoring } from "../../../../src/lib/domain/types";
+import { HEALTH_THRESHOLDS, responseLevel, uptimeLevel } from "../../../../src/lib/domain/health-thresholds";
 
 /**
  * Thresholds for flagging a stuck computation-pipeline stage. There is no formal
@@ -43,10 +44,10 @@ export function apiBreaches(requests: Array<{ status: number; durationMs: number
   if (requests.length < MIN_SAMPLES) return [];
   const out: ApiBreach[] = [];
   const uptime = Math.round((requests.filter((item) => item.status < 500).length / requests.length) * 1000) / 10;
-  if (uptime < 99.5) out.push({ metric: "uptime", level: uptime < 99 ? "CRITICAL" : "WARNING", text: `${uptime}% of requests succeeded in the last 24 hours (target 99.5%).` });
+  if (uptimeLevel(uptime) === "WARNING" || uptimeLevel(uptime) === "CRITICAL") out.push({ metric: "uptime", level: uptimeLevel(uptime) === "CRITICAL" ? "CRITICAL" : "WARNING", text: `${uptime}% of requests succeeded in the last 24 hours (target ${HEALTH_THRESHOLDS.apiUptime.warnBelow}%).` });
   const timed = requests.filter((item) => typeof item.durationMs === "number");
   const average = timed.length ? Math.round(timed.reduce((sum, item) => sum + (item.durationMs ?? 0), 0) / timed.length) : 0;
-  if (average > 1500) out.push({ metric: "response", level: average > 3000 ? "CRITICAL" : "WARNING", text: `Requests took ${average}ms on average in the last 24 hours (warning above 1,500ms).` });
+  if (responseLevel(average) === "WARNING" || responseLevel(average) === "CRITICAL") out.push({ metric: "response", level: responseLevel(average) === "CRITICAL" ? "CRITICAL" : "WARNING", text: `Requests took ${average}ms on average in the last 24 hours (warning above ${HEALTH_THRESHOLDS.responseMs.warnAbove.toLocaleString("en")}ms).` });
   return out;
 }
 
@@ -117,7 +118,7 @@ export class InfraExtrasService implements OnModuleInit, OnModuleDestroy {
       if (await prisma.auditLog.findFirst({ where: { entityType: "InfraAlert", entityId: key, createdAt: { gte: since } }, select: { id: true } })) continue;
       const title = `${breach.level === "CRITICAL" ? "Critical" : "Warning"}: ${breach.metric === "uptime" ? "API uptime" : breach.metric === "backup" ? "database backup missed" : "API response time"}`;
       const told = await tellPlatformLeads(title, `${breach.text}\n\nSee Infrastructure in the Back Office.`, { kind: "INFRA_ALERT", metric: breach.metric });
-      await prisma.auditLog.create({ data: { action: AuditAction.UPDATE, entityType: "InfraAlert", entityId: key, metadata: { summary: breach.text, told } } });
+      await prisma.auditLog.create({ data: { action: AuditAction.UPDATE, entityType: "InfraAlert", entityId: key, metadata: { summary: breach.text, told, how: howToldPlatform() } } });
       sent += 1;
     }
     return sent;
@@ -209,10 +210,12 @@ export class InfraExtrasService implements OnModuleInit, OnModuleDestroy {
     const percentile = (values: number[], q: number) => (values.length ? values.slice().sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * q))] : null);
     const today = runs.filter((run) => run.createdAt >= startOfDay);
     const schoolNames = new Map((await prisma.school.findMany({ where: { id: { in: Array.from(new Set(runs.map((run) => run.schoolId))) } }, select: { id: true, name: true } })).map((school) => [school.id, school.name]));
-    const bySchool = new Map<string, { records: number; durations: number[]; recomputes: number }>();
+    const bySchool = new Map<string, { records: number; durations: number[]; recomputes: number; untraced: number }>();
     for (const run of runs) {
-      const row = bySchool.get(run.schoolId) ?? { records: 0, durations: [], recomputes: 0 };
+      const row = bySchool.get(run.schoolId) ?? { records: 0, durations: [], recomputes: 0, untraced: 0 };
       row.records += run.records;
+      // Results a run checked but could not tie back to the recorded scores, kept per school so the page can say whose they are.
+      if (run.traceChecked !== null) row.untraced += Math.max(0, run.traceChecked - (run.traceMatched ?? 0));
       row.durations.push(run.durationMs);
       if (run.recompute) row.recomputes += 1;
       bySchool.set(run.schoolId, row);
@@ -238,7 +241,7 @@ export class InfraExtrasService implements OnModuleInit, OnModuleDestroy {
       medianMs: percentile(runs.map((run) => run.durationMs), 0.5),
       p95Ms: percentile(runs.map((run) => run.durationMs), 0.95),
       failingFrameworks,
-      bySchool: Array.from(bySchool.entries()).map(([schoolId, row]) => ({ school: schoolNames.get(schoolId) ?? "A school", runs: row.durations.length, records: row.records, medianMs: percentile(row.durations, 0.5), recomputes: row.recomputes, state: row.recomputes >= 4 ? "INVESTIGATE" : percentile(row.durations, 0.95)! > 15_000 ? "SLOW" : "HEALTHY" })).sort((a, b) => b.recomputes - a.recomputes || b.records - a.records).slice(0, 12)
+      bySchool: Array.from(bySchool.entries()).map(([schoolId, row]) => ({ school: schoolNames.get(schoolId) ?? "A school", runs: row.durations.length, records: row.records, medianMs: percentile(row.durations, 0.5), recomputes: row.recomputes, untraced: row.untraced, state: row.untraced > 0 ? "NEEDS ATTENTION" : row.recomputes >= 4 ? "INVESTIGATE" : percentile(row.durations, 0.95)! > 15_000 ? "SLOW" : "HEALTHY" })).sort((a, b) => b.untraced - a.untraced || b.recomputes - a.recomputes || b.records - a.records).slice(0, 12)
     };
 
     return {

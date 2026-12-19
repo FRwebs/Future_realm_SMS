@@ -92,7 +92,7 @@ export function ImpersonateUserDialog({ userId, userName }: ImpersonateUserDialo
           }
         }}
         title={`Impersonate ${userName}`}
-        subtitle="A 30-minute audited support session. Looking needs no approval and every change is refused; making changes needs the school's leadership to approve it first."
+        subtitle="A 30-minute audited support session. The school has to approve it first (Users › Support access), then you enter the reference below. By default you can only look and every change is refused; making changes needs the school to approve that too."
         size="lg"
       >
         <div className="grid gap-5">

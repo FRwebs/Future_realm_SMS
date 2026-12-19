@@ -3,6 +3,7 @@
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
 import type { ResourceField } from "@/components/forms/resource-form";
 import type { SuperAdminPlanRow } from "@/lib/domain/types";
+import { formatCurrency } from "@/lib/utils/formatters";
 
 type PlanVariant = "primary" | "secondary" | "menu" | "cardPrimary" | "cardCompact";
 export type Entitlements = { modules: string[]; features: string[] };
@@ -64,7 +65,7 @@ function extractEntitlements(value: unknown): Entitlements {
   return { modules: [], features: [] };
 }
 
-const naira = (value: number) => `₦${Math.round(value).toLocaleString("en-US")}`;
+const naira = (value: number) => formatCurrency(value);
 
 /** One currency's line in the preview: what the naira price comes to at the term's rate. */
 function localLine(label: string, symbol: string, rate: number): { label: string; compute: (values: Record<string, string>) => string } {

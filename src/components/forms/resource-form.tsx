@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, type Control, type RegisterOptions } from "react-hook-form";
 import {
@@ -237,6 +237,8 @@ function startingValues(fields: ResourceField[]): Record<string, unknown> {
   );
 }
 
+const ATTENTION_BANNER = "Some fields need attention — they are marked below.";
+
 export function ResourceForm({
   formId,
   title,
@@ -283,6 +285,17 @@ export function ResourceForm({
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [pendingPayload, setPendingPayload] =
     useState<Record<string, unknown> | null>(null);
+
+  // "Some fields need attention" is true only until they are fixed: once the form is in order the banner goes, instead of staying beside filled fields.
+  useEffect(() => {
+    if (message !== ATTENTION_BANNER) return;
+    const watching = form.watch(() => {
+      void form.trigger().then((valid) => {
+        if (valid) setMessage((current) => (current === ATTENTION_BANNER ? null : current));
+      });
+    });
+    return () => watching.unsubscribe();
+  }, [message, form]);
 
   const offlineQueue = useOfflineDraftQueue<Record<string, unknown>>({
     storageKey: offlineKey ?? `${endpoint}-unused`,
@@ -358,7 +371,7 @@ export function ResourceForm({
     }
     await form.handleSubmit(send, () => {
       setTone("warning");
-      setMessage("Some fields need attention — they are marked below.");
+      setMessage(ATTENTION_BANNER);
     })();
   }
 
@@ -415,6 +428,8 @@ export function ResourceForm({
       setTone("success");
       setMessage("Your export has started — it will download in a moment.");
       onSuccess?.();
+      // The export is recorded as it is made; read the page again so what it says about the export is the one just made.
+      window.setTimeout(() => router.refresh(), 2000);
       return;
     }
 

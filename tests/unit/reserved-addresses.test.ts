@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COUNTRY_WORDS, reservedEntries, usesReservedWord } from "@/lib/domain/reserved-addresses";
+import { ADDRESS_RULE, COUNTRY_WORDS, addressProblem, reservedEntries, usesReservedWord } from "@/lib/domain/reserved-addresses";
 import { COUNTRIES } from "@/lib/domain/country-regions";
 
 describe("reserved web address words", () => {
@@ -21,5 +21,28 @@ describe("reserved web address words", () => {
     expect(usesReservedWord("ges-school", "Nigeria")).toBe(false);
     expect(usesReservedWord("ges-school", "Ghana")).toBe(true);
     expect(usesReservedWord("ges-school")).toBe(true);
+  });
+
+  it("refuses competitor names anywhere in an address and offensive words as whole parts", () => {
+    expect(usesReservedWord("flexisaf")).toBe(true);
+    expect(usesReservedWord("my-edves-school")).toBe(true);
+    expect(usesReservedWord("sabischool-lagos")).toBe(true);
+    expect(usesReservedWord("idiot")).toBe(true);
+    expect(usesReservedWord("idiot-academy")).toBe(true);
+    expect(usesReservedWord("idiotproof-academy")).toBe(false);
+    expect(usesReservedWord("greenfield-college")).toBe(false);
+  });
+
+  it("says what is wrong with an address instead of quietly changing it", () => {
+    expect(addressProblem("school@1")).toContain('"@" cannot be used');
+    expect(addressProblem("my school")).toContain("cannot");
+    expect(addressProblem("ab")).toContain("Too short");
+    expect(addressProblem("a".repeat(31))).toContain("Too long");
+    expect(addressProblem("-greenfield")).toContain("hyphen");
+    expect(addressProblem("green--field")).toContain("hyphen");
+    expect(addressProblem("ubec", "Nigeria")).toContain("reserved");
+    expect(addressProblem("greenfield-college", "Nigeria")).toBeNull();
+    expect(addressProblem("")).toBeNull();
+    expect(ADDRESS_RULE).toContain("3 to 30");
   });
 });

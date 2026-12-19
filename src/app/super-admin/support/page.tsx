@@ -83,6 +83,13 @@ type Knowledge = {
   articles: Array<{ id: string; title: string; category: string; status: string; views: number; updatedAt: string }>;
 };
 
+/** Who a ticket is waiting on, so a breached one says whose move it is. */
+function waitingOn(ticket: { status: string; assignedTo?: string | null }) {
+  if (ticket.status === "AWAITING_SCHOOL_RESPONSE") return "waiting on the school";
+  // The list gives the word "Unassigned" where nobody holds the ticket.
+  return ticket.assignedTo && ticket.assignedTo !== "Unassigned" ? `waiting on ${ticket.assignedTo}` : "waiting on nobody — no agent assigned";
+}
+
 function StatusPill({ bg, fg, label }: { bg: string; fg: string; label: string }) {
   return (
     <span className="inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold" style={{ background: bg, color: fg }}>
@@ -176,7 +183,7 @@ async function TicketBoardTab({ board }: { board: Board }) {
       <section className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
         <StatCard label="Open tickets" value={board.open} detail="Across all channels" icon={Inbox} tone="dark" />
         <StatCard label="Critical open" value={board.critical} detail="1 hour resolution target" icon={Activity} tone={board.critical ? "warning" : "neutral"} />
-        <StatCard label="Breaching SLA now" value={board.breaching} detail="Support leads alerted" icon={AlertTriangle} tone={board.breaching ? "danger" : "neutral"} />
+        <StatCard label="Breaching SLA now" value={board.breaching} detail="Past their response time; shown here, and on the Command Center" icon={AlertTriangle} tone={board.breaching ? "danger" : "neutral"} />
         <StatCard label="Resolved today" value={board.resolvedToday} detail={`${board.resolvedTodayWithinSla} within SLA`} icon={CheckCircle2} tone="success" />
         <StatCard label="Avg resolution (week)" value={board.avgResolutionWeek !== null ? duration(board.avgResolutionWeek) : "—"} detail={weekDelta} icon={Clock3} tone="info" />
         <StatCard label="CSAT this week" value={board.csat !== null ? `${board.csat} / 5` : "—"} detail={board.csatResponses ? `From ${board.csatResponses} response${board.csatResponses === 1 ? "" : "s"}` : "No responses this week"} icon={MessageSquareText} tone={board.csat !== null && board.csat < 3.5 ? "warning" : "info"} />
@@ -208,7 +215,7 @@ async function TicketBoardTab({ board }: { board: Board }) {
                           <p className="mt-2 text-[11px] text-(--color-text-muted)">{ticket.schoolName} · {ticket.assignedTo || "Unassigned"}</p>
                           {ticket.status === "ESCALATED" ? <p className="mt-1 text-[11px] font-bold text-danger">Escalated</p> : null}
                           {ticket.slaDueAt && !["RESOLVED", "CLOSED"].includes(ticket.status) ? (
-                            <p className="mt-1 text-[11px] font-semibold" style={{ color: ticket.slaBreached ? "var(--color-danger)" : "var(--color-text-muted)" }}>{ticket.slaBreached ? "SLA breached" : `Due ${formatDate(ticket.slaDueAt)}`}</p>
+                            <p className="mt-1 text-[11px] font-semibold" style={{ color: ticket.slaBreached ? "var(--color-danger)" : "var(--color-text-muted)" }}>{ticket.slaBreached ? `SLA breached · ${waitingOn(ticket)}` : `Due ${formatDate(ticket.slaDueAt)}`}</p>
                           ) : null}
                         </Link>
                       );
@@ -244,7 +251,7 @@ async function TicketBoardTab({ board }: { board: Board }) {
           items={levels.categories}
           getRowKey={(row) => row.key}
           pageSize={false}
-          footnote={`Data Migration and Onboarding and Setup are new in v4.0 — together they account for ${levels.newCategoryVolume} ticket${levels.newCategoryVolume === 1 ? "" : "s"} in the last 120 days, which would previously have been filed as Other. Volume counts tickets opened in the last 120 days.`}
+          footnote={`Data Migration and Onboarding and Setup are newer categories — together they account for ${levels.newCategoryVolume} ticket${levels.newCategoryVolume === 1 ? "" : "s"} in the last 120 days, which would previously have been filed as Other. Volume counts tickets opened in the last 120 days.`}
           columns={[
             { key: "label", header: "Category", render: (row) => <span className="font-bold text-(--color-text-primary)">{row.label}</span> },
             { key: "covers", header: "Covers", render: (row) => <span className="text-(--color-text-secondary)">{row.covers}</span> },
@@ -351,7 +358,7 @@ async function TicketQueueTab({ params, schoolOptions, agents, board }: { params
             header: "SLA",
             render: (item) =>
               item.slaDueAt ? (
-                ["RESOLVED", "CLOSED"].includes(item.status) ? <span className="text-(--color-text-muted)">Done</span> : item.slaBreached ? <span className="font-bold text-danger">Breached — {formatDate(item.slaDueAt)}</span> : formatDate(item.slaDueAt)
+                ["RESOLVED", "CLOSED"].includes(item.status) ? <span className="text-(--color-text-muted)">Done</span> : item.slaBreached ? <span className="font-bold text-danger">Breached — {formatDate(item.slaDueAt)}<span className="block text-[11px] font-semibold">{waitingOn(item)}</span></span> : formatDate(item.slaDueAt)
               ) : "Not set"
           }
         ]}

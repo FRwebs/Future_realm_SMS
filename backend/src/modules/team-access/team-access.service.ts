@@ -4,10 +4,15 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { deviceLabel } from "../../../../src/lib/utils/device";
+import { tellPlatformLeads } from "../../common/platform-alert";
 import { effectiveScope, PLATFORM_SCOPE_KEYS } from "../../../../src/lib/domain/platform-scope";
 import { ACTIONS, type ActionId, actionAllowed, actionsFor, BACK_OFFICE_MODULES, RANK, forgetAccess, levelFor, levelsFor, type Level } from "./access";
 
 const DAY = 86_400_000;
+/** Flags raised before devices were written in plain words still carry the browser's own string; it reads as a name here. */
+const plainDevice = (detail: string) => detail.replace(/: (Mozilla\/.*)\.$/, (_m, raw: string) => `: ${deviceLabel(raw)}.`);
+
 const PLATFORM_ROLES: UserRole[] = ["PLATFORM_OWNER", "PLATFORM_ADMIN", "SUPPORT_AGENT", "SALES_MANAGER", "FINANCE_MANAGER", "DEVELOPER", "SUPER_ADMIN"];
 /** Working hours at Future Realm, in the platform's own day (Africa/Lagos, UTC+1). Access outside them is worth a look. */
 const WORKDAY_FROM = 6;
@@ -46,6 +51,7 @@ const roleSchema = z.object({
   grid: z.record(z.string(), z.string()).default({})
 });
 const cleanGrid = (grid: Record<string, string>) => Object.fromEntries(Object.entries(grid).filter(([module, level]) => BACK_OFFICE_MODULES.some((m) => m.id === module) && LEVEL_SET.has(level)));
+const assignSchema = z.object({ userId: z.string().min(1, "Choose who should look at this.") });
 const reviewSchema = z.object({ note: z.string().trim().min(3, "Say what you found.").max(1000), outcome: z.enum(["BENIGN", "ESCALATE"]).default("BENIGN") });
 const gridSchema = z.object({ userId: z.string().min(1), moduleId: z.string().trim().min(1), accessLevel: z.enum(["NONE", "VIEW", "EDIT", "FULL"]) });
 
@@ -314,7 +320,10 @@ export class TeamAccessService implements OnModuleInit, OnModuleDestroy {
   private async raise(userId: string, kind: string, detail: string, withinHours = 12) {
     const recent = await prisma.internalAnomaly.findFirst({ where: { userId, kind, detectedAt: { gte: new Date(Date.now() - withinHours * 3_600_000) } } });
     if (recent) return null;
-    return prisma.internalAnomaly.create({ data: { userId, kind, detail } });
+    const flag = await prisma.internalAnomaly.create({ data: { userId, kind, detail } });
+    // Nobody should have to open the screen to find out: the Platform Owner and Super Admins are told as it is raised.
+    await tellPlatformLeads("Security flag: a Back Office account needs a look", detail, { kind: "SECURITY_FLAG", flagId: flag.id }).catch(() => undefined);
+    return flag;
   }
 
   /** Called as a Back Office person signs in. */
@@ -322,7 +331,7 @@ export class TeamAccessService implements OnModuleInit, OnModuleDestroy {
     if (!PLATFORM_ROLES.includes(user.role as UserRole)) return;
     const hour = (new Date().getUTCHours() + 1) % 24;
     if (hour < WORKDAY_FROM || hour >= WORKDAY_TO) await this.raise(user.id, "OUT_OF_HOURS", `${user.email} signed in at ${String(hour).padStart(2, "0")}:00 Lagos time, outside ${WORKDAY_FROM}:00–${WORKDAY_TO}:00.`);
-    if (context.newDevice) await this.raise(user.id, "NEW_DEVICE", `${user.email} signed in from a device not seen before${context.device ? `: ${context.device.slice(0, 120)}` : ""}.`);
+    if (context.newDevice) await this.raise(user.id, "NEW_DEVICE", `${user.email} signed in from a device not seen before${context.device ? `: ${deviceLabel(context.device)}` : ""}.`);
     const others = await prisma.platformSession.findMany({ where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() }, lastActivityAt: { gte: new Date(Date.now() - 30 * 60_000) } }, select: { ipAddress: true } });
     const elsewhere = others.filter((s) => s.ipAddress && context.ipAddress && s.ipAddress !== context.ipAddress);
     if (elsewhere.length) await this.raise(user.id, "TWO_PLACES", `${user.email} is signed in from ${context.ipAddress} while a session from ${elsewhere[0].ipAddress} was active in the last 30 minutes.`, 2);
@@ -342,9 +351,23 @@ export class TeamAccessService implements OnModuleInit, OnModuleDestroy {
 
   async anomalies() {
     const rows = await prisma.internalAnomaly.findMany({ orderBy: { detectedAt: "desc" }, take: 100 });
-    const users = await prisma.user.findMany({ where: { id: { in: Array.from(new Set([...rows.map((r) => r.userId), ...rows.map((r) => r.reviewedById).filter((id): id is string => Boolean(id))])) } }, select: { id: true, firstName: true, lastName: true } });
+    const users = await prisma.user.findMany({ where: { id: { in: Array.from(new Set([...rows.map((r) => r.userId), ...rows.map((r) => r.reviewedById).filter((id): id is string => Boolean(id)), ...rows.map((r) => r.assignedToId).filter((id): id is string => Boolean(id))])) } }, select: { id: true, firstName: true, lastName: true } });
     const name = new Map(users.map((u) => [u.id, `${u.firstName} ${u.lastName}`]));
-    return rows.map((r) => ({ id: r.id, person: name.get(r.userId) ?? "Former team member", kind: r.kind, detail: r.detail, detectedAt: r.detectedAt.toISOString(), status: r.status, reviewedBy: r.reviewedById ? (name.get(r.reviewedById) ?? "—") : null, reviewedAt: r.reviewedAt?.toISOString() ?? null, note: r.note }));
+    return rows.map((r) => ({ id: r.id, person: name.get(r.userId) ?? "Former team member", kind: r.kind, detail: plainDevice(r.detail), assignedTo: r.assignedToId ? (name.get(r.assignedToId) ?? "Former team member") : null, assignedToId: r.assignedToId, detectedAt: r.detectedAt.toISOString(), status: r.status, reviewedBy: r.reviewedById ? (name.get(r.reviewedById) ?? "—") : null, reviewedAt: r.reviewedAt?.toISOString() ?? null, note: r.note }));
+  }
+
+  /** Gives an open flag to a named Back Office person to look at; they are told, and it stays open until someone reviews it. */
+  async assign(session: SessionPayload, id: string, body: unknown) {
+    const input = assignSchema.parse(body);
+    const row = await prisma.internalAnomaly.findUnique({ where: { id } });
+    if (!row) throw new NotFoundException("That flag no longer exists.");
+    if (row.status !== "OPEN") throw new BadRequestException("This flag has already been reviewed.");
+    const target = await prisma.user.findFirst({ where: { id: input.userId, role: { in: PLATFORM_ROLES }, isActive: true, deletedAt: null }, select: { id: true, schoolId: true, firstName: true } });
+    if (!target) throw new BadRequestException("Choose someone on the Back Office team.");
+    await prisma.internalAnomaly.update({ where: { id }, data: { assignedToId: target.id, assignedAt: new Date() } });
+    await prisma.notificationLog.create({ data: { schoolId: target.schoolId, userId: target.id, channel: "IN_APP", title: "A security flag was given to you", body: plainDevice(row.detail), status: "SENT", metadata: { link: "/super-admin/internal-team?tab=security", kind: "SECURITY_FLAG", flagId: id } } });
+    await this.audit(session, AuditAction.UPDATE, "InternalAnomaly", id, { assignedTo: target.id, kind: row.kind });
+    return { id };
   }
 
   async review(session: SessionPayload, id: string, body: unknown) {

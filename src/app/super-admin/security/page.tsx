@@ -13,7 +13,18 @@ import { ResourceActionDialog } from "@/components/forms/resource-action-dialog"
 import { apiGet, apiGetEnvelope, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { SuperAdminAuditLogRow, SuperAdminSchoolRow } from "@/lib/domain/types";
-import { formatDate } from "@/lib/utils/formatters";
+import { addressPlace, formatDate, formatDateTime } from "@/lib/utils/formatters";
+import { deviceLabel } from "@/lib/utils/device";
+
+/** What a sign-in was recorded under: an email, a phone number (`phone:0803…`) or a school-issued User ID. */
+function signInMethod(identifier: string): string {
+  if (identifier.includes("@")) return "Email";
+  if (/^phone:/i.test(identifier)) return "Phone number";
+  return "User ID";
+}
+function signInName(identifier: string): string {
+  return identifier.replace(/^phone:/i, "");
+}
 
 // Matches the real NDPA_RESPONSE_WINDOW_DAYS constant used for privacy-request deadlines
 // on the Command Center dashboard (src/app/super-admin/page.tsx) — kept in sync with it.
@@ -274,8 +285,9 @@ async function AuditLogTab({ sessions, attempts, mfaCoverage, signIn }: { sessio
         items={logs}
         emptyState="No audit events recorded yet."
         columns={[
-          { key: "timestamp", header: "Timestamp", render: (item) => formatDate(item.timestamp) },
+          { key: "timestamp", header: "Date and time", render: (item) => <span className="whitespace-nowrap">{formatDateTime(item.timestamp)}</span> },
           { key: "admin", header: "Who", render: (item) => item.superAdmin },
+          { key: "from", header: "From", render: (item) => (item.ipAddress ? <span className="text-[11px]">{item.ipAddress.replace(/^::ffff:/, "")}{addressPlace(item.ipAddress) ? <span className="block text-(--color-text-muted)">{addressPlace(item.ipAddress)}</span> : null}</span> : <span className="text-(--color-text-muted)">Not recorded</span>) },
           {
             key: "action",
             header: "Action",
@@ -318,15 +330,16 @@ async function AuditLogTab({ sessions, attempts, mfaCoverage, signIn }: { sessio
       />
 
       <TableCard
-        title="Recent admin logins"
-        description="Every account type — Back Office and school sign-ins share one log. A device the account has never used is marked."
+        title="Recent sign-ins"
+        description="Every account type — Back Office and school sign-ins share one log, and the Account column says how each person signed in. A device the account has never used is marked."
         items={attempts}
         emptyState="No login attempts have been recorded."
         columns={[
-          { key: "email", header: "Email", render: (item) => item.email },
-          { key: "ip", header: "IP address", render: (item) => (item.ipAddress ? <span className="font-(--font-mono)">{item.ipAddress}</span> : "-") },
+          { key: "email", header: "Account", render: (item) => signInName(item.email) },
+          { key: "with", header: "Signed in with", render: (item) => signInMethod(item.email) },
+          { key: "ip", header: "IP address", render: (item) => (item.ipAddress ? <span className="font-(--font-mono)">{item.ipAddress.replace(/^::ffff:/, "")}</span> : "-") },
           { key: "location", header: "Location", render: (item) => (item.location ? item.location : <span className="text-(--color-text-muted)">Not reported by the network</span>) },
-          { key: "device", header: "Device", render: (item) => <div><p className="max-w-[16rem] truncate">{item.device ?? <span className="text-(--color-text-muted)">Not recorded</span>}</p>{item.newDevice ? <StatusPill bg="var(--color-warning-dim)" fg="var(--color-warning)" label="New device" /> : null}</div> },
+          { key: "device", header: "Device", render: (item) => <div><p className="max-w-[16rem] truncate" title={item.device ?? undefined}>{item.device ? deviceLabel(item.device) : <span className="text-(--color-text-muted)">Not recorded</span>}</p>{item.newDevice ? <StatusPill bg="var(--color-warning-dim)" fg="var(--color-warning)" label="New device" /> : null}</div> },
           {
             key: "status",
             header: "Result",
@@ -337,7 +350,7 @@ async function AuditLogTab({ sessions, attempts, mfaCoverage, signIn }: { sessio
                 <StatusPill bg="var(--color-danger-dim)" fg="var(--color-danger)" label={item.failureReason ?? "Failed"} />
               )
           },
-          { key: "created", header: "Date", render: (item) => formatDate(item.createdAt) }
+          { key: "created", header: "Date and time", render: (item) => formatDateTime(item.createdAt) }
         ]}
       />
 
@@ -914,7 +927,7 @@ function RequestsTab({ privacy, schools }: { privacy: PrivacyRequest[]; schools:
                       method="PATCH"
                       variant="primary"
                       submitLabel="Route to school"
-                      fields={[{ name: "schoolId", label: "School", type: "select", defaultValue: "", options: [{ label: "Choose a school", value: "" }, ...schools.map((school) => ({ label: school.name, value: school.id }))] }]}
+                      fields={[{ name: "schoolId", label: "School", type: "select", defaultValue: "", options: [{ label: "Choose a school", value: "" }, ...schools.filter((school) => school.status !== "ARCHIVED" && school.stage !== "ARCHIVED").map((school) => ({ label: school.name, value: school.id }))] }]}
                     />
                   ) : null}
                   <ResourceActionDialog
@@ -932,7 +945,8 @@ function RequestsTab({ privacy, schools }: { privacy: PrivacyRequest[]; schools:
                         type: "select",
                         defaultValue: item.status,
                         options: item.type === "ERASURE" ? privacyStatusOptions.filter((option) => option.value !== "COMPLETED") : privacyStatusOptions
-                      }
+                      },
+                      { name: "reason", label: "Why it is rejected", type: "textarea", required: true, showWhen: { field: "status", equals: ["REJECTED"] }, placeholder: "e.g. We hold no records about this person", note: "Kept with the request and in the audit log." }
                     ]}
                   />
                   {item.type === "ERASURE" ? (

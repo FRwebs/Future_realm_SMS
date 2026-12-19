@@ -52,6 +52,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
     duplicatesEnvelope,
     recoveryEnvelope,
     myAccess,
+    flagsEnvelope,
   ] = await Promise.all([
     apiGet("/api/super-admin/analytics/overview", observe<SuperAdminAnalyticsOverview>(SuperAdminAnalyticsOverviewSchema)).catch(() => null),
     apiGet("/api/super-admin/my-work", observe<MyWorkOverview>(localContracts["src/app/super-admin/layout.tsx#5e3dbcac"])).catch(() => null),
@@ -63,6 +64,8 @@ export default async function SuperAdminLayout({ children }: { children: React.R
     apiGetEnvelope<SuperAdminDuplicateFlagRow[]>("/api/super-admin/users/duplicates").catch(() => null),
     apiGetEnvelope<SuperAdminAccountRecoveryRow[]>("/api/super-admin/users/recovery").catch(() => null),
     apiGet("/api/super-admin/internal-team/me/access", observe<{ levels: Record<string, string> }>(localContracts["src/app/super-admin/layout.tsx#b191a7a1"])).catch(() => null),
+    // Security flags raised on Back Office accounts. A person without Team & Access gets a refusal here, so no badge.
+    apiGetEnvelope<Array<{ status: string }>>("/api/super-admin/internal-team/anomalies").catch(() => null),
   ]);
   // A module the person's access grid sets to None is not shown to them at all.
   const hiddenNavIds = Object.entries(myAccess?.levels ?? {}).filter(([, level]) => level === "NONE").flatMap(([id]) => MODULE_NAV[id] ?? []);
@@ -87,6 +90,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
   const openIncidentCount = security?.incidents?.filter((incident) => incident.status !== "RESOLVED").length;
   const openTicketCount = openTicketsEnvelope?.pagination?.total ?? openTicketsEnvelope?.data?.length;
   const openRecoveryCount = recoveryEnvelope?.data?.filter((record) => !record.completedAt).length ?? 0;
+  const openFlagCount = flagsEnvelope?.data?.filter((flag) => flag.status === "OPEN").length;
   const userCaseCount =
     suspiciousEnvelope?.data && duplicatesEnvelope?.data
       ? suspiciousEnvelope.data.length + duplicatesEnvelope.data.length + openRecoveryCount
@@ -108,6 +112,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
         sa_users: userCaseCount,
         sa_support: openTicketCount,
         sa_security: openIncidentCount,
+        sa_internal_team: openFlagCount,
       }}
     >
       <PageLoadBeacon />

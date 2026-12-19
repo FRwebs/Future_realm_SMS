@@ -176,7 +176,7 @@ function useAddressCheck(slug: string): { state: SlugCheck; checking: boolean; s
     };
   }
   return {
-    state: { tone: "good", badge: "Available", note: `Permanent address: ${address}.futurerealm.sms — changing it later is Super Admin only.`, ok: true },
+    state: { tone: "good", badge: "Available", note: `Permanent address: ${address}.futurerealm.school — changing it later is Super Admin only.`, ok: true },
     checking: false,
     suggestions: []
   };
@@ -496,7 +496,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                           placeholder="powerhouse"
                           className="min-w-0 w-40 border-none bg-transparent text-[12px] font-semibold text-[#0d2315] outline-hidden"
                         />
-                        <span className="text-[12px] text-[#5f6e65]">.futurerealm.sms</span>
+                        <span className="text-[12px] text-[#5f6e65]">.futurerealm.school</span>
                         <span
                           className="ml-auto shrink-0 rounded-full px-[8px] py-[2.5px] text-[11px] font-bold uppercase tracking-[0.04em]"
                           style={{ background: slColors.bg, color: slColors.fg }}

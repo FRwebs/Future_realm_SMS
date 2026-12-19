@@ -102,7 +102,7 @@ export default async function SuperAdminFeatureFlagsPage({ searchParams }: { sea
   const activeOverrideCount = (overridesForBadge ?? []).filter(
     (item) => item.status === "APPROVED" && (!item.expiryDate || new Date(item.expiryDate).getTime() > now)
   ).length;
-  const activeBrandingCount = (brandingForBadge ?? []).filter((item) => item.status === "APPLIED").length;
+  const activeBrandingCount = (brandingForBadge ?? []).filter((item) => item.status === "APPLIED" && item.entitled === false).length;
   const exceptionsCount = activeOverrideCount + activeBrandingCount;
 
   const members = await apiGet("/api/super-admin/internal-team", observe<SuperAdminInternalMember[]>(SuperAdminInternalMemberListSchema)).catch(() => [] as SuperAdminInternalMember[]);
@@ -265,7 +265,7 @@ async function PlansTab() {
         footnote="The rate is fixed when the term opens and never moves inside it — a live rate would mean two schools in the same country paying differently in the same week."
         columns={[
           { key: "tier", header: "Tier", render: (row) => <span className="font-bold text-(--color-text-primary)">{row.name}</span> },
-          { key: "ngn", header: "Nigeria (₦)", render: (row) => `₦${row.ngn.toLocaleString("en-NG")}` },
+          { key: "ngn", header: "Nigeria (₦)", render: (row) => formatCurrency(row.ngn) },
           { key: "usd", header: "USD", render: (row) => fx(row.usd, "$") },
           { key: "ghs", header: "Ghana", render: (row) => fx(row.ghs, "GH₵") },
           { key: "kes", header: "Kenya", render: (row) => fx(row.kes, "KSh ") },
@@ -723,6 +723,21 @@ function brandingDecisions(item: SuperAdminBrandingAssetRow): ReactNode {
       />
     );
   }
+  if (item.status === "APPLIED" && item.entitled === false) {
+    return (
+      <ResourceActionDialog
+        triggerLabel="Withdraw"
+        title={`Withdraw the branding from ${item.schoolName}`}
+        description="The school’s plan does not include custom branding. Its brand colours go back to the platform’s own on report cards and receipts; its logo stays. Record an exception instead if it should keep this."
+        recorded={{ line: `You · Withdraw branding · ${item.schoolName}`, before: "Applied", after: "Withdrawn" }}
+        endpoint={`/api/super-admin/feature-flags/branding/${item.id}/withdraw`}
+        method="PATCH"
+        variant="secondary"
+        submitLabel="Withdraw branding"
+        fields={[{ name: "reason", label: "Why", type: "textarea", required: true, placeholder: "e.g. Plan no longer includes custom branding" }]}
+      />
+    );
+  }
   return <p className="text-[11px] text-(--color-text-muted)">Closed — {item.status.toLowerCase()}, no further action.</p>;
 }
 
@@ -805,7 +820,7 @@ async function ExceptionsCaseBoard() {
   const activeOverrideCount = overrideRows.filter(
     (item) => item.status === "APPROVED" && (!item.expiryDate || new Date(item.expiryDate).getTime() > now)
   ).length;
-  const activeBrandingCount = brandingRows.filter((item) => item.status === "APPLIED").length;
+  const activeBrandingCount = brandingRows.filter((item) => item.status === "APPLIED" && item.entitled === false).length;
 
   const types: CaseTypeFilter[] = [
     { label: "All open", value: "all", count: activeOverrideCount },
@@ -830,7 +845,7 @@ async function ExceptionsCaseBoard() {
   return (
     <div className="grid gap-[14px]">
       <section className="grid gap-[11px] md:grid-cols-3 lg:grid-cols-5">
-        <StatCard label="Exceptions in force" value={activeOverrideCount + activeBrandingCount} detail={`${activeOverrideCount} override(s) · ${activeBrandingCount} branding`} icon={ShieldCheck} tone="dark" />
+        <StatCard label="Exceptions in force" value={activeOverrideCount + activeBrandingCount} detail={`${activeOverrideCount} override(s) · ${activeBrandingCount} branding outside the plan`} icon={ShieldCheck} tone="dark" />
         <StatCard label="Waiting on a decision" value={waitingCount} detail="Pending overrides and branding" icon={Clock3} tone={waitingCount ? "warning" : "neutral"} />
         <StatCard label="Ending in the next 30 days" value={endingSoonCount} detail="Approved overrides nearing expiry" icon={ShieldAlert} tone={endingSoonCount ? "warning" : "neutral"} />
         <StatCard label="Granted more than twice this year" value={repeatedFlagCount} detail="A flag repeatedly overridden may belong on the plan" icon={Repeat2} tone={repeatedFlagCount ? "warning" : "neutral"} />
@@ -893,7 +908,7 @@ async function ExceptionsCaseBoard() {
           { key: "applied", header: "Applied to", render: (row) => row.appliedTo },
           { key: "status", header: "Status", render: (row) => (<div><StatusBadge status={row.status} />{row.status === "APPLIED" && row.entitled === false ? <p className="mt-1 max-w-[220px] text-[11px] text-(--color-danger)">Not allowed now — {row.entitledWhy} Record an exception or withdraw it.</p> : null}</div>) },
           { key: "preview", header: "", sortable: false, render: (row) => <BrandingPreview branding={{ schoolName: row.schoolName, logoUrl: row.logoUrl, primaryColour: row.primaryColour, secondaryColour: row.secondaryColour, status: row.status }} /> },
-          { key: "decision", header: "", sortable: false, render: (row) => (row.status === "PENDING" || row.status === "APPROVED" ? brandingDecisions(row) : null) }
+          { key: "decision", header: "", sortable: false, render: (row) => (row.status === "PENDING" || row.status === "APPROVED" || (row.status === "APPLIED" && row.entitled === false) ? brandingDecisions(row) : null) }
         ]}
       />
     </div>
@@ -976,7 +991,7 @@ async function FlagsSection() {
                     { name: "rolloutStatus", label: "Move to", type: "select", defaultValue: item.rolloutStatus, options: rolloutOptions, section: "Stage" },
                     { name: "rolloutPercent", label: "Percent (for Partial)", type: "number", defaultValue: item.rolloutPercent, min: 0, max: 100, section: "Stage" },
                     { name: "pilotSchoolIds", label: "Pilot schools (for Pilot)", type: "multiselect", options: schoolOptions, defaultValue: item.pilotSchoolIds ?? [], section: "Stage" },
-                    { name: "note", label: "Exit criterion met", type: "textarea", placeholder: item.exitCriteria ?? "Required when moving up past Pilot", section: "Evidence" },
+                    { name: "note", label: "Exit criterion met", type: "textarea", placeholder: item.exitCriteria ?? "Say which exit criterion was met (needed past Pilot). The criteria themselves are written before a flag leaves Off", section: "Evidence" },
                     { name: "skipWindowReason", label: "Waive the observation window (Super Admin only)", type: "textarea", placeholder: "Leave empty unless moving up early — say why", section: "Evidence" }
                   ]}
                 />

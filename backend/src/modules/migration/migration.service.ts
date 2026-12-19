@@ -490,7 +490,10 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
   async setupProgress(session: SessionPayload) {
     assertPlatformRole(session);
     await markSetupStepsFromRealData();
+    // The schools that are in setup: live schools on a trial or paying. A suspended, closed or personal workspace is not being set up by anyone,
+    // so it is in none of the tiles — they all count the same set of schools.
     const items = await prisma.onboardingChecklistItem.findMany({
+      where: { school: { deletedAt: null, isPersonalWorkspace: false, status: { in: ["TRIAL", "ACTIVE", "GRACE_PERIOD"] } } },
       select: { key: true, label: true, completedAt: true, schoolId: true, school: { select: { name: true, createdAt: true } } }
     });
 
@@ -547,6 +550,6 @@ export class MigrationService implements OnApplicationBootstrap, OnModuleDestroy
     const finished = Array.from(perSchool.values()).filter((entry) => entry.total > 0 && entry.done.length === entry.total).map((entry) => hours(entry.createdAt, new Date(Math.max(...entry.done.map((d) => d.getTime())))));
     const stepMedians = Object.fromEntries(Array.from(byKey.keys()).map((key) => [key, median(items.filter((item) => item.key === key && item.completedAt).map((item) => hours(item.school.createdAt, item.completedAt as Date)))]));
 
-    return { ok: true, data: { steps: steps.map((step) => ({ ...step, medianHours: stepMedians[step.key] ?? null })), stalled, medianHoursToComplete: median(finished), schoolsFinished: finished.length } };
+    return { ok: true, data: { steps: steps.map((step) => ({ ...step, medianHours: stepMedians[step.key] ?? null })), stalled, medianHoursToComplete: median(finished), schoolsFinished: finished.length, schoolsInSetup: perSchool.size } };
   }
 }

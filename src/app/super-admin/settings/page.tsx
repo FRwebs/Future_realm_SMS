@@ -8,12 +8,14 @@ import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { SuperAdminInfraMonitoringSchema, SuperAdminSettingsViewSchema } from "@/lib/domain/types.zod";
 import type { SuperAdminInfraMonitoring, SuperAdminSettingsView } from "@/lib/domain/types";
-import { formatDay } from "@/lib/date-format";
+import { formatDate } from "@/lib/utils/formatters";
+import { ADDRESS_RULE } from "@/lib/domain/reserved-addresses";
+import { SCHOOL_STAGES, type SchoolStageKey } from "@/lib/domain/school-stage";
 
 type Policy = {
   trial: { days: number; readOnlyDays: number; lockReminderDays: number };
   dormancy: { watchDays: number; dormantDays: number; noticeDays: number; trialWatchDays: number; trialDormantDays: number; trialNoticeDays: number };
-  invoice: { netDays: number; rounding: "NONE" | "NEAREST_NAIRA" | "NEAREST_FIVE" | "NEAREST_TEN"; graceAfterDueDays: number };
+  invoice: { netDays: number; rounding: "NONE" | "NEAREST_NAIRA" | "NEAREST_FIVE" | "NEAREST_TEN"; graceAfterDueDays: number; dueSoonDays: number };
   identity: { platformName: string; supportEmail: string; supportPhone: string; timeZone: string };
   messaging: { quietFrom: string; quietTo: string; quietHoursOn: boolean; dailyCapPerRecipient: number; maxAttempts: number; providerCostSms: number; providerCostSmsInternational: number; providerCostWhatsapp: number; providerCostEmail: number };
 };
@@ -33,6 +35,7 @@ const LIFECYCLE_LABEL: Record<string, string> = {
   RECOVERED: "Clear dormancy — somebody signed in",
   ADDRESS_RELEASE: "Release the web address",
   OVERDUE_GRACE: "Move the school to Grace Period (read-only) — an invoice is unpaid past its due date",
+  INVOICE_DUE_SOON: "Remind the owner an invoice is about to fall due",
 };
 
 const loadPolicy = () => apiGet("/api/super-admin/platform-policy", observe<Policy>(localContracts["src/app/super-admin/settings/page.tsx#bb9cf141"]));
@@ -111,7 +114,7 @@ async function PlatformTab() {
           { setting: "Platform name", value: policy.identity.platformName, by: "Super Admin" },
           { setting: "Maintenance mode", value: settings.maintenanceMode ? "On — school sign-ins are blocked and schools already in can only read" : "Off", by: "Super Admin" },
           { setting: "Platform announcement", value: settings.platformAnnouncement || "None — shown at the top of every school page when set", by: "Super Admin" },
-          { setting: "School web address", value: "Chosen at signup, lower-case letters and numbers, permanent from the minute it is created", by: "Fixed" },
+          { setting: "School web address", value: `Chosen at signup, ${ADDRESS_RULE.charAt(0).toLowerCase()}${ADDRESS_RULE.slice(1).replace(/\.$/, "")}; permanent from the minute it is created`, by: "Fixed" },
           { setting: "Back-office address", value: "Wherever this console is deployed — set at deployment, not here", by: "Fixed" },
           { setting: "Support email shown to schools", value: policy.identity.supportEmail || "Not set — emails carry the platform name only", by: "Super Admin" },
           { setting: "Support phone shown to schools", value: policy.identity.supportPhone || "Not set", by: "Super Admin" },
@@ -190,6 +193,7 @@ async function PlatformTab() {
             { setting: "Trial lock", value: `Day ${policy.trial.readOnlyDays} after the trial ends — the school is locked and only support can reopen it. The owner is reminded ${policy.trial.lockReminderDays} days before.` },
             { setting: "Invoice payment terms", value: `Net ${policy.invoice.netDays} — every platform invoice falls due ${policy.invoice.netDays} days after it is raised` },
             { setting: "Grace period after due", value: policy.invoice.graceAfterDueDays === 0 ? "An Active school moves to Grace Period (read-only) the day one of our invoices falls due unpaid; paying switches editing back on." : `An Active school moves to Grace Period (read-only) ${policy.invoice.graceAfterDueDays} day${policy.invoice.graceAfterDueDays === 1 ? "" : "s"} after one of our invoices falls due unpaid; paying switches editing back on.` },
+            { setting: "Reminder before an invoice falls due", value: policy.invoice.dueSoonDays === 0 ? "No reminder is sent before the due date." : `The owner is reminded ${policy.invoice.dueSoonDays} day${policy.invoice.dueSoonDays === 1 ? "" : "s"} before one of our invoices falls due unpaid.` },
             { setting: "Dormancy stage 1 — watch", value: `${policy.dormancy.watchDays} days without a sign-in: the account manager is told` },
             { setting: "Dormancy stage 2 — dormant", value: `${policy.dormancy.dormantDays} days without a sign-in: the school is marked dormant and its owner is told when the address will be released` },
             { setting: "Web address release", value: `${policy.dormancy.noticeDays} days after the owner is told, unless somebody signs in. An address is only released when the school has no real student records; while any are on the roll it is held, and a person is told.` },
@@ -216,6 +220,7 @@ async function PlatformTab() {
                 { name: "dormancy_trialNoticeDays", label: "Trial: release the address after the notice (days)", type: "number", defaultValue: policy.dormancy.trialNoticeDays, min: 3, max: 365, section: "Dormancy" },
                 { name: "invoice_netDays", label: "Invoice terms — Net (days)", type: "number", defaultValue: policy.invoice.netDays, min: 0, max: 90, section: "Invoices" },
                 { name: "invoice_graceAfterDueDays", label: "Move to Grace Period after the due date (days)", type: "number", defaultValue: policy.invoice.graceAfterDueDays, min: 0, max: 60, section: "Invoices" },
+                { name: "invoice_dueSoonDays", label: "Remind the owner before an invoice falls due (days, 0 = never)", type: "number", defaultValue: policy.invoice.dueSoonDays, min: 0, max: 30, section: "Invoices" },
                 { name: "invoice_rounding", label: "Rounding", type: "select", defaultValue: policy.invoice.rounding, options: (Object.keys(ROUNDING_LABEL) as Array<Policy["invoice"]["rounding"]>).map((value) => ({ label: ROUNDING_LABEL[value], value })), section: "Invoices" }
               ]}
             />
@@ -273,9 +278,9 @@ async function PlatformTab() {
         }
         columns={[
           { key: "school", header: "School", render: (item) => <span className="font-bold text-(--color-text-primary)">{item.school}</span> },
-          { key: "status", header: "Status now", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{item.status.replaceAll("_", " ").toLowerCase()}</span> },
+          { key: "status", header: "Status now", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{SCHOOL_STAGES[item.status as SchoolStageKey]?.label ?? item.status.replaceAll("_", " ").toLowerCase()}</span> },
           { key: "kind", header: "What happens", render: (item) => <span className="text-[12px] text-(--color-text-secondary)">{LIFECYCLE_LABEL[item.kind] ?? item.kind}</span> },
-          { key: "login", header: "Last sign-in", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{item.lastLoginAt ? formatDay(new Date(item.lastLoginAt), { day: "2-digit", month: "2-digit", year: "numeric" }) : "Never"}</span> }
+          { key: "login", header: "Last sign-in", render: (item) => <span className="text-[11px] text-(--color-text-muted)">{item.lastLoginAt ? formatDate(new Date(item.lastLoginAt)) : "Never"}</span> }
         ]}
       />
     </section>

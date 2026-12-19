@@ -18,6 +18,9 @@ const accessLevels = ["NONE", "VIEW", "EDIT", "FULL"].map((v) => ({ label: v, va
 export type PersonProfile = { departmentId: string | null; department: string | null; level: string | null; scopeStates: string[]; dataScope?: string | null; scope?: PlatformScopeKey; managerId: string | null; manager: string | null; staffNumber: string | null; isExternal: boolean; responsibilities?: string[]; mfaEnabled: boolean };
 type Option = { label: string; value: string };
 
+/** An account that is switched on but has never been signed in to is waiting for its person, not active. */
+const shownStatus = (member: { status: string; lastLoginAt?: string | null }) => (member.status === "ACTIVE" && !member.lastLoginAt ? "INVITED" : member.status);
+
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
@@ -52,7 +55,7 @@ function MemberReview({ member, matrix, profile, departmentOptions, memberOption
         title={member.name}
         subtitle={`${member.role.replaceAll("_", " ")} · joined ${formatDate(member.createdAt)}`}
         chips={[
-          { label: member.status, tone: member.status === "ACTIVE" ? "good" : member.status === "REVOKED" ? "bad" : "warn" },
+          { label: shownStatus(member), tone: member.status === "ACTIVE" && member.lastLoginAt ? "good" : member.status === "REVOKED" ? "bad" : "warn" },
           { label: `${grantedCount} of ${modules.length} modules`, tone: "teal" }
         ]}
         footer={
@@ -276,7 +279,7 @@ export function PeopleTable({
         { key: "level", header: "Level", render: (item) => profiles[item.id]?.level ?? <span className="text-(--color-text-muted)">—</span> },
         { key: "scope", header: "Data scope", render: (item) => { const profile = profiles[item.id]; if (!profile?.scope) return <span className="text-(--color-text-muted)">Whole platform</span>; return profile.scope === "REGION" && profile.scopeStates.length ? `Region — ${profile.scopeStates.join(", ")}` : PLATFORM_SCOPES[profile.scope].label; } },
         { key: "lastLogin", header: "Last sign-in", render: (item) => (item.lastLoginAt ? formatDate(item.lastLoginAt) : "Never") },
-        { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} tone={item.status === "ACTIVE" ? "success" : item.status === "REVOKED" ? "danger" : "warning"} /> },
+        { key: "status", header: "Status", render: (item) => <StatusBadge status={shownStatus(item)} tone={item.status === "ACTIVE" && item.lastLoginAt ? "success" : item.status === "REVOKED" ? "danger" : "warning"} /> },
         {
           key: "actions",
           header: "",

@@ -1,4 +1,5 @@
-import { timeAt, dayAt, stampAt } from "@/lib/school-clock";
+import { timeAt, dayAt, stampAt, daysUntil } from "@/lib/school-clock";
+import { canExtendTrial } from "@/lib/domain/trial-rules";
 import { formatDay } from "@/lib/date-format";
 import { waited } from "@/lib/modules/live/m7-format";
 
@@ -38,5 +39,28 @@ describe("how long something has waited", () => {
     expect(waited({ age: 0, at }, now(45))).toBe("45 minutes");
     expect(waited({ age: 0, at }, now(125))).toBe("2 hours");
     expect(waited({ age: 2, at }, now(125))).toBe("2 days");
+  });
+});
+
+describe("days until a date (BA-088)", () => {
+  it("counts calendar days to the end date, whatever the hour", () => {
+    // 14 Dec, 09:00 Lagos, against a trial that ends late on the 19th: five days, not six.
+    expect(daysUntil("2026-12-19T22:30:00+01:00", "2026-12-14T09:00:00+01:00")).toBe(5);
+    expect(daysUntil("2026-12-19T00:10:00+01:00", "2026-12-14T23:50:00+01:00")).toBe(5);
+    expect(daysUntil("2026-12-14T23:00:00+01:00", "2026-12-14T08:00:00+01:00")).toBe(0);
+    expect(daysUntil("2026-12-12T10:00:00+01:00", "2026-12-14T08:00:00+01:00")).toBe(-2);
+  });
+  it("is null for a date that is not one", () => {
+    expect(daysUntil("nonsense")).toBeNull();
+  });
+});
+
+describe("which schools offer Extend trial (BA-070)", () => {
+  it("offers it on a trial, and after one that ended unpaid, but never on a school that has paid", () => {
+    expect(canExtendTrial({ status: "TRIAL" })).toBe(true);
+    expect(canExtendTrial({ status: "GRACE_PERIOD", trialEndsAt: "2026-12-01T00:00:00Z", lastPaymentAt: null })).toBe(true);
+    expect(canExtendTrial({ status: "GRACE_PERIOD", trialEndsAt: "2026-12-01T00:00:00Z", lastPaymentAt: "2026-12-05T00:00:00Z" })).toBe(false);
+    expect(canExtendTrial({ status: "GRACE_PERIOD" })).toBe(false);
+    expect(canExtendTrial({ status: "ACTIVE", trialEndsAt: "2026-12-01T00:00:00Z" })).toBe(false);
   });
 });

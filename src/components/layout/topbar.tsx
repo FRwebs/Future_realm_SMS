@@ -183,8 +183,8 @@ function formatCount(value: number | undefined, fallback: string) {
   return typeof value === "number" ? value.toLocaleString() : fallback;
 }
 
-function notificationsEndpoint(session: SessionUser, portalType: PortalType) {
-  if (portalType === "super_admin") return null;
+function notificationsEndpoint(session: SessionUser) {
+  // The Back Office reads the same personal feed: platform alerts (a failed backup, a breach, slow provisioning) are written to it.
   if (session.role === "PARENT") return "/api/v1/parent-portal/notifications";
   if (session.role === "STUDENT") return "/api/v1/student-portal/notifications";
   // Every other member of staff — a teacher, a head of department, a principal, a counsellor — reads the same personal feed.
@@ -312,7 +312,7 @@ export function DropdownShell({
 
 export function NotificationBell({
   session,
-  portalType,
+  portalType: _portalType,
   phone,
 }: {
   session: SessionUser;
@@ -322,7 +322,7 @@ export function NotificationBell({
 }) {
   const [open, setOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
-  const endpoint = notificationsEndpoint(session, portalType);
+  const endpoint = notificationsEndpoint(session);
   const queryClient = useQueryClient();
   const router = useRouter();
   const t = useTranslations("shell");
@@ -371,9 +371,7 @@ export function NotificationBell({
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
-  // Staff have no personal feed yet, but the mockup still gives them the bell:
-  // it shows an honest zero rather than disappearing.
-  if (!endpoint && portalType === "super_admin") return null;
+  if (!endpoint) return null;
 
   const count = notifications.filter((item) => item.status !== "READ").length;
 
@@ -1012,7 +1010,8 @@ export function Topbar({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [timeZone, setTimeZone] = useState("Africa/Lagos");
+  /* The platform keeps one clock, Lagos: every date and time in Back Admin is written on it, so the bar names it rather than the browser's own zone. */
+  const timeZone = "Africa/Lagos";
   const compactSession = compactAcademicSession(currentSessionName);
   const academicContextLabel =
     currentTermName && compactSession
@@ -1054,9 +1053,6 @@ export function Topbar({
 
   useEffect(() => {
     setMounted(true);
-    setTimeZone(
-      Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Lagos",
-    );
   }, []);
 
   return (

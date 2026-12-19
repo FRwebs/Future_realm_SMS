@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ROLE_CHOICES } from "../../backend/src/modules/staff-access/staff-access.shared";
+import { ROLE_CHOICES, rolesWithoutTemplate } from "../../backend/src/modules/staff-access/staff-access.shared";
+import { leaveNoteHeading } from "@/lib/modules/live/t18-employment";
 import { schoolRoleTemplates } from "@/lib/modules/school-modules";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }), usePathname: () => "/" }));
@@ -22,6 +23,14 @@ describe("a role the school can give is a role it can read", () => {
     expect(untemplated).toContain("Receptionist");
     expect(untemplated).toContain("Librarian");
     expect(untemplated.length).toBeGreaterThan(0);
+  });
+
+  it("lists only roles with no template of any kind, not ones that borrow another role's template", () => {
+    const listed = rolesWithoutTemplate(schoolRoleTemplates.map((template) => template.name));
+
+    expect(listed).toEqual(expect.arrayContaining(["Receptionist", "Librarian", "Security Officer", "Maintenance Officer", "Transport Coordinator", "Store Officer"]));
+    // Each of these reads as another role's template and is counted under it, so it is not "without" one.
+    for (const borrowed of ["Accountant", "Admissions Officer", "Vice Principal (Academics)", "Vice Principal (Administration)"]) expect(listed).not.toContain(borrowed);
   });
 
   it("keeps the role list out of the service that reads it, so the two do not import each other", () => {
@@ -78,5 +87,15 @@ describe("the language field offers a choice only where there is one", () => {
     expect(panel.fields[0]!.options).toEqual(["English", "Yorùbá", "Hausa", "Igbo"]);
     expect(panel.submit).toBeDefined();
     expect(panel.actions).toBeDefined();
+  });
+});
+
+describe("a leave request's note is named after what it is", () => {
+  it("says why for a refusal", () => {
+    expect(leaveNoteHeading("Declined")).toBe("Why it was declined");
+  });
+
+  it("reads as a sentence for every other state, including one that has been taken", () => {
+    for (const status of ["Approved", "Taken", "Waiting"]) expect(leaveNoteHeading(status)).toBe("Note from the decider");
   });
 });

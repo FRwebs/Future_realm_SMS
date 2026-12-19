@@ -4,8 +4,9 @@ import { z } from "zod";
 
 import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { syncClosedAddresses } from "./closed-addresses";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
-import { reservedEntries, usesReservedWord } from "../../../../src/lib/domain/reserved-addresses";
+import { ADDRESS_MAX, ADDRESS_MIN, ADDRESS_PATTERN, ADDRESS_RULE, addressProblem, reservedEntries, usesReservedWord } from "../../../../src/lib/domain/reserved-addresses";
 
 const platformRoles = new Set<UserRole>([
   "PLATFORM_OWNER",
@@ -35,9 +36,6 @@ function assertSuperAdminOnly(session: SessionPayload) {
 // M2.10.1 — lowercase, letters, numbers and single inner hyphens, 3 to 30 characters, never
 // auto-numbered. Hyphens are here because the addresses already issued use them — a school
 // distinguishes itself by its town, "queens-ibadan", not by a digit on the end.
-const ADDRESS_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const ADDRESS_MIN = 3;
-const ADDRESS_MAX = 30;
 
 const addressSchema = z
   .string()
@@ -56,9 +54,7 @@ export function addressIsReserved(address: string, country?: string | null) {
 
 function validateAddressFormat(address: string) {
   if (!addressFormatOk(address)) {
-    throw new BadRequestException(
-      `Address must be ${ADDRESS_MIN} to ${ADDRESS_MAX} characters: lowercase letters, numbers and single hyphens between them.`
-    );
+    throw new BadRequestException(addressProblem(address) ?? `Address must be ${ADDRESS_RULE}`);
   }
 }
 
@@ -210,6 +206,7 @@ export class WebAddressRegistryService {
   async listRegistry(session: SessionPayload) {
     assertPlatformRole(session);
     await this.backfillRegistry();
+    await syncClosedAddresses(prisma);
     await this.loadReservedWords();
     const records = await prisma.webAddressRecord.findMany({
       include: { school: { select: { id: true, name: true } } },

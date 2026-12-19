@@ -60,3 +60,6 @@ export function schoolStage(school: SchoolStageFacts): SchoolStageKey {
   if (school.status === "TRIAL") return school.signedInEver === false ? "PROVISIONED" : "TRIAL";
   return "ACTIVE";
 }
+
+/** The statuses that still count as a school the platform has kept: a school on trial or in its grace period has not left. Retention reads this everywhere. */
+export const RETAINED_STATUSES = ["ACTIVE", "TRIAL", "GRACE_PERIOD"] as const;

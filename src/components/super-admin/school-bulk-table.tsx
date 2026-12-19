@@ -15,6 +15,8 @@ import { ResourceActionDialog } from "@/components/forms/resource-action-dialog"
 import type { SuperAdminSchoolRow } from "@/lib/domain/types";
 import { SCHOOL_STAGES, STAGE_KEYS, type SchoolStageKey } from "@/lib/domain/school-stage";
 import { formatDate } from "@/lib/utils/formatters";
+import { daysUntil } from "@/lib/school-clock";
+import { canExtendTrial } from "@/lib/domain/trial-rules";
 import { safeCell } from "@/lib/domain/spreadsheet-safe";
 
 const STAGE_COLOURS: Record<SchoolStageKey, { bg: string; fg: string }> = {
@@ -95,8 +97,9 @@ const verificationToneColors: Record<"success" | "warning" | "danger" | "neutral
 
 function renewalText(school: SuperAdminSchoolRow) {
   if (school.status === "TRIAL" && school.trialEndsAt) {
-    const days = Math.ceil((new Date(school.trialEndsAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
-    return days <= 0 ? "Trial ended" : `Trial · ${days}d left`;
+    // Counted to the end date the school was told, not in 24-hour blocks from this minute.
+    const days = daysUntil(school.trialEndsAt) ?? 0;
+    return days < 0 ? "Trial ended" : days === 0 ? "Trial ends today" : `Trial · ${days}d left`;
   }
   if (school.billingStatus === "OVERDUE" && school.nextBillingAt) {
     const days = Math.ceil((Date.now() - new Date(school.nextBillingAt).getTime()) / (24 * 60 * 60 * 1000));
@@ -555,7 +558,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
                                 <ActionMenuButton onClick={() => { selectOnly(school.id);                                     setManagerDialogOpen(true); }}>Assign account manager</ActionMenuButton>
                                 {/* Only where there is a trial to extend: the endpoint moves the school onto
                                     TRIAL, so offering it on a paying school would be offering to undo the sale. */}
-                                {school.status === "TRIAL" || school.status === "GRACE_PERIOD" ? (
+                                {canExtendTrial(school) ? (
                                   <ResourceActionDialog
                                     triggerLabel="Extend trial"
                                     title={`Extend trial — ${school.name}`}

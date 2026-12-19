@@ -12,10 +12,11 @@ import { localContracts } from "@/lib/api/local-contracts.zod";
 import { SuperAdminComputationMonitoringSchema, SuperAdminFeatureFlagRowListSchema, SuperAdminInfraMonitoringSchema } from "@/lib/domain/types.zod";
 import type { SuperAdminComputationMonitoring, SuperAdminFeatureFlagRow, SuperAdminInfraMonitoring } from "@/lib/domain/types";
 import { formatDate } from "@/lib/utils/formatters";
+import { HEALTH_THRESHOLDS, cpuLevel, dbPingLevel, pageLoadLevel, seconds } from "@/lib/domain/health-thresholds";
 
 function statusTone(status: string): "success" | "warning" | "danger" | "neutral" {
   if (status === "HEALTHY") return "success";
-  if (status === "WARNING" || status === "SLOW" || status === "INVESTIGATE" || status === "PARTIAL") return "warning";
+  if (status === "WARNING" || status === "SLOW" || status === "INVESTIGATE" || status === "PARTIAL" || status === "NEEDS ATTENTION") return "warning";
   if (status === "CRITICAL") return "danger";
   if (status === "NOT_MEASURED") return "warning";
   return "neutral";
@@ -47,7 +48,7 @@ export default async function SuperAdminSystemPage({ searchParams }: { searchPar
           <ResourceActionDialog
             triggerLabel="Run manual backup"
             title="Run a manual backup"
-            description="Takes a real pg_dump of the whole database now, fingerprints it, and can read it back and restore it into a scratch database to prove it works. A failed run is logged as a high-severity incident and the platform team is emailed."
+            description="Takes a full copy of the whole database now, fingerprints it, and can read it back and restore it into a separate test database to prove it works. A failed run is logged as a high-severity incident and the platform team is emailed."
             endpoint="/api/super-admin/system/backups"
             method="POST"
             variant="heroWhite"
@@ -63,11 +64,11 @@ export default async function SuperAdminSystemPage({ searchParams }: { searchPar
                 label: "Last successful restore test",
                 type: "static",
                 placeholder: data.backups.lastRestoreTestAt ? formatDate(data.backups.lastRestoreTestAt) : "Never",
-                note: data.backups.lastRestoreTestAt ? (data.backups.lastRestoreResult ?? "Restored into a scratch database and checked.") : "No backup has been restored yet — until one is, none is proven restorable.",
+                note: data.backups.lastRestoreTestAt ? (data.backups.lastRestoreResult ?? "Restored into a temporary test database and checked.") : "No backup has been restored yet — until one is, none is proven restorable.",
                 section: "Scope"
               },
-              { name: "verifyArchive", label: "Verify the archive afterwards", type: "switch", on: true, note: "Reads the dump back with pg_restore and compares its SHA-256 fingerprint", section: "Verification" },
-              { name: "restoreTest", label: "Run a restore test into staging", type: "switch", on: false, note: "Restores into a scratch database, then drops it. Slower on a large database; never touches the live one", section: "Verification" },
+              { name: "verifyArchive", label: "Verify the archive afterwards", type: "switch", on: true, note: "Reads the copy back and checks its fingerprint matches, so a damaged file is caught", section: "Verification" },
+              { name: "restoreTest", label: "Run a restore test into staging", type: "switch", on: false, note: "Restores into a temporary test database, then removes it. Slower on a large database; never touches the live one", section: "Verification" },
               {
                 name: "notifyOnCompletion",
                 label: "Notify Infrastructure on completion",
@@ -100,13 +101,17 @@ function formatUptime(minutes: number) {
 
 function UptimeTab({ data }: { data: SuperAdminInfraMonitoring }) {
   const rt = data.runtime;
+  const pageLoadMs = rt?.pageLoad.slowP75Ms ?? rt?.pageLoad.p75Ms ?? null;
+  const pageLoadStatus = pageLoadLevel(pageLoadMs);
+  const pageLevelTone = pageLoadStatus === "HEALTHY" || pageLoadStatus === "NOT_MEASURED" ? "neutral" : statusTone(pageLoadStatus);
+  const notOnAlert = "Shown amber or red on this page only. No alert is raised and nobody is told.";
   return (
     <div className="grid gap-[14px]">
       <section className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="API uptime (30d)" value={data.uptime.apiUptime === null ? "Not measured" : `${data.uptime.apiUptime}%`} detail={data.uptime.apiUptime === null ? "No requests recorded yet — fills in as the platform is used" : `${data.uptime.requestsLast24h.toLocaleString()} requests in 24 hours · target 99.5%`} tone="dark" icon={Server} />
-        <StatCard label="API response (avg)" value={data.uptime.avgResponseMs === null ? "Not measured" : `${data.uptime.avgResponseMs}ms`} detail={data.uptime.avgResponseMs === null ? "No requests recorded yet" : "Warning above 1.5s"} tone={statusTone(data.uptime.responseStatus)} icon={Timer} />
-        <StatCard label="Server CPU" value={rt ? `${rt.cpuPercent}%` : "N/A"} detail={rt ? `Load ${rt.loadAverage} on ${rt.cpuCores} cores · API uses ${rt.memoryMb} MB · up ${formatUptime(rt.processUptimeMinutes)}` : "Runtime figures unavailable"} tone={rt && rt.cpuPercent > 85 ? "danger" : rt && rt.cpuPercent > 70 ? "warning" : "neutral"} icon={Cpu} />
-        <StatCard label="DB query time" value={rt ? `${rt.dbPingMs}ms` : "N/A"} detail="A round-trip to the database, measured when this page loaded" tone={rt && rt.dbPingMs > 250 ? "warning" : "neutral"} icon={Database} />
+        <StatCard label="API uptime (30d)" value={data.uptime.apiUptime === null ? "Not measured" : `${data.uptime.apiUptime}%`} detail={data.uptime.apiUptime === null ? "No requests recorded yet — fills in as the platform is used" : `${data.uptime.requestsLast24h.toLocaleString()} requests in 24 hours · target ${HEALTH_THRESHOLDS.apiUptime.warnBelow}%`} tone="dark" icon={Server} />
+        <StatCard label="API response (avg)" value={data.uptime.avgResponseMs === null ? "Not measured" : `${data.uptime.avgResponseMs}ms`} detail={data.uptime.avgResponseMs === null ? "No requests recorded yet" : `Warning above ${seconds(HEALTH_THRESHOLDS.responseMs.warnAbove)}`} tone={statusTone(data.uptime.responseStatus)} icon={Timer} />
+        <StatCard label="Server CPU" value={rt ? `${rt.cpuPercent}%` : "N/A"} detail={rt ? `Load ${rt.loadAverage} on ${rt.cpuCores} cores · API uses ${rt.memoryMb} MB · up ${formatUptime(rt.processUptimeMinutes)}` : "Runtime figures unavailable"} tone={rt ? statusTone(cpuLevel(rt.cpuPercent)) === "success" ? "neutral" : statusTone(cpuLevel(rt.cpuPercent)) : "neutral"} icon={Cpu} />
+        <StatCard label="DB query time" value={rt ? `${rt.dbPingMs}ms` : "N/A"} detail="A round-trip to the database, measured when this page loaded" tone={rt ? statusTone(dbPingLevel(rt.dbPingMs)) === "success" ? "neutral" : statusTone(dbPingLevel(rt.dbPingMs)) : "neutral"} icon={Database} />
         <StatCard label="Concurrent users" value={rt ? String(rt.concurrentUsers) : "N/A"} detail="Distinct people with a live sign-in active in the last 5 minutes" tone="neutral" icon={Users} />
         <StatCard
           label="Page load (3G)"
@@ -118,17 +123,20 @@ function UptimeTab({ data }: { data: SuperAdminInfraMonitoring }) {
                 ? `No slow-connection loads yet — showing all ${rt.pageLoad.samples} loads (75th percentile)`
                 : "Measured in users' browsers — fills in as pages are opened"
           }
-          tone={(rt?.pageLoad.slowP75Ms ?? rt?.pageLoad.p75Ms ?? 0) > 3000 ? "warning" : "neutral"}
+          tone={pageLevelTone}
           icon={Gauge}
         />
       </section>
 
       <TableCard
         title="Uptime and performance thresholds"
-        description="Every metric this platform actually measures, with its real warning and critical levels — plus what genuinely happens on a breach, not what a mature system would do."
+        description="Every health metric this platform measures (concurrent users is a count, not a health measure), with its real warning and critical levels — plus what genuinely happens on a breach, not what a mature system would do."
         items={[
-          { metric: "API uptime (30d)", current: data.uptime.apiUptime === null ? "Not measured" : `${data.uptime.apiUptime}%`, warning: "< 99.5%", critical: "< 99%", action: "An alert appears on the Command Center, and the Platform Owner and Super Admins get an in-app notice and an email, at most once a day per level. Email leaves once a mail server is connected; there is no paging.", status: data.uptime.apiUptimeStatus },
-          { metric: "API response time (average)", current: data.uptime.avgResponseMs === null ? "Not measured" : `${data.uptime.avgResponseMs}ms`, warning: "> 1.5s", critical: "> 3s", action: "Same as above: an alert on the Command Center, an in-app notice and an email, at most once a day per level.", status: data.uptime.responseStatus }
+          { metric: "API uptime (30d)", current: data.uptime.apiUptime === null ? "Not measured" : `${data.uptime.apiUptime}%`, warning: `< ${HEALTH_THRESHOLDS.apiUptime.warnBelow}%`, critical: `< ${HEALTH_THRESHOLDS.apiUptime.criticalBelow}%`, action: "An alert appears on the Command Center, and the Platform Owner and Super Admins get an in-app notice and an email, at most once a day per level. Email leaves once a mail server is connected; there is no paging.", status: data.uptime.apiUptimeStatus },
+          { metric: "API response time (average)", current: data.uptime.avgResponseMs === null ? "Not measured" : `${data.uptime.avgResponseMs}ms`, warning: `> ${seconds(HEALTH_THRESHOLDS.responseMs.warnAbove)}`, critical: `> ${seconds(HEALTH_THRESHOLDS.responseMs.criticalAbove)}`, action: "Same as above: an alert on the Command Center, an in-app notice and an email, at most once a day per level.", status: data.uptime.responseStatus },
+          { metric: "Server CPU", current: rt ? `${rt.cpuPercent}%` : "Not measured", warning: `> ${HEALTH_THRESHOLDS.cpuPercent.warnAbove}%`, critical: `> ${HEALTH_THRESHOLDS.cpuPercent.criticalAbove}%`, action: notOnAlert, status: rt ? cpuLevel(rt.cpuPercent) : "NOT_MEASURED" },
+          { metric: "DB query time", current: rt ? `${rt.dbPingMs}ms` : "Not measured", warning: `> ${HEALTH_THRESHOLDS.dbPingMs.warnAbove}ms`, critical: `> ${seconds(HEALTH_THRESHOLDS.dbPingMs.criticalAbove)}`, action: notOnAlert, status: rt ? dbPingLevel(rt.dbPingMs) : "NOT_MEASURED" },
+          { metric: "Page load (3G, 75th percentile)", current: pageLoadMs === null ? "Not measured" : `${(pageLoadMs / 1000).toFixed(1)}s`, warning: `> ${seconds(HEALTH_THRESHOLDS.pageLoadMs.warnAbove)}`, critical: `> ${seconds(HEALTH_THRESHOLDS.pageLoadMs.criticalAbove)}`, action: notOnAlert, status: pageLoadStatus }
         ]}
         getRowKey={(row) => row.metric}
         columns={[
@@ -152,7 +160,7 @@ function SyncQueueTab({ data }: { data: SuperAdminInfraMonitoring }) {
         <StatCard label="Records queued" value={String(data.syncQueue.pending)} detail="Across all schools" tone="dark" icon={UploadCloud} />
         <StatCard label="Avg queue age" value={`${data.syncQueue.avgQueueAgeHours}h`} detail="Warning above 2 hours" icon={Clock3} tone="neutral" />
         <StatCard label="Oldest pending" value={`${data.syncQueue.oldestAgeHours}h`} detail={data.syncQueue.oldestSchool ?? "No pending records"} icon={WifiOff} tone="neutral" />
-        <StatCard label="Sync failure rate (24h)" value={`${data.syncQueue.failureRate}%`} detail="Warning above 5%" icon={Activity} tone={statusTone(data.syncQueue.status)} />
+        <StatCard label="Sync failure rate (24h)" value={`${data.syncQueue.failureRate}%`} detail={`Warning above ${HEALTH_THRESHOLDS.syncFailureRate.warnAbove}%, critical above ${HEALTH_THRESHOLDS.syncFailureRate.criticalAbove}%`} icon={Activity} tone={statusTone(data.syncQueue.status)} />
         <StatCard label="Schools with pending" value={String(data.syncQueue.schoolsWithPending)} detail="Distinct schools queued" icon={Server} tone="neutral" />
       </section>
 
@@ -199,11 +207,9 @@ type DeliveryFailures = { sent: number; failed: number; held: number; reasons: A
 async function DeliveryTab({ data }: { data: SuperAdminInfraMonitoring }) {
   const failures = await apiGet("/api/super-admin/communications/delivery-failures", observe<DeliveryFailures>(localContracts["src/app/super-admin/system/page.tsx#57da9197"])).catch(() => null);
   const topReason = (channel: string) => failures?.reasons.find((row) => row.channel === channel);
-  const thresholds: Record<string, { warning: string; critical: string }> = {
-    EMAIL: { warning: "> 3%", critical: "> 10%" },
-    SMS: { warning: "> 3%", critical: "> 10%" },
-    WHATSAPP: { warning: "> 5%", critical: "> 15%" }
-  };
+  const thresholds: Record<string, { warning: string; critical: string }> = Object.fromEntries(
+    (Object.keys(HEALTH_THRESHOLDS.deliveryFailure) as Array<keyof typeof HEALTH_THRESHOLDS.deliveryFailure>).map((channel) => [channel, { warning: `> ${HEALTH_THRESHOLDS.deliveryFailure[channel].warnAbove}%`, critical: `> ${HEALTH_THRESHOLDS.deliveryFailure[channel].criticalAbove}%` }])
+  );
 
   return (
     <div className="grid gap-[14px]">
@@ -297,10 +303,11 @@ async function ComputationTab() {
           { key: "records", header: "Records", render: (row) => row.records.toLocaleString() },
           { key: "duration", header: "Duration (median)", render: (row) => (row.medianMs == null ? "-" : row.medianMs >= 1000 ? `${(row.medianMs / 1000).toFixed(1)}s` : `${row.medianMs}ms`) },
           { key: "recomputes", header: "Recomputes", render: (row) => row.recomputes },
+          { key: "untraced", header: "Not traced", render: (row) => (row.untraced ? <span className="font-bold text-danger">{row.untraced.toLocaleString()}</span> : 0) },
           { key: "state", header: "State", render: (row) => <StatusBadge status={row.state} tone={statusTone(row.state)} /> }
         ]}
         emptyState="No computation has been run in the last 30 days."
-        footnote="A recompute is a run over a class and term that already had a run; its reason is listed below."
+        footnote="A recompute is a run over a class and term that already had a run; its reason is listed below. “Not traced” counts results a run could not tie back to the recorded scores; a school with any is marked Needs attention."
       />
 
       {comp?.failingFrameworks.length ? (
@@ -372,7 +379,7 @@ function BackupsTab({ data }: { data: SuperAdminInfraMonitoring }) {
         title="Backup and disaster recovery schedule"
         description="How backups are made, where they go, and how they are proven."
         items={[
-          { type: "Full database (pg_dump)", frequency: backups.scheduled ? `Every ${backups.everyHours ?? 6} hours, automatic` : "Manual only — no automatic backup is scheduled yet", retention: `${backups.retentionDays ?? 14} days of archives kept, then deleted`, verification: "Read back and fingerprinted after every run; restored into an empty database once a quarter or on request", last: lastOk ? formatDate(lastOk.startedAt) : "-" }
+          { type: "Full database copy", frequency: backups.scheduled ? `Every ${backups.everyHours ?? 6} hours, automatic` : "Manual only — no automatic backup is scheduled yet", retention: `${backups.retentionDays ?? 14} days of archives kept, then deleted`, verification: "Read back and fingerprinted after every run; restored into an empty database once a quarter or on request", last: lastOk ? formatDate(lastOk.startedAt) : "-" }
         ]}
         getRowKey={(row) => row.type}
         columns={[

@@ -21,7 +21,7 @@ import {
 } from "../../../../src/lib/modules/school-modules";
 import { roleTemplateFor } from "../../../../src/lib/modules/school-access";
 import { RolesManagementService } from "../roles-management/roles-management.service";
-import { ROLE_CHOICES, accountState, fullName, store, templateName } from "./staff-access.shared";
+import { accountState, fullName, rolesWithoutTemplate, store, templateName } from "./staff-access.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 import { feeSightOf, FEE_CHOICE, ownSight, sightLabel, TEMPLATE_FEES, widestSight } from "../../../../src/lib/domain/fee-sight";
 import { isOwnRole } from "../../common/added-roles";
@@ -442,9 +442,7 @@ export class AccessService implements OnModuleInit, OnModuleDestroy {
      * role you can read.
      */
     const without = new Map<string, number>();
-    for (const name of Object.keys(ROLE_CHOICES)) {
-      if (!schoolRoleTemplates.some((template) => template.name === name)) without.set(name, 0);
-    }
+    for (const name of rolesWithoutTemplate(schoolRoleTemplates.map((template) => template.name))) without.set(name, 0);
     for (const person of people.filter((item) => !item.hasTemplate)) without.set(person.role, (without.get(person.role) ?? 0) + 1);
 
     const templates = [

@@ -490,7 +490,6 @@ export const NAV_REGISTRY: NavigationRegistryItem[] = [
     requiredPermissions: ["sa.support.view"],
     portalType: "super_admin",
     group: "Operations",
-    badge: "openTicketsCount",
     order: 10,
   },
   {

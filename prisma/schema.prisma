@@ -6831,6 +6831,10 @@ model TemplateSubjectMapping {
   relationship   String   @default("RENAMED")
   createdById    String?
   createdAt      DateTime @default(now())
+  /// A mapping is never deleted: retiring it keeps the row, with when, by whom and why.
+  retiredAt      DateTime?
+  retiredById    String?
+  retiredReason  String?
 
   @@unique([fromTemplateId, toTemplateId, fromSubject, toSubject])
 }
@@ -6944,6 +6948,8 @@ model InternalAnomaly {
   reviewedById String?
   reviewedAt   DateTime?
   note         String?
+  assignedToId String?
+  assignedAt   DateTime?
 
   @@index([status, detectedAt])
   @@index([userId, kind, detectedAt])

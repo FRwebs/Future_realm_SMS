@@ -21,6 +21,11 @@ export const TRIGGER_DEFAULTS: Record<TriggerKey, Default> = {
   "trial.day3": { category: "ONBOARDING", subject: "Bring your students across", body: "The fastest way to make {{school}} real is to import your students. Our migration guide walks through it — or ask your Account Manager to do it with you." },
   "trial.day7": { category: "ONBOARDING", subject: "Invite your teachers", body: "A school runs on its teachers. Invite them to {{school}} from Staff & Access so attendance and scores start flowing." },
   "trial.day14": { category: "ONBOARDING", subject: "Your first two weeks on Future Realm", body: "{{school}} so far: {{students}} students, {{teachers}} teachers, setup {{setup}}. Keep going — your trial has {{days}} days left." },
+  "billing.invoice_issued": { category: "SUBSCRIPTION", subject: "An invoice from FutureRealm SMS", body: "Invoice {{invoiceNo}} of {{amount}} for {{school}} is due on {{dueDate}}. Pay it in Subscription & Billing, or by bank transfer to the account shown there." },
+  "billing.due_soon": { category: "SUBSCRIPTION", subject: "An invoice is due soon", body: "Invoice {{invoiceNo}} of {{amount}} for {{school}} falls due on {{dueDate}}. Pay it in Subscription & Billing to keep editing switched on." },
+  "billing.overdue": { category: "SUBSCRIPTION", subject: "Your subscription payment is overdue", body: "{{school}} is now read-only: everything can be read and exported, but nothing can be changed until the overdue invoice is paid. Pay in Subscription & Billing and editing switches back on at once." },
+  "billing.suspended": { category: "SUBSCRIPTION", subject: "Your school has been suspended", body: "{{school}} has been suspended ({{reason}}). Nothing has been deleted. Contact your account manager or support to have it reopened." },
+  "billing.reactivated": { category: "SUBSCRIPTION", subject: "Your school has been reopened", body: "{{school}} is open again and everyone can sign in as before." },
   "trial.pricing": { category: "SUBSCRIPTION", subject: "Your trial: pricing for your size", body: "Your trial has {{days}} days left. For {{students}} students, open Subscription & Billing to see exactly what a plan costs and choose one." }
 };
 

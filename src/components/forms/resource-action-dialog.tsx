@@ -164,6 +164,7 @@ export function ResourceActionDialog({
         open={open}
         onClose={() => setOpen(false)}
         title={reasonLayout ? undefined : title}
+        accessibleName={title}
         subtitle={reasonLayout ? undefined : steps?.[stepIndex]?.sub ?? description}
         headerExtra={stepper}
         showCloseButton={!reasonLayout}

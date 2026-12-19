@@ -509,6 +509,8 @@ export interface SuperAdminSetupProgress {
   stalled: Array<{ schoolId?: string; schoolName: string; daysSinceSignup: number; incompleteCount: number; stalledStep?: number; stalledLabel?: string; accountManager?: string | null }>;
   medianHoursToComplete?: number | null;
   schoolsFinished?: number;
+  /** Every school the tiles count: the ones on a trial or paying, each once. */
+  schoolsInSetup?: number;
 }
 
 export interface SuperAdminSchoolDetail {
@@ -731,6 +733,8 @@ export interface SuperAdminAuditLogRow {
   category?: string;
   schoolId?: string;
   schoolName?: string;
+  /** The address the action was done from, when the request that did it was one. */
+  ipAddress?: string | null;
   details?: unknown;
 }
 
@@ -798,7 +802,7 @@ export interface SuperAdminAnalyticsOverview {
       apiUptime: number | null;
       averageResponseMs: number | null;
       syncFailureRate24h: number;
-      notificationDeliveryRate: number;
+      notificationDeliveryRate: number | null;
       activeInfrastructureAlerts: number;
     };
     geography: Array<{
@@ -2802,7 +2806,7 @@ export interface SuperAdminInfraMonitoring {
 }
 
 export interface SuperAdminComputationMonitoring {
-  computation?: { trace?: { checked: number; matched: number; pct: number | null }; regression?: { ranAt: string; passed: number; total: number; trigger: string; failures: Array<{ name: string }> } | null; recomputes?: Array<{ school: string; reason: string; at: string }>; runsToday: number; schoolsToday: number; medianMs: number | null; p95Ms: number | null; failingFrameworks: Array<{ school: string; section: string; total: number }>; bySchool: Array<{ school: string; runs: number; records: number; medianMs: number | null; recomputes: number; state: string }> };
+  computation?: { trace?: { checked: number; matched: number; pct: number | null }; regression?: { ranAt: string; passed: number; total: number; trigger: string; failures: Array<{ name: string }> } | null; recomputes?: Array<{ school: string; reason: string; at: string }>; runsToday: number; schoolsToday: number; medianMs: number | null; p95Ms: number | null; failingFrameworks: Array<{ school: string; section: string; total: number }>; bySchool: Array<{ school: string; runs: number; records: number; medianMs: number | null; recomputes: number; untraced?: number; state: string }> };
   assessments: { pendingApproval: number; oldestAgeHours: number | null; oldestLabel: string | null; status: string };
   broadsheets: { pending: number; oldestAgeHours: number | null; oldestLabel: string | null; status: string; avgCompileHours: number | null };
   reportCards: { pending: number; oldestAgeHours: number | null; oldestLabel: string | null; status: string };
@@ -2815,7 +2819,7 @@ export interface SuperAdminConfigLibrary {
   reportCards: Array<{ id: string; name: string; layout: string; bestFor: string; status: string; applicableCurricula: string[]; availableToTiers: string[]; isActive: boolean; schools: number; author: string | null; reviewer: string | null; reviewedAt: string | null; reviewNotes: string | null; targetRelease: string | null; spec: CardSpecView | null; portability: PortabilityRunView | null }>;
   frameworks: Array<{ id: string; name: string; components: Array<{ code: string; name: string; max: number; weight: number }>; typicalUser: string | null; isCustom: boolean; isActive: boolean; schools: number }>;
   portabilityRuns: PortabilityRunView[];
-  mappings: Array<{ id: string; template: string; fromVersion: string; toVersion: string; fromSubject: string; toSubject: string; relationship: string; at: string }>;
+  mappings: Array<{ id: string; template: string; fromVersion: string; toVersion: string; fromSubject: string; toSubject: string; relationship: string; at: string; retiredAt?: string | null; retiredReason?: string | null }>;
   profiles: Array<{ id: string; country: string; currency: string; phonePattern: string | null; phonePrefixes: string[]; educationAuthority: string | null; registrationAuthority: string | null; registrationPattern: string | null; registrationExample: string | null; defaultChannel: string | null; consentAge: number | null; dataProtectionRegime: string | null; verificationSources: string[]; isLive: boolean; schools: number; updatedAt: string }>;
   adoptions: Array<{ id: string; school: string; kind: string; template: string; version: string; at: string }>;
   unprofiled: Array<{ country: string; schools: number }>;

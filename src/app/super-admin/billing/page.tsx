@@ -1,5 +1,6 @@
 import { AlertTriangle, Calendar, CreditCard, DollarSign, Repeat2, TrendingUp } from "lucide-react";
 import type { Route } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { DetailTabs } from "@/components/data-display/detail-tabs";
@@ -26,7 +27,7 @@ import type {
   SuperAdminSchoolRow
 } from "@/lib/domain/types";
 import { formatCompactCurrency, formatCurrency, formatDate } from "@/lib/utils/formatters";
-import { formatDay } from "@/lib/date-format";
+import { daysUntil } from "@/lib/school-clock";
 
 const TRIAL_DAYS = 30;
 
@@ -65,7 +66,7 @@ const invoiceStatusReference = [
 
 const billingRules = (trialDays: number) => [
   `Trials run ${trialDays} days automatically at signup, with every feature unlocked and no card required`,
-  "A school moves to Grace Period on the first missed payment, then Suspended if it lapses further",
+  "An Active school moves to Grace Period (read-only) when one of our invoices is unpaid past its due date; paying switches editing back on",
   "Notification credits (SMS and WhatsApp) are bought separately as usage-based bundles, and their revenue is tracked apart from subscriptions",
   "Student count is confirmed at the start of each term — the system recommends but never auto-changes tiers",
   "Pricing on this module is the live rate card used by onboarding, billing and upgrades"
@@ -91,7 +92,7 @@ function planPriceLabel(plan: SuperAdminPlanRow) {
   const slug = plan.slug.toLowerCase();
   if (slug === "trial") return "Free";
   if (slug === "ngo-mission") return "90% off tier";
-  return `₦${(plan.termRate ?? plan.monthlyPrice).toLocaleString("en-US")} per student`;
+  return `${formatCurrency(plan.termRate ?? plan.monthlyPrice)} per student`;
 }
 
 /** The dollar price at the term's fixed rate. Without a rate fixed for the term there is nothing honest to show. */
@@ -115,7 +116,9 @@ function planEntitlements(value: unknown) {
   return { modules: [], features: [] };
 }
 
-function planAddOns(plan: SuperAdminPlanRow) {
+function planAddOns(plan: SuperAdminPlanRow, trialDays: number) {
+  // The length of the trial is the platform setting, whatever words the plan record was saved with.
+  if (plan.slug.toLowerCase() === "trial") return `${trialDays}-day trial, every feature unlocked`;
   const entitlements = planEntitlements(plan.includedModules);
   const list = entitlements.features.length ? entitlements.features : entitlements.modules;
   const extras = [plan.apiAccess ? "API access" : null, plan.customBranding ? "Custom branding" : null].filter((item): item is string => Boolean(item));
@@ -165,6 +168,24 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
   const arpu = revenue.totalPaidSchools > 0 ? revenue.mrr / revenue.totalPaidSchools : 0;
   const activePlans = (plansEnvelope.data ?? []).filter((item) => item.isActive).sort((a, b) => planDisplayRank(a) - planDisplayRank(b) || a.monthlyPrice - b.monthlyPrice);
   const planByTier = new Map(activePlans.map((item) => [item.plan, item]));
+
+  const priceListTable = (title: string, description: string) => (
+    <TableCard
+      title={title}
+      description={description}
+      items={activePlans}
+      emptyState="No active plans. Configure one in Plans & Features."
+      getRowKey={(plan) => plan.id}
+      columns={[
+        { key: "tier", header: "Tier", render: (plan) => <span className="font-bold text-(--color-text-primary)">{planLabel(plan.plan)}</span> },
+        { key: "range", header: "Student range", render: (plan) => studentRangeLabel(plan) },
+        { key: "naira", header: "Naira", render: (plan) => planPriceLabel(plan) },
+        { key: "usd", header: "USD", render: (plan) => planUsd(plan, usdRate) },
+        { key: "addons", header: "Key add-ons unlocked", render: (plan) => planAddOns(plan, trialPolicy.days) }
+      ]}
+    />
+  );
+
   const schoolsWithRevenue = revenue.schoolsByPlan.filter((item) => item.count > 0);
   const maxTierMrr = Math.max(...revenue.schoolsByPlan.map((row) => planByTier.get(row.plan)?.termRevenue ?? 0), 1);
   const churnRatePct = report.renewalRate === null ? null : Math.round((100 - report.renewalRate) * 10) / 10;
@@ -286,20 +307,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
                 </>
               }
             />
-          <TableCard
-            title="Subscription structure"
-            description="Per term · the tier follows the student count confirmed each term"
-            items={activePlans}
-            emptyState="No active plans. Configure one in Plans & Features."
-            getRowKey={(plan) => plan.id}
-            columns={[
-              { key: "tier", header: "Tier", render: (plan) => <span className="font-bold text-(--color-text-primary)">{planLabel(plan.plan)}</span> },
-              { key: "range", header: "Student range", render: (plan) => studentRangeLabel(plan) },
-              { key: "naira", header: "Naira", render: (plan) => planPriceLabel(plan) },
-              { key: "usd", header: "USD", render: (plan) => planUsd(plan, usdRate) },
-              { key: "addons", header: "Key add-ons unlocked", render: (plan) => planAddOns(plan) }
-            ]}
-          />
+          {priceListTable("Subscription structure", "Per term · the tier follows the student count confirmed each term")}
           </section>
 
           <TableCard
@@ -387,7 +395,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
       {activeTab === "invoices" ? <InvoicesTab billing={billing} params={params} allInvoices={allInvoices} /> : null}
       {activeTab === "trials" ? <TrialsTab trialBilling={trialBilling} trialPolicy={trialPolicy} /> : null}
       {activeTab === "wallets" ? <WalletsTab billing={billing} /> : null}
-      {activeTab === "pricing" ? <PricingPromotionsTab billing={billing} /> : null}
+      {activeTab === "pricing" ? <PricingPromotionsTab billing={billing} priceList={priceListTable("Plan price list", "What each plan costs per student per term. Change a price in Plans & Features.")} /> : null}
     </div>
   );
 }
@@ -536,7 +544,7 @@ async function InvoicesTab({
                   ]}
                 />
               ) : null}
-              {item.status !== "VOID" && item.status !== "PAID" && item.status !== "DRAFT" ? (
+              {item.status !== "VOID" && item.status !== "CANCELLED" && item.status !== "PAID" && item.status !== "DRAFT" ? (
                 <ResourceActionDialog
                   triggerLabel="Send a reminder"
                   title="Send a payment reminder"
@@ -554,7 +562,7 @@ async function InvoicesTab({
                   ]}
                 />
               ) : null}
-              {item.status !== "VOID" && item.status !== "PAID" && item.status !== "DRAFT" ? (
+              {item.status !== "VOID" && item.status !== "CANCELLED" && item.status !== "PAID" && item.status !== "DRAFT" ? (
                 <ResourceActionDialog
                   triggerLabel="Record payment"
                   title="Record a payment"
@@ -581,8 +589,8 @@ async function InvoicesTab({
                     { name: "payerRole", label: "Their role at the school", placeholder: "e.g. Bursar", section: "Who paid it" },
                     { name: "onBehalfOf", label: "Paying on behalf of", placeholder: "Leave blank if the school itself", section: "Who paid it", note: "An NGO or partner sometimes pays for a school — say so here" },
                     { name: "receiptEmail", label: "Contact for the receipt", type: "email", section: "Who paid it" },
-                    { name: "amount", label: "Amount received (₦)", type: "number", required: true, defaultValue: Math.max(0, item.totalAmount - item.amountPaid), section: "The money" },
-                    { name: "paidOn", label: "Date received", type: "date", section: "The money" },
+                    { name: "amount", label: "Amount received (₦)", type: "number", required: true, min: 1, max: Math.max(1, item.totalAmount - item.amountPaid), defaultValue: Math.max(0, item.totalAmount - item.amountPaid), section: "The money", note: "No more than what is still owed" },
+                    { name: "paidOn", label: "Date received", type: "date", required: true, section: "The money", note: "Not a future date" },
                     { name: "method", label: "Method", type: "select", options: [{ label: "Bank transfer", value: "BANK_TRANSFER" }, { label: "POS", value: "POS" }, { label: "Cash", value: "CASH" }], section: "The money" },
                     { name: "reference", label: "Bank reference / receipt no.", required: true, section: "The money", note: "Required — it is what ties the money to this invoice" }
                   ]}
@@ -726,10 +734,10 @@ async function InvoicesTab({
             />
           }
           columns={[
-            { key: "school", header: "School", render: (item) => <div><p className="font-bold text-(--color-text-primary)">{item.school}</p><p className="text-[11px] text-(--color-text-muted)">{item.kind === "NGO" ? "NGO" : "Mission"}{item.state ? ` · ${item.state}` : ""}</p><p className="text-[11px] text-(--color-text-muted)">{item.evidence ?? "No evidence recorded"}{item.evidenceRef ? ` · ${item.evidenceRef}` : ""}{item.verifiedAt ? ` · verified ${formatDay(new Date(item.verifiedAt), { day: "2-digit", month: "2-digit", year: "numeric" })} by ${item.verifiedBy ?? "—"}` : ""}</p></div> },
+            { key: "school", header: "School", render: (item) => <div><p className="font-bold text-(--color-text-primary)">{item.school}</p><p className="text-[11px] text-(--color-text-muted)">{item.kind === "NGO" ? "NGO" : "Mission"}{item.state ? ` · ${item.state}` : ""}</p><p className="text-[11px] text-(--color-text-muted)">{item.evidence ?? "No evidence recorded"}{item.evidenceRef ? ` · ${item.evidenceRef}` : ""}{item.verifiedAt ? ` · verified ${formatDate(new Date(item.verifiedAt))} by ${item.verifiedBy ?? "—"}` : ""}</p></div> },
             { key: "students", header: "Students", render: (item) => (studentsBySchool.get(item.schoolId) ?? 0).toLocaleString() },
             { key: "discount", header: "Discount", render: () => <span className="text-[11px] font-semibold">Concession tier</span> },
-            { key: "expires", header: "Verified until", render: (item) => item.expiresAt ? <span className="text-[11px]" style={{ color: item.status === "VERIFIED" && (item.daysLeft ?? 99) <= 30 ? "var(--color-warning)" : "var(--color-text-secondary)" }}>{formatDay(new Date(item.expiresAt), { day: "2-digit", month: "2-digit", year: "numeric" })}{item.status === "VERIFIED" && item.daysLeft !== null ? ` · ${item.daysLeft} days` : ""}</span> : "—" },
+            { key: "expires", header: "Verified until", render: (item) => item.expiresAt ? <span className="text-[11px]" style={{ color: item.status === "VERIFIED" && (item.daysLeft ?? 99) <= 30 ? "var(--color-warning)" : "var(--color-text-secondary)" }}>{formatDate(new Date(item.expiresAt))}{item.status === "VERIFIED" && item.daysLeft !== null ? ` · ${item.daysLeft} days` : ""}</span> : "—" },
             { key: "status", header: "State", render: (item) => <span className="text-[11px] font-bold" style={{ color: item.status === "VERIFIED" ? "var(--color-success)" : item.status === "EXPIRED" ? "var(--color-warning)" : "var(--color-text-muted)" }}>{item.status === "VERIFIED" ? "Verified" : item.status === "EXPIRED" ? "Expired — moved to Standard" : item.status === "REVOKED" ? "Revoked" : "Pending"}</span> },
             {
               key: "actions", header: "Action", render: (item) => item.status === "REVOKED" ? null : (
@@ -761,8 +769,7 @@ async function TrialsTab({ trialBilling, trialPolicy }: { trialBilling: SuperAdm
   const trials = trialBilling
     .map((item) => {
       const endsAt = item.trialEndsAt ? new Date(item.trialEndsAt).getTime() : null;
-      const msRemaining = endsAt ? endsAt - now : null;
-      const daysRemaining = msRemaining !== null ? Math.ceil(msRemaining / (1000 * 60 * 60 * 24)) : null;
+      const daysRemaining = endsAt ? daysUntil(endsAt, now) : null;
       const daysElapsed = daysRemaining !== null ? Math.min(trialPolicy.days, trialPolicy.days - daysRemaining) : null;
       const pct = daysElapsed !== null ? Math.round((Math.max(0, daysElapsed) / trialPolicy.days) * 100) : 0;
       return { ...item, daysRemaining, pct };
@@ -1067,7 +1074,7 @@ async function WalletsTab({ billing }: { billing: SuperAdminBillingRow[] }) {
   );
 }
 
-async function PricingPromotionsTab({ billing }: { billing: SuperAdminBillingRow[] }) {
+async function PricingPromotionsTab({ billing, priceList }: { billing: SuperAdminBillingRow[]; priceList: ReactNode }) {
   const codes = (await apiGetEnvelope<SuperAdminPromoCodeRow[]>("/api/super-admin/billing/promo-codes")).data ?? [];
   const schoolOptions = billing.map((item) => ({ label: item.schoolName, value: item.schoolId }));
   const now = Date.now();
@@ -1086,6 +1093,8 @@ async function PricingPromotionsTab({ billing }: { billing: SuperAdminBillingRow
   );
 
   return (
+    <div className="grid gap-[14px]">
+    {priceList}
     <TableCard
       title="Promo codes"
       description="Discount codes, the campaign each belongs to, and how they have been used."
@@ -1142,5 +1151,6 @@ async function PricingPromotionsTab({ billing }: { billing: SuperAdminBillingRow
         { key: "status", header: "Status", render: (code) => <StatusBadge status={stateOf(code)} /> }
       ]}
     />
+    </div>
   );
 }

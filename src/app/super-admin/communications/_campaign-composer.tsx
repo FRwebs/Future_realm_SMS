@@ -41,7 +41,7 @@ interface CampaignComposerProps {
   platformName: string;
 }
 
-type AudiencePreview = { recipientCount: number; schoolCount: number; sample: Array<{ name: string; email: string; role: string; school: string }> };
+type AudiencePreview = { recipientCount: number; audienceSize?: number; schoolCount: number; sample: Array<{ name: string; email: string; role: string; school: string }> };
 
 const channelDefs = [
   { key: "EMAIL", label: "Email", dot: "#2B5F8F" },
@@ -76,6 +76,8 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
 
   const [preview, setPreview] = useState<AudiencePreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  // A failed estimate is said, not shown as 0: a count of 0 reads as "nobody matches".
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const [testing, setTesting] = useState(false);
 
@@ -86,9 +88,12 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
     if (state.trim()) filters.state = state.trim();
     if (city.trim()) filters.city = city.trim();
     if (lastLoginWithinDays) filters.lastLoginWithinDays = Number(lastLoginWithinDays);
+    filters.type = type;
+    filters.channel = channel;
 
     const timer = setTimeout(async () => {
       setPreviewLoading(true);
+      setPreviewFailed(false);
       try {
         const response = await fetch("/api/super-admin/communications/audience-preview", {
           method: "POST",
@@ -98,14 +103,15 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
         });
         const json = (await response.json()) as { data?: AudiencePreview };
         if (response.ok && json.data) setPreview(json.data);
+        else setPreviewFailed(true);
       } catch {
-        // Reach estimate is a convenience — a failed preview just leaves the last known count showing.
+        setPreviewFailed(true);
       } finally {
         setPreviewLoading(false);
       }
     }, 400);
     return () => clearTimeout(timer);
-  }, [role, plan, state, city, lastLoginWithinDays]);
+  }, [role, plan, state, city, lastLoginWithinDays, type, channel]);
 
   function closeComposer() {
     router.push("/super-admin/communications?tab=campaigns");
@@ -179,7 +185,19 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
   }
 
   const audienceFilters = [
-    { label: "Role", node: <input {...form.register("role")} placeholder="e.g. SCHOOL_ADMIN, PARENT" style={fieldInputStyle} /> },
+    {
+      label: "Role",
+      node: (
+        // A list, not free text: a campaign goes to school staff, and a typo must not widen it to everyone.
+        <select {...form.register("role")} style={fieldInputStyle}>
+          <option value="">All school staff</option>
+          <option value="SCHOOL_ADMIN">Owners and administrators</option>
+          <option value="PRINCIPAL">Principals</option>
+          <option value="BURSAR">Bursars</option>
+          <option value="TEACHER">Teachers</option>
+        </select>
+      )
+    },
     {
       label: "Plan tier",
       node: (
@@ -204,12 +222,12 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
   const approvalNote =
     type === "PROMOTIONAL"
       ? {
-          title: "Super Admin or Marketing Lead sign-off required",
+          title: "Super Admin or Sales / Account Manager sign-off required",
           body: "Promotional campaigns are opt-in only — opted-out recipients are excluded automatically for this channel and cannot be manually overridden. There is no third-party commercial campaign type in this build, so a send to parents on behalf of another organisation isn't possible in any form.",
           style: { background: "#FDF6E7", border: "1px solid #F2E4C6", color: "#8A6410" }
         }
       : {
-          title: "Department Lead approval required",
+          title: "Super Admin approval required",
           body: "Operational campaigns cover platform management and school success — maintenance notices, renewal reminders, feature alerts. They bypass opt-out status and are always delivered to the computed audience.",
           style: { background: "#E4F1EC", border: "1px solid #CFE4DB", color: "#17604F" }
         };
@@ -248,10 +266,16 @@ export function CampaignComposer({ templateOptions, planFilterOptions, platformN
         <div className="mt-4 rounded-[11px] bg-[#0D2315] p-4 text-white">
           <p className="mb-1.5 text-[11px] text-white/60">Estimated reach</p>
           <p className="font-(--font-display) text-[23.5px] font-bold">
-            {previewLoading ? "…" : (preview?.recipientCount ?? 0).toLocaleString()}
+            {previewLoading ? "…" : previewFailed ? "—" : (preview?.recipientCount ?? 0).toLocaleString()}
           </p>
           <p className="mt-1.5 text-[11px] text-white/65">
-            {(preview?.schoolCount ?? 0).toLocaleString()} school{(preview?.schoolCount ?? 0) === 1 ? "" : "s"} · {type === "PROMOTIONAL" ? "opted-in recipients only" : "everyone the audience matches"}
+            {previewFailed && !previewLoading
+              ? "The estimate could not be worked out just now. Change a filter or reopen this window to try again."
+              : (
+                <>
+            {(preview?.schoolCount ?? 0).toLocaleString()} school{(preview?.schoolCount ?? 0) === 1 ? "" : "s"} · {type === "PROMOTIONAL" ? `only the ${(preview?.recipientCount ?? 0).toLocaleString()} of ${(preview?.audienceSize ?? 0).toLocaleString()} matching who opted in on ${channel === "EMAIL" ? "email" : channel === "SMS" ? "SMS" : "WhatsApp"}` : "everyone the audience matches"}
+                </>
+              )}
           </p>
         </div>
       </section>

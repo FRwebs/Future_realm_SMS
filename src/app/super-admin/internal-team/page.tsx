@@ -28,6 +28,7 @@ import { PLATFORM_SCOPES, PLATFORM_SCOPE_KEYS } from "@/lib/domain/platform-scop
 import { DepartmentsTable } from "./_departments-table";
 import { PeopleTable } from "./_people-table";
 import { CustomRolesTable, PrivilegesByRoleTable, type CustomRoleRow, type RoleBreakdownRow } from "./_roles-table";
+import { deviceLabel } from "@/lib/utils/device";
 
 const rolePurpose: Record<string, string> = {
   PLATFORM_OWNER: "Highest-tier account — holds every restricted action this system checks for.",
@@ -491,15 +492,17 @@ async function ActivityTab() {
   );
 }
 
-type AnomalyRow = { id: string; person: string; kind: string; detail: string; detectedAt: string; status: string; reviewedBy: string | null; reviewedAt: string | null; note: string | null };
+type AnomalyRow = { id: string; person: string; kind: string; detail: string; detectedAt: string; status: string; reviewedBy: string | null; reviewedAt: string | null; note: string | null; assignedTo: string | null; assignedToId: string | null };
 const ANOMALY_LABEL: Record<string, string> = { OUT_OF_HOURS: "Outside working hours", NEW_DEVICE: "Unfamiliar device", LARGE_EXPORT: "Large export", TWO_PLACES: "Two places at once" };
 
 async function SecurityTab() {
-  const [sessions, ipRules, anomalies] = await Promise.all([
+  const [sessions, ipRules, anomalies, team] = await Promise.all([
     apiGet("/api/super-admin/internal-team/sessions", observe<SuperAdminInternalSession[]>(SuperAdminInternalSessionListSchema)),
     apiGet("/api/super-admin/internal-team/ip-rules", observe<SuperAdminIpAccessRule[]>(SuperAdminIpAccessRuleListSchema)),
-    apiGet("/api/super-admin/internal-team/anomalies", observe<AnomalyRow[]>(localContracts["src/app/super-admin/internal-team/page.tsx#1e138ced"]))
+    apiGet("/api/super-admin/internal-team/anomalies", observe<AnomalyRow[]>(localContracts["src/app/super-admin/internal-team/page.tsx#1e138ced"])),
+    apiGet("/api/super-admin/internal-team", observe<SuperAdminInternalMember[]>(SuperAdminInternalMemberListSchema))
   ]);
+  const assignees = team.filter((member) => member.status === "ACTIVE").map((member) => ({ label: `${member.name} · ${member.role.toLowerCase().replace(/_/g, " ")}`, value: member.id }));
 
   return (
     <div className="grid gap-[14px]">
@@ -548,13 +551,13 @@ async function SecurityTab() {
           { key: "person", header: "Person", render: (row) => <span className="font-semibold text-(--color-text-primary)">{row.person}</span> },
           { key: "flag", header: "Flag", render: (row) => <div><p className="font-semibold">{ANOMALY_LABEL[row.kind] ?? row.kind}</p><p className="text-[12px] text-(--color-text-secondary)">{row.detail}</p></div> },
           { key: "when", header: "When", render: (row) => formatDate(row.detectedAt) },
-          { key: "outcome", header: "Outcome", render: (row) => (row.status === "OPEN" ? <span className="text-(--color-warning) font-semibold">Open</span> : <span className="text-[12px]">{row.status === "ESCALATED" ? "Escalated" : "Reviewed"} by {row.reviewedBy ?? "—"}{row.note ? ` — ${row.note}` : ""}</span>) },
+          { key: "outcome", header: "Outcome", render: (row) => (row.status === "OPEN" ? <span className="text-(--color-warning) font-semibold">Open{row.assignedTo ? <span className="font-normal text-(--color-text-secondary)"> — with {row.assignedTo}</span> : null}</span> : <span className="text-[12px]">{row.status === "ESCALATED" ? "Escalated" : "Reviewed"} by {row.reviewedBy ?? "—"}{row.note ? ` — ${row.note}` : ""}</span>) },
           {
             key: "actions",
             header: "",
             render: (row) =>
               row.status === "OPEN" ? (
-                <ResourceActionDialog triggerLabel="Review" title={`Review — ${ANOMALY_LABEL[row.kind] ?? row.kind}`} description={row.detail} endpoint={`/api/super-admin/internal-team/anomalies/${row.id}/review`} method="POST" variant="textAction" submitLabel="Record review" fields={[{ name: "outcome", label: "Outcome", type: "select", defaultValue: "BENIGN", options: [{ label: "Explained — nothing to do", value: "BENIGN" }, { label: "Escalate to a security incident", value: "ESCALATE" }] }, { name: "note", label: "What you found", type: "textarea", required: true }]} />
+                <div className="flex items-center gap-[10px]"><ResourceActionDialog triggerLabel={row.assignedTo ? "Reassign" : "Assign"} title="Give this flag to someone" description={row.detail} endpoint={`/api/super-admin/internal-team/anomalies/${row.id}/assign`} method="POST" variant="textAction" submitLabel="Assign" fields={[{ name: "userId", label: "Who should look at it", type: "select", defaultValue: row.assignedToId ?? "", options: assignees, required: true }]} /><ResourceActionDialog triggerLabel="Review" title={`Review — ${ANOMALY_LABEL[row.kind] ?? row.kind}`} description={row.detail} endpoint={`/api/super-admin/internal-team/anomalies/${row.id}/review`} method="POST" variant="textAction" submitLabel="Record review" fields={[{ name: "outcome", label: "Outcome", type: "select", defaultValue: "BENIGN", options: [{ label: "Explained — nothing to do", value: "BENIGN" }, { label: "Escalate to a security incident", value: "ESCALATE" }] }, { name: "note", label: "What you found", type: "textarea", required: true }]} /></div>
               ) : null
           }
         ]}
@@ -578,7 +581,7 @@ async function SecurityTab() {
           },
           { key: "role", header: "Role", render: (item) => item.role.replaceAll("_", " ") },
           { key: "ip", header: "IP address", render: (item) => item.ipAddress ?? "—" },
-          { key: "device", header: "Device", render: (item) => item.device ?? "—" },
+          { key: "device", header: "Device", render: (item) => deviceLabel(item.device) },
           { key: "lastActivity", header: "Last activity", render: (item) => formatDate(item.lastActivityAt) },
           { key: "expires", header: "Expires", render: (item) => formatDate(item.expiresAt) },
           {
@@ -589,7 +592,7 @@ async function SecurityTab() {
                 <ResourceActionDialog
                   triggerLabel="Revoke session"
                   title={`Revoke session — ${item.name}`}
-                  description="Marks this session revoked in the database. Note: the device's existing token isn't independently re-checked per request, so it can remain usable until it naturally expires rather than ending instantly."
+                  description="Ends this session now. The device is signed out on its very next request, and the revocation is kept in the audit log."
                   endpoint={`/api/super-admin/internal-team/sessions/${item.id}/revoke`}
                   method="PATCH"
                   variant="menuDanger"

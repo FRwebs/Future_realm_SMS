@@ -118,7 +118,7 @@ export default async function SuperAdminConfigLibraryPage({ searchParams }: { se
   const curriculumRuns = data.portabilityRuns.filter((run) => run.kind === "CURRICULUM" && inPlay.has(run.targetId));
   const portabilityRows = TESTS.map(([test, question, failure]) => {
     const results = curriculumRuns.map((run) => ({ run, result: run.results.find((r) => r.test === test) })).filter((entry): entry is { run: (typeof curriculumRuns)[number]; result: NonNullable<typeof entry.result> } => Boolean(entry.result));
-    const state: "PASS" | "PARTIAL" | "FAIL" | "NONE" = results.length === 0 ? "NONE" : results.some((e) => e.result.state === "FAIL") ? "FAIL" : results.some((e) => e.result.state === "PARTIAL") ? "PARTIAL" : "PASS";
+    const state: "PASS" | "PARTIAL" | "FAIL" | "NONE" = results.length === 0 ? "NONE" : results.some((e) => e.result.state === "FAIL") ? "FAIL" : results.every((e) => e.result.state !== "PASS") ? "FAIL" : results.some((e) => e.result.state === "PARTIAL") ? "PARTIAL" : "PASS";
     return { test, question, failure, state, of: results.length, passing: results.filter((e) => e.result.state === "PASS").length };
   });
   const portabilityFindings = curriculumRuns.flatMap((run) => run.results.filter((r) => r.state !== "PASS").map((r) => `${r.test} · ${run.targetName} — ${r.note}`));
@@ -234,7 +234,7 @@ export default async function SuperAdminConfigLibraryPage({ searchParams }: { se
                 : <span className="inline-flex rounded-full bg-(--color-warning-dim) px-[9px] py-[3px] text-[11px] font-bold text-(--color-warning)">Partial</span>
             }
           ]}
-          footnote="Partial means the platform does not yet do all of it: a score record carries no curriculum-version tag of its own, so a past report card is rebuilt from the school’s own copy rather than from a stored version. Publishing a new version tells the owner and principal of every school that took the old one; nothing is applied to them."
+          footnote="Partial means the platform does not yet do all of it. A report card, once published, is stored exactly as it was issued and reprints as issued; a correction adds a revision beside it. A school cannot change maximums, weights or grade bands once a term holds marks: a change is asked for with a reason, approved by a leader other than the person asking, and takes effect from the next term. What is not yet done: a score record carries no curriculum-version tag of its own, so the version a past result was worked out under is known from the term, not from a tag on the record. Publishing a new version tells the owner and principal of every school that took the old one; nothing is applied to them."
         />
 
         <FlowSteps
@@ -277,7 +277,7 @@ export default async function SuperAdminConfigLibraryPage({ searchParams }: { se
               { key: "from", header: "From", render: (row) => row.fromSubject },
               { key: "to", header: "To", render: (row) => row.toSubject },
               { key: "relationship", header: "Relationship", render: (row) => <span className="inline-flex rounded-full bg-(--color-info-dim) px-[9px] py-[3px] text-[11px] font-bold text-(--color-info)">{row.relationship.charAt(0) + row.relationship.slice(1).toLowerCase()}</span> },
-              { key: "x", header: "", render: (row) => <ResourceActionDialog triggerLabel="Remove" title="Remove this mapping" description={`${row.fromSubject} → ${row.toSubject}`} endpoint={`/api/super-admin/config-library/mappings/${row.id}`} method="DELETE" variant="textActionDanger" submitLabel="Remove" confirmLabel="Confirm" fields={[]} /> }
+              { key: "x", header: "", render: (row) => (row.retiredAt ? <span className="text-[11px] text-(--color-text-muted)">Retired {formatDate(row.retiredAt)}{row.retiredReason ? ` — ${row.retiredReason}` : ""}</span> : <ResourceActionDialog triggerLabel="Retire" title="Retire this mapping" description={`${row.fromSubject} → ${row.toSubject}. A mapping is never deleted: it stays on record, marked retired, with your reason.`} endpoint={`/api/super-admin/config-library/mappings/${row.id}/retire`} method="PATCH" variant="textActionDanger" submitLabel="Retire" confirmLabel="Confirm" fields={[{ name: "reason", label: "Why", type: "textarea", required: true }]} />) }
             ]}
             emptyState="No subject has been mapped between versions yet — it matters once a template has a second version."
           />

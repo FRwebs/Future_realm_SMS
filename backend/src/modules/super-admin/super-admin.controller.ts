@@ -234,8 +234,8 @@ export class SuperAdminController {
   }
 
   @Delete("users/:userId")
-  deleteUser(@CurrentSession() session: SessionPayload, @Param("userId") userId: string) {
-    return this.superAdminService.softDeleteUser(session, userId);
+  deleteUser(@CurrentSession() session: SessionPayload, @Param("userId") userId: string, @Body() body: unknown) {
+    return this.superAdminService.softDeleteUser(session, userId, body);
   }
 
   @Get("billing")
@@ -698,6 +698,11 @@ export class SuperAdminController {
   @Patch("feature-flags/branding/:assetId/apply")
   applyBrandingAsset(@CurrentSession() session: SessionPayload, @Param("assetId") assetId: string) {
     return this.superAdminService.applyBrandingAsset(session, assetId);
+  }
+
+  @Patch("feature-flags/branding/:assetId/withdraw")
+  withdrawBrandingAsset(@CurrentSession() session: SessionPayload, @Param("assetId") assetId: string, @Body() body: unknown) {
+    return this.superAdminService.withdrawBrandingAsset(session, assetId, body);
   }
 
   @Patch("feature-flags/:flagId/rollout")

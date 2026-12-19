@@ -10,5 +10,5 @@ export const fill = (text: string, vars: Record<string, string | number>) => tex
 export async function renderTrigger(key: TriggerKey, vars: Record<string, string | number>, fallback: { subject: string; body: string }) {
   const template = await prisma.messageTemplate.findFirst({ where: { triggerKey: key, retiredAt: null, approvalStatus: "APPROVED" }, orderBy: { updatedAt: "desc" } });
   if (!template) return { ...fallback, templateId: null as string | null };
-  return { subject: template.name, body: fill(template.body, vars), templateId: template.id as string | null };
+  return { subject: fill(template.name, vars), body: fill(template.body, vars), templateId: template.id as string | null };
 }

@@ -247,22 +247,38 @@ export class TemplatesService {
     if (!from || !to) throw new BadRequestException("Both templates must exist.");
     if (from.id === to.id) throw new BadRequestException("A mapping goes from one version to a different one.");
     if (from.name !== to.name) throw new BadRequestException("Mappings are between versions of the same template.");
+    // A mapping reads forward in time: from the version a school had to the one it moves to, never back.
+    const asNumbers = (version: string) => version.replace(/^v/i, "").split(".").map((part) => Number(part));
+    const [fromParts, toParts] = [asNumbers(from.version), asNumbers(to.version)];
+    if ([...fromParts, ...toParts].every((part) => Number.isFinite(part))) {
+      const length = Math.max(fromParts.length, toParts.length);
+      for (let i = 0; i < length; i += 1) {
+        const [x, y] = [fromParts[i] ?? 0, toParts[i] ?? 0];
+        if (x === y) continue;
+        if (y < x) throw new BadRequestException(`A mapping goes from an older version to a newer one, and ${to.version} is older than ${from.version}.`);
+        break;
+      }
+    }
     if (!from.subjects.some((s) => platformSubjectKey(s) === platformSubjectKey(input.fromSubject))) throw new BadRequestException(`${input.fromSubject} is not a subject in version ${from.version}.`);
     if (!to.subjects.some((s) => platformSubjectKey(s) === platformSubjectKey(input.toSubject))) throw new BadRequestException(`${input.toSubject} is not a subject in version ${to.version}.`);
     const row = await prisma.templateSubjectMapping.upsert({
       where: { fromTemplateId_toTemplateId_fromSubject_toSubject: { fromTemplateId: from.id, toTemplateId: to.id, fromSubject: input.fromSubject, toSubject: input.toSubject } },
       create: { ...input, createdById: session.userId },
-      update: { relationship: input.relationship }
+      // Saving a mapping that was retired puts it back in force.
+      update: { relationship: input.relationship, retiredAt: null, retiredById: null, retiredReason: null }
     });
     await this.audit(session, AuditAction.CREATE, "TemplateSubjectMapping", row.id, { from: `${from.name} ${from.version}`, to: to.version, fromSubject: input.fromSubject, toSubject: input.toSubject });
     return { id: row.id };
   }
 
-  async removeMapping(session: SessionPayload, id: string) {
+  /** Mappings are append-only: a mapping that no longer applies is retired with a reason, and stays on record. */
+  async retireMapping(session: SessionPayload, id: string, payload: unknown) {
+    const { reason } = z.object({ reason: z.string().trim().min(5, "Say why this mapping no longer applies.") }).parse(payload ?? {});
     const row = await prisma.templateSubjectMapping.findUnique({ where: { id } });
     if (!row) throw new NotFoundException("Mapping not found.");
-    await prisma.templateSubjectMapping.delete({ where: { id } });
-    await this.audit(session, AuditAction.DELETE, "TemplateSubjectMapping", id, { fromSubject: row.fromSubject, toSubject: row.toSubject });
+    if (row.retiredAt) throw new BadRequestException("That mapping is already retired.");
+    await prisma.templateSubjectMapping.update({ where: { id }, data: { retiredAt: new Date(), retiredById: session.userId, retiredReason: reason } });
+    await this.audit(session, AuditAction.UPDATE, "TemplateSubjectMapping", id, { retired: true, reason, fromSubject: row.fromSubject, toSubject: row.toSubject });
     return { id };
   }
 
@@ -321,7 +337,7 @@ export class TemplatesService {
       reportCards: cards,
       frameworks,
       portabilityRuns: runs,
-      mappings: mappings.map((m) => ({ id: m.id, template: byId.get(m.fromTemplateId)?.name ?? "A removed template", fromVersion: byId.get(m.fromTemplateId)?.version ?? "?", toVersion: byId.get(m.toTemplateId)?.version ?? "?", fromSubject: m.fromSubject, toSubject: m.toSubject, relationship: m.relationship, at: m.createdAt.toISOString() })),
+      mappings: mappings.map((m) => ({ id: m.id, template: byId.get(m.fromTemplateId)?.name ?? "A removed template", fromVersion: byId.get(m.fromTemplateId)?.version ?? "?", toVersion: byId.get(m.toTemplateId)?.version ?? "?", fromSubject: m.fromSubject, toSubject: m.toSubject, relationship: m.relationship, at: m.createdAt.toISOString(), retiredAt: m.retiredAt?.toISOString() ?? null, retiredReason: m.retiredReason ?? null })),
       profiles: profiles.map((p) => ({ ...p, createdAt: undefined, updatedAt: p.updatedAt.toISOString(), schools: schoolsByCountry.find((row) => row.country === p.country)?._count._all ?? 0 })),
       adoptions: recent.map((row) => ({ id: row.id, school: schoolNames.get(row.schoolId) ?? "A removed school", kind: row.kind, template: row.templateName, version: row.version, at: row.adoptedAt.toISOString() })),
       unprofiled: schoolsByCountry.filter((row) => !profiles.some((p) => p.country === row.country)).map((row) => ({ country: row.country, schools: row._count._all }))

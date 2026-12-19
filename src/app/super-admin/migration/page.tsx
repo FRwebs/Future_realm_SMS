@@ -221,8 +221,9 @@ async function RetentionTable() {
 async function SetupProgressTab({ progress }: { progress: SuperAdminSetupProgress }) {
   const team = await apiGet("/api/super-admin/internal-team", observe<SuperAdminInternalMember[]>(SuperAdminInternalMemberListSchema));
   const managerOptions = team.filter((member) => member.status === "ACTIVE").map((member) => ({ label: `${member.name} (${member.role.replaceAll("_", " ")})`, value: member.email }));
-  const totalSchools = progress.steps[0]?.reached ?? 0;
-  const fullyComplete = progress.steps.length > 0 ? Math.min(...progress.steps.map((s) => s.completed)) : 0;
+  const totalSchools = progress.schoolsInSetup ?? progress.steps[0]?.reached ?? 0;
+  // A school that has done every step, counted once — not the weakest step's tally, which is a different number.
+  const fullyComplete = progress.schoolsFinished ?? 0;
   const mostAbandoned = progress.steps.reduce<{ label: string; completionRatePct: number } | null>((worst, step) => {
     if (!worst || step.completionRatePct < worst.completionRatePct) return { label: step.label, completionRatePct: step.completionRatePct };
     return worst;
@@ -231,8 +232,8 @@ async function SetupProgressTab({ progress }: { progress: SuperAdminSetupProgres
   return (
     <div className="grid gap-[14px]">
       <section className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
-        <StatCard label="Schools in setup" value={totalSchools} detail="Provisioned or in trial." tone="dark" icon={School} />
-        <StatCard label="Setup complete" value={fullyComplete} detail={totalSchools > 0 ? `${Math.round((fullyComplete / totalSchools) * 100)}% of the cohort` : "No schools yet"} tone="success" icon={Check} />
+        <StatCard label="Schools in setup" value={totalSchools} detail="On a trial or paying; each counted once." tone="dark" icon={School} />
+        <StatCard label="Setup complete" value={fullyComplete} detail={totalSchools > 0 ? `${Math.round((fullyComplete / totalSchools) * 100)}% of the ${totalSchools} in setup; the other ${totalSchools - fullyComplete} are still going` : "No schools yet"} tone="success" icon={Check} />
         <StatCard label="Incomplete past 5 days" value={progress.stalled.length} detail="Account Manager alerted." tone={progress.stalled.length > 0 ? "danger" : "success"} icon={Clock} />
         <StatCard label="Most abandoned step" value={mostAbandoned?.label ?? "—"} detail="Highest drop-off." tone="warning" icon={TriangleAlert} />
         <StatCard label="Median time to complete" value={progress.medianHoursToComplete === null || progress.medianHoursToComplete === undefined ? "No finishers yet" : progress.medianHoursToComplete >= 48 ? `${Math.round((progress.medianHoursToComplete / 24) * 10) / 10} days` : `${progress.medianHoursToComplete} h`} detail={progress.schoolsFinished ? `Signup to the last step, across ${progress.schoolsFinished} school${progress.schoolsFinished === 1 ? "" : "s"} that finished all six` : "No school has finished all six steps yet"} icon={Clock} />

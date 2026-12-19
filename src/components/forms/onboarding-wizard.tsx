@@ -25,6 +25,7 @@ import { getDefaultPathForRole, normalizeRole } from "@/lib/auth/roles";
 import { PHONE_PLACEHOLDER, geoFor } from "@/lib/onboarding/geo";
 import { createSignupStepSchema, fieldsOfStep, type SignupStepContext, type SignupValues } from "@/lib/validation/signup";
 import { focusOnMount } from "@/lib/ui/focus";
+import { ADDRESS_RULE } from "@/lib/domain/reserved-addresses";
 
 type SignupRole = "admin" | "teacher";
 type View = "fork" | "wiz" | "done" | "verify";
@@ -36,7 +37,7 @@ interface SlugState {
   note: string;
 }
 
-const IDLE_SLUG: SlugState = { tone: "idle", badge: "Type to check", note: "Lowercase letters and numbers only, 3–30 characters." };
+const IDLE_SLUG: SlugState = { tone: "idle", badge: "Type to check", note: ADDRESS_RULE };
 
 const ADMIN_STEPS = [
   { label: "About you", sub: "Your name, role and email" },
@@ -153,7 +154,8 @@ function resolveLandingPath(role: string) {
 }
 
 function slugify(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9-]/g, "");
+  /* Not stripped: a character that cannot be used is left in view so the address check can say so, instead of silently becoming a different address. */
+  return value.toLowerCase().replace(/\s+/g, "-");
 }
 
 function fieldWrap(children: React.ReactNode) {
@@ -203,6 +205,7 @@ export function OnboardingWizard() {
   const [showPassword, setShowPassword] = useState(false);
   // The data processing agreement: ticked by the person signing up, and read from the platform when they ask to see it.
   const [acceptAgreement, setAcceptAgreement] = useState(false);
+  const [newsChannels, setNewsChannels] = useState<Array<"EMAIL" | "SMS" | "WHATSAPP">>([]);
   const [agreement, setAgreement] = useState<{ version: string; body: string } | null>(null);
   async function readAgreement() {
     const response = await fetch("/api/v1/onboarding/agreement").catch(() => null);
@@ -493,6 +496,7 @@ export function OnboardingWizard() {
             ministryApprovalNumber: regNumber2 || undefined,
             startTrial,
             acceptAgreement,
+            newsChannels,
             levels: levelsList(),
             partnerCode: new URLSearchParams(window.location.search).get("partner") ?? undefined
           }
@@ -1333,6 +1337,18 @@ export function OnboardingWizard() {
                     {agreement ? "Hide the agreement" : "Read the agreement"}
                   </button>
                   {agreement ? <textarea readOnly aria-label="Data processing agreement" rows={12} className="mt-2 w-full resize-none rounded-[9px] border border-[#e6eee9] bg-white p-3 text-[11px] leading-[1.6] text-[#435048]" value={`Version ${agreement.version}\n\n${agreement.body}`} /> : null}
+                  <fieldset className="mt-3 border-t border-[#e6eee9] pt-3">
+                    <legend className="text-[12px] font-semibold text-[#0d2315]">Product news and offers (optional)</legend>
+                    <p className="mb-2 text-[11px] text-[#5f6e65]">Tick the ways you are happy to hear from us. Nothing is ticked for you, and you can change this later.</p>
+                    <div className="flex flex-wrap gap-x-5 gap-y-2">
+                      {([["EMAIL", "Email"], ["SMS", "SMS"], ["WHATSAPP", "WhatsApp"]] as const).map(([value, label]) => (
+                        <label key={value} className="flex items-center gap-2 text-[12px] text-[#0d2315]">
+                          <input type="checkbox" checked={newsChannels.includes(value)} onChange={(e) => setNewsChannels((current) => (e.target.checked ? [...current, value] : current.filter((entry) => entry !== value)))} />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-[1.15fr_0.85fr]">
                   <div className="relative overflow-hidden rounded-[18px] p-[23.5px]" style={{ background: "#0d2315" }}>
