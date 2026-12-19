@@ -688,6 +688,9 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
   );
   const riskCaseExtrasById = new Map(riskCaseExtras.map((entry) => [entry.schoolId, entry]));
 
+  // The team is read so an account manager is picked, not typed: an address with one letter wrong assigns nobody.
+  const teamEnvelope = await apiGetEnvelope<Array<{ name: string; email: string; status: string }>>("/api/super-admin/internal-team").catch(() => ({ data: [] as Array<{ name: string; email: string; status: string }> }));
+  const managerOptions = (teamEnvelope.data ?? []).filter((member) => member.status === "ACTIVE").map((member) => ({ label: `${member.name} · ${member.email}`, value: member.email }));
   const plansEnvelope = await apiGetEnvelope<SuperAdminPlanRow[]>("/api/super-admin/plans");
   const activePlans = (plansEnvelope.data ?? []).filter((plan) => plan.isActive).sort((a, b) => a.monthlyPrice - b.monthlyPrice);
 
@@ -827,6 +830,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
           ) : null}
           <SchoolBulkTable
             schools={schools}
+            managerOptions={managerOptions}
             filterBar={
               <FilterToolbar
                 action="/super-admin/schools"

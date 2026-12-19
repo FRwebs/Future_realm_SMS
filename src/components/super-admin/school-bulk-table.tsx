@@ -162,7 +162,7 @@ function downloadCsv(schools: SuperAdminSchoolRow[]) {
   URL.revokeObjectURL(url);
 }
 
-export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { schools: SuperAdminSchoolRow[]; filterBar?: ReactNode; paginationFooter?: ReactNode }) {
+export function SchoolBulkTable({ schools, filterBar, paginationFooter, managerOptions = [] }: { schools: SuperAdminSchoolRow[]; filterBar?: ReactNode; paginationFooter?: ReactNode; managerOptions?: Array<{ label: string; value: string }> }) {
   // Two places a message belongs: inside the dialog that is open (what is wrong with what was typed), and above the table (what the action did).
   const router = useRouter();
   const dialogNotice = useNotice();
@@ -249,7 +249,7 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
 
   async function submitAccountManager() {
     if (!managerEmail.trim()) {
-      dialogNotice.warning("An email is needed", "Enter the account manager's email.");
+      dialogNotice.warning("Choose a team member", "Pick the account manager from the list.");
       return;
     }
     dialogNotice.clear();
@@ -661,15 +661,18 @@ export function SchoolBulkTable({ schools, filterBar, paginationFooter }: { scho
       <Modal open={managerDialogOpen} onClose={() => setManagerDialogOpen(false)} title="Assign account manager" subtitle={`Applies to ${selectedIds.length} school(s).`}>
         <div className="grid gap-4">
           <label className="block">
-            <span className="mb-1.5 block text-[11px] font-semibold text-(--color-text-secondary)">Account manager email</span>
-            <input
-              type="email"
+            <span className="mb-1.5 block text-[11px] font-semibold text-(--color-text-secondary)">Account manager</span>
+            <select
               value={managerEmail}
               onChange={(event) => setManagerEmail(event.target.value)}
               className="field-control h-10 w-full rounded-[9px] text-[12px]"
-              placeholder="manager@futurerealm.sms"
-            />
-            <span className="mt-1.5 block text-[11px] text-(--color-text-muted)">Must be an active internal team member.</span>
+            >
+              <option value="">Choose a team member</option>
+              {managerOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+            <span className="mt-1.5 block text-[11px] text-(--color-text-muted)">Only active back-office team members are listed.</span>
           </label>
         </div>
         <InlineNotice notice={dialogNotice.notice} onDismiss={dialogNotice.clear} className="mt-4" />
