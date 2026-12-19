@@ -6,7 +6,7 @@ import { useState } from "react";
 import { EqualTable } from "@/components/ui/equal-table";
 import { sendJsonForData } from "@/lib/modules/submit";
 
-type Kind = "students" | "guardians" | "staff" | "attendance" | "fees";
+type Kind = "students" | "guardians" | "staff" | "attendance" | "fees" | "results";
 type State = "UPLOADED" | "CHECKED" | "AWAITING_APPROVAL" | "IMPORTED" | "SIGNED_OFF" | "ROLLED_BACK";
 type Finding = { row: number; name: string; status: "ready" | "problem" | "duplicate"; notes: string[] };
 export type ImportBatch = {
@@ -207,7 +207,7 @@ export function BulkImport({ area, list, batch: opened }: { area: "people" | "st
             {batch.signedOffBy ? ` · signed off by ${batch.signedOffBy}` : ""}
             {batch.rolledBackBy ? ` · taken back by ${batch.rolledBackBy}: ${batch.rollbackReason}` : ""}
           </p>
-          {reconciliation.groups.length ? <Rows head={[batch.kind === "staff" ? "Role" : batch.kind === "attendance" ? "Term" : batch.kind === "fees" ? "Total" : "Arm", "Added"]} rows={reconciliation.groups.map(([name, count]) => [name, count])} /> : null}
+          {reconciliation.groups.length ? <Rows head={[batch.kind === "staff" ? "Role" : batch.kind === "attendance" || batch.kind === "results" ? "Term" : batch.kind === "fees" ? "Total" : "Arm", "Added"]} rows={reconciliation.groups.map(([name, count]) => [name, count])} /> : null}
           {reconciliation.leftOut.length ? <Rows head={["Row left out", "Name", "Why"]} rows={reconciliation.leftOut.slice(0, 200).map((finding) => [finding.row, finding.name, finding.notes.join(" ")])} /> : null}
           <div className="mt-4 flex flex-wrap gap-2">
             {batch.state === "IMPORTED" && batch.mayApprove ? <button type="button" className={PRIMARY} disabled={busy} onClick={() => step("sign-off", {}, "It could not be signed off.")}>Sign off</button> : null}
@@ -215,7 +215,7 @@ export function BulkImport({ area, list, batch: opened }: { area: "people" | "st
           </div>
           {batch.state === "IMPORTED" ? (
             <p className="mt-2 text-[12px] leading-[1.6]" style={{ color: MUTED }}>
-              {batch.kind === "attendance" ? "These marks count towards each child's term attendance and the registers. They carry no clock time, because they were taken before the platform." : batch.kind === "fees" ? "Each balance is an invoice parents can see and pay from the parent app. No message has been sent to the families." : batch.kind === "students" ? "Published fee structures bill these children when you sign off. No consent was recorded for their families: ask for it under Parents & Guardians." : batch.kind === "staff" ? "No password or invitation has been sent. Each person sets their own from the link you send them." : "No parent account has been opened and no message sent."}
+              {batch.kind === "attendance" ? "These marks count towards each child's term attendance and the registers. They carry no clock time, because they were taken before the platform." : batch.kind === "results" ? "These are kept on each child's record as results from before the platform. They do not change this term's averages, positions or report cards, and families do not see them." : batch.kind === "fees" ? "Each balance is an invoice parents can see and pay from the parent app. No message has been sent to the families." : batch.kind === "students" ? "Published fee structures bill these children when you sign off. No consent was recorded for their families: ask for it under Parents & Guardians." : batch.kind === "staff" ? "No password or invitation has been sent. Each person sets their own from the link you send them." : "No parent account has been opened and no message sent."}
             </p>
           ) : null}
           {batch.state === "IMPORTED" && batch.mayApprove ? (

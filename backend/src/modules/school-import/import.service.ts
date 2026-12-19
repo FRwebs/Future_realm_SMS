@@ -18,8 +18,9 @@ import { billNewArrivals } from "../../common/fee-billing";
 import { assertMayDecideOwn } from "../../common/self-approval";
 import { readSpreadsheet, writeWorkbook, type Cell } from "../../common/xlsx";
 import { armName } from "../attendance-management/attendance.shared";
+import { gradeOf, loadBands } from "../score-results/scores.shared";
 import { ROLE_CHOICES, ConfigStore } from "../staff-access/staff-access.shared";
-import { FIELDS, KIND_LABEL, guessMapping, nameKey, phoneKey, readAmount, readDate, readPhone, type Kind } from "./import.fields";
+import { FIELDS, KIND_LABEL, guessMapping, nameKey, phoneKey, readAmount, readDate, readMark, readPhone, type Kind } from "./import.fields";
 import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 /**
@@ -38,7 +39,7 @@ type State = "UPLOADED" | "CHECKED" | "AWAITING_APPROVAL" | "IMPORTED" | "SIGNED
 type Finding = { row: number; name: string; status: "ready" | "problem" | "duplicate"; notes: string[] };
 type Landing = Record<string, string>;
 type Summary = { total: number; ready: number; problem: number; duplicate: number; newGuardians: number; linkedGuardians: number };
-type Created = { students: string[]; guardians: string[]; links: Array<{ studentId: string; guardianId: string }>; users: string[]; staff: string[]; attendance?: string[]; invoices?: string[] };
+type Created = { students: string[]; guardians: string[]; links: Array<{ studentId: string; guardianId: string }>; users: string[]; staff: string[]; attendance?: string[]; invoices?: string[]; results?: string[] };
 type Reconciliation = { fileRows: number; imported: number; leftOut: Finding[]; newGuardians: number; linkedGuardians: number; issued: Array<{ row: number; name: string; number: string }>; groups: Array<[string, number]> };
 type Batch = {
   kind: Kind; fileName: string; headers: string[]; rows: string[][]; mapping: Record<string, string>; state: State;
@@ -49,14 +50,15 @@ type Batch = {
 };
 
 export type Area = "people" | "staff" | "history";
-const KINDS: Record<Area, Kind[]> = { people: ["students", "guardians"], staff: ["staff"], history: ["attendance", "fees"] };
+const KINDS: Record<Area, Kind[]> = { people: ["students", "guardians"], staff: ["staff"], history: ["attendance", "fees", "results"] };
 
 type StudentPlan = { row: number; name: string; firstName: string; middleName: string | null; lastName: string; gender: "MALE" | "FEMALE"; dob: Date; classId: string; arm: string; adm: string | null; admitted: Date; previousSchool: string | null; nationality: string; stateOfOrigin: string | null; address: string | null; guardian: { id: string | null; key: string; firstName: string; lastName: string; phone: string; email: string | null; relation: string } };
 type GuardianPlan = { row: number; name: string; id: string | null; firstName: string; lastName: string; phone: string; email: string | null; relation: string; occupation: string | null; address: string | null; children: string[] };
 type StaffPlan = { row: number; name: string; firstName: string; lastName: string; email: string; phone: string; roleLabel: string; role: UserRole; staffNo: string | null; departmentId: string | null; gender: "MALE" | "FEMALE" | null; employment: string; qualification: string | null; startDate: Date };
 type AttendancePlan = { row: number; name: string; studentId: string; classId: string; termId: string; termName: string; date: Date; status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED"; reason: string | null };
 type FeePlan = { row: number; name: string; studentId: string; classId: string | null; sessionId: string | null; termId: string | null; amount: number; description: string; dueOn: Date };
-type Analysis = { findings: Finding[]; students: StudentPlan[]; guardians: GuardianPlan[]; staff: StaffPlan[]; attendance: AttendancePlan[]; fees: FeePlan[]; summary: Summary };
+type ResultPlan = { row: number; name: string; studentId: string; classId: string; className: string; termId: string; sessionId: string | null; termName: string; sessionLabel: string; subjectId: string; subject: string; total: number; grade: string; remark: string | null };
+type Analysis = { findings: Finding[]; students: StudentPlan[]; guardians: GuardianPlan[]; staff: StaffPlan[]; attendance: AttendancePlan[]; fees: FeePlan[]; results: ResultPlan[]; summary: Summary };
 
 const store = (schoolId: string) => new ConfigStore(schoolId, "bulk-import");
 const title = (value: string) => value.trim().replace(/\s+/g, " ");
@@ -109,6 +111,13 @@ export class SchoolImportService {
     if (kind === "attendance") {
       const terms = await prisma.term.findMany({ where: { schoolId: session.schoolId }, orderBy: { startDate: "asc" } });
       help.push([""], ["Terms the school has set up (a date must fall inside one)"], ...terms.map((term): Cell[] => [`${term.name}: ${term.startDate.toISOString().slice(0, 10)} to ${term.endDate.toISOString().slice(0, 10)}`]));
+    }
+    if (kind === "results") {
+      const [terms, subjects] = await Promise.all([
+        prisma.term.findMany({ where: { schoolId: session.schoolId }, include: { academicSession: { select: { name: true } } }, orderBy: { startDate: "asc" } }),
+        prisma.subject.findMany({ where: { schoolId: session.schoolId, deletedAt: null, isActive: true }, orderBy: { name: "asc" } }),
+      ]);
+      help.push([""], ["Terms the school has set up"], ...terms.map((term): Cell[] => [`${term.name} · ${term.academicSession?.name ?? ""}`]), [""], ["Subjects at this school"], ...subjects.map((subject): Cell[] => [subject.name]));
     }
     return {
       fileName: `${kind}-import-template.xlsx`,
@@ -176,14 +185,14 @@ export class SchoolImportService {
     const columns = new Map(Object.entries(batch.mapping).map(([key, header]) => [key, batch.headers.indexOf(header)]));
     const read = (row: string[], key: string) => { const at = columns.get(key); return at === undefined || at < 0 ? "" : (row[at] ?? "").trim(); };
     const rule = await phoneRuleFor(schoolId);
-    const analysis: Analysis = { findings: [], students: [], guardians: [], staff: [], attendance: [], fees: [], summary: { total: batch.rows.length, ready: 0, problem: 0, duplicate: 0, newGuardians: 0, linkedGuardians: 0 } };
+    const analysis: Analysis = { findings: [], students: [], guardians: [], staff: [], attendance: [], fees: [], results: [], summary: { total: batch.rows.length, ready: 0, problem: 0, duplicate: 0, newGuardians: 0, linkedGuardians: 0 } };
     const finding = (row: number, name: string, problems: string[], duplicates: string[], warnings: string[]) => {
       const status = problems.length ? "problem" : duplicates.length ? "duplicate" : "ready";
       analysis.findings.push({ row, name: name || "(no name)", status, notes: [...problems, ...duplicates, ...warnings] });
       return status === "ready";
     };
     const missing = (row: string[]) => FIELDS[batch.kind].filter((field) => field.required && !read(row, field.key)).map((field) => `${field.label} is blank.`);
-    const guardiansNow = batch.kind === "staff" || batch.kind === "attendance" || batch.kind === "fees" ? [] : await prisma.guardian.findMany({ where: { schoolId, mergedIntoId: null }, select: { id: true, firstName: true, lastName: true, phone: true } });
+    const guardiansNow = batch.kind === "staff" || batch.kind === "attendance" || batch.kind === "fees" || batch.kind === "results" ? [] : await prisma.guardian.findMany({ where: { schoolId, mergedIntoId: null }, select: { id: true, firstName: true, lastName: true, phone: true } });
     const byPhone = new Map<string, typeof guardiansNow>();
     for (const guardian of guardiansNow) { const key = phoneKey(guardian.phone); if (key) byPhone.set(key, [...(byPhone.get(key) ?? []), guardian]); }
 
@@ -407,7 +416,7 @@ export class SchoolImportService {
             if (held.has(key)) duplicates.push(`${child.firstName} ${child.lastName} already has a mark for ${dayOf(date)}.`);
             const seen = inFile.get(key);
             if (seen) duplicates.push(`Same child and day as row ${seen} of this file.`);
-            else inFile.set(key, line);
+            else if (!problems.length) inFile.set(key, line);
           }
           const name = child ? `${child.firstName} ${child.lastName}` : read(cells, "adm");
           if (finding(line, name, problems, duplicates, warnings) && child && child.currentClassId && date && term && mark) {
@@ -437,7 +446,7 @@ export class SchoolImportService {
             if (held.has(child.id)) duplicates.push(`${child.firstName} ${child.lastName} already has a balance brought forward on record.`);
             const seen = inFile.get(child.id);
             if (seen) duplicates.push(`Same child as row ${seen} of this file: one balance for each child.`);
-            else inFile.set(child.id, line);
+            else if (!problems.length) inFile.set(child.id, line);
           }
           if (!current) warnings.push("The school has no current term, so the invoice is not attached to one.");
           const name = child ? `${child.firstName} ${child.lastName}` : read(cells, "adm");
@@ -446,6 +455,71 @@ export class SchoolImportService {
           }
         });
       }
+    }
+
+    if (batch.kind === "results") {
+      const [children, terms, rooms, subjects, bandInfo] = await Promise.all([
+        prisma.student.findMany({ where: { schoolId, admissionNumber: { in: batch.rows.map((cells) => read(cells, "adm")).filter(Boolean), mode: "insensitive" } }, select: { id: true, firstName: true, lastName: true, admissionNumber: true, status: true, currentClassId: true } }),
+        prisma.term.findMany({ where: { schoolId }, select: { id: true, name: true, startDate: true, academicSessionId: true, academicSession: { select: { name: true } } } }),
+        prisma.classRoom.findMany({ where: { schoolId, deletedAt: null }, select: { id: true, name: true, arm: true } }),
+        prisma.subject.findMany({ where: { schoolId, deletedAt: null, isActive: true }, select: { id: true, name: true, code: true } }),
+        loadBands(schoolId),
+      ]);
+      const byAdm = new Map(children.map((child) => [child.admissionNumber.toLowerCase(), child]));
+      const roomOf = new Map<string, (typeof rooms)[number]>();
+      for (const room of rooms) { roomOf.set(squashArm(armName(room)), room); roomOf.set(room.id, room); }
+      const subjectOf = new Map<string, (typeof subjects)[number]>();
+      for (const subject of subjects) { subjectOf.set(squashArm(subject.name), subject); if (subject.code) subjectOf.set(squashArm(subject.code), subject); }
+      const [held, live] = await Promise.all([
+        prisma.seniorSecondaryResultArchive.findMany({ where: { schoolId, studentId: { in: children.map((child) => child.id) } }, select: { studentId: true, termId: true, subjectId: true } }),
+        prisma.scoreEntry.findMany({ where: { schoolId, studentId: { in: children.map((child) => child.id) } }, select: { studentId: true, subjectId: true, resultSheet: { select: { termId: true } } }, distinct: ["studentId", "subjectId", "resultSheetId"] }),
+      ]);
+      const archived = new Set(held.map((row) => `${row.studentId}|${row.termId}|${row.subjectId}`));
+      const scored = new Set(live.map((row) => `${row.studentId}|${row.resultSheet.termId}|${row.subjectId}`));
+      const inFile = new Map<string, number>();
+      const today = new Date();
+      batch.rows.forEach((cells, index) => {
+        const line = index + 2;
+        const problems = missing(cells);
+        const duplicates: string[] = [];
+        const warnings: string[] = [];
+        const child = byAdm.get(read(cells, "adm").toLowerCase());
+        if (read(cells, "adm") && !child) problems.push(`No child on the register has admission number ${read(cells, "adm")}. Import the children first.`);
+        if (child && child.status !== "ACTIVE") problems.push(`${child.firstName} ${child.lastName} is ${child.status.toLowerCase()}, not an enrolled child.`);
+        // The term: its name, and its session where the name alone is not enough.
+        const termText = read(cells, "term");
+        const sessionText = read(cells, "session");
+        const sameName = termText ? terms.filter((entry) => squashArm(entry.name) === squashArm(termText)) : [];
+        const matches = sessionText ? sameName.filter((entry) => squashArm(entry.academicSession?.name ?? "") === squashArm(sessionText)) : sameName;
+        let term = matches.length === 1 ? matches[0] : undefined;
+        if (termText && !sameName.length) problems.push(`The school has no term called "${termText}". Add the past term under Class & Timetable first.`);
+        else if (termText && sessionText && !matches.length) problems.push(`The school has no "${termText}" in session ${sessionText}. Add the past term under Class & Timetable first.`);
+        else if (termText && matches.length > 1) problems.push(`"${termText}" is in more than one session. Say which in the Session column.`);
+        else if (term && term.startDate.getTime() > today.getTime()) { problems.push(`${term.name} ${term.academicSession?.name ?? ""} has not begun, so it has no results yet.`.replace("  ", " ")); term = undefined; }
+        const classText = read(cells, "class");
+        const room = classText ? roomOf.get(squashArm(classText)) : child?.currentClassId ? roomOf.get(child.currentClassId) : undefined;
+        if (classText && !room) problems.push(`The school has no class called "${classText}".`);
+        else if (!classText && child && !room) problems.push(`${child.firstName} ${child.lastName} is not placed in a class: name the class they were in.`);
+        const subjectText = read(cells, "subject");
+        const subject = subjectText ? subjectOf.get(squashArm(subjectText)) : undefined;
+        if (subjectText && !subject) problems.push(`"${subjectText}" is not a subject the school offers. Add it under School Configuration first.`);
+        const totalText = read(cells, "total");
+        const total = totalText ? readMark(totalText) : null;
+        if (totalText && total === null) problems.push(`Total score "${totalText}" is not a mark from 0 to 100.`);
+        if (child && term && subject) {
+          const key = `${child.id}|${term.id}|${subject.id}`;
+          if (archived.has(key)) duplicates.push(`${child.firstName} ${child.lastName} already has ${subject.name} for ${term.name} on record from an earlier import.`);
+          if (scored.has(key)) duplicates.push(`${child.firstName} ${child.lastName} already has ${subject.name} scores entered in ${term.name}.`);
+          const seen = inFile.get(key);
+          if (seen) duplicates.push(`Same child, term and subject as row ${seen} of this file.`);
+          else if (!problems.length) inFile.set(key, line);
+        }
+        const name = child ? `${child.firstName} ${child.lastName}` : read(cells, "adm");
+        if (finding(line, name, problems, duplicates, warnings) && child && term && room && subject && total !== null) {
+          const band = gradeOf(bandInfo.bands, total);
+          analysis.results.push({ row: line, name, studentId: child.id, classId: room.id, className: armName(room), termId: term.id, sessionId: term.academicSessionId, termName: term.name, sessionLabel: term.academicSession?.name ?? "", subjectId: subject.id, subject: subject.name, total, grade: read(cells, "grade") || band?.label || "—", remark: read(cells, "remark") || null });
+        }
+      });
     }
 
     for (const entry of analysis.findings) analysis.summary[entry.status] += 1;
@@ -461,6 +535,7 @@ export class SchoolImportService {
       ...analysis.staff.map((plan): Landing => ({ Row: String(plan.row), Name: plan.name, Role: plan.roleLabel, Email: plan.email, "Staff number": plan.staffNo ?? "Issued on import" })),
       ...analysis.attendance.map((plan): Landing => ({ Row: String(plan.row), Name: plan.name, Day: day(plan.date), Mark: plan.status.charAt(0) + plan.status.slice(1).toLowerCase(), Term: plan.termName })),
       ...analysis.fees.map((plan): Landing => ({ Row: String(plan.row), Name: plan.name, Owed: naira(plan.amount), For: plan.description, Due: day(plan.dueOn) })),
+      ...analysis.results.map((plan): Landing => ({ Row: String(plan.row), Name: plan.name, Term: `${plan.termName} ${plan.sessionLabel}`.trim(), Class: plan.className, Subject: plan.subject, Total: String(plan.total), Grade: plan.grade })),
     ].slice(0, 100);
   }
 
@@ -537,7 +612,7 @@ export class SchoolImportService {
 
   private async write(session: SessionPayload, batch: Batch, analysis: Analysis) {
     const schoolId = session.schoolId;
-    const created: Created = { students: [], guardians: [], links: [], users: [], staff: [], attendance: [], invoices: [] };
+    const created: Created = { students: [], guardians: [], links: [], users: [], staff: [], attendance: [], invoices: [], results: [] };
     const issued: Reconciliation["issued"] = [];
     const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { admissionPrefix: true, shortName: true, name: true } });
     const current = await prisma.academicSession.findFirst({ where: { schoolId, isCurrent: true }, select: { id: true } });
@@ -629,6 +704,12 @@ export class SchoolImportService {
           created.invoices!.push(invoice.id);
         }
       }
+      if (batch.kind === "results") {
+        for (const plan of analysis.results) {
+          const row = await tx.seniorSecondaryResultArchive.create({ data: { schoolId, studentId: plan.studentId, academicSessionId: plan.sessionId, termId: plan.termId, classId: plan.classId, subjectId: plan.subjectId, sessionLabel: plan.sessionLabel, className: plan.className, subject: plan.subject, total: plan.total, grade: plan.grade, remark: plan.remark, data: { source: "import", importedBy: session.userId } } });
+          created.results!.push(row.id);
+        }
+      }
     }, { timeout: 120_000, maxWait: 10_000 });
 
     // Counted back out of the records themselves, so the reconciliation is what is there and not what was meant.
@@ -636,11 +717,13 @@ export class SchoolImportService {
       : batch.kind === "staff" ? await prisma.staffProfile.count({ where: { schoolId, id: { in: created.staff } } })
       : batch.kind === "attendance" ? await prisma.studentAttendance.count({ where: { schoolId, id: { in: created.attendance } } })
       : batch.kind === "fees" ? await prisma.invoice.count({ where: { schoolId, id: { in: created.invoices } } })
+      : batch.kind === "results" ? await prisma.seniorSecondaryResultArchive.count({ where: { schoolId, id: { in: created.results } } })
       : analysis.guardians.length;
     const groups = new Map<string, number>();
     for (const plan of analysis.students) groups.set(plan.arm, (groups.get(plan.arm) ?? 0) + 1);
     for (const plan of analysis.staff) groups.set(plan.roleLabel, (groups.get(plan.roleLabel) ?? 0) + 1);
     for (const plan of analysis.attendance) groups.set(plan.termName, (groups.get(plan.termName) ?? 0) + 1);
+    for (const plan of analysis.results) { const label = `${plan.termName} ${plan.sessionLabel}`.trim(); groups.set(label, (groups.get(label) ?? 0) + 1); }
     if (analysis.fees.length) groups.set(`Owing ${naira(analysis.fees.reduce((sum, plan) => sum + plan.amount, 0))} in all`, analysis.fees.length);
     const reconciliation: Reconciliation = { fileRows: batch.rows.length, imported, leftOut: analysis.findings.filter((entry) => entry.status !== "ready"), newGuardians: created.guardians.length, linkedGuardians: analysis.summary.linkedGuardians, issued, groups: [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])) };
     return { created, reconciliation };
@@ -706,6 +789,7 @@ export class SchoolImportService {
     const used = await this.inUse(session.schoolId, created);
     if (used.length) throw new BadRequestException(`This import is already in use (${used.join(", ")}), so taking it out would lose that work. Correct the records one by one instead.`);
     await prisma.$transaction(async (tx) => {
+      if (created.results?.length) await tx.seniorSecondaryResultArchive.deleteMany({ where: { schoolId: session.schoolId, id: { in: created.results } } });
       if (created.attendance?.length) await tx.studentAttendance.deleteMany({ where: { schoolId: session.schoolId, id: { in: created.attendance } } });
       if (created.invoices?.length) {
         await tx.invoiceItem.deleteMany({ where: { invoiceId: { in: created.invoices } } });

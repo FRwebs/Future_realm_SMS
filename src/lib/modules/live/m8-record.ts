@@ -271,7 +271,7 @@ function academic({ d, termResult, wrap }: Body): RecordPage {
       ],
     });
   }
-  const { subjects, history, registration, sheet } = d.academic;
+  const { subjects, history, registration, sheet, pastResults } = d.academic;
   const rows: TableRow[] = history
     .slice()
     .reverse()
@@ -299,6 +299,17 @@ function academic({ d, termResult, wrap }: Body): RecordPage {
           },
         ],
       },
+      ...(pastResults.length
+        ? [{
+            cols: "1fr",
+            panels: [{
+              type: "table" as const, title: "Results from before the platform", sub: "Brought in from the school's old records. They are kept on the record and do not change the averages, positions or report cards above.", meta: `${plural(pastResults.length, "term")}`,
+              head: ["Term", "Session", "Class", "Subjects", "Average"], noun: "term", nounPlural: "terms",
+              rows: pastResults.map((entry): TableRow => ({ cells: [text(entry.term, { strong: true }), text(entry.session), text(entry.className), text(entry.subjects.map((row) => `${row.subject} ${row.total} (${row.grade})`).join(" · ")), text(String(entry.average), { mono: true })] })),
+              empty: "Nothing was brought in.",
+            }],
+          }]
+        : []),
       { cols: "1fr", panels: [{ type: "table", title: "Results by term", sub: "Open a term to see every subject in it, and print it.", meta: `${plural(history.length, "term")} on record`, head: ["Term", "Session", "Average", "Position", "Grade", "State", ""], noun: "term", nounPlural: "terms", rows, empty: "No result has been recorded for this child yet." }] },
       {
         cols: "1fr 1fr",

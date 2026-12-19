@@ -14,7 +14,7 @@ export async function BulkImportView({ area, batchId }: { area: "people" | "staf
   return (
     <ModuleWorkspace
       eyebrow={area === "staff" ? "Staff & Access" : "Student Records"}
-      title={area === "staff" ? "Import staff" : area === "history" ? "Import past attendance and fee balances" : "Import students and parents"}
+      title={area === "staff" ? "Import staff" : area === "history" ? "Import past attendance, fee balances and results" : "Import students and parents"}
       description="Bring records in from a file. You see every problem and what will land before anything is written."
       rows={[]}
       back={back}

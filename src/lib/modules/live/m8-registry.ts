@@ -69,7 +69,7 @@ export function registryTab(data: Registry, rooms: Array<{ id: string; name: str
     primary: { label: "Add student", icon: "M12 5.5v13M5.5 12h13", drawer: enrol },
     launchers: [
       { label: "Import from a file", href: "/student-records/registry/import" },
-      { label: "Import past attendance and fee balances", href: "/student-records/registry/import-history" },
+      { label: "Import past attendance, fee balances and results", href: "/student-records/registry/import-history" },
       {
         label: "Migrate from another system",
         drawer: {

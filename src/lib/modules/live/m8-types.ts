@@ -110,6 +110,8 @@ export type Dossier = {
     strongest: { name: string; total: number | null } | null;
     weakest: { name: string; total: number | null } | null;
     history: Array<{ termId: string; term: string; session: string; avg: number; pos: number | null; grade: string; state: string; published: string | null; current: boolean }>;
+    /** Results brought in from before the platform, newest term first. */
+    pastResults: Array<{ termId: string; term: string; session: string; className: string; subjects: Array<{ subject: string; total: number; grade: string }>; average: number }>;
     registration: { count: number; track: string; fixed: boolean };
     passMark: number;
   };

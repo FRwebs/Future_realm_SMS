@@ -17,8 +17,8 @@ import { scopedSchoolIds } from "../team-access/team-access.service";
  */
 
 const DAY = 86_400_000;
-const areaOf = (kind: string): Area => (kind === "staff" ? "staff" : kind === "attendance" || kind === "fees" ? "history" : "people");
-const uploadSchema = z.object({ kind: z.enum(["students", "guardians", "staff", "attendance", "fees"]), name: z.string().trim().min(1).max(200), file: z.string().min(10, "Choose a file.") });
+const areaOf = (kind: string): Area => (kind === "staff" ? "staff" : kind === "attendance" || kind === "fees" || kind === "results" ? "history" : "people");
+const uploadSchema = z.object({ kind: z.enum(["students", "guardians", "staff", "attendance", "fees", "results"]), name: z.string().trim().min(1).max(200), file: z.string().min(10, "Choose a file.") });
 
 function fileKey() {
   const secret = process.env.FILE_ENCRYPTION_KEY || process.env.JWT_SECRET;

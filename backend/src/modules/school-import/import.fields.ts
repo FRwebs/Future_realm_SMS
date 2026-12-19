@@ -2,10 +2,10 @@
  * What a school may bring with it: each kind of record, the columns it takes, and the other names old systems give them.
  */
 
-export type Kind = "students" | "guardians" | "staff" | "attendance" | "fees";
+export type Kind = "students" | "guardians" | "staff" | "attendance" | "fees" | "results";
 export type Field = { key: string; label: string; required?: boolean; hint: string; also: string[] };
 
-export const KIND_LABEL: Record<Kind, string> = { students: "Students", guardians: "Parents and guardians", staff: "Staff", attendance: "Past attendance", fees: "Fee balances brought forward" };
+export const KIND_LABEL: Record<Kind, string> = { students: "Students", guardians: "Parents and guardians", staff: "Staff", attendance: "Past attendance", fees: "Fee balances brought forward", results: "Past results" };
 
 export const FIELDS: Record<Kind, Field[]> = {
   students: [
@@ -62,6 +62,16 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "description", label: "What it is for", hint: "Blank means Balance brought forward.", also: ["whatitisfor", "description", "narration", "details", "item"] },
     { key: "due", label: "Due date", hint: "Blank means the day of the import. A date already past makes the invoice overdue.", also: ["duedate", "due", "dueon"] },
   ],
+  results: [
+    { key: "adm", label: "Admission number", required: true, hint: "The child must already be on the school's register.", also: ["admissionnumber", "admissionno", "admno", "regno", "registrationnumber", "studentid"] },
+    { key: "session", label: "Session", hint: "e.g. 2024/2025. Needed only where the term name alone matches more than one session.", also: ["session", "academicsession", "year", "academicyear"] },
+    { key: "term", label: "Term", required: true, hint: "First Term, Second Term or Third Term. The term must already be set up at the school.", also: ["term"] },
+    { key: "class", label: "Class", hint: "The class the child was in then, as the school names it. Blank means the class they are in now.", also: ["class", "classname", "classarm", "arm"] },
+    { key: "subject", label: "Subject", required: true, hint: "As the school names it, or its code.", also: ["subject", "subjectname", "course"] },
+    { key: "total", label: "Total score", required: true, hint: "Out of 100, for the whole term.", also: ["totalscore", "total", "score", "mark", "marks"] },
+    { key: "grade", label: "Grade", hint: "Blank means the grade is worked out from the school's grading scale.", also: ["grade", "letter"] },
+    { key: "remark", label: "Remark", hint: "Blank is fine.", also: ["remark", "remarks", "comment", "teachercomment"] },
+  ],
 };
 
 /** An amount as a school writes it: commas, the naira sign, a trailing .00. Returns null where it is not a positive sum. */
@@ -70,6 +80,14 @@ export function readAmount(raw: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
   const value = Number(text);
   return value > 0 && value < 1_000_000_000 ? value : null;
+}
+
+/** A total out of 100 as a school writes it: a trailing %, up to two decimals. Returns null where it is not a score. */
+export function readMark(raw: string): number | null {
+  const text = raw.trim().replace(/%$/, "").trim();
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(text)) return null;
+  const value = Number(text);
+  return value >= 0 && value <= 100 ? value : null;
 }
 
 const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");

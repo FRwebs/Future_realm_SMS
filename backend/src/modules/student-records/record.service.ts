@@ -246,6 +246,17 @@ export class RecordService {
     const weakest = scoredSubjects.slice().sort((a, b) => (a.total ?? 0) - (b.total ?? 0))[0] ?? null;
     const registered = Array.isArray(combination?.subjectIds) ? (combination?.subjectIds as unknown[]).length : subjects.length;
 
+    // Results brought in from before the platform, by term. Kept on the record; they feed no average, position or card.
+    const brought = await prisma.seniorSecondaryResultArchive.findMany({ where: { schoolId, studentId: id }, include: { term: { select: { startDate: true, name: true } } }, orderBy: [{ term: { startDate: "desc" } }, { subject: "asc" }] });
+    const broughtTerms = new Map<string, { termId: string; term: string; session: string; className: string; subjects: Array<{ subject: string; total: number; grade: string }> }>();
+    for (const row of brought) {
+      const key = `${row.termId}|${row.className}`;
+      const entry = broughtTerms.get(key) ?? { termId: row.termId, term: row.term.name, session: row.sessionLabel, className: row.className, subjects: [] };
+      entry.subjects.push({ subject: row.subject ?? "—", total: row.total, grade: row.grade });
+      broughtTerms.set(key, entry);
+    }
+    const pastResults = [...broughtTerms.values()].map((entry) => ({ ...entry, average: round2(entry.subjects.reduce((sum, row) => sum + row.total, 0) / entry.subjects.length) }));
+
     const history = sheets
       .slice()
       .sort((a, b) => a.term.startDate.getTime() - b.term.startDate.getTime())
@@ -419,6 +430,7 @@ export class RecordService {
         strongest: strongest ? { name: strongest.name, total: strongest.total } : null,
         weakest: weakest ? { name: weakest.name, total: weakest.total } : null,
         history,
+        pastResults,
         registration: { count: registered, track: combination?.track ?? "Registered with the arm's offering", fixed: Boolean(combination) },
         passMark
       },
