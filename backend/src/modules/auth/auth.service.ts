@@ -7,6 +7,7 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { verifyTotp } from "../../../../src/lib/auth/mfa";
 import { hashPassword, verifyPassword } from "../../../../src/lib/auth/password";
 import { assertPasswordNotReused, rememberPassword } from "../../../../src/lib/auth/password-history";
+import { whyPasswordIsRefused } from "../../../../src/lib/domain/password-rule";
 import { looksLikeUserCode, normaliseUserCode } from "../../../../src/lib/auth/user-code";
 import { normalPhone, validMobile } from "../../../../src/lib/messaging/merge";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
@@ -233,6 +234,30 @@ export class AuthService {
     const earlier = await prisma.loginAttempt.findMany({ where: { userId: user.id, success: true }, select: { device: true }, take: 200 });
     const newDevice = earlier.length > 0 && Boolean(context.device) && !earlier.some((row) => row.device === context.device);
     await prisma.loginAttempt.create({ data: { userId: user.id, schoolId: user.schoolId, email: normalizedEmail, success: true, ipAddress: context.ipAddress, device: context.device, location: context.location, newDevice } });
+    /*
+     * A school leader got in from a device nobody has seen before, and the second step their role requires did
+     * not happen — because no mail server is connected, so the code has nowhere to go (BA-002). That is the
+     * right call rather than shutting a school out of its own records, but it is not a thing to leave unseen:
+     * it is recorded as a security incident so the platform can count it and knows what connecting the mail
+     * server, or setting AUTH_EMAIL_MFA=on, buys (BA-087). One a day per school, not one per sign-in.
+     */
+    if (newDevice && mfaChannel === "skipped") {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const already = await prisma.securityIncident.findFirst({
+        where: { type: "SECOND_STEP_SKIPPED", status: { not: "RESOLVED" }, description: { contains: normalizedEmail }, detectedAt: { gte: since } }
+      });
+      if (!already) {
+        await prisma.securityIncident.create({
+          data: {
+            type: "SECOND_STEP_SKIPPED",
+            severity: "MEDIUM",
+            status: "DETECTED",
+            description: `${normalizedEmail} (${user.role}) signed in from a device not seen before without the second step their role requires: no mail server is connected, so no code could be sent. Connect one, or set AUTH_EMAIL_MFA=on to require it anyway.`,
+            ...(user.schoolId ? { affectedSchoolIds: [user.schoolId] } : {})
+          }
+        });
+      }
+    }
     if (newDevice && EMAIL_MFA_ROLES.has(String(user.role))) {
       await sendEmail({
         to: user.email,
@@ -397,6 +422,10 @@ export class AuthService {
       throw new BadRequestException("This reset link is invalid or has expired.");
     }
 
+    // The account is known here, so the rule can also refuse a password built from this person's own name or
+    // email — the checks the reset screen cannot make for itself (BA-087).
+    const refused = whyPasswordIsRefused(password, { email: record.user.email, firstName: record.user.firstName, lastName: record.user.lastName });
+    if (refused) throw new BadRequestException(refused);
     try {
       await assertPasswordNotReused(record.userId, password, record.user.passwordHash);
     } catch (error) {

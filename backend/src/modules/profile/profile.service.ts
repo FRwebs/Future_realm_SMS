@@ -1,6 +1,7 @@
 import { checkContacts } from "../../common/contact-check";
 import { twoStepFor } from "../../common/two-step";
 import { assertPasswordNotReused, rememberPassword } from "../../../../src/lib/auth/password-history";
+import { whyPasswordIsRefused } from "../../../../src/lib/domain/password-rule";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Gender, Prisma } from "@prisma/client";
 import QRCode from "qrcode";
@@ -514,6 +515,8 @@ export class ProfileService {
     if (!verifyPassword(parsed.currentPassword, user.passwordHash)) {
       throw new BadRequestException("Current password is incorrect.");
     }
+    const refused = whyPasswordIsRefused(parsed.newPassword, { email: user.email, firstName: user.firstName, lastName: user.lastName });
+    if (refused) throw new BadRequestException(refused);
     try {
       await assertPasswordNotReused(user.id, parsed.newPassword, user.passwordHash);
     } catch (error) {

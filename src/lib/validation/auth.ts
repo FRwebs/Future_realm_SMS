@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import en from "@/messages/en.json";
+import { whyPasswordIsRefused } from "@/lib/domain/password-rule";
 
 /**
  * What a person must give to sign in, recover or reset — one set of rules. The words each rule says under a field are passed in, so the
@@ -36,6 +37,12 @@ export const createResetPasswordSchema = (m: AuthValidationMessages) =>
       password: z.string().superRefine((value, context) => {
         if (!value) context.addIssue({ code: "custom", message: m.newPasswordRequired });
         else if (value.length < 8) context.addIssue({ code: "custom", message: m.passwordTooShort });
+        else {
+          // Past the length, the rule the server applies, so the screen never accepts what the server will refuse.
+          // The checks against the person's own name and email need the account, so the server adds those (BA-087).
+          const refused = whyPasswordIsRefused(value);
+          if (refused) context.addIssue({ code: "custom", message: refused });
+        }
       }),
       confirmPassword: z.string().min(1, m.confirmRequired),
     })

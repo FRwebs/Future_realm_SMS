@@ -6,6 +6,7 @@ import { hashPassword, verifyPassword } from "../../../../src/lib/auth/password"
 import { rememberPassword } from "../../../../src/lib/auth/password-history";
 import { issueUserCode } from "../../../../src/lib/auth/user-code";
 import { prisma } from "../../../../src/lib/db/prisma";
+import { whyPasswordIsRefused } from "../../../../src/lib/domain/password-rule";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { tellPlatformLeads } from "../../common/platform-alert";
@@ -68,6 +69,9 @@ const registerSchoolSchema = z.object({
   acceptAgreement: z.boolean().default(false),
   /** The ways the person agreed to hear product news and offers. Nothing is ticked for them: absent means none. */
   newsChannels: z.array(z.enum(["EMAIL", "SMS", "WHATSAPP"])).default([])
+}).superRefine((values, context) => {
+  const refused = whyPasswordIsRefused(values.password, { email: values.ownerEmail, firstName: values.ownerName, organisation: values.schoolName });
+  if (refused) context.addIssue({ code: "custom", path: ["password"], message: refused });
 });
 
 // The six positions the mockup offers a solo teacher signup don't all have a matching real
@@ -101,6 +105,9 @@ const registerTeacherSchema = z.object({
   /** A school already on the platform that the teacher asked to be linked to. */
   joinSchoolId: z.string().trim().optional(),
   password: z.string().min(8, "Password must be at least 8 characters")
+}).superRefine((values, context) => {
+  const refused = whyPasswordIsRefused(values.password, { email: values.email, firstName: values.firstName, lastName: values.lastName, organisation: values.schoolName });
+  if (refused) context.addIssue({ code: "custom", path: ["password"], message: refused });
 });
 
 const verifyEmailSchema = z.object({

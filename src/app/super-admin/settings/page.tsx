@@ -448,7 +448,7 @@ async function SecurityTab() {
       description="Applied to FutureRealm team accounts. What's actually true of this system today, not what's planned."
       items={[
         { requirement: "Two-factor authentication", spec: "Every team account, and every Principal, Proprietor and Bursar, confirms each sign-in with a 6-digit code sent by email — valid 10 minutes, 3 attempts. It applies wherever mail can be delivered; an authenticator-app code is available to anyone from Profile.", state: carriers.emailMfa ? "good" : "warn" },
-        { requirement: "Password minimum", spec: "8 characters with letters and numbers; no breach-list check", state: "warn" },
+        { requirement: "Password minimum", spec: "8 characters, and refused if guessable, repeated, a keyboard run, or made from the person's own name, email or school. No breach-list check — it would mean sending part of every password away.", state: "good" },
         { requirement: "Password reuse", spec: "A password cannot repeat any of the last 3", state: "good" },
         { requirement: "Sign-in lockout", spec: "5 failed attempts in 10 minutes lock the account for 15, counted per account whichever way it is typed", state: "good" },
         { requirement: "Password rotation", spec: "None enforced", state: "mute" },

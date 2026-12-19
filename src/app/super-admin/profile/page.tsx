@@ -275,7 +275,7 @@ export default async function SuperAdminProfilePage() {
               confirmMessage="This immediately changes your account password."
               fields={[
                 { name: "currentPassword", label: "Current password", type: "text", required: true },
-                { name: "newPassword", label: "New password (min 8 characters)", type: "text", required: true }
+                { name: "newPassword", label: "New password (at least 8 characters, and not your own name, email or a password anybody would guess)", type: "text", required: true }
               ]}
             />
           </div>
