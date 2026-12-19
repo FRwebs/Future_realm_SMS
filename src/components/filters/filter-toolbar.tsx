@@ -56,6 +56,8 @@ export function FilterToolbar({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
   const [filtering, startFiltering] = useTransition();
+  /** Counts the times Clear was pressed, so each chip knows to drop what it was showing. */
+  const [clearedTimes, setClearedTimes] = useState(0);
 
   /**
    * Narrowing a list is not leaving the page.
@@ -77,6 +79,25 @@ export function FilterToolbar({
       if (text) entered.set(name, text);
     }
     const query = entered.toString();
+    startFiltering(() => router.replace((query ? `${action}?${query}` : action) as Route, { scroll: false }));
+  }
+
+  /**
+   * Clear empties the controls themselves, not only the address. The inputs are uncontrolled and the page
+   * re-renders around them, so a bare link back to the page left every box and chip showing the old
+   * answer while the list had already been widened. What the form always carries (a tab) is kept: Clear
+   * narrows nothing down to the page the person is on, it does not send them to a different tab.
+   */
+  function clearAll() {
+    const form = formRef.current;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (form) {
+      for (const input of Array.from(form.querySelectorAll<HTMLInputElement>("input[type=search], input[type=date]"))) input.value = "";
+    }
+    setClearedTimes((count) => count + 1);
+    const kept = new URLSearchParams();
+    for (const [name, value] of Object.entries(hidden ?? {})) if (value) kept.set(name, value);
+    const query = kept.toString();
     startFiltering(() => router.replace((query ? `${action}?${query}` : action) as Route, { scroll: false }));
   }
 
@@ -114,7 +135,7 @@ export function FilterToolbar({
 
       {otherControls.map((control) => {
         if (control.type === "select") {
-          return <FilterPill key={control.name} control={control} onChange={submitNow} />;
+          return <FilterPill key={control.name} control={control} onChange={submitNow} clearedTimes={clearedTimes} />;
         }
 
         if (control.type === "date") {
@@ -151,13 +172,14 @@ export function FilterToolbar({
             {filtering ? "Filtering…" : `${resultCount.toLocaleString()} shown`}
           </span>
         ) : null}
-        <Link
-          href={action as Route}
+        <button
+          type="button"
+          onClick={clearAll}
           className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#5f6e65] transition hover:text-[#12796A]"
         >
           <X className="h-3 w-3" />
           Clear
-        </Link>
+        </button>
       </div>
     </form>
   );
@@ -299,8 +321,12 @@ function SavedViews({ action }: { action: Route | string }) {
  * The mockup's filter chip: the label in grey, the chosen value in bold, a chevron — one pill, not a select box that repeats its own
  * label in every option. A real native select sits invisibly over it, so keyboard and touch work as they always did.
  */
-function FilterPill({ control, onChange }: { control: Extract<FilterControl, { type: "select" }>; onChange: () => void }) {
+function FilterPill({ control, onChange, clearedTimes }: { control: Extract<FilterControl, { type: "select" }>; onChange: () => void; clearedTimes: number }) {
   const [value, setValue] = useState(control.defaultValue ?? "");
+  // The page's own answer wins whenever it changes (Back, a saved view, Clear): the chip never keeps
+  // showing a choice the list is no longer filtered by.
+  useEffect(() => setValue(control.defaultValue ?? ""), [control.defaultValue]);
+  useEffect(() => { if (clearedTimes > 0) setValue(""); }, [clearedTimes]);
   const shown = control.options.find((option) => option.value === value)?.label ?? control.options[0]?.label ?? "";
   return (
     <div className="relative flex items-center gap-[6.5px] rounded-[10px] border border-[#DEE8E2] bg-white px-[11px] py-2 text-[12px] text-[#0D2315] transition hover:border-[#BFDCD1] hover:bg-[#F8FCFA]">

@@ -36,6 +36,7 @@ import { forgetAccountState } from "../../auth/session.guard";
 import type { Role } from "../../../../src/lib/domain/types";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { partnerEngine } from "../partners/partner-engine.service";
+import { assertLga } from "./lga";
 import { backupEveryHours, BackupService } from "./backup.service";
 import { objectStore } from "../../../../src/lib/integrations/object-store";
 import { platformPolicy } from "../platform-policy/policy.service";
@@ -96,15 +97,26 @@ const schoolCreateSchema = z.object({
   // Which ways the invitation goes out. The page offers all three and only email ever left, so the
   // other two are carried here rather than implied.
   sendWhatsApp: flag().default(false),
-  sendSms: flag().default(false)
+  sendSms: flag().default(false),
+  // Chosen from the live lists on the form, so a partner registered a moment ago and a team member
+  // added this morning are both there to be picked. A blank choice arrives as "".
+  partnerId: zOptionalId(),
+  accountManagerId: zOptionalId()
 });
 
 const schoolUpdateSchema = z.object({
   name: z.string().trim().min(2).optional(),
   plan: planSchema.optional(),
   status: tenantStatusSchema.optional(),
-  prioritySupport: flag().optional()
+  prioritySupport: flag().optional(),
+  // The school's place on the map, corrected by the Back Office. A blank box arrives as "" and clears the value.
+  address: z.string().trim().max(240).optional(),
+  city: z.string().trim().max(120).optional(),
+  state: z.string().trim().max(120).optional(),
+  lga: z.string().trim().max(120).optional(),
+  country: z.string().trim().min(2).max(120).optional()
 });
+
 
 /** The people a suspension switched off: they carry the time it did so. Accounts that were never on (an invitation not yet accepted) are not switched on by a reopening. */
 const BACK_ON = { deletedAt: null, suspendedAt: { not: null } } as const;
@@ -1028,6 +1040,7 @@ export class SuperAdminService {
       address: school.address,
       city: school.city,
       state: school.state,
+      lga: school.lga,
       country: school.country,
       timezone: school.timezone,
       currency: school.currency,
@@ -1137,6 +1150,13 @@ export class SuperAdminService {
       select: { id: true }
     });
     if (clash) throw new BadRequestException(`The web address ${slug} already belongs to another school.`);
+    assertLga(parsed.country, parsed.state, parsed.lga);
+    // Both choices are checked before the school exists, so a refusal leaves nothing half made.
+    const partner = parsed.partnerId ? await partnerEngine.assertCanAttribute(parsed.partnerId) : null;
+    const manager = parsed.accountManagerId
+      ? await prisma.user.findFirst({ where: { id: parsed.accountManagerId, role: { in: Array.from(platformRoles) }, deletedAt: null, isActive: true }, select: { id: true, firstName: true, lastName: true } })
+      : null;
+    if (parsed.accountManagerId && !manager) throw new BadRequestException("That account manager is not an active member of the platform team.");
     const adminName = splitName(parsed.adminName ?? parsed.ownerName);
     const adminEmail = (parsed.adminEmail ?? parsed.ownerEmail).toLowerCase();
     const schoolCode = `SCH-${Date.now().toString(36).toUpperCase()}`;
@@ -1163,6 +1183,7 @@ export class SuperAdminService {
         featureFlags: featureDefaults(),
         healthScore: parsed.trialEndDate ? 62 : 78,
         verifiedAt: new Date(),
+        accountManagerId: manager?.id ?? null,
         users: {
           create: {
             email: adminEmail,
@@ -1179,6 +1200,9 @@ export class SuperAdminService {
       include: { users: { select: { id: true }, take: 1 } }
     });
 
+    // Attribution is what the partner's commission hangs on. It is written in the same request that
+    // makes the school; if it cannot be, the Back Office is told rather than shown a quiet success.
+    const attribution = partner ? await partnerEngine.attributeAtOnboarding(session.userId, school.id, school.name, partner.id) : null;
     const founder = school.users[0];
     const link = founder ? await this.inviteFoundingAdmin({ id: founder.id, schoolId: school.id }) : null;
     const greeting = `Hello ${adminName.firstName}, your ${parsed.name} workspace on ${platformIdentity().platformName} is ready.`;
@@ -1205,18 +1229,37 @@ export class SuperAdminService {
       "CREATE",
       "School",
       school.id,
-      { name: parsed.name, slug: school.slug, plan: parsed.plan, notes: parsed.notes, invitationHours: FOUNDING_INVITE_HOURS, invitationSentOn: delivery },
+      { name: parsed.name, slug: school.slug, plan: parsed.plan, notes: parsed.notes, invitationHours: FOUNDING_INVITE_HOURS, invitationSentOn: delivery, partner: partner?.name ?? null, accountManager: manager ? `${manager.firstName} ${manager.lastName}` : null },
       school.id
     );
-    return this.response({ id: school.id, slug: school.slug, invitationHours: FOUNDING_INVITE_HOURS, invitationSentOn: delivery }, "School tenant created");
+    return this.response({ id: school.id, slug: school.slug, invitationHours: FOUNDING_INVITE_HOURS, invitationSentOn: delivery, partner: attribution }, "School tenant created");
   }
 
   async updateSchool(session: SessionPayload, schoolId: string, payload: unknown) {
     assertSuperAdmin(session);
     const parsed = schoolUpdateSchema.parse(payload);
+    if (parsed.state !== undefined || parsed.lga !== undefined || parsed.country !== undefined) {
+      // Checked against what the school will say after this change, not against what was sent alone.
+      const now = await prisma.school.findUnique({ where: { id: schoolId }, select: { country: true, state: true, lga: true } });
+      if (!now) throw new NotFoundException("School not found.");
+      const country = parsed.country ?? now.country;
+      const state = parsed.state ?? now.state;
+      // Moving to another state without naming an LGA must not leave the old state's LGA behind.
+      const lga = parsed.lga !== undefined ? parsed.lga : parsed.state !== undefined && parsed.state !== now.state ? "" : now.lga;
+      assertLga(country, state, lga);
+      parsed.lga = lga ?? undefined;
+    }
+    const { address, city, state, lga, country, ...rest } = parsed;
+    const place = {
+      ...(address !== undefined ? { address: address || null } : {}),
+      ...(city !== undefined ? { city: city || null } : {}),
+      ...(state !== undefined ? { state: state || null } : {}),
+      ...(lga !== undefined ? { lga: lga || null } : {}),
+      ...(country !== undefined ? { country } : {})
+    };
     const school = await prisma.school.update({
       where: { id: schoolId },
-      data: parsed
+      data: { ...rest, ...place }
     });
     await this.audit(session, "UPDATE", "School", school.id, parsed as Prisma.InputJsonValue, school.id);
     return this.response({ id: school.id }, "School updated");
@@ -1667,7 +1710,9 @@ export class SuperAdminService {
     return {
       deletedAt: null,
       school: { deletedAt: null },
-      ...(roleIn ? { role: { in: roleIn } } : {}),
+      // The Users directory is the school-side people: proprietors, staff, parents, students. The back-office
+      // team lives in Team & Access, and only there, so one person is never in both lists.
+      ...(roleIn ? { role: { in: roleIn.filter((role) => !platformRoles.has(role)) } } : { role: { notIn: Array.from(platformRoles) } }),
       ...(parsed.schoolId ? { schoolId: parsed.schoolId } : {}),
       ...(parsed.status ? { isActive: parsed.status.toUpperCase() !== "SUSPENDED" } : {}),
       ...this.lastLoginFilter(parsed.lastLogin),
@@ -1737,8 +1782,8 @@ export class SuperAdminService {
 
     const [roleGroups, suspendedCount, activeSchoolCount, teacherTotal, teacherLoggedInWeek, parentStudentTotal, parentStudentActivated] =
       await Promise.all([
-        prisma.user.groupBy({ by: ["role"], where: { deletedAt: null, school: { deletedAt: null } }, _count: true }),
-        prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, isActive: false } }),
+        prisma.user.groupBy({ by: ["role"], where: { deletedAt: null, school: { deletedAt: null }, role: { notIn: Array.from(platformRoles) } }, _count: true }),
+        prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { notIn: Array.from(platformRoles) }, isActive: false } }),
         prisma.school.count({ where: { deletedAt: null, status: "ACTIVE" } }),
         prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: teacherRoles } } }),
         prisma.user.count({ where: { deletedAt: null, school: { deletedAt: null }, role: { in: teacherRoles }, lastLoginAt: { gte: sevenDaysAgo } } }),

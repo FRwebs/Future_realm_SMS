@@ -82,6 +82,42 @@ export class PartnerEngineService {
     return { attributed: true, why: partner.name };
   }
 
+  /**
+   * Choosing a partner when the Back Office onboards a school. Any partner on the register can be chosen except a
+   * suspended one, including one registered a moment ago whose agreement is not countersigned yet: the school is
+   * attributed now, and the deal says so, so the question of whether commission may be paid is settled by the
+   * agreement and not by whether a person could find the name in a list.
+   */
+  async assertCanAttribute(partnerId: string) {
+    const partner = await prisma.partner.findUnique({ where: { id: partnerId } });
+    if (!partner) throw new BadRequestException("That partner is not on the register. Choose one from the list.");
+    if (partner.status === "SUSPENDED") throw new BadRequestException(`${partner.name} is suspended${partner.suspendedReason ? ` (${partner.suspendedReason})` : ""}, so a school cannot be attributed to them.`);
+    return partner;
+  }
+
+  async attributeAtOnboarding(userId: string, schoolId: string, schoolName: string, partnerId: string): Promise<{ partnerId: string; partnerName: string; countersigned: boolean }> {
+    const partner = await prisma.partner.findUniqueOrThrow({ where: { id: partnerId } });
+    const countersigned = partner.status === "ACTIVE" && Boolean(partner.countersignedAt);
+    const now = new Date();
+    const norm = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    // A registration this partner already made for the school is closed out rather than duplicated.
+    const open = await prisma.partnerDeal.findMany({ where: { partnerId: partner.id, status: "REGISTERED", validUntil: { gt: now } } });
+    const mine = open.find((deal) => norm(deal.prospectSchoolName) === norm(schoolName));
+    if (mine) {
+      await prisma.partnerDeal.update({ where: { id: mine.id }, data: { status: "CONVERTED", schoolId, convertedAt: now } });
+    } else {
+      await prisma.partnerDeal.create({
+        data: {
+          partnerId: partner.id, schoolId, prospectSchoolName: schoolName, stream: "B", createdById: userId,
+          introductionEvidence: `Chosen by the platform team when the school was onboarded${countersigned ? "" : " — the partner's agreement was not yet countersigned"}`,
+          registeredAt: now, validUntil: now, status: "CONVERTED", convertedAt: now, commissionRatePercent: partner.commissionRatePercent
+        }
+      });
+    }
+    await this.audit(null, "PartnerDeal", schoolId, `School attributed to ${partner.name} at onboarding`, { partnerId: partner.id, countersigned }, schoolId);
+    return { partnerId: partner.id, partnerName: partner.name, countersigned };
+  }
+
   /* ───────────────────────── accrual ───────────────────────── */
 
   /**

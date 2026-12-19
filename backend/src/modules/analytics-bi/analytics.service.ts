@@ -6,6 +6,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
+import { TIERS, rateOf, tierOf } from "../subscription-billing/billing.shared";
 
 const DAY = 86_400_000;
 const WINDOW_DAYS = 60;
@@ -253,14 +254,14 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
 
   /* ───────────────────────── custom reports ───────────────────────── */
 
-  private groups(rows: Array<{ name: string; plan: string; state: string | null; status: string; createdAt: Date; students: number; churned: boolean }>, dimension: string, metric: string, prices: Map<string, number>, from?: Date, to?: Date, churned = false) {
+  private groups(rows: Array<{ name: string; plan: string; tier: string; monthly: number; state: string | null; status: string; createdAt: Date; students: number; churned: boolean }>, dimension: string, metric: string, prices: Map<string, number>, from?: Date, to?: Date, churned = false) {
     const out = new Map<string, { value: number; schools: number; names: string[] }>();
     for (const school of rows) {
       if (school.churned !== churned) continue;
       if (from && school.createdAt < from) continue;
       if (to && school.createdAt >= to) continue;
-      const key = dimension === "tier" ? school.plan : dimension === "state" ? (school.state?.trim() || "Unspecified") : school.status;
-      const add = metric === "schoolCount" ? 1 : metric === "studentCount" ? school.students : (prices.get(school.plan) ?? 0);
+      const key = dimension === "tier" ? school.tier : dimension === "state" ? (school.state?.trim() || "Unspecified") : school.status;
+      const add = metric === "schoolCount" ? 1 : metric === "studentCount" ? school.students : school.monthly;
       const row = out.get(key) ?? { value: 0, schools: 0, names: [] };
       row.value += add;
       row.schools += 1;
@@ -277,13 +278,16 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const locked = report.lockFilters;
     const dimension = !locked && override?.dimension && ["tier", "state", "status"].includes(override.dimension) ? override.dimension : report.dimension;
     const metric = !locked && override?.metric && ["schoolCount", "studentCount", "mrr"].includes(override.metric) ? override.metric : report.metric;
-    const [schools, plans] = await Promise.all([
-      prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, name: true, plan: true, state: true, status: true, createdAt: true, _count: { select: { students: { where: REAL_STUDENT } } } } }),
-      prisma.platformSubscriptionPlan.findMany({ where: { isActive: true }, select: { plan: true, monthlyPrice: true } })
-    ]);
+    const schools = await prisma.school.findMany({ where: { deletedAt: null }, select: { id: true, name: true, plan: true, state: true, status: true, billingStatus: true, createdAt: true, schoolSubscription: true, _count: { select: { students: { where: REAL_STUDENT } } } } });
     const churnedIds = report.weightChurned ? new Set((await prisma.churnRecord.findMany({ select: { schoolId: true } })).map((row) => row.schoolId)) : new Set<string>();
-    const prices = new Map(plans.map((p) => [p.plan as string, Number(p.monthlyPrice)]));
-    const rows = schools.map((s) => ({ name: s.name, plan: s.plan as string, state: s.state, status: s.status as string, createdAt: s.createdAt, students: s._count.students, churned: churnedIds.has(s.id) }));
+    const prices = new Map<string, number>();
+    // Priced the way the rest of the console prices a school: its students times its per-student rate for a term, spread over the
+    // four months a term runs, and nothing for a school that is on trial, suspended or closed.
+    const rows = schools.map((s) => {
+      const paying = !["TRIAL", "SUSPENDED", "ARCHIVED", "DEACTIVATED"].includes(s.status as string) && (!s.billingStatus || (s.billingStatus as string) === "ACTIVE");
+      const rate = rateOf({ plan: s.plan as string, schoolSubscription: s.schoolSubscription as never });
+      return { name: s.name, plan: s.plan as string, tier: TIERS[tierOf({ plan: s.plan as string, schoolSubscription: s.schoolSubscription as never })].name, monthly: paying ? Math.round((s._count.students * rate / 4) * 100) / 100 : 0, state: s.state, status: s.status as string, createdAt: s.createdAt, students: s._count.students, churned: churnedIds.has(s.id) };
+    });
     const now = new Date();
     const from = report.periodDays ? new Date(now.getTime() - report.periodDays * DAY) : undefined;
     const current = this.groups(rows, dimension, metric, prices, from);
@@ -366,7 +370,8 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     if (!report) return "";
     // A scheduled run is the report as saved: visibility is about who may open it, not who it is sent to.
     const result = await this.runReport({ userId: report.createdById ?? "", email: "", role: "SUPER_ADMIN" } as unknown as SessionPayload, id);
-    return [`${result.dimension} / ${result.metric}`, ...result.rows.map((r) => `${r.label}: ${r.suppressed ? `under ${result.suppressUnder}` : r.value}${result.compare ? ` (previous ${r.previous ?? 0})` : ""}`)].join("\n");
+    const metricName = ({ schoolCount: "Schools", studentCount: "Students", mrr: "Monthly recurring revenue (₦)" } as Record<string, string>)[result.metric] ?? result.metric;
+    return [`${metricName}, by ${result.dimension}`, ...result.rows.map((r) => `${r.label}: ${r.suppressed ? `under ${result.suppressUnder}` : r.value}${result.compare ? ` (previous ${r.previous ?? 0})` : ""}`)].join("\n");
   }
 }
 

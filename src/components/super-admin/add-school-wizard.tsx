@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { z } from "zod";
 import { Check, CheckCircle2, Mail, Plus, ShieldCheck, X } from "lucide-react";
 
+import { SearchCombo } from "@/components/forms/search-combo";
 import { InlineNotice, useNotice } from "@/components/ui/inline-notice";
 import type { SuperAdminPlanRow } from "@/lib/domain/types";
 import { formatCurrency } from "@/lib/utils/formatters";
@@ -38,6 +39,21 @@ const TONE_COLORS: Record<Tone, { bg: string; fg: string }> = {
   warn: { bg: "var(--color-warning-dim)", fg: "var(--color-warning)" },
   bad: { bg: "var(--color-danger-dim)", fg: "var(--color-danger)" },
 };
+
+/** What the form needs of a partner and of a team member; both lists are read fresh each time the form opens. */
+type PartnerChoice = { id: string; name: string; status: string };
+type TeamChoice = { id: string; name: string; email: string; role: string };
+const teamLabel = (member: TeamChoice) => `${member.name} · ${member.email}`;
+
+async function loadList<T>(path: string): Promise<T[] | null> {
+  try {
+    const response = await fetch(path, { credentials: "include", cache: "no-store" });
+    const body = (await response.json().catch(() => ({}))) as { ok?: boolean; data?: T[] };
+    return response.ok && body.ok !== false && Array.isArray(body.data) ? body.data : null;
+  } catch {
+    return null;
+  }
+}
 
 const wizardSchema = z.object({
   schoolName: z.string().trim().min(2, "Enter the school's full name."),
@@ -223,6 +239,9 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ id: string; slug: string } | null>(null);
 
+  const [partners, setPartners] = useState<PartnerChoice[]>([]);
+  const [team, setTeam] = useState<TeamChoice[]>([]);
+  const [choicesState, setChoicesState] = useState<"loading" | "ready" | "failed">("loading");
   const defaultPlan = plans.find((plan) => plan.name === "Standard") ?? plans[0];
   const defaults = useMemo<WizardValues>(
     () => ({
@@ -235,7 +254,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
     [defaultPlan?.plan],
   );
   const form = useForm<WizardValues>({ resolver: zodResolver(wizardSchema), defaultValues: defaults });
-  const { schoolName, slug, levels, email, phone, firstName, lastName, sendChannels, tier, accountType, trialEndDate, accountManager, internalNote, address, city, state, lga, country } = form.watch();
+  const { schoolName, slug, levels, email, phone, firstName, lastName, sendChannels, tier, accountType, trialEndDate, accountManager, partnerName, internalNote, address, city, state, lga, country } = form.watch();
   const panel = useFocusTrap<HTMLDivElement>(open);
   const { state: sl, suggestions: slugSuggestions } = useAddressCheck(slug);
   const geo = geoFor(country);
@@ -258,6 +277,23 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
   function openWizard() {
     setOpen(true);
     setStep(1);
+    void refreshChoices();
+  }
+
+  /** Read again on every opening: a partner registered a moment ago has to be there to pick. */
+  async function refreshChoices() {
+    setChoicesState("loading");
+    const [partnerRows, teamRows] = await Promise.all([
+      loadList<PartnerChoice>("/api/super-admin/partners"),
+      loadList<TeamChoice & { status?: string }>("/api/super-admin/internal-team"),
+    ]);
+    if (!partnerRows || !teamRows) {
+      setChoicesState("failed");
+      return;
+    }
+    setPartners(partnerRows.filter((row) => row.status !== "SUSPENDED"));
+    setTeam(teamRows.filter((row) => !row.status || row.status === "ACTIVE"));
+    setChoicesState("ready");
   }
 
   function closeWizard() {
@@ -271,6 +307,8 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
 
   async function handleCreate() {
     const adminName = `${firstName.trim()} ${lastName.trim()}`.trim();
+    const chosenPartner = partners.find((row) => row.id === partnerName);
+    const chosenManager = team.find((member) => teamLabel(member) === accountManager);
 
     notice.clear();
     setSubmitting(true);
@@ -302,6 +340,8 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
           sendWelcomeEmail: Boolean(sendChannels.Email),
           sendWhatsApp: Boolean(sendChannels.WhatsApp),
           sendSms: Boolean(sendChannels.SMS),
+          partnerId: chosenPartner?.id,
+          accountManagerId: chosenManager?.id,
         }),
       });
 
@@ -338,6 +378,12 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
     // it is free does not close. A badge nobody has to read is not a check.
     if (step === 1 && !sl.ok) {
       notice.warning("This web address cannot be used", sl.note);
+      return;
+    }
+    // The account manager is chosen from the team, never typed in free: a name that is not on the
+    // list would be written nowhere, and the school would quietly go out with no manager.
+    if (step === 3 && accountManager && !team.some((member) => teamLabel(member) === accountManager)) {
+      notice.warning("Choose the account manager from the list", "Type a few letters of a name or email, then pick the person. Leave it empty to assign someone later.");
       return;
     }
     notice.clear();
@@ -659,16 +705,42 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                     </Field>
                     <p className="mt-[6.5px] text-[11px] text-[#5f6e65]">Drives partner commission — recorded on the deal</p>
                   </div>
-                  <Field label="Partner name">
-                    <select {...field("partnerName")} className={inputClass}>
-                      <option>None</option>
-                      <option>GSR Education Partners</option>
-                      <option>Northern Schools Alliance</option>
-                    </select>
-                  </Field>
-                  <Field label="Assigned account manager">
-                    <input {...field("accountManager")} placeholder="Search team member" className={inputClass} />
-                  </Field>
+                  <div>
+                    <Field label="Partner name">
+                      <select {...field("partnerName")} className={inputClass} disabled={choicesState === "loading"}>
+                        <option value="None">None</option>
+                        {partners.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.status === "ACTIVE" ? row.name : `${row.name} — agreement not yet countersigned`}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <p className="mt-[6.5px] text-[11px] text-[#5f6e65]">
+                      {choicesState === "failed"
+                        ? "The partner register could not be read. Close and reopen this form to try again."
+                        : partners.length === 0 && choicesState === "ready"
+                          ? "No partner is registered yet. Add one under Partners & Commission, then reopen this form."
+                          : "Every registered partner is listed, new ones included."}
+                    </p>
+                  </div>
+                  <div>
+                    <Field label="Assigned account manager">
+                      <SearchCombo
+                        value={accountManager}
+                        onChange={(next) => form.setValue("accountManager", next, { shouldDirty: true })}
+                        options={team.map(teamLabel)}
+                        strict
+                        placeholder={choicesState === "loading" ? "Loading the team…" : "Search team member"}
+                        emptyNote={choicesState === "failed" ? "The team list could not be read." : "Nobody on the platform team matches that."}
+                      />
+                    </Field>
+                    {accountManager ? (
+                      <button type="button" onClick={() => form.setValue("accountManager", "", { shouldDirty: true })} className="mt-[6.5px] text-[11px] font-semibold text-[#17604f] underline">
+                        Clear the account manager
+                      </button>
+                    ) : null}
+                  </div>
                   <Field label="Notification credit allowance">
                     <input {...field("notificationCredits")} className={inputClass} />
                   </Field>
@@ -738,6 +810,7 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                   k: "Tier & type",
                   v: `${plans.find((plan) => plan.plan === tier)?.name ?? tier} · ${accountType}${accountType === "Trial" && trialEndDate ? ` to ${trialEndDate}` : ""}`
                 },
+                { k: "Partner", v: partners.find((row) => row.id === partnerName)?.name ?? "None" },
                 { k: "Account manager", v: accountManager || "Unassigned" },
               ].map((row) => (
                 <div key={row.k} className="flex items-center justify-between gap-3.5 py-[6.5px]">

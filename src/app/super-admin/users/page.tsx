@@ -205,7 +205,7 @@ async function DirectoryTab({ params }: { params: Record<string, string | undefi
 
       <TableCard
         title="Global user registry"
-        description="Searchable by name, email, phone, role, school or account status"
+        description="School accounts only — proprietors, staff, parents and students. The back-office team is kept under Team & Access. Searchable by name, email, phone, role, school or account status"
         meta="Support Agent and above"
         items={users}
         filterBar={

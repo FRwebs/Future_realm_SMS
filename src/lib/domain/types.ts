@@ -526,6 +526,7 @@ export interface SuperAdminSchoolDetail {
   address?: string;
   city?: string;
   state?: string;
+  lga?: string | null;
   country?: string;
   subdomain?: string | null;
   cacNumber?: string | null;

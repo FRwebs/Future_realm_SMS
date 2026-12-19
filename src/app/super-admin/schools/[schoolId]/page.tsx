@@ -10,6 +10,8 @@ import { plainWords } from "@/lib/domain/plain-words";
 import { SCHOOL_STAGES, STAGE_KEYS, type SchoolStageKey } from "@/lib/domain/school-stage";
 import { TableCard } from "@/components/data-display/table-card";
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
+import { EditSchoolLocation } from "@/components/super-admin/edit-school-location";
+import { geoFor } from "@/lib/onboarding/geo";
 import { apiGet, apiGetEnvelope, observe } from "@/lib/api/server";
 import { SuperAdminSchoolDetailSchema } from "@/lib/domain/types.zod";
 import type { SuperAdminSchoolDetail, SuperAdminSchoolGroup } from "@/lib/domain/types";
@@ -186,6 +188,9 @@ export default async function SuperAdminSchoolDetailPage({
   const { tab = "overview" } = searchParams ? await searchParams : {};
   const school = await apiGet(`/api/super-admin/schools/${schoolId}`, observe<SuperAdminSchoolDetail>(SuperAdminSchoolDetailSchema));
   const groupsEnvelope = await apiGetEnvelope<SuperAdminSchoolGroup[]>("/api/super-admin/schools/groups");
+  // The team is read so an account manager is picked, not typed: an address with one letter wrong assigns nobody.
+  const teamEnvelope = await apiGetEnvelope<Array<{ name: string; email: string; status: string }>>("/api/super-admin/internal-team").catch(() => ({ data: [] as Array<{ name: string; email: string; status: string }> }));
+  const managerOptions = [{ label: "Choose a team member", value: "" }, ...(teamEnvelope.data ?? []).filter((member) => member.status === "ACTIVE").map((member) => ({ label: `${member.name} · ${member.email}`, value: member.email }))];
   const availableGroups = groupsEnvelope.data ?? [];
 
   const tabs = [
@@ -281,7 +286,15 @@ export default async function SuperAdminSchoolDetailPage({
                     <span className="text-(--color-warning)">Not assigned</span>
                   )
                 },
-                { label: "Location", value: [school.address, school.city, school.state, school.country].filter(Boolean).join(", ") || "Not recorded" },
+                {
+                  label: "Location",
+                  value: (
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <span>{[school.address, school.city, school.lga ? `${school.lga} ${geoFor(school.country ?? "Nigeria").level2Label}` : null, school.state, school.country].filter(Boolean).join(", ") || "Not recorded"}</span>
+                      <EditSchoolLocation schoolId={school.id} current={{ address: school.address, city: school.city, state: school.state, lga: school.lga ?? undefined, country: school.country }} />
+                    </div>
+                  )
+                },
                 { label: "Registered on", value: formatDate(school.createdAt) },
                 { label: "Acquisition source", value: school.acquisitionSource ?? "Direct signup" },
                 { label: "Account manager", value: school.accountManager ? school.accountManager.name : "Unassigned" }
@@ -343,7 +356,7 @@ export default async function SuperAdminSchoolDetailPage({
                     method="POST"
                     variant="secondary"
                     submitLabel="Assign manager"
-                    fields={[{ name: "accountManagerEmail", label: "Team member email", type: "email", required: true }]}
+                    fields={[{ name: "accountManagerEmail", label: "Team member", type: "select", required: true, options: managerOptions }]}
                   />
                 </div>
               </div>

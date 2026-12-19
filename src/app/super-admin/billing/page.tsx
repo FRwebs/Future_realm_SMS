@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/data-display/status-badge";
 import { BarList } from "@/components/data-display/bar-list";
 import { ReferenceList } from "@/components/data-display/reference-list";
 import { TableCard } from "@/components/data-display/table-card";
+import { FilterToolbar } from "@/components/filters/filter-toolbar";
 import { ResourceActionDialog } from "@/components/forms/resource-action-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { apiGet, apiGetEnvelope, observe } from "@/lib/api/server";
@@ -457,22 +458,12 @@ async function InvoicesTab({
         ]
       }}
       filterBar={
-        <form method="GET" className="flex flex-wrap items-center gap-2 border-b border-[#EDF3EF] bg-[#FCFDFC] px-5 py-3.5">
-          <input type="hidden" name="tab" value="invoices" />
-          <input
-            type="search"
-            name="invoiceSearch"
-            defaultValue={params.invoiceSearch}
-            placeholder="Search by invoice no. or school"
-            className="field-control h-10 w-72 rounded-[9px] text-[12px]"
-          />
-          <button type="submit" className="btn-secondary h-10 text-[12px]">Search</button>
-          {search ? (
-            <Link href="/super-admin/billing?tab=invoices" className="text-[12px] font-semibold text-(--color-text-accent) hover:underline">
-              Clear
-            </Link>
-          ) : null}
-        </form>
+        <FilterToolbar
+          action="/super-admin/billing"
+          hidden={{ tab: "invoices" }}
+          controls={[{ type: "search", name: "invoiceSearch", label: "Search invoices", placeholder: "Search by invoice no. or school", defaultValue: params.invoiceSearch }]}
+          resultCount={invoices.length}
+        />
       }
       actions={
         <ResourceActionDialog

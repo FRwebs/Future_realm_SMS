@@ -169,7 +169,7 @@ async function PeopleTab({ params }: { params: Record<string, string | undefined
         memberOptions={all.filter((m) => m.status === "ACTIVE").map((m) => ({ label: m.name, value: m.id }))}
         moduleOptions={moduleOptions}
         title="Internal accounts"
-        description={`Open Manage on anyone to see their full record, every module they hold access to, and to act on their account. ${activeCount} active · ${revokedCount} revoked · ${suspendedCount} suspended. Only Super Admin can create an account; offboarding switches the account off and ends every session it has open — each device's next request is refused.`}
+        description={`The back-office team only — school accounts are in Users. Open Manage on anyone to see their full record, every module they hold access to, and to act on their account. ${activeCount} active · ${revokedCount} revoked · ${suspendedCount} suspended. Only Super Admin can create an account; offboarding switches the account off and ends every session it has open — each device's next request is refused.`}
         filterBar={
           <FilterToolbar
             action="/super-admin/internal-team"

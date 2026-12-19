@@ -13,6 +13,10 @@ type RunResult = z.infer<typeof reportRunContract>;
 const DIMENSIONS = [{ label: "Tier", value: "tier" }, { label: "State", value: "state" }, { label: "Status", value: "status" }];
 const METRICS = [{ label: "School count", value: "schoolCount" }, { label: "Student count", value: "studentCount" }, { label: "MRR", value: "mrr" }];
 
+/** "TRIAL_ENDED" as a person reads it. Tier and state names arrive already written for people. */
+const say = (dimension: string, label: string) => (dimension === "status" ? label.replaceAll("_", " ").toLowerCase().replace(/^./, (first) => first.toUpperCase()) : label);
+const nameOf = (options: Array<{ label: string; value: string }>, value: string) => options.find((option) => option.value === value)?.label ?? value;
+
 /** Runs a saved report in place. Unless its filters are locked, the reader can regroup it without changing the saved template. */
 export function ReportRun({ id, name }: { id: string; name: string }) {
   const [open, setOpen] = useState(false);
@@ -40,14 +44,14 @@ export function ReportRun({ id, name }: { id: string; name: string }) {
     return [
       {
         id: "label",
-        header: result.dimension,
+        header: nameOf(DIMENSIONS, result.dimension),
         sortValue: (row) => row.label,
         className: "font-semibold",
-        cell: (row) => (result.showDropoff && row.schoolNames.length > 0 ? <button type="button" onClick={() => setOpenRow(openRow === row.label ? null : row.label)} className="text-left font-semibold text-(--color-text-accent) hover:underline">{row.label}</button> : row.label),
+        cell: (row) => (result.showDropoff && row.schoolNames.length > 0 ? <button type="button" onClick={() => setOpenRow(openRow === row.label ? null : row.label)} className="text-left font-semibold text-(--color-text-accent) hover:underline">{say(result.dimension, row.label)}</button> : say(result.dimension, row.label)),
       },
-      { id: "value", header: result.metric, sortValue: (row) => (row.suppressed ? -1 : (row.value ?? -1)), cell: (row) => (row.suppressed ? <span className="text-(--color-text-muted)">under {result.suppressUnder} schools — withheld</span> : row.value?.toLocaleString()) },
+      { id: "value", header: nameOf(METRICS, result.metric), sortValue: (row) => (row.suppressed ? -1 : (row.value ?? -1)), cell: (row) => (row.suppressed ? <span className="text-(--color-text-muted)">under {result.suppressUnder} schools — withheld</span> : row.value?.toLocaleString()) },
       ...(result.compare ? [{ id: "previous", header: "Previous period", sortValue: (row: RunResult["rows"][number]) => row.previous ?? -1, cell: (row: RunResult["rows"][number]) => (row.previous === null ? "—" : row.previous.toLocaleString()) }] : []),
-      ...(result.showDropoff ? [{ id: "dropoff", header: "Drop-off", sortValue: (row: RunResult["rows"][number]) => row.dropoff ?? -1, cell: (row: RunResult["rows"][number]) => (row.dropoff === null ? "—" : `−${row.dropoff}%`) }] : []),
+      ...(result.showDropoff ? [{ id: "dropoff", header: "Drop-off", sortValue: (row: RunResult["rows"][number]) => row.dropoff ?? -1, cell: (row: RunResult["rows"][number]) => (row.dropoff === null ? "—" : row.dropoff === 0 ? "0%" : `−${row.dropoff}%`) }] : []),
       ...(result.weightChurned ? [{ id: "churned", header: "Churned (separate)", sortValue: (row: RunResult["rows"][number]) => row.churned ?? -1, cell: (row: RunResult["rows"][number]) => (row.churned === null ? "—" : `${row.churned.toLocaleString()}${row.churnedSchools ? ` · ${row.churnedSchools} school${row.churnedSchools === 1 ? "" : "s"}` : ""}`) }] : []),
     ];
   }, [result, openRow]);
@@ -77,7 +81,7 @@ export function ReportRun({ id, name }: { id: string; name: string }) {
               columns={columns}
               rows={result.rows}
               getRowId={(row) => row.label}
-              caption={`${result.name}, by ${result.dimension}`}
+              caption={`${result.name}, by ${nameOf(DIMENSIONS, result.dimension).toLowerCase()}`}
               empty={<p className="py-4 text-[13px] text-(--color-text-muted)">Nothing matches.</p>}
               headClassName="py-2 text-left text-[11px] font-normal uppercase text-(--color-text-muted)"
               cellClassName="py-2 text-[13px]"

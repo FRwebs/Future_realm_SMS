@@ -10,6 +10,8 @@ interface SearchComboProps {
   placeholder: string;
   emptyNote?: string;
   hasError?: boolean;
+  /** Only a name from the list counts: typed text that matches nothing is dropped, never kept as the answer. */
+  strict?: boolean;
 }
 
 /**
@@ -18,7 +20,7 @@ interface SearchComboProps {
  * complete, whatever you type IS the answer when nothing in the list matches it: closing
  * the field or pressing Enter commits the typed text, it's never silently dropped.
  */
-export function SearchCombo({ value, onChange, options, placeholder, emptyNote, hasError }: SearchComboProps) {
+export function SearchCombo({ value, onChange, options, placeholder, emptyNote, hasError, strict = false }: SearchComboProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,7 +40,7 @@ export function SearchCombo({ value, onChange, options, placeholder, emptyNote, 
   }, [options, open, lower]);
   const exactHit = options.find((option) => option.toLowerCase() === lower);
   const shown = filtered.slice(0, 260);
-  const offerTyped = Boolean(trimmed && !exactHit);
+  const offerTyped = !strict && Boolean(trimmed && !exactHit);
   const rows = offerTyped ? [trimmed, ...shown] : shown;
   const optionId = (index: number) => `${listId}-option-${index}`;
 
@@ -65,8 +67,8 @@ export function SearchCombo({ value, onChange, options, placeholder, emptyNote, 
     if (committingRef.current) return;
     window.setTimeout(() => {
       if (containerRef.current && !containerRef.current.contains(document.activeElement)) {
-        if (trimmed) commit(exactHit || trimmed);
-        else setOpen(false);
+        if (trimmed && !strict) commit(exactHit || trimmed);
+        else { setOpen(false); setQuery(""); }
       }
     }, 120);
   }
@@ -111,6 +113,7 @@ export function SearchCombo({ value, onChange, options, placeholder, emptyNote, 
             } else if (e.key === "Enter") {
               e.preventDefault();
               if (open && active >= 0 && rows[active] !== undefined) commit(rows[active]!);
+              else if (strict) { if (shown.length === 1) commit(shown[0]!); }
               else if (trimmed) commit(exactHit || trimmed);
             } else if (e.key === "Escape") {
               setOpen(false);
@@ -170,7 +173,7 @@ export function SearchCombo({ value, onChange, options, placeholder, emptyNote, 
               </div>
             );
           })}
-          {filtered.length === 0 && !trimmed ? (
+          {filtered.length === 0 && (strict || !trimmed) ? (
             <div className="px-[10px] py-2 text-[11px] leading-normal text-[#5f6e65]">
               {emptyNote || "Type it in full and we will use exactly what you write."}
             </div>

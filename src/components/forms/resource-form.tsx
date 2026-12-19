@@ -12,7 +12,7 @@ import {
 
 import { FieldMessage, InlineNotice, type Notice } from "@/components/ui/inline-notice";
 import { useOfflineDraftQueue } from "@/hooks/use-offline-draft-queue";
-import { readReply } from "@/lib/modules/submit";
+import { readReply, readableError } from "@/lib/modules/submit";
 import { readDevicePreferences } from "@/lib/preferences";
 
 export interface ResourceField {
@@ -320,7 +320,7 @@ export function ResourceForm({
       const body = await readReply<{ ok?: boolean; error?: string; message?: string }>(response);
 
       if (!response.ok || body.ok === false) {
-        throw new Error(body.error ?? "Unable to save record");
+        throw new Error(body.error ? readableError(body.error) : "Unable to save record");
       }
 
       setTone("success");
