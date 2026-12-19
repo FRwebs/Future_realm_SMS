@@ -430,7 +430,7 @@ export function OnboardingWizard() {
     if (!(await form.trigger(names))) {
       // Every problem is marked beside its field. A group of choices (levels, subjects) has no single field to mark, so its message is
       // said here instead.
-      const group = (["levels", "subjects"] as const).map((name) => form.getFieldState(name).error?.message).find(Boolean);
+      const group = (["levels", "subjects"] as const).map((name) => { const message = form.getFieldState(name).error?.message; return typeof message === "string" ? message : undefined; }).find(Boolean);
       stepNotice.warning("This step needs a little more", group ?? "Fill in the marked details, then continue.");
       return;
     }
