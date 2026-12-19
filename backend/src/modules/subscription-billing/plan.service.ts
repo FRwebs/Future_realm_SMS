@@ -197,7 +197,8 @@ export class PlanService {
   /** What the school got for what it pays, read off the work actually done — presented without spin. */
   private async valueFacts(schoolId: string, since: Date) {
     const [cards, notices, delivered, attendance, scores, payments, activated, approvals, exportsTaken, tickets, drafts, syncedDrafts] = await Promise.all([
-      prisma.reportCard.count({ where: { schoolId, createdAt: { gte: since } } }),
+      // Cards brought in from the school's earlier records are not work the platform did this period.
+      Promise.all([prisma.reportCard.count({ where: { schoolId, createdAt: { gte: since } } }), prisma.reportCard.count({ where: { schoolId, createdAt: { gte: since }, data: { path: ["source"], equals: "import" } } })]).then(([all, brought]) => all - brought),
       prisma.notificationLog.count({ where: { schoolId, sentAt: { gte: since } } }),
       prisma.notificationLog.count({ where: { schoolId, sentAt: { gte: since }, NOT: { status: { in: ["FAILED", "BOUNCED"] } } } }),
       prisma.studentAttendance.count({ where: { schoolId, date: { gte: since } } }),
