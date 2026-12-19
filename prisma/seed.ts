@@ -1506,6 +1506,10 @@ async function main() {
         name: "Starter",
         slug: "starter",
         plan: "BASIC",
+        // Retired: closed to new schools, kept for any school already on it, which keeps the rate it was given.
+        // The published list is Standard, Premium and Elite, priced per student per term (BA-003).
+        lifecycle: "LEGACY",
+        isActive: false,
         monthlyPrice: 1500,
         annualPrice: 3000,
         studentLimit: 250,
@@ -1563,6 +1567,9 @@ async function main() {
         name: "NGO / Mission",
         slug: "ngo-mission",
         plan: "CUSTOM",
+        // Retired, as Starter is. A school on it keeps its agreed rate on its own subscription row.
+        lifecycle: "LEGACY",
+        isActive: false,
         monthlyPrice: 150,
         annualPrice: 300,
         studentLimit: null,
@@ -1579,22 +1586,22 @@ async function main() {
         },
       },
       {
-        name: "Trial",
-        slug: "trial",
+        name: "Premium",
+        slug: "premium",
         plan: "PROFESSIONAL",
         monthlyPrice: 0,
         annualPrice: 0,
         studentLimit: null,
         staffLimit: null,
-        storageLimitGb: 25,
+        storageLimitGb: 50,
         smsUnitsPerMonth: 0,
-        emailSendsPerMonth: 5000,
+        emailSendsPerMonth: 10000,
         supportTier: "EMAIL",
         apiAccess: false,
         customBranding: false,
         includedModules: {
-          modules: ["Starter features"],
-          features: ["Any size", "All Starter features", "Free"]
+          modules: ["Core modules", "Guardian portal", "Custom report builder"],
+          features: ["Any size", "Guardian portal", "Custom report builder"]
         },
       },
     ],

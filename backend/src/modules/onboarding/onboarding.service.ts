@@ -7,6 +7,7 @@ import { rememberPassword } from "../../../../src/lib/auth/password-history";
 import { issueUserCode } from "../../../../src/lib/auth/user-code";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { whyPasswordIsRefused } from "../../../../src/lib/domain/password-rule";
+import { isPublishedPlan, publishedRate } from "../subscription-billing/plan-catalogue";
 import { sendNotification } from "../../../../src/lib/integrations/notifications";
 import { sendEmail } from "../../../../src/lib/integrations/mailer";
 import { tellPlatformLeads } from "../../common/platform-alert";
@@ -714,15 +715,20 @@ export class OnboardingService {
     }));
   }
 
+  /**
+   * What a school signing up is offered: the published plans only, priced per student per term from the one
+   * price list. It used to read the old per-school monthly column, so Add school quoted ₦1,675 / ₦3,500 / ₦5,500
+   * against the ₦600 / ₦900 / ₦1,200 every invoice is actually worked out at (BA-003).
+   */
   async listPublicPlans() {
-    const plans = await prisma.platformSubscriptionPlan.findMany({
-      where: { isActive: true },
-      orderBy: { monthlyPrice: "asc" }
-    });
+    const plans = (
+      await prisma.platformSubscriptionPlan.findMany({ where: { isActive: true }, orderBy: { monthlyPrice: "asc" } })
+    ).filter((plan) => isPublishedPlan(plan.plan));
     return plans.map((plan) => ({
       slug: plan.slug,
       name: plan.name,
       plan: plan.plan,
+      ratePerStudentTerm: publishedRate(plan.plan),
       monthlyPrice: Number(plan.monthlyPrice),
       annualPrice: Number(plan.annualPrice),
       studentLimit: plan.studentLimit,

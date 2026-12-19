@@ -2629,9 +2629,15 @@ export interface SuperAdminPlanRow {
   plan: string;
   monthlyPrice: number;
   annualPrice: number;
-  /** What the plan costs per child for a term, from the one price list (its tier's rate). */
-  termRate?: number;
-  termTier?: string;
+  /**
+   * What the plan costs per child for a term, from the one published price list (its tier's rate). Null for a
+   * retired plan: it is closed to new schools, and whoever is on it keeps the rate they were given, which lives
+   * on their own subscription — so there is no published price to quote.
+   */
+  termRate?: number | null;
+  termTier?: string | null;
+  /** Whether this plan is one of the three still sold. */
+  published?: boolean;
   /** What the paying schools on this plan pay for a term, children × rate. */
   termRevenue?: number;
   studentLimit?: number | null;

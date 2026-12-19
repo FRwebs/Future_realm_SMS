@@ -82,25 +82,20 @@ function studentRangeLabel(plan: SuperAdminPlanRow) {
   return `Up to ${plan.studentLimit.toLocaleString()} students`;
 }
 
-function planDisplayRank(plan: SuperAdminPlanRow) {
-  const order = ["starter", "standard", "elite", "ngo-mission", "trial"];
-  const index = order.indexOf(plan.slug.toLowerCase());
-  return index === -1 ? 99 : index;
-}
-
+/**
+ * The published rate per student per term. Not the plan's `monthlyPrice`, which is an old per-school monthly
+ * figure and is the reason this table quoted ₦3,500 where an invoice charged ₦600 (BA-003). A retired plan has
+ * no published rate: whoever is on it keeps the rate they were given, which is on their own subscription.
+ */
 function planPriceLabel(plan: SuperAdminPlanRow) {
-  const slug = plan.slug.toLowerCase();
-  if (slug === "trial") return "Free";
-  if (slug === "ngo-mission") return "90% off tier";
-  return `${formatCurrency(plan.termRate ?? plan.monthlyPrice)} per student`;
+  if (plan.termRate === null || plan.termRate === undefined) return "Not published — schools on it keep their agreed rate";
+  return `${formatCurrency(plan.termRate)} per student, per term`;
 }
 
 /** The dollar price at the term's fixed rate. Without a rate fixed for the term there is nothing honest to show. */
 function planUsd(plan: SuperAdminPlanRow, naira: number) {
-  const slug = plan.slug.toLowerCase();
-  if (slug === "trial") return "Free";
-  if (slug === "ngo-mission") return "90% off";
-  return naira > 0 ? `$${((plan.termRate ?? plan.monthlyPrice) / naira).toFixed(2)} per student` : "—";
+  if (plan.termRate === null || plan.termRate === undefined) return "—";
+  return naira > 0 ? `$${(plan.termRate / naira).toFixed(2)} per student` : "—";
 }
 
 function planEntitlements(value: unknown) {
@@ -166,7 +161,10 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
   const dismissals = (await apiGet("/api/super-admin/billing-extras/tier-dismissals", observe<Record<string, { plan: string; reason: string; at: string; by: string }>>(localContracts["src/app/super-admin/billing/page.tsx#f654d971"])).catch(() => ({}))) as Record<string, { plan: string; reason: string; at: string; by: string }>;
   const trialBilling = billing.filter((item) => item.tenantStatus === "TRIAL");
   const arpu = revenue.totalPaidSchools > 0 ? revenue.mrr / revenue.totalPaidSchools : 0;
-  const activePlans = (plansEnvelope.data ?? []).filter((item) => item.isActive).sort((a, b) => planDisplayRank(a) - planDisplayRank(b) || a.monthlyPrice - b.monthlyPrice);
+  // Published plans only, cheapest first. A retired plan is closed to new schools and is not a price to quote.
+  const activePlans = (plansEnvelope.data ?? [])
+    .filter((item) => item.isActive && item.termRate !== null && item.termRate !== undefined)
+    .sort((a, b) => (a.termRate ?? 0) - (b.termRate ?? 0));
   const planByTier = new Map(activePlans.map((item) => [item.plan, item]));
 
   const priceListTable = (title: string, description: string) => (
@@ -177,7 +175,10 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
       emptyState="No active plans. Configure one in Plans & Features."
       getRowKey={(plan) => plan.id}
       columns={[
-        { key: "tier", header: "Tier", render: (plan) => <span className="font-bold text-(--color-text-primary)">{planLabel(plan.plan)}</span> },
+        // The plan's own name, which is what the rest of the console calls it. Reading the stored enum's label
+        // instead is how the table said "Standard / Premium / Elite" while the published plans were named
+        // something else again (BA-004).
+        { key: "tier", header: "Plan", render: (plan) => <span className="font-bold text-(--color-text-primary)">{plan.name}</span> },
         { key: "range", header: "Student range", render: (plan) => studentRangeLabel(plan) },
         { key: "naira", header: "Naira", render: (plan) => planPriceLabel(plan) },
         { key: "usd", header: "USD", render: (plan) => planUsd(plan, usdRate) },
@@ -307,7 +308,10 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
                 </>
               }
             />
-          {priceListTable("Subscription structure", "Per term · the tier follows the student count confirmed each term")}
+          {priceListTable(
+            "Subscription structure",
+            `Per student, per term · the student count is confirmed each term · a new school's free trial runs ${trialPolicy.days} days with every feature unlocked, at no charge`
+          )}
           </section>
 
           <TableCard

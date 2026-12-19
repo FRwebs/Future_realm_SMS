@@ -34,6 +34,7 @@ import { plainRecord, plainWords } from "../../../../src/lib/domain/plain-words"
 import { isStageKey, RETAINED_STATUSES, schoolStage, STAGE_KEYS, STAGE_TENANT, type SchoolStageKey } from "../../../../src/lib/domain/school-stage";
 import { walletIsLow } from "../../../../src/lib/domain/wallet-floor";
 import { platformLedger } from "../subscription-billing/platform-ledger";
+import { publishedPlan } from "../subscription-billing/plan-catalogue";
 import { createSessionToken, SessionPayload } from "../../../../src/lib/auth/session-core";
 import { platformIdentity } from "../../../../src/lib/platform-identity";
 import { prisma } from "../../../../src/lib/db/prisma";
@@ -4498,7 +4499,26 @@ export class SuperAdminService {
     const revenueOf = new Map<string, number>();
     for (const school of onPlans) revenueOf.set(school.plan, (revenueOf.get(school.plan) ?? 0) + values.of(school));
     // Prices are money held as exact decimals, which travel as text; the page does sums with them, so they leave here as numbers.
-    return this.response(plans.map((plan) => ({ ...plan, monthlyPrice: Number(plan.monthlyPrice), annualPrice: Number(plan.annualPrice), subscriberCount: subscriberCounts.get(plan.plan) ?? 0, termRate: TIERS[PLAN_TO_TIER[plan.plan] ?? "STANDARD"].rate, termTier: TIERS[PLAN_TO_TIER[plan.plan] ?? "STANDARD"].name, termRevenue: Math.round((revenueOf.get(plan.plan) ?? 0) * 100) / 100 })));
+    /*
+     * The rate comes from the published list, not from the plan's own `monthlyPrice` column and not from a tier
+     * map that could not tell two plans apart. A retired plan has no published rate: the schools on it keep what
+     * they were given, which lives on the school's own subscription row, so there is nothing to quote (BA-003).
+     */
+    return this.response(
+      plans.map((plan) => {
+        const published = publishedPlan(plan.plan);
+        return {
+          ...plan,
+          monthlyPrice: Number(plan.monthlyPrice),
+          annualPrice: Number(plan.annualPrice),
+          subscriberCount: subscriberCounts.get(plan.plan) ?? 0,
+          termRate: published ? TIERS[published.tier].rate : null,
+          termTier: published ? TIERS[published.tier].name : null,
+          published: Boolean(published),
+          termRevenue: Math.round((revenueOf.get(plan.plan) ?? 0) * 100) / 100
+        };
+      })
+    );
   }
 
   async createPlan(session: SessionPayload, payload: unknown) {
