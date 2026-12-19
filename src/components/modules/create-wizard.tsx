@@ -7,6 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Field, fieldVisible, initialValue } from "@/components/modules/field";
 import { buildBody, CommitDone, ConfirmSheet, describe, ModuleDrawer, withSeeds, type CommitResult } from "@/components/modules/module-drawer";
+import { apiJson } from "@/lib/api/client";
+import { fieldCheckContract } from "@/lib/api/contracts";
 import { amountProblem, type DrawerSpec, type FormField } from "@/lib/modules/panels";
 import { readCookie, sendJsonForData } from "@/lib/modules/submit";
 import { INK, MUTED } from "@/lib/modules/tones";
@@ -125,10 +127,9 @@ export function CreateWizard({ spec }: { spec: DrawerSpec }) {
       const value = String(values[field.label] ?? "").trim();
       if (field.kind !== "text" || !field.check || !value) continue;
       try {
-        const response = await fetch(`${field.check}?value=${encodeURIComponent(value)}`, { credentials: "include" });
-        const answer = ((await response.json()) as { data?: { problem?: string | null; join?: boolean } }).data;
-        if (answer?.problem) found[field.label] = answer.problem;
-        if (answer?.join) setJoinable(field.label);
+        const answer = await apiJson(`${field.check}?value=${encodeURIComponent(value)}`, undefined, fieldCheckContract);
+        if (answer.problem) found[field.label] = answer.problem;
+        if (answer.join) setJoinable(field.label);
       } catch {
         // With no answer the step is not held: the save checks it again.
       }

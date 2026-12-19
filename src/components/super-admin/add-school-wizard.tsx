@@ -3,6 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useState } from "react";
 
+import { apiJson, getUrl } from "@/lib/api/client";
+import { addressAvailabilityContract, partnerChoicesContract, teamChoicesContract } from "@/lib/api/contracts";
 import { COUNTRY_NAMES, geoFor } from "@/lib/onboarding/geo";
 import { lgasFor } from "@/lib/onboarding/nigeria-lgas";
 import { useForm } from "react-hook-form";
@@ -45,11 +47,10 @@ type PartnerChoice = { id: string; name: string; status: string };
 type TeamChoice = { id: string; name: string; email: string; role: string };
 const teamLabel = (member: TeamChoice) => `${member.name} · ${member.email}`;
 
-async function loadList<T>(path: string): Promise<T[] | null> {
+/** A list the wizard offers as choices; null when it could not be read, so the wizard can say so instead of showing an empty list. */
+async function loadList<T>(path: string, contract: z.ZodType<T[]>): Promise<T[] | null> {
   try {
-    const response = await fetch(path, { credentials: "include", cache: "no-store" });
-    const body = (await response.json().catch(() => ({}))) as { ok?: boolean; data?: T[] };
-    return response.ok && body.ok !== false && Array.isArray(body.data) ? body.data : null;
+    return await apiJson(path, undefined, contract, { fresh: true });
   } catch {
     return null;
   }
@@ -146,10 +147,9 @@ function useAddressCheck(slug: string): { state: SlugCheck; checking: boolean; s
     setChecking(true);
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/super-admin/web-address-registry/availability?address=${encodeURIComponent(address)}`, { credentials: "include" });
-        const body = (await response.json().catch(() => ({}))) as { data?: { available: boolean; reason: string | null; suggestions?: string[] } };
+        const found = await apiJson(getUrl("/api/super-admin/web-address-registry/availability", { address }), undefined, addressAvailabilityContract, { fresh: true });
         if (!live) return;
-        setAnswer(body.data ? { address, available: body.data.available, reason: body.data.reason, suggestions: body.data.suggestions ?? [] } : null);
+        setAnswer({ address, available: found.available, reason: found.reason, suggestions: found.suggestions ?? [] });
       } catch {
         if (live) setAnswer(null);
       } finally {
@@ -284,8 +284,8 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
   async function refreshChoices() {
     setChoicesState("loading");
     const [partnerRows, teamRows] = await Promise.all([
-      loadList<PartnerChoice>("/api/super-admin/partners"),
-      loadList<TeamChoice & { status?: string }>("/api/super-admin/internal-team"),
+      loadList<PartnerChoice>(getUrl("/api/super-admin/partners"), partnerChoicesContract),
+      loadList<TeamChoice & { status?: string }>(getUrl("/api/super-admin/internal-team"), teamChoicesContract),
     ]);
     if (!partnerRows || !teamRows) {
       setChoicesState("failed");

@@ -6,8 +6,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
+import type { z } from "zod";
 import { ChevronDown, FileText, HelpCircle, LogOut, PanelLeftClose, PanelLeftOpen, Search, Settings, User, X } from "lucide-react";
 
+import { apiJson, getUrl } from "@/lib/api/client";
+import { backOfficeSchoolSearchContract, backOfficeUserSearchContract, personSearchContract } from "@/lib/api/contracts";
 import { roleLabels } from "@/lib/auth/roles";
 import type { ParentChrome } from "@/lib/api/parent-workspace";
 import type { StudentChrome } from "@/lib/api/student-workspace";
@@ -149,25 +152,21 @@ function SidebarContent({
   useEffect(() => {
     if ((portalType !== "school" && portalType !== "super_admin") || query.length < 2) return;
     const controller = new AbortController();
-    const ask = async (url: string, to: (id: string) => string) => {
-      const response = await fetch(`${url}?q=${encodeURIComponent(query)}`, { credentials: "include", signal: controller.signal });
-      if (!response.ok) return [];
-      const body = (await response.json()) as { data?: Array<{ id: string; name: string; detail: string }> };
-      return (body.data ?? []).map((item) => ({ ...item, href: to(item.id) }));
+    const ask = async (url: "/api/v1/student-records/search" | "/api/v1/staff-access/search", to: (id: string) => string) => {
+      const found = await apiJson(getUrl(url, { q: query }), controller.signal, personSearchContract);
+      return found.map((item) => ({ ...item, href: to(item.id) }));
     };
     // The back office looks up schools and people by name, the way the school portal looks up children and staff.
-    const askBackOffice = async <Row,>(url: string, toItem: (row: Row) => { id: string; name: string; detail: string; href: string }) => {
-      const response = await fetch(`${url}${url.includes("?") ? "&" : "?"}search=${encodeURIComponent(query)}&limit=5`, { credentials: "include", signal: controller.signal });
-      if (!response.ok) return [];
-      const body = (await response.json()) as { data?: Row[] };
-      return (body.data ?? []).map(toItem);
+    const askBackOffice = async <Row,>(url: "/api/super-admin/schools" | "/api/super-admin/users", contract: z.ZodType<Row[]>, toItem: (row: Row) => { id: string; name: string; detail: string; href: string }) => {
+      const found = await apiJson(getUrl(url, { search: query, limit: 5 }), controller.signal, contract);
+      return found.map(toItem);
     };
     const timer = window.setTimeout(() => {
       // Each list is asked for on its own: a refusal or a slow answer from one must not hide what the other found.
       const lists = portalType === "super_admin"
         ? [
-            askBackOffice<{ id: string; name: string; city?: string; state?: string; ownerName?: string }>("/api/super-admin/schools", (row) => ({ id: row.id, name: row.name, detail: ["School", [row.city, row.state].filter(Boolean).join(", ")].filter(Boolean).join(" · "), href: `/super-admin/schools/${row.id}` })),
-            askBackOffice<{ id: string; name: string; email: string; role: string; schoolName: string }>("/api/super-admin/users", (row) => ({ id: row.id, name: row.name, detail: `${row.role.replaceAll("_", " ").toLowerCase()} · ${row.schoolName} · ${row.email}`, href: `/super-admin/users/${row.id}` }))
+            askBackOffice("/api/super-admin/schools", backOfficeSchoolSearchContract, (row) => ({ id: row.id, name: row.name, detail: ["School", [row.city, row.state].filter(Boolean).join(", ")].filter(Boolean).join(" · "), href: `/super-admin/schools/${row.id}` })),
+            askBackOffice("/api/super-admin/users", backOfficeUserSearchContract, (row) => ({ id: row.id, name: row.name, detail: `${row.role.replaceAll("_", " ").toLowerCase()} · ${row.schoolName} · ${row.email}`, href: `/super-admin/users/${row.id}` }))
           ]
         : [ask("/api/v1/student-records/search", (id) => `/student-records/registry/${id}`), ask("/api/v1/staff-access/search", (id) => `/staff-access/directory/${id}`)];
       void Promise.allSettled(lists)

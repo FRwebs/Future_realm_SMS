@@ -26,6 +26,29 @@ export const notificationsContract = z.array(
 
 export const countriesContract = z.array(z.string());
 
+/** The words of the data processing agreement a person signing up is asked to read; null when the platform has none published. */
+export const agreementContract = z.object({ version: z.string(), body: z.string() }).nullable();
+
+/** The school's quick search for a child or a colleague: just enough to name the person and open their record. */
+export const personSearchContract = z.array(z.object({ id: z.string(), name: z.string(), detail: z.string() }));
+
+/** The back office's quick search for a school or a person; only what the search result line shows. */
+export const backOfficeSchoolSearchContract = z.array(z.object({ id: z.string(), name: z.string(), city: z.string().nullish(), state: z.string().nullish(), ownerName: z.string().nullish() }));
+export const backOfficeUserSearchContract = z.array(z.object({ id: z.string(), name: z.string(), email: z.string(), role: z.string(), schoolName: z.string() }));
+
+/** The heartbeat that says the person is still here, and how long the school lets a screen sit idle. */
+export const aliveContract = z.object({ idleMinutes: z.number().optional() });
+
+/** A form field the server vouches for while it is being typed (is this number already in use?). `join` means an existing record can be joined instead. */
+export const fieldCheckContract = z.object({ problem: z.string().nullish(), join: z.boolean().optional() });
+
+/** Whether a school's web address is free, and what to suggest when it is not. */
+export const addressAvailabilityContract = z.object({ available: z.boolean(), reason: z.string().nullable(), suggestions: z.array(z.string()).optional() });
+
+/** The partners and internal-team lists the add-school wizard offers as choices. */
+export const partnerChoicesContract = z.array(z.object({ id: z.string(), name: z.string(), status: z.string() }));
+export const teamChoicesContract = z.array(z.object({ id: z.string(), name: z.string(), email: z.string(), role: z.string(), status: z.string().optional() }));
+
 export const plansContract = z.array(
   z.object({ slug: z.string(), name: z.string(), plan: z.string(), monthlyPrice: z.number(), annualPrice: z.number(), includedModules: z.array(z.string()) }),
 );

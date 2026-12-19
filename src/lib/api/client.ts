@@ -33,8 +33,9 @@ export class ApiRequestError extends Error {
   }
 }
 
-export async function apiJson<T>(path: string, signal?: AbortSignal, contract?: z.ZodType<T>): Promise<T> {
-  const response = await fetch(path, { credentials: "include", headers: { Accept: "application/json" }, signal });
+/** `fresh` is for a read whose whole point is to reach the server — a heartbeat, an availability check — and so must never be answered from the browser's cache. */
+export async function apiJson<T>(path: string, signal?: AbortSignal, contract?: z.ZodType<T>, options?: { fresh?: boolean }): Promise<T> {
+  const response = await fetch(path, { credentials: "include", headers: { Accept: "application/json" }, signal, ...(options?.fresh ? { cache: "no-store" as const } : {}) });
   let body: { ok?: boolean; success?: boolean; data?: T; error?: string; message?: string } | null = null;
   try {
     body = await response.json();

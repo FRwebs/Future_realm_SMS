@@ -20,7 +20,7 @@ import { SearchCombo } from "@/components/forms/search-combo";
 import { InlineNotice, useNotice } from "@/components/ui/inline-notice";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { apiJson, getUrl } from "@/lib/api/client";
-import { countriesContract, schoolSearchContract, slugCheckContract } from "@/lib/api/contracts";
+import { agreementContract, countriesContract, schoolSearchContract, slugCheckContract } from "@/lib/api/contracts";
 import { getDefaultPathForRole, normalizeRole } from "@/lib/auth/roles";
 import { PHONE_PLACEHOLDER, geoFor } from "@/lib/onboarding/geo";
 import { createSignupStepSchema, fieldsOfStep, type SignupStepContext, type SignupValues } from "@/lib/validation/signup";
@@ -208,9 +208,8 @@ export function OnboardingWizard() {
   const [newsChannels, setNewsChannels] = useState<Array<"EMAIL" | "SMS" | "WHATSAPP">>([]);
   const [agreement, setAgreement] = useState<{ version: string; body: string } | null>(null);
   async function readAgreement() {
-    const response = await fetch("/api/v1/onboarding/agreement").catch(() => null);
-    const body = response?.ok ? ((await response.json()) as { data?: { version: string; body: string } | null }) : null;
-    if (body?.data) setAgreement(body.data);
+    const held = await apiJson(getUrl("/api/v1/onboarding/agreement"), undefined, agreementContract).catch(() => null);
+    if (held) setAgreement(held);
     else stepNotice.error("The agreement could not be loaded", "Check your connection and try again.");
   }
 

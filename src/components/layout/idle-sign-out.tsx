@@ -2,6 +2,9 @@
 
 import { useEffect } from "react";
 
+import { ApiRequestError, apiJson, getUrl } from "@/lib/api/client";
+import { aliveContract } from "@/lib/api/contracts";
+
 /**
  * The school's idle sign-out, on the screen. The server is what refuses an idle sign-in; this keeps that fair — somebody typing on a
  * long form tells the server they are still there — and takes an abandoned screen back to sign-in instead of leaving records showing.
@@ -36,12 +39,11 @@ export function IdleSignOut() {
     const alive = async () => {
       pinged = Date.now();
       try {
-        const response = await fetch("/api/v1/profile/me/alive", { credentials: "include", cache: "no-store" });
-        const body = (await response.json().catch(() => null)) as { data?: { idleMinutes?: number } } | null;
-        if (body?.data?.idleMinutes) minutes = body.data.idleMinutes;
-        if (response.status === 401 && !stopped) window.location.assign("/login");
-      } catch {
-        /* offline: the timer below still runs */
+        const answer = await apiJson(getUrl("/api/v1/profile/me/alive"), undefined, aliveContract, { fresh: true });
+        if (answer.idleMinutes) minutes = answer.idleMinutes;
+      } catch (error) {
+        // Signed out elsewhere: go and sign in. Any other failure is being offline, and the timer below still runs.
+        if (error instanceof ApiRequestError && error.status === 401 && !stopped) window.location.assign("/login");
       }
     };
     const idle = () => Date.now() - Math.max(mine, read());
