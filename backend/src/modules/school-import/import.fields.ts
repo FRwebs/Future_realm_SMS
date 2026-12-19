@@ -2,10 +2,10 @@
  * What a school may bring with it: each kind of record, the columns it takes, and the other names old systems give them.
  */
 
-export type Kind = "students" | "guardians" | "staff";
+export type Kind = "students" | "guardians" | "staff" | "attendance" | "fees";
 export type Field = { key: string; label: string; required?: boolean; hint: string; also: string[] };
 
-export const KIND_LABEL: Record<Kind, string> = { students: "Students", guardians: "Parents and guardians", staff: "Staff" };
+export const KIND_LABEL: Record<Kind, string> = { students: "Students", guardians: "Parents and guardians", staff: "Staff", attendance: "Past attendance", fees: "Fee balances brought forward" };
 
 export const FIELDS: Record<Kind, Field[]> = {
   students: [
@@ -50,7 +50,27 @@ export const FIELDS: Record<Kind, Field[]> = {
     { key: "qualification", label: "Qualification", hint: "", also: ["qualification", "highestqualification"] },
     { key: "startDate", label: "Date employed", hint: "Blank means the day of the import.", also: ["dateemployed", "startdate", "employmentdate", "datejoined"] },
   ],
+  attendance: [
+    { key: "adm", label: "Admission number", required: true, hint: "The child must already be on the school's register.", also: ["admissionnumber", "admissionno", "admno", "regno", "registrationnumber", "studentid"] },
+    { key: "date", label: "Date", required: true, hint: "Day/month/year, e.g. 04/05/2026. It must fall inside a term the school has set up.", also: ["date", "day", "attendancedate"] },
+    { key: "status", label: "Status", required: true, hint: "Present, Absent, Late or Excused (P, A, L, E).", also: ["status", "attendance", "mark"] },
+    { key: "reason", label: "Reason", hint: "Why the child was absent or late. Blank if not known.", also: ["reason", "remark", "remarks", "note"] },
+  ],
+  fees: [
+    { key: "adm", label: "Admission number", required: true, hint: "The child must already be on the school's register.", also: ["admissionnumber", "admissionno", "admno", "regno", "registrationnumber", "studentid"] },
+    { key: "amount", label: "Amount owed", required: true, hint: "In naira, what the family still owes. Commas and the ₦ sign are fine.", also: ["amountowed", "amount", "balance", "outstanding", "outstandingbalance", "owing"] },
+    { key: "description", label: "What it is for", hint: "Blank means Balance brought forward.", also: ["whatitisfor", "description", "narration", "details", "item"] },
+    { key: "due", label: "Due date", hint: "Blank means the day of the import. A date already past makes the invoice overdue.", also: ["duedate", "due", "dueon"] },
+  ],
 };
+
+/** An amount as a school writes it: commas, the naira sign, a trailing .00. Returns null where it is not a positive sum. */
+export function readAmount(raw: string): number | null {
+  const text = raw.trim().replace(/[₦,\s]/g, "").replace(/^NGN/i, "").replace(/^N(?=\d)/, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const value = Number(text);
+  return value > 0 && value < 1_000_000_000 ? value : null;
+}
 
 const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 

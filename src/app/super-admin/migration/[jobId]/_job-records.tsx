@@ -85,6 +85,8 @@ export function JobRecords({ view }: { view: JobRecordsView }) {
               <option value="students">Students</option>
               <option value="guardians">Guardians</option>
               <option value="staff">Staff</option>
+              <option value="attendance">Past attendance</option>
+              <option value="fees">Fee balances brought forward</option>
             </select>
             <input aria-label="File" type="file" accept=".xlsx,.csv" className={input} onChange={(event) => setChosen(event.target.files?.[0] ?? null)} />
             <button type="submit" className={primary} disabled={busy}>Upload</button>

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { EqualTable } from "@/components/ui/equal-table";
 import { sendJsonForData } from "@/lib/modules/submit";
 
-type Kind = "students" | "guardians" | "staff";
+type Kind = "students" | "guardians" | "staff" | "attendance" | "fees";
 type State = "UPLOADED" | "CHECKED" | "AWAITING_APPROVAL" | "IMPORTED" | "SIGNED_OFF" | "ROLLED_BACK";
 type Finding = { row: number; name: string; status: "ready" | "problem" | "duplicate"; notes: string[] };
 export type ImportBatch = {
@@ -68,10 +68,10 @@ function Rows({ head, rows }: { head: string[]; rows: Array<Array<string | numbe
  * file, say which column is which, read what is wrong and what would land, send it for approval, and sign off. Nothing is
  * written before a named officer approves, and it can be taken back until sign-off.
  */
-export function BulkImport({ area, list, batch: opened }: { area: "people" | "staff"; list: ImportList; batch: ImportBatch | null }) {
+export function BulkImport({ area, list, batch: opened }: { area: "people" | "staff" | "history"; list: ImportList; batch: ImportBatch | null }) {
   const router = useRouter();
   const base = `/api/v1/school-import/${area}`;
-  const here = area === "staff" ? "/staff-access/directory/import" : "/student-records/registry/import";
+  const here = area === "staff" ? "/staff-access/directory/import" : area === "history" ? "/student-records/registry/import-history" : "/student-records/registry/import";
   const [kind, setKind] = useState<Kind>(opened?.kind ?? list.kinds[0]!.kind);
   const [batch, setBatch] = useState<ImportBatch | null>(opened);
   const [mapping, setMapping] = useState<Record<string, string>>(opened?.mapping ?? {});
@@ -166,7 +166,7 @@ export function BulkImport({ area, list, batch: opened }: { area: "people" | "st
         <Section heading="3 · What would happen">
           <p className="mt-1 text-[12px]" style={{ color: INK }}>
             {summary.ready} of {summary.total} rows would be imported · {summary.problem} with a problem · {summary.duplicate} likely duplicate{summary.duplicate === 1 ? "" : "s"}
-            {batch.kind !== "staff" ? ` · ${summary.newGuardians} new guardian${summary.newGuardians === 1 ? "" : "s"}, ${summary.linkedGuardians} already on record` : ""}
+            {batch.kind === "students" || batch.kind === "guardians" ? ` · ${summary.newGuardians} new guardian${summary.newGuardians === 1 ? "" : "s"}, ${summary.linkedGuardians} already on record` : ""}
           </p>
           {exceptions.length ? (
             <>
@@ -200,14 +200,14 @@ export function BulkImport({ area, list, batch: opened }: { area: "people" | "st
         <Section heading={`4 · Reconciliation · ${STATE_WORDS[batch.state]}`}>
           <p className="mt-1 text-[12px]" style={{ color: INK }}>
             {reconciliation.fileRows} rows in the file · {reconciliation.imported} imported · {reconciliation.leftOut.length} left out
-            {batch.kind !== "staff" ? ` · ${reconciliation.newGuardians} guardians created, ${reconciliation.linkedGuardians} linked to ones on record` : ""}
+            {batch.kind === "students" || batch.kind === "guardians" ? ` · ${reconciliation.newGuardians} guardians created, ${reconciliation.linkedGuardians} linked to ones on record` : ""}
           </p>
           <p className="mt-1 text-[12px]" style={{ color: MUTED }}>
             Approved by {batch.approvedBy}{batch.approvalNote ? ` · ${batch.approvalNote}` : ""}
             {batch.signedOffBy ? ` · signed off by ${batch.signedOffBy}` : ""}
             {batch.rolledBackBy ? ` · taken back by ${batch.rolledBackBy}: ${batch.rollbackReason}` : ""}
           </p>
-          {reconciliation.groups.length ? <Rows head={[batch.kind === "staff" ? "Role" : "Arm", "Added"]} rows={reconciliation.groups.map(([name, count]) => [name, count])} /> : null}
+          {reconciliation.groups.length ? <Rows head={[batch.kind === "staff" ? "Role" : batch.kind === "attendance" ? "Term" : batch.kind === "fees" ? "Total" : "Arm", "Added"]} rows={reconciliation.groups.map(([name, count]) => [name, count])} /> : null}
           {reconciliation.leftOut.length ? <Rows head={["Row left out", "Name", "Why"]} rows={reconciliation.leftOut.slice(0, 200).map((finding) => [finding.row, finding.name, finding.notes.join(" ")])} /> : null}
           <div className="mt-4 flex flex-wrap gap-2">
             {batch.state === "IMPORTED" && batch.mayApprove ? <button type="button" className={PRIMARY} disabled={busy} onClick={() => step("sign-off", {}, "It could not be signed off.")}>Sign off</button> : null}
@@ -215,7 +215,7 @@ export function BulkImport({ area, list, batch: opened }: { area: "people" | "st
           </div>
           {batch.state === "IMPORTED" ? (
             <p className="mt-2 text-[12px] leading-[1.6]" style={{ color: MUTED }}>
-              {batch.kind === "students" ? "Published fee structures bill these children when you sign off. No consent was recorded for their families: ask for it under Parents & Guardians." : batch.kind === "staff" ? "No password or invitation has been sent. Each person sets their own from the link you send them." : "No parent account has been opened and no message sent."}
+              {batch.kind === "attendance" ? "These marks count towards each child's term attendance and the registers. They carry no clock time, because they were taken before the platform." : batch.kind === "fees" ? "Each balance is an invoice parents can see and pay from the parent app. No message has been sent to the families." : batch.kind === "students" ? "Published fee structures bill these children when you sign off. No consent was recorded for their families: ask for it under Parents & Guardians." : batch.kind === "staff" ? "No password or invitation has been sent. Each person sets their own from the link you send them." : "No parent account has been opened and no message sent."}
             </p>
           ) : null}
           {batch.state === "IMPORTED" && batch.mayApprove ? (

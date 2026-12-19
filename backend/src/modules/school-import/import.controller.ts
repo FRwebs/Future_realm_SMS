@@ -32,7 +32,7 @@ function importController(area: Area, permission: string): Type {
     @Get("template")
     @RequirePermission(permission)
     async template(@CurrentSession() session: SessionPayload, @Query("kind") kind: string, @Res() response: Response) {
-      const file = await this.imports.template(session, (area === "staff" ? "staff" : kind === "guardians" ? "guardians" : "students") as Kind);
+      const file = await this.imports.template(session, (area === "staff" ? "staff" : area === "history" ? (kind === "fees" ? "fees" : "attendance") : kind === "guardians" ? "guardians" : "students") as Kind);
       response.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       response.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
       response.setHeader("Cache-Control", "no-store");
@@ -104,9 +104,11 @@ function importController(area: Area, permission: string): Type {
       return ok(this.imports.discard(session, area, id), "Discarded.");
     }
   }
-  Object.defineProperty(ImportController, "name", { value: area === "staff" ? "StaffImportController" : "PeopleImportController" });
+  Object.defineProperty(ImportController, "name", { value: area === "staff" ? "StaffImportController" : area === "history" ? "HistoryImportController" : "PeopleImportController" });
   return ImportController;
 }
 
 export const PeopleImportController = importController("people", "student-records.registry.create");
 export const StaffImportController = importController("staff", "staff-access.directory.create");
+/** Past attendance and fee balances brought from the old system: the same checks and approval, under the registry's permission. */
+export const HistoryImportController = importController("history", "student-records.registry.create");

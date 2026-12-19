@@ -19,7 +19,7 @@ import { assertMayDecideOwn } from "../../common/self-approval";
 import { readSpreadsheet, writeWorkbook, type Cell } from "../../common/xlsx";
 import { armName } from "../attendance-management/attendance.shared";
 import { ROLE_CHOICES, ConfigStore } from "../staff-access/staff-access.shared";
-import { FIELDS, KIND_LABEL, guessMapping, nameKey, phoneKey, readDate, readPhone, type Kind } from "./import.fields";
+import { FIELDS, KIND_LABEL, guessMapping, nameKey, phoneKey, readAmount, readDate, readPhone, type Kind } from "./import.fields";
 import { safeCell } from "../../../../src/lib/domain/spreadsheet-safe";
 
 /**
@@ -38,7 +38,7 @@ type State = "UPLOADED" | "CHECKED" | "AWAITING_APPROVAL" | "IMPORTED" | "SIGNED
 type Finding = { row: number; name: string; status: "ready" | "problem" | "duplicate"; notes: string[] };
 type Landing = Record<string, string>;
 type Summary = { total: number; ready: number; problem: number; duplicate: number; newGuardians: number; linkedGuardians: number };
-type Created = { students: string[]; guardians: string[]; links: Array<{ studentId: string; guardianId: string }>; users: string[]; staff: string[] };
+type Created = { students: string[]; guardians: string[]; links: Array<{ studentId: string; guardianId: string }>; users: string[]; staff: string[]; attendance?: string[]; invoices?: string[] };
 type Reconciliation = { fileRows: number; imported: number; leftOut: Finding[]; newGuardians: number; linkedGuardians: number; issued: Array<{ row: number; name: string; number: string }>; groups: Array<[string, number]> };
 type Batch = {
   kind: Kind; fileName: string; headers: string[]; rows: string[][]; mapping: Record<string, string>; state: State;
@@ -48,18 +48,23 @@ type Batch = {
   signedOffBy?: string; signedOffAt?: string; rolledBackBy?: string; rolledBackAt?: string; rollbackReason?: string;
 };
 
-export type Area = "people" | "staff";
-const KINDS: Record<Area, Kind[]> = { people: ["students", "guardians"], staff: ["staff"] };
+export type Area = "people" | "staff" | "history";
+const KINDS: Record<Area, Kind[]> = { people: ["students", "guardians"], staff: ["staff"], history: ["attendance", "fees"] };
 
 type StudentPlan = { row: number; name: string; firstName: string; middleName: string | null; lastName: string; gender: "MALE" | "FEMALE"; dob: Date; classId: string; arm: string; adm: string | null; admitted: Date; previousSchool: string | null; nationality: string; stateOfOrigin: string | null; address: string | null; guardian: { id: string | null; key: string; firstName: string; lastName: string; phone: string; email: string | null; relation: string } };
 type GuardianPlan = { row: number; name: string; id: string | null; firstName: string; lastName: string; phone: string; email: string | null; relation: string; occupation: string | null; address: string | null; children: string[] };
 type StaffPlan = { row: number; name: string; firstName: string; lastName: string; email: string; phone: string; roleLabel: string; role: UserRole; staffNo: string | null; departmentId: string | null; gender: "MALE" | "FEMALE" | null; employment: string; qualification: string | null; startDate: Date };
-type Analysis = { findings: Finding[]; students: StudentPlan[]; guardians: GuardianPlan[]; staff: StaffPlan[]; summary: Summary };
+type AttendancePlan = { row: number; name: string; studentId: string; classId: string; termId: string; termName: string; date: Date; status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED"; reason: string | null };
+type FeePlan = { row: number; name: string; studentId: string; classId: string | null; sessionId: string | null; termId: string | null; amount: number; description: string; dueOn: Date };
+type Analysis = { findings: Finding[]; students: StudentPlan[]; guardians: GuardianPlan[]; staff: StaffPlan[]; attendance: AttendancePlan[]; fees: FeePlan[]; summary: Summary };
 
 const store = (schoolId: string) => new ConfigStore(schoolId, "bulk-import");
 const title = (value: string) => value.trim().replace(/\s+/g, " ");
 const gender = (value: string) => (/^(m|male|boy)$/i.test(value.trim()) ? "MALE" : /^(f|female|girl)$/i.test(value.trim()) ? "FEMALE" : null);
 const squashArm = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+const MARKS: Record<string, "PRESENT" | "ABSENT" | "LATE" | "EXCUSED"> = { p: "PRESENT", present: "PRESENT", a: "ABSENT", absent: "ABSENT", l: "LATE", late: "LATE", e: "EXCUSED", excused: "EXCUSED" };
+const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+const naira = (value: number) => `₦${value.toLocaleString("en-NG", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 @Injectable()
 export class SchoolImportService {
@@ -100,6 +105,10 @@ export class SchoolImportService {
     if (kind === "staff") {
       const departments = await prisma.department.findMany({ where: { schoolId: session.schoolId }, orderBy: { name: "asc" } });
       help.push([""], ["Roles"], ...Object.keys(ROLE_CHOICES).map((role): Cell[] => [role]), [""], ["Departments at this school"], ...departments.map((department): Cell[] => [department.name]));
+    }
+    if (kind === "attendance") {
+      const terms = await prisma.term.findMany({ where: { schoolId: session.schoolId }, orderBy: { startDate: "asc" } });
+      help.push([""], ["Terms the school has set up (a date must fall inside one)"], ...terms.map((term): Cell[] => [`${term.name}: ${term.startDate.toISOString().slice(0, 10)} to ${term.endDate.toISOString().slice(0, 10)}`]));
     }
     return {
       fileName: `${kind}-import-template.xlsx`,
@@ -167,14 +176,14 @@ export class SchoolImportService {
     const columns = new Map(Object.entries(batch.mapping).map(([key, header]) => [key, batch.headers.indexOf(header)]));
     const read = (row: string[], key: string) => { const at = columns.get(key); return at === undefined || at < 0 ? "" : (row[at] ?? "").trim(); };
     const rule = await phoneRuleFor(schoolId);
-    const analysis: Analysis = { findings: [], students: [], guardians: [], staff: [], summary: { total: batch.rows.length, ready: 0, problem: 0, duplicate: 0, newGuardians: 0, linkedGuardians: 0 } };
+    const analysis: Analysis = { findings: [], students: [], guardians: [], staff: [], attendance: [], fees: [], summary: { total: batch.rows.length, ready: 0, problem: 0, duplicate: 0, newGuardians: 0, linkedGuardians: 0 } };
     const finding = (row: number, name: string, problems: string[], duplicates: string[], warnings: string[]) => {
       const status = problems.length ? "problem" : duplicates.length ? "duplicate" : "ready";
       analysis.findings.push({ row, name: name || "(no name)", status, notes: [...problems, ...duplicates, ...warnings] });
       return status === "ready";
     };
     const missing = (row: string[]) => FIELDS[batch.kind].filter((field) => field.required && !read(row, field.key)).map((field) => `${field.label} is blank.`);
-    const guardiansNow = batch.kind === "staff" ? [] : await prisma.guardian.findMany({ where: { schoolId, mergedIntoId: null }, select: { id: true, firstName: true, lastName: true, phone: true } });
+    const guardiansNow = batch.kind === "staff" || batch.kind === "attendance" || batch.kind === "fees" ? [] : await prisma.guardian.findMany({ where: { schoolId, mergedIntoId: null }, select: { id: true, firstName: true, lastName: true, phone: true } });
     const byPhone = new Map<string, typeof guardiansNow>();
     for (const guardian of guardiansNow) { const key = phoneKey(guardian.phone); if (key) byPhone.set(key, [...(byPhone.get(key) ?? []), guardian]); }
 
@@ -364,6 +373,81 @@ export class SchoolImportService {
       });
     }
 
+    if (batch.kind === "attendance" || batch.kind === "fees") {
+      const [children, terms] = await Promise.all([
+        prisma.student.findMany({ where: { schoolId, admissionNumber: { in: batch.rows.map((cells) => read(cells, "adm")).filter(Boolean), mode: "insensitive" } }, select: { id: true, firstName: true, lastName: true, admissionNumber: true, status: true, currentClassId: true } }),
+        prisma.term.findMany({ where: { schoolId }, select: { id: true, name: true, startDate: true, endDate: true, isCurrent: true, academicSessionId: true } }),
+      ]);
+      const byAdm = new Map(children.map((child) => [child.admissionNumber.toLowerCase(), child]));
+      const current = terms.find((term) => term.isCurrent) ?? null;
+      const today = new Date();
+      if (batch.kind === "attendance") {
+        const marked = await prisma.studentAttendance.findMany({ where: { schoolId, studentId: { in: children.map((child) => child.id) }, subjectId: null }, select: { studentId: true, date: true } });
+        const held = new Set(marked.map((mark) => `${mark.studentId}|${dayOf(mark.date)}`));
+        const inFile = new Map<string, number>();
+        batch.rows.forEach((cells, index) => {
+          const line = index + 2;
+          const problems = missing(cells);
+          const duplicates: string[] = [];
+          const warnings: string[] = [];
+          const child = byAdm.get(read(cells, "adm").toLowerCase());
+          if (read(cells, "adm") && !child) problems.push(`No child on the register has admission number ${read(cells, "adm")}. Import the children first.`);
+          if (child && child.status !== "ACTIVE") problems.push(`${child.firstName} ${child.lastName} is ${child.status.toLowerCase()}, not an enrolled child.`);
+          if (child && !child.currentClassId) problems.push(`${child.firstName} ${child.lastName} is not placed in a class.`);
+          const raw = read(cells, "date");
+          const date = raw ? readDate(raw) : null;
+          if (raw && !date) problems.push(`Date "${raw}" is not a real date. Write day/month/year.`);
+          if (date && date.getTime() > today.getTime()) problems.push("Date is in the future.");
+          const term = date ? terms.find((entry) => dayOf(entry.startDate) <= dayOf(date) && dayOf(date) <= dayOf(entry.endDate)) : undefined;
+          if (date && !term) problems.push(`${dayOf(date)} is not inside any term the school has set up. Add the past term under Class & Timetable first.`);
+          const mark = MARKS[read(cells, "status").toLowerCase()];
+          if (read(cells, "status") && !mark) problems.push(`Status "${read(cells, "status")}" is not Present, Absent, Late or Excused.`);
+          if (child && date) {
+            const key = `${child.id}|${dayOf(date)}`;
+            if (held.has(key)) duplicates.push(`${child.firstName} ${child.lastName} already has a mark for ${dayOf(date)}.`);
+            const seen = inFile.get(key);
+            if (seen) duplicates.push(`Same child and day as row ${seen} of this file.`);
+            else inFile.set(key, line);
+          }
+          const name = child ? `${child.firstName} ${child.lastName}` : read(cells, "adm");
+          if (finding(line, name, problems, duplicates, warnings) && child && child.currentClassId && date && term && mark) {
+            analysis.attendance.push({ row: line, name, studentId: child.id, classId: child.currentClassId, termId: term.id, termName: term.name, date, status: mark, reason: read(cells, "reason") || null });
+          }
+        });
+      } else {
+        const sessionRow = await prisma.academicSession.findFirst({ where: { schoolId, isCurrent: true }, select: { id: true } });
+        const earlier = await prisma.invoice.findMany({ where: { schoolId, studentId: { in: children.map((child) => child.id) }, feeStructureId: null, status: { not: "VOID" }, items: { some: { feeItemId: null, description: { startsWith: "Balance brought forward" } } } }, select: { studentId: true } });
+        const held = new Set(earlier.map((invoice) => invoice.studentId));
+        const inFile = new Map<string, number>();
+        batch.rows.forEach((cells, index) => {
+          const line = index + 2;
+          const problems = missing(cells);
+          const duplicates: string[] = [];
+          const warnings: string[] = [];
+          const child = byAdm.get(read(cells, "adm").toLowerCase());
+          if (read(cells, "adm") && !child) problems.push(`No child on the register has admission number ${read(cells, "adm")}. Import the children first.`);
+          if (child && child.status !== "ACTIVE") problems.push(`${child.firstName} ${child.lastName} is ${child.status.toLowerCase()}, not an enrolled child.`);
+          const owed = read(cells, "amount");
+          const amount = owed ? readAmount(owed) : null;
+          if (owed && amount === null) problems.push(`Amount owed "${owed}" is not a sum of naira above zero.`);
+          const dueRaw = read(cells, "due");
+          const dueOn = dueRaw ? readDate(dueRaw) : today;
+          if (dueRaw && !dueOn) problems.push(`Due date "${dueRaw}" is not a real date.`);
+          if (child) {
+            if (held.has(child.id)) duplicates.push(`${child.firstName} ${child.lastName} already has a balance brought forward on record.`);
+            const seen = inFile.get(child.id);
+            if (seen) duplicates.push(`Same child as row ${seen} of this file: one balance for each child.`);
+            else inFile.set(child.id, line);
+          }
+          if (!current) warnings.push("The school has no current term, so the invoice is not attached to one.");
+          const name = child ? `${child.firstName} ${child.lastName}` : read(cells, "adm");
+          if (finding(line, name, problems, duplicates, warnings) && child && amount !== null && dueOn) {
+            analysis.fees.push({ row: line, name, studentId: child.id, classId: child.currentClassId, sessionId: current?.academicSessionId ?? sessionRow?.id ?? null, termId: current?.id ?? null, amount, description: read(cells, "description") ? `Balance brought forward · ${read(cells, "description")}` : "Balance brought forward", dueOn });
+          }
+        });
+      }
+    }
+
     for (const entry of analysis.findings) analysis.summary[entry.status] += 1;
     return analysis;
   }
@@ -375,6 +459,8 @@ export class SchoolImportService {
       ...analysis.students.map((plan): Landing => ({ Row: String(plan.row), Name: plan.name, "Admission number": plan.adm ?? "Issued on import", Arm: plan.arm, "Date of birth": day(plan.dob), Guardian: `${plan.guardian.firstName} ${plan.guardian.lastName} · ${plan.guardian.phone}${plan.guardian.id ? " (on record)" : ""}` })),
       ...analysis.guardians.map((plan): Landing => ({ Row: String(plan.row), Name: plan.name, Phone: plan.phone, Record: plan.id ? "Already on record" : "New", Children: String(plan.children.length) })),
       ...analysis.staff.map((plan): Landing => ({ Row: String(plan.row), Name: plan.name, Role: plan.roleLabel, Email: plan.email, "Staff number": plan.staffNo ?? "Issued on import" })),
+      ...analysis.attendance.map((plan): Landing => ({ Row: String(plan.row), Name: plan.name, Day: day(plan.date), Mark: plan.status.charAt(0) + plan.status.slice(1).toLowerCase(), Term: plan.termName })),
+      ...analysis.fees.map((plan): Landing => ({ Row: String(plan.row), Name: plan.name, Owed: naira(plan.amount), For: plan.description, Due: day(plan.dueOn) })),
     ].slice(0, 100);
   }
 
@@ -451,7 +537,7 @@ export class SchoolImportService {
 
   private async write(session: SessionPayload, batch: Batch, analysis: Analysis) {
     const schoolId = session.schoolId;
-    const created: Created = { students: [], guardians: [], links: [], users: [], staff: [] };
+    const created: Created = { students: [], guardians: [], links: [], users: [], staff: [], attendance: [], invoices: [] };
     const issued: Reconciliation["issued"] = [];
     const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { admissionPrefix: true, shortName: true, name: true } });
     const current = await prisma.academicSession.findFirst({ where: { schoolId, isCurrent: true }, select: { id: true } });
@@ -519,15 +605,43 @@ export class SchoolImportService {
           created.staff.push(staff.id);
         }
       }
+      if (batch.kind === "attendance") {
+        for (const plan of analysis.attendance) {
+          // Marked in the name of whoever approved the import; a mark that predates registers has no clock time.
+          const mark = await tx.studentAttendance.create({ data: { schoolId, studentId: plan.studentId, classId: plan.classId, termId: plan.termId, markedById: session.userId, date: plan.date, status: plan.status, reason: plan.reason, markedAt: null } });
+          created.attendance!.push(mark.id);
+        }
+      }
+      if (batch.kind === "fees") {
+        const stamp = Date.now().toString(36).toUpperCase();
+        let at = 0;
+        for (const plan of analysis.fees) {
+          at += 1;
+          const overdue = dayOf(plan.dueOn) < dayOf(new Date());
+          const invoice = await tx.invoice.create({
+            data: {
+              schoolId, studentId: plan.studentId, classId: plan.classId, academicSessionId: plan.sessionId, termId: plan.termId, createdById: session.userId,
+              invoiceNumber: `INV-BF-${stamp}-${String(at).padStart(4, "0")}`, issuedOn: new Date(), dueOn: plan.dueOn,
+              subtotal: plan.amount, discount: 0, fine: 0, total: plan.amount, balance: plan.amount, status: overdue ? "OVERDUE" : "ISSUED",
+              items: { create: { description: plan.description, amount: plan.amount, quantity: 1 } },
+            },
+          });
+          created.invoices!.push(invoice.id);
+        }
+      }
     }, { timeout: 120_000, maxWait: 10_000 });
 
     // Counted back out of the records themselves, so the reconciliation is what is there and not what was meant.
     const imported = batch.kind === "students" ? await prisma.student.count({ where: { schoolId, id: { in: created.students } } })
       : batch.kind === "staff" ? await prisma.staffProfile.count({ where: { schoolId, id: { in: created.staff } } })
+      : batch.kind === "attendance" ? await prisma.studentAttendance.count({ where: { schoolId, id: { in: created.attendance } } })
+      : batch.kind === "fees" ? await prisma.invoice.count({ where: { schoolId, id: { in: created.invoices } } })
       : analysis.guardians.length;
     const groups = new Map<string, number>();
     for (const plan of analysis.students) groups.set(plan.arm, (groups.get(plan.arm) ?? 0) + 1);
     for (const plan of analysis.staff) groups.set(plan.roleLabel, (groups.get(plan.roleLabel) ?? 0) + 1);
+    for (const plan of analysis.attendance) groups.set(plan.termName, (groups.get(plan.termName) ?? 0) + 1);
+    if (analysis.fees.length) groups.set(`Owing ${naira(analysis.fees.reduce((sum, plan) => sum + plan.amount, 0))} in all`, analysis.fees.length);
     const reconciliation: Reconciliation = { fileRows: batch.rows.length, imported, leftOut: analysis.findings.filter((entry) => entry.status !== "ready"), newGuardians: created.guardians.length, linkedGuardians: analysis.summary.linkedGuardians, issued, groups: [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])) };
     return { created, reconciliation };
   }
@@ -566,6 +680,10 @@ export class SchoolImportService {
       await count("behaviour entries", prisma.behaviorLog.count({ where }));
       await count("record changes", prisma.studentChangeRequest.count({ where }));
     }
+    if (created.invoices?.length) {
+      await count("payments against these balances", prisma.payment.count({ where: { invoiceId: { in: created.invoices }, isReversed: false } }));
+      await count("waivers or adjustments on these balances", prisma.invoiceAdjustment.count({ where: { invoiceId: { in: created.invoices } } }));
+    }
     if (created.guardians.length) {
       await count("parent accounts already opened", prisma.guardian.count({ where: { id: { in: created.guardians }, userId: { not: null } } }));
       await count("requests from these parents", prisma.guardianSubmission.count({ where: { guardianId: { in: created.guardians } } }));
@@ -584,10 +702,15 @@ export class SchoolImportService {
     if (batch.state !== "IMPORTED") throw new BadRequestException(batch.state === "SIGNED_OFF" ? "This import has been signed off, so it can no longer be taken back." : "There is nothing written to take back.");
     if (!this.officer(session.role)) throw new ForbiddenException("An import is taken back by the Proprietor or the Principal.");
     const input = z.object({ reason: z.string().trim().min(8, "Say why, in a sentence.") }).parse(body);
-    const created = batch.created ?? { students: [], guardians: [], links: [], users: [], staff: [] };
+    const created: Created = batch.created ?? { students: [], guardians: [], links: [], users: [], staff: [] };
     const used = await this.inUse(session.schoolId, created);
     if (used.length) throw new BadRequestException(`This import is already in use (${used.join(", ")}), so taking it out would lose that work. Correct the records one by one instead.`);
     await prisma.$transaction(async (tx) => {
+      if (created.attendance?.length) await tx.studentAttendance.deleteMany({ where: { schoolId: session.schoolId, id: { in: created.attendance } } });
+      if (created.invoices?.length) {
+        await tx.invoiceItem.deleteMany({ where: { invoiceId: { in: created.invoices } } });
+        await tx.invoice.deleteMany({ where: { schoolId: session.schoolId, id: { in: created.invoices } } });
+      }
       if (created.links.length) await tx.studentGuardian.deleteMany({ where: { OR: created.links } });
       if (created.students.length) {
         await tx.studentGuardian.deleteMany({ where: { studentId: { in: created.students } } });
