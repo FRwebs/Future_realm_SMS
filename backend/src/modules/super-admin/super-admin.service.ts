@@ -866,8 +866,20 @@ function unknownCampaignFields(body: string): string[] {
 
 // Nothing writes OVERDUE, so an invoice unpaid past its due date is read as overdue wherever its status is shown (BA-057).
 const UNPAID_BEFORE_DUE = ["PENDING", "SENT", "ISSUED", "PARTIALLY_PAID"] as const;
-function invoiceStatusNow(status: string, dueAt: Date, now = new Date()) {
-  return (UNPAID_BEFORE_DUE as readonly string[]).includes(status) && dueAt.getTime() < now.getTime() ? "OVERDUE" : status;
+/**
+ * What an unpaid invoice reads as now. Nothing writes OVERDUE, so an invoice past its due date is read as
+ * overdue wherever its status is shown (BA-057).
+ *
+ * Except while the school still has free trial left. A school cannot be behind on a bill it is not yet being
+ * asked to pay, and two schools on Trial Active were shown invoices marked Overdue because the invoices had
+ * been raised under the old model with a due date inside the trial (BA-006). The due date on those invoices is
+ * wrong and is for a person to correct; reading them as overdue in the meantime is not.
+ */
+function invoiceStatusNow(status: string, dueAt: Date, now = new Date(), trialEndsAt: Date | null = null) {
+  if (!(UNPAID_BEFORE_DUE as readonly string[]).includes(status)) return status;
+  if (dueAt.getTime() >= now.getTime()) return status;
+  if (trialEndsAt && trialEndsAt.getTime() > now.getTime()) return status;
+  return "OVERDUE";
 }
 
 /** A backup older than this (26 hours: a daily run and a little slack) counts as missed. */
@@ -2356,7 +2368,7 @@ export class SuperAdminService {
     const [invoices, total] = await Promise.all([
       prisma.platformInvoice.findMany({
         where,
-        include: { school: { select: { name: true } }, transactions: true },
+        include: { school: { select: { name: true, trialEndsAt: true, billingStatus: true } }, transactions: true },
         orderBy: { issuedAt: "desc" },
         skip: (parsed.page - 1) * parsed.limit,
         take: parsed.limit
@@ -2375,7 +2387,7 @@ export class SuperAdminService {
         taxAmount: Number(invoice.taxAmount),
         totalAmount: Number(invoice.amount) + Number(invoice.taxAmount),
         amountPaid: invoice.transactions.filter((t) => t.status === "SUCCESS").reduce((sum, t) => sum + Number(t.amount), 0),
-        status: invoiceStatusNow(invoice.status, invoice.dueAt),
+        status: invoiceStatusNow(invoice.status, invoice.dueAt, new Date(), invoice.school.billingStatus === "TRIAL" ? invoice.school.trialEndsAt : null),
         issuedAt: invoice.issuedAt.toISOString(),
         dueAt: invoice.dueAt.toISOString(),
         paidAt: invoice.paidAt?.toISOString(),
@@ -3017,7 +3029,7 @@ export class SuperAdminService {
       })
     ]);
     const overdueInvoices = ledger.overdueRows;
-    const overdueTotal = ledger.overdue.amount;
+    const overdueTotal = ledger.overdue.total;
     const overdueAgingBuckets = {
       "0-30 days": { amount: 0, schoolIds: new Set<string>() },
       "31-60 days": { amount: 0, schoolIds: new Set<string>() },
@@ -3028,9 +3040,10 @@ export class SuperAdminService {
     for (const invoice of overdueInvoices) {
       const daysOverdue = Math.floor((Date.now() - invoice.dueAt.getTime()) / (24 * 60 * 60 * 1000));
       const bucket = daysOverdue <= 30 ? "0-30 days" : daysOverdue <= 60 ? "31-60 days" : "60+ days";
-      overdueAgingBuckets[bucket].amount += Number(invoice.amount);
+      const owed = invoice.amount + invoice.tax;
+      overdueAgingBuckets[bucket].amount += owed;
       overdueAgingBuckets[bucket].schoolIds.add(invoice.schoolId);
-      if (invoice.dueAt.getTime() >= thirtyDaysAgoMs) newlyOverdueLast30Days += Number(invoice.amount);
+      if (invoice.dueAt.getTime() >= thirtyDaysAgoMs) newlyOverdueLast30Days += owed;
     }
     const overdueAging = Object.entries(overdueAgingBuckets).map(([band, value]) => ({ band, amount: value.amount, count: value.schoolIds.size }));
     const overdueSchoolCount = new Set(overdueInvoices.map((invoice) => invoice.schoolId)).size;
@@ -3189,8 +3202,11 @@ export class SuperAdminService {
         },
         revenueSnapshot: {
           currentMonthRevenue,
-          currentTermCollected: currentMonthRevenue,
-          currentTermInvoiced: ledger.invoiced.amount,
+          // One basis for all of these: the total a school is asked for, tax included, because a payment is of
+          // that. Collected is reconciled money only — what the bank has — so this figure, Billing's and the
+          // Reconciliation tab's are the same number rather than three (BA-005).
+          currentTermCollected: ledger.collected.amount,
+          currentTermInvoiced: ledger.invoiced.total,
           overdueBalances: overdueTotal,
           overdueAging,
           overdueSchoolCount,
@@ -3202,7 +3218,7 @@ export class SuperAdminService {
           notificationCreditRevenue: notificationCreditThisMonthAmount,
           notificationCreditDeltaPct,
           notificationCreditBars,
-          reconciledToBank: reconciledThisMonthAmount,
+          reconciledToBank: ledger.collected.amount,
           reconciledCount: reconciledThisMonth._count,
           reconciledDeltaPct,
           reconciledBars,
@@ -3285,7 +3301,8 @@ export class SuperAdminService {
     twelveMonthsAgo.setHours(0, 0, 0, 0);
 
     const [schoolsByPlan, transactions] = await Promise.all([
-      prisma.school.groupBy({ by: ["plan"], where: { deletedAt: null }, _count: true }),
+      // A teacher's own free workspace is not a school on a plan: counting it read "5 accounts" for 4 schools (BA-004).
+      prisma.school.groupBy({ by: ["plan"], where: { deletedAt: null, isPersonalWorkspace: false }, _count: true }),
       prisma.platformBillingTransaction.findMany({
         where: { status: { in: ["SUCCESS", "PAID", "COMPLETED"] }, processedAt: { gte: twelveMonthsAgo } },
         select: { amount: true, processedAt: true }
@@ -3322,9 +3339,26 @@ export class SuperAdminService {
       // The same ledger the Command Center reads, so receivables there and here are one number (BA-005).
       platformLedger(),
       prisma.platformBillingTransaction.aggregate({ where: { status: "SUCCESS", metadata: { path: ["type"], equals: "notification_credit" } }, _sum: { amount: true } }),
-      // Only a school that has paid before can fail to renew: one still on its free trial has nothing to renew yet.
-      prisma.school.count({ where: { deletedAt: null, lastPaymentAt: { gte: ninetyDaysAgo } } }),
-      prisma.school.count({ where: { deletedAt: null, billingStatus: "ACTIVE", lastPaymentAt: { not: null } } }),
+      /*
+       * Only a school that has paid before can fail to renew: one still on its free trial has nothing to renew
+       * yet. Counted on reconciled payments, the same rule the growth funnel uses — `lastPaymentAt` is set when
+       * a payment is taken rather than when the money is confirmed, so this read "1 of 1 renewed · 100%" beside
+       * a funnel that said nobody had paid and an MRR of nothing (BA-005).
+       */
+      prisma.platformBillingTransaction
+        .findMany({
+          where: { reconciledAt: { gte: ninetyDaysAgo }, status: { in: ["SUCCESS", "PAID", "COMPLETED"] }, school: { isPersonalWorkspace: false, deletedAt: null } },
+          select: { schoolId: true },
+          distinct: ["schoolId"]
+        })
+        .then((rows) => rows.length),
+      prisma.platformBillingTransaction
+        .findMany({
+          where: { reconciledAt: { not: null }, status: { in: ["SUCCESS", "PAID", "COMPLETED"] }, school: { isPersonalWorkspace: false, deletedAt: null, billingStatus: "ACTIVE" } },
+          select: { schoolId: true },
+          distinct: ["schoolId"]
+        })
+        .then((rows) => rows.length),
       getSchoolValues()
     ]);
 
@@ -4538,7 +4572,8 @@ export class SuperAdminService {
     assertAnyPlatformRole(session, new Set<UserRole>(["PLATFORM_OWNER", "PLATFORM_ADMIN", "SALES_MANAGER", "FINANCE_MANAGER", "SUPER_ADMIN"]));
     const [plans, schoolsByPlan] = await Promise.all([
       prisma.platformSubscriptionPlan.findMany({ orderBy: { monthlyPrice: "asc" } }),
-      prisma.school.groupBy({ by: ["plan"], where: { deletedAt: null }, _count: true })
+      // A teacher's own free workspace is not a school on a plan: counting it read "5 accounts" for 4 schools (BA-004).
+      prisma.school.groupBy({ by: ["plan"], where: { deletedAt: null, isPersonalWorkspace: false }, _count: true })
     ]);
     const subscriberCounts = new Map(schoolsByPlan.map((row) => [row.plan, row._count]));
     // One price model: a plan is sold per child per term, at its tier's rate; revenue is what the paying schools on it pay for a term.
@@ -5253,7 +5288,8 @@ export class SuperAdminService {
     assertSuperAdmin(session);
     const [records, activeByTier] = await Promise.all([
       prisma.churnRecord.findMany({ include: { school: { select: { name: true, plan: true, createdAt: true } } }, orderBy: { churnedAt: "desc" } }),
-      prisma.school.groupBy({ by: ["plan"], where: { deletedAt: null }, _count: true })
+      // A teacher's own free workspace is not a school on a plan: counting it read "5 accounts" for 4 schools (BA-004).
+      prisma.school.groupBy({ by: ["plan"], where: { deletedAt: null, isPersonalWorkspace: false }, _count: true })
     ]);
     const byReason = records.reduce((acc, r) => { acc[r.reason] = (acc[r.reason] ?? 0) + 1; return acc; }, {} as Record<string, number>);
     const churnedByTier = records.reduce((acc, r) => { acc[r.school.plan] = (acc[r.school.plan] ?? 0) + 1; return acc; }, {} as Record<string, number>);

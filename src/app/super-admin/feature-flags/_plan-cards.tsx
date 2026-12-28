@@ -54,9 +54,20 @@ function PlanCard({ plan, others, rates }: { plan: SuperAdminPlanRow; others: Su
         </span>
       </div>
 
+      {/*
+        A retired plan has no published rate. Falling back to `monthlyPrice` quoted Starter at ₦1,675 beside
+        Premium at ₦900, as though both were on sale — and that figure is a retired per-school monthly price,
+        not a rate per student per term at all (BA-003).
+      */}
       <div className="mt-4 flex items-baseline gap-1.5">
-        <span className="text-[20.5px] font-bold text-(--color-text-primary)">{formatCurrency(plan.termRate ?? plan.monthlyPrice)}</span>
-        <span className="text-[11px] text-(--color-text-muted)">per student, per term{plan.termTier ? ` · ${plan.termTier} rate` : ""}</span>
+        {plan.termRate === null || plan.termRate === undefined ? (
+          <span className="text-[13px] font-bold text-(--color-text-muted)">Not on sale — schools on it keep their agreed rate</span>
+        ) : (
+          <>
+            <span className="text-[20.5px] font-bold text-(--color-text-primary)">{formatCurrency(plan.termRate)}</span>
+            <span className="text-[11px] text-(--color-text-muted)">per student, per term{plan.termTier ? ` · ${plan.termTier} rate` : ""}</span>
+          </>
+        )}
       </div>
       <p className="mt-1 text-[11px] text-(--color-text-muted)">{planLimits(plan)}</p>
 

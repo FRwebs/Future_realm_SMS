@@ -49,8 +49,13 @@ export class SchoolDirectoryExtrasService {
     assertPlatformRole(session);
 
     const [schools, lastLogins, realCounts] = await Promise.all([
+      /*
+       * Only schools the dormancy clock actually applies to. The engine stopped acting on a school somebody had
+       * switched off, but this view went on listing every school there was, so two Suspended schools sat in the
+       * register marked "Released" — the same list `decide` works from is the list to show (BA-021).
+       */
       prisma.school.findMany({
-        where: { deletedAt: null },
+        where: { deletedAt: null, isPersonalWorkspace: false, status: { notIn: ["SUSPENDED", "ARCHIVED", "DELETED"] } },
         select: { id: true, name: true, status: true, billingStatus: true, createdAt: true, dormantAt: true, dormancyNoticeAt: true, addressReleaseDueAt: true, lifecycleNote: true, subdomain: true }
       }),
       prisma.loginAttempt.groupBy({

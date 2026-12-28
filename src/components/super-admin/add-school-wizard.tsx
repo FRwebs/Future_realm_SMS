@@ -230,6 +230,10 @@ function Chip({ label, on, onToggle }: { label: string; on: boolean; onToggle: (
 }
 
 export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
+  // Only the plans on sale, priced the way the school will be invoiced. `monthlyPrice` is a retired
+  // per-school monthly figure: reading it quoted Premium at ₦0.00 — it was the old Trial row, priced at
+  // nothing — and Standard and Elite at ₦3,500 and ₦5,500 against invoices of ₦600 and ₦1,200 (BA-003).
+  const sellable = plans.filter((plan) => plan.isActive && plan.termRate !== null && plan.termRate !== undefined);
   const router = useRouter();
   const notice = useNotice();
 
@@ -666,12 +670,12 @@ export function AddSchoolWizard({ plans }: { plans: SuperAdminPlanRow[] }) {
                 <div className="grid grid-cols-2 gap-x-[16px] gap-y-[13.5px]">
                   <Field label="Subscription tier" hint="Live rate card">
                     <select {...field("tier")} className={inputClass}>
-                      {plans.length === 0 ? (
-                        <option value="BASIC">No active plans configured</option>
+                      {sellable.length === 0 ? (
+                        <option value="STANDARD">No plan is on sale</option>
                       ) : (
-                        plans.map((plan) => (
+                        sellable.map((plan) => (
                           <option key={plan.id} value={plan.plan}>
-                            {plan.name} — {formatCurrency(plan.monthlyPrice)} / student / term
+                            {plan.name} — {formatCurrency(plan.termRate ?? 0)} / student / term
                           </option>
                         ))
                       )}

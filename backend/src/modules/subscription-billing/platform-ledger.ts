@@ -31,7 +31,15 @@ export type LedgerFigure = {
 
 const EMPTY: LedgerFigure = { amount: 0, tax: 0, total: 0, invoices: 0, schools: 0 };
 
-type Row = { schoolId: string; amount: unknown; taxAmount: unknown; status: string; dueAt: Date; issuedAt: Date };
+type Row = {
+  schoolId: string;
+  amount: unknown;
+  taxAmount: unknown;
+  status: string;
+  dueAt: Date;
+  issuedAt: Date;
+  school: { billingStatus: string; trialEndsAt: Date | null };
+};
 
 const money = (value: unknown) => Math.round(Number(value ?? 0) * 100) / 100;
 
@@ -65,7 +73,7 @@ export async function platformLedger(from: Date | null = null, now: Date = new D
   const [rows, collected] = await Promise.all([
     prisma.platformInvoice.findMany({
       where: { status: { in: [...RAISED_STATUSES] }, school: { deletedAt: null } },
-      select: { schoolId: true, amount: true, taxAmount: true, status: true, dueAt: true, issuedAt: true },
+      select: { schoolId: true, amount: true, taxAmount: true, status: true, dueAt: true, issuedAt: true, school: { select: { billingStatus: true, trialEndsAt: true } } },
     }),
     prisma.platformBillingTransaction.aggregate({
       where: { reconciledAt: from ? { gte: from, lte: now } : { not: null } },
@@ -75,7 +83,14 @@ export async function platformLedger(from: Date | null = null, now: Date = new D
   ]);
 
   const owed = rows.filter((row) => (OWED_STATUSES as readonly string[]).includes(row.status));
-  const late = owed.filter((row) => row.dueAt < now);
+  /*
+   * A school cannot be behind on a bill it is not yet being asked to pay. Invoices raised under the old model
+   * carry due dates inside the school's free trial, and counting them as overdue is how two schools on Trial
+   * Active appeared in the overdue figures (BA-006). Their due dates are wrong and are a person's to correct;
+   * reading them as overdue meanwhile is not.
+   */
+  const onTrial = (row: Row) => row.school.billingStatus === "TRIAL" && row.school.trialEndsAt !== null && row.school.trialEndsAt.getTime() > now.getTime();
+  const late = owed.filter((row) => row.dueAt < now && !onTrial(row));
   return {
     invoiced: sum(from ? rows.filter((row) => row.issuedAt >= from && row.issuedAt <= now) : rows),
     overdue: sum(late),

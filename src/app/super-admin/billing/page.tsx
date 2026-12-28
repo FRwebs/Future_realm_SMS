@@ -28,20 +28,12 @@ import type {
 } from "@/lib/domain/types";
 import { formatCompactCurrency, formatCurrency, formatDate } from "@/lib/utils/formatters";
 import { daysUntil } from "@/lib/school-clock";
+import { PLAN_FILTER_OPTIONS, planNameOf } from "@/lib/domain/plan-names";
 
 const TRIAL_DAYS = 30;
 
-const planOptions = [
-  { label: "Starter", value: "BASIC" },
-  { label: "Standard", value: "STANDARD" },
-  { label: "Trial", value: "PROFESSIONAL" },
-  { label: "Elite", value: "ENTERPRISE" },
-  { label: "NGO / Mission", value: "CUSTOM" }
-];
-
-function planLabel(plan: string) {
-  return planOptions.find((option) => option.value === plan)?.label ?? plan;
-}
+/** One name list for every screen — this page's own called PROFESSIONAL "Trial" and BASIC "Starter" (BA-004). */
+const planLabel = planNameOf;
 
 const invoiceStatusTone: Record<string, { bg: string; fg: string; label: string }> = {
   DRAFT: { bg: "var(--color-bg-subtle)", fg: "var(--color-text-muted)", label: "Draft" },
@@ -370,7 +362,7 @@ export default async function SuperAdminBillingPage({ searchParams }: { searchPa
                         method="PATCH"
                         variant="textAction"
                         submitLabel="Accept and change plan"
-                        fields={[{ name: "plan", label: "Plan", type: "select", options: planOptions, defaultValue: row.recommendedPlan.plan }]}
+                        fields={[{ name: "plan", label: "Plan", type: "select", options: PLAN_FILTER_OPTIONS, defaultValue: row.recommendedPlan.plan }]}
                       />
                       <ResourceActionDialog
                         triggerLabel="Dismiss"

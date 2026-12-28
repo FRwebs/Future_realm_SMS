@@ -27,7 +27,7 @@ describe("the platform's own money figures", () => {
   it("makes every owed figure a subset of the same rows, so overdue can never exceed receivables", () => {
     // Built from one query and split in memory: `late` is filtered out of `owed`, and `owed` out of the rows.
     expect(source).toMatch(/const owed = rows\.filter/);
-    expect(source).toMatch(/const late = owed\.filter\(\(row\) => row\.dueAt < now\)/);
+    expect(source).toMatch(/const late = owed\.filter\(\(row\) => row\.dueAt < now && !onTrial\(row\)\)/);
     expect(source).toMatch(/overdue: sum\(late\)/);
     expect(source).toMatch(/receivables: sum\(owed\)/);
     expect(source).toMatch(/overdueRows: late\.map/);
@@ -43,6 +43,14 @@ describe("the platform's own money figures", () => {
     expect(superAdmin).toMatch(/platformLedger\(monthStart\)/);
     expect(superAdmin).toMatch(/const outstandingReceivables = ledger\.receivables\.total/);
     expect(superAdmin).toMatch(/const overdueInvoices = ledger\.overdueRows/);
+  });
+
+  it("does not call a bill overdue while the school still has free trial left", () => {
+    // Invoices raised under the old model carry due dates inside the trial, so two schools on Trial Active
+    // showed Overdue invoices and carried overdue figures (BA-006).
+    expect(source).toMatch(/const onTrial = \(row: Row\) => row\.school\.billingStatus === "TRIAL"/);
+    expect(source).toMatch(/row\.school\.trialEndsAt\.getTime\(\) > now\.getTime\(\)/);
+    expect(superAdmin).toMatch(/if \(trialEndsAt && trialEndsAt\.getTime\(\) > now\.getTime\(\)\) return status;/);
   });
 
   it("keeps a school that has never paid out of revenue", () => {

@@ -1531,7 +1531,9 @@ async function main() {
         plan: "STANDARD",
         monthlyPrice: 3500,
         annualPrice: 7000,
-        studentLimit: 700,
+        // Standard carries every school below Premium now that Starter is retired, so it has no ceiling:
+        // leaving it at 700 left schools of 1 to 250 with no plan covering them at all (BA-003).
+        studentLimit: null,
         staffLimit: null,
         storageLimitGb: 150,
         smsUnitsPerMonth: 10000,

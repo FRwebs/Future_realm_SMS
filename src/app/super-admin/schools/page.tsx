@@ -16,6 +16,7 @@ import { AddSchoolWizard } from "@/components/super-admin/add-school-wizard";
 import { SchoolBulkTable } from "@/components/super-admin/school-bulk-table";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { apiGetEnvelope } from "@/lib/api/server";
+import { PLAN_FILTER_OPTIONS } from "@/lib/domain/plan-names";
 import { SCHOOL_STAGES, STAGE_KEYS } from "@/lib/domain/school-stage";
 
 import { ReservedWordsTable, WebAddressesTable } from "./_web-addresses-table";
@@ -130,11 +131,9 @@ const transferStatusTone: Record<string, { bg: string; fg: string; label: string
 };
 
 // The three tiers a school can be on — the same names the school's own billing and every platform screen use.
-const planOptions = [
-  { label: "Standard", value: "STANDARD" },
-  { label: "Premium", value: "PREMIUM" },
-  { label: "Elite", value: "ELITE" }
-];
+/** The plans on sale, named and valued as the rest of the console does. Keyed on tiers here, this list could
+ *  not find a school stored on PROFESSIONAL, and disagreed with Billing's own list (BA-004). */
+const planOptions = PLAN_FILTER_OPTIONS;
 
 const schoolTypeOptions = [
   { label: "Mixed / Combined", value: "MIXED" },
@@ -746,7 +745,7 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
   } catch {
     // the stage table falls back to the defaults it ships with
   }
-  // The tab's badge counts the rows its register lists: every school with no sign-in in the last 30 days, not only those that never signed in.
+  // The tab's badge counts the rows its register lists, which is every school the dormancy clock applies to.
   const neverLoggedInCount = dormancySchools.filter((school) => !school.lastSuccessfulLoginAt || Date.now() - new Date(school.lastSuccessfulLoginAt).getTime() > 30 * 24 * 60 * 60 * 1000).length;
 
   // M2.10 — the address registry and its dispute queue. Fetched defensively: these are
@@ -1143,12 +1142,12 @@ export default async function SuperAdminSchoolsPage({ searchParams }: { searchPa
 
           <TableCard
             title="Dormancy register"
-            description="Every school with no successful sign-in in the last 30 days — the release check runs before any address returns to the pool. Real data present → address held indefinitely, escalated to a person."
+            description={`Every school the dormancy clock applies to — a school somebody suspended, closed or deleted is not in it. On watch after ${dormancyPolicy.watchDays} days without a successful sign-in (${dormancyPolicy.trialWatchDays} on trial), dormant after ${dormancyPolicy.dormantDays} (${dormancyPolicy.trialDormantDays} on trial), and the address released ${dormancyPolicy.noticeDays} days after the notice (${dormancyPolicy.trialNoticeDays} on trial). The release check runs before any address returns to the pool: real data present → held indefinitely, escalated to a person.`}
             footnote="Every dormant account remains fully intact and instantly restorable — dormancy never touches school data."
             items={dormancySchools
               .filter((school) => !school.lastSuccessfulLoginAt || Date.now() - new Date(school.lastSuccessfulLoginAt).getTime() > 30 * 24 * 60 * 60 * 1000)
               .sort((a, b) => new Date(a.lastSuccessfulLoginAt ?? 0).getTime() - new Date(b.lastSuccessfulLoginAt ?? 0).getTime())}
-            emptyState="No school has gone 30 days without a successful login."
+            emptyState={`No school has gone ${dormancyPolicy.watchDays} days without a successful sign-in.`}
             pageSize={false}
             getRowKey={(school) => school.id}
             columns={[

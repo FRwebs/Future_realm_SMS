@@ -10,6 +10,8 @@ import { ImpersonateUserDialog } from "@/components/super-admin/impersonate-user
 import { apiGet, isRefusal, observe } from "@/lib/api/server";
 import { SuperAdminUserProfileSchema } from "@/lib/domain/types.zod";
 import type { SuperAdminUserProfile } from "@/lib/domain/types";
+import { planNameOf } from "@/lib/domain/plan-names";
+import { SCHOOL_STAGES, schoolStage } from "@/lib/domain/school-stage";
 import { deviceLabel } from "@/lib/utils/device";
 import { formatDate } from "@/lib/utils/formatters";
 
@@ -147,7 +149,7 @@ export default async function SuperAdminUserProfilePage({ params }: { params: Pr
       </section>
 
       <section className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="School" value={user.school.name} detail={`${user.school.plan} · ${user.school.status.replaceAll("_", " ").toLowerCase()}`} icon={Building2} tone="dark" />
+        <StatCard label="School" value={user.school.name} detail={`${planNameOf(user.school.plan)} · ${SCHOOL_STAGES[schoolStage({ status: user.school.status })].label}`} icon={Building2} tone="dark" />
         <StatCard label="Last login" value={ago(user.lastLoginAt)} detail={lastDevice ? deviceLabel(lastDevice) : "No device recorded yet"} icon={Clock3} tone="success" />
         <StatCard label="Profile type" value={roleName(user.profileType)} detail={roleName(user.role)} icon={UserRound} tone="info" />
         <StatCard label="Joined" value={formatDate(user.createdAt)} detail={`${user.recentSessions.length} session${user.recentSessions.length === 1 ? "" : "s"} on record`} icon={CalendarPlus} tone="neutral" />

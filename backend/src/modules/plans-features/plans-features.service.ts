@@ -282,7 +282,8 @@ export class PlansFeaturesService implements OnModuleInit, OnModuleDestroy {
     const [features, changes, schoolsByPlan] = await Promise.all([
       prisma.tierFeature.findMany({ orderBy: [{ module: "asc" }, { name: "asc" }] }),
       prisma.tierFeatureChange.findMany({ orderBy: { createdAt: "desc" }, take: 25 }),
-      prisma.school.groupBy({ by: ["plan"], where: { deletedAt: null }, _count: true })
+      // A teacher's own free workspace is not a school on a plan: counting it read "5 accounts" for 4 schools (BA-004).
+      prisma.school.groupBy({ by: ["plan"], where: { deletedAt: null, isPersonalWorkspace: false }, _count: true })
     ]);
     const byId = new Map<string, string>();
     const actors = await prisma.user.findMany({ where: { id: { in: changes.map((c) => c.byId).filter((id): id is string => Boolean(id)) } }, select: { id: true, firstName: true, lastName: true } });
