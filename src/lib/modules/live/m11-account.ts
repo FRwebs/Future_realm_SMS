@@ -47,7 +47,10 @@ export function accountTab(a: Account): TabContent {
     title: "Account",
     desc: "The rare, consequential settings.",
     primary: { label: "Edit contacts and preferences", icon: "M5 12.5l4.5 4.5 9-10", drawer: preferencesDrawer(a) },
-    launchers: [{ label: "Transfer ownership", drawer: transferDrawer(a) }],
+    // Every action on this tab is the Proprietor's, and every other one here was already gated on it — this
+    // launcher was not, so a Principal could open the transfer form and work through it. The server refuses the
+    // request itself, but a form that opens and moves on reads as permission (SA-290).
+    launchers: a.canOwn ? [{ label: "Transfer ownership", drawer: transferDrawer(a) }] : [],
     rows: [
       ...(outdated ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "negative" as PanelTone, title: `Version ${a.agreement.current} of the data processing agreement is ready to accept`, body: `Your school accepted version ${a.agreement.version ?? "an earlier one"}. Future Realm has since published ${a.agreement.current}; accepting it keeps the record of what governs your data current.`, acts: a.canOwn ? [{ label: "Read and accept it", drawer: agreementDrawer(a) }] : [] }] }] : []),
       ...(!signed ? [{ cols: "1fr", panels: [{ type: "note" as const, tone: "negative" as PanelTone, title: "The data processing agreement has not been accepted", body: "Future Realm holds a school's records on the basis of this agreement. Until the Proprietor accepts it, the school has no recorded basis for the data it holds here.", acts: a.canOwn ? [{ label: "Accept the agreement", drawer: agreementDrawer(a) }] : [] }] }] : []),

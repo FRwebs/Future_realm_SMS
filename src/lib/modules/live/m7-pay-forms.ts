@@ -28,11 +28,12 @@ import { KPI_SOURCES, LEAVE_OPTIONS, PAY_OPTIONS, type KpiSetName } from "@/lib/
 import type { DrawerSpec, FlowPanel, FormField, PanelAction, PickerOption } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
 import { dayAt } from "@/lib/school-clock";
+import { naira as money, nairaShort as moneyShort } from "@/lib/domain/money";
 
 /** Naira, written out: ₦1,250,000. */
-export const naira = (value: number | null | undefined): string => (value === null || value === undefined ? "Held back" : `₦${Math.round(value).toLocaleString("en-NG")}`);
+export const naira = (value: number | null | undefined): string => money(value, "Held back");
 /** Naira, as a short figure for a card: ₦3.2m. */
-export const nairaShort = (value: number | null | undefined): string => (value === null || value === undefined ? "Held back" : Math.abs(value) >= 1_000_000 ? `₦${(value / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}m` : naira(value));
+export const nairaShort = (value: number | null | undefined): string => moneyShort(value, "Held back");
 
 const STAFF_PICK = "Choose a person";
 

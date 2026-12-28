@@ -19,8 +19,9 @@ import type { DrawerSpec, FormField, PickerOption } from "@/lib/modules/panels";
 
 export const FEES = "/api/v1/fee-management";
 
-export const naira = (value: number | null | undefined): string => (value === null || value === undefined ? "—" : `₦${Math.round(value).toLocaleString("en-NG")}`);
-export const nairaShort = (value: number): string => (Math.abs(value) >= 1_000_000 ? `₦${(value / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}m` : naira(value));
+import { naira, nairaShort } from "@/lib/domain/money";
+
+export { naira, nairaShort };
 
 const MODES = ["Bank transfer", "Cash at the bursary", "POS card", "Online card", "USSD transfer", "Mobile money", "Cheque", "Bank draft", "Direct debit"];
 const KINDS = ["Day", "Boarding supplement", "Concession", "Transport", "One-off"];

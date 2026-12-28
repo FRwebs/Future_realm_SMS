@@ -7,7 +7,9 @@ import { formatDay } from "@/lib/date-format";
 /** Every modal in Subscription & Billing, as data. */
 
 export const SB = "/api/v1/subscription-billing";
-export const naira = (value: number | null | undefined): string => (value === null || value === undefined ? "—" : `₦${Math.round(value).toLocaleString("en-NG")}`);
+import { naira } from "@/lib/domain/money";
+
+export { naira };
 export const rate2 = (value: number): string => `₦${value.toFixed(2)}`;
 const day = (iso: string | null | undefined): string => (iso ? formatDay(new Date(iso), { day: "numeric", month: "long", year: "numeric" }) : "—");
 

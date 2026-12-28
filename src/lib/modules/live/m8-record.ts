@@ -34,7 +34,7 @@ export const loadDossier = (id: string) => apiGet(`${SR}/students/${encodeURICom
 export const loadTermResult = (id: string, termId: string) => apiGet(`${SR}/students/${encodeURIComponent(id)}/results/${encodeURIComponent(termId)}`, observe<TermResult>(localContracts["src/lib/modules/live/m8-record.ts#2f880105"]));
 export const loadGuardianPool = () => apiGet("/api/v1/parents-guardians/guardians/options", observe<{ guardians: Array<{ id: string; name: string; phone: string; children: number }> }>(localContracts["src/lib/modules/live/m8-record.ts#7537ad4f"])).then((options) => options.guardians);
 
-const naira = (value: number | null | undefined) => (value === null || value === undefined ? "—" : `₦${Math.round(value).toLocaleString("en-NG")}`);
+import { naira } from "@/lib/domain/money";
 const stateTone = (state: string): PanelTone => (/Published|Approved|Verified|Complete|Paid|Active|Closed|Resolved|Delivered/.test(state) ? "positive" : /Blocked|Missing|Overdue|Not activated|Failing|Declined/.test(state) ? "negative" : /Draft|Submitted|Generated|Part|Awaiting|Monitoring|Not generated|Not started|Invited|With the school/.test(state) ? "attention" : "neutral");
 const standingTone = (standing: string): PanelTone | undefined => (standing.startsWith("Well above") || standing.startsWith("Above") ? "positive" : standing.startsWith("Below") || standing.startsWith("Well below") ? "negative" : undefined);
 const gradeOf = (grade: string, total: number | null): PanelTone => (total === null ? "negative" : /^[AB]/i.test(grade) ? "positive" : /^C/i.test(grade) ? "submitted" : /^D/i.test(grade) ? "attention" : "negative");

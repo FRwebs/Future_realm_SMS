@@ -18,7 +18,7 @@ export const loadGuardianOptions = () => apiGet(`${PG}/guardians/options`, obser
 export const loadFamily = (id: string) => apiGet(`${PG}/guardians/${encodeURIComponent(id)}`, observe<Family>(localContracts["src/lib/modules/live/m9-guardians.ts#4efb6cb7"]));
 
 export const familyHref = (id: string) => `/parents-guardians/guardians/${encodeURIComponent(id)}`;
-const naira = (value: number) => `₦${Math.round(value).toLocaleString("en-NG")}`;
+import { naira } from "@/lib/domain/money";
 
 export const PORTAL_TONE: Record<string, PanelTone> = { Active: "positive", Invited: "attention", "Not activated": "negative" };
 export const DELIVERY_TONE: Record<string, PanelTone> = { Reachable: "positive", Failing: "negative", "No number": "negative" };
