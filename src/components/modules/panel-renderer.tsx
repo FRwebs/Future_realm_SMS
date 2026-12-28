@@ -346,7 +346,10 @@ export function PanelHeader({
             </p>
           ) : null}
           {acts?.length ? (
-            <div className="flex flex-none items-center gap-[7px]">
+            // `flex-none` sized this to its content, so two buttons and the ⋯ menu ran off the edge of a phone
+            // instead of wrapping — 'Import from a file', 'Print all 30 cards' and the rest, on nineteen lists
+            // (MO-003). Letting it shrink and wrap puts them on their own line rather than out of reach.
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-[7px]">
               {shown.map((act) =>
                 act.export ? (
                   <button

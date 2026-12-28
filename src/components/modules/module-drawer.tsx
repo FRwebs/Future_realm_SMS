@@ -1202,10 +1202,14 @@ function DrawerPanel({
             ) : null}
 
             {visibleFields.length && !committed && !(staged && reviewing) ? (
-              <div
-                className="grid items-start gap-x-[16px] gap-y-[14px]"
-                style={{ gridTemplateColumns: `repeat(${panelMax === 700 ? 2 : 1}, minmax(0,1fr))` }}
-              >
+              /*
+               * One box per line on a phone, two from 640 px up. The column count used to be fixed by the
+               * panel's width alone, so a two-column form stayed two columns on a 390 px screen and gave every
+               * box about 155 px: an amount owed was cut off, a child's name got 93 px so two namesakes could
+               * not be told apart, and a remarks box was 155 px wide (MO-005). Decided in CSS by width rather
+               * than in JavaScript, so it is right before hydration and on a turned phone.
+               */
+              <div className={`grid grid-cols-1 items-start gap-x-[16px] gap-y-[14px]${panelMax === 700 ? " sm:grid-cols-2" : ""}`}>
                 {visibleFields.map((field) => (
                   <div
                     key={field.label}
@@ -1261,10 +1265,10 @@ function DrawerPanel({
         </div>
 
         <footer
-          className={`flex flex-none flex-wrap items-center justify-between gap-x-[14.5px] gap-y-[10px] px-[23.5px] py-[14.5px]${phone ? " max-md:rounded-t-[24px] max-md:bg-white! max-md:px-[14px] max-md:pb-[calc(12px+env(safe-area-inset-bottom))]" : ""}`}
+          className={`flex flex-none flex-wrap items-center justify-between gap-x-[14.5px] gap-y-[10px] px-[23.5px] py-[14.5px] max-md:flex-col max-md:items-stretch${phone ? " max-md:rounded-t-[24px] max-md:bg-white! max-md:px-[14px] max-md:pb-[calc(12px+env(safe-area-inset-bottom))]" : ""}`}
           style={{ background: "#FBFDFC", borderTop: "1px solid #EDF3EF" }}
         >
-          <div className="flex min-w-[140px] flex-1 basis-[200px] items-center gap-[12px]">
+          <div className="flex min-w-[140px] flex-1 basis-[200px] items-center gap-[12px] max-md:w-full max-md:basis-auto">
             {spec.remove && !committed && !spec.readOnly ? (
               <button
                 type="button"
@@ -1287,7 +1291,7 @@ function DrawerPanel({
             </p>
           </div>
 
-          <div className="ml-auto flex flex-none flex-wrap items-center justify-end gap-2">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 max-md:ml-0 max-md:w-full">
             {isCommit && !committed ? (
               <>
                 {!(staged && reviewing) ? (
