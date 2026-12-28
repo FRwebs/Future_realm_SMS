@@ -10,13 +10,39 @@
     h1 { font-size: 22px; margin: 0 0 10px; }
     p { color: #435048; line-height: 1.6; margin: 0 0 22px; }
     button { background: #0d2315; color: #fff; border: 0; border-radius: 11px; padding: 12px 22px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    /* The work a teacher can still do with no connection, because it is already on this phone. */
+    .kept { margin: 0 0 22px; padding: 0; list-style: none; display: grid; gap: 8px; text-align: left; }
+    .kept a { display: block; background: #fff; border: 1px solid #e4ede8; border-radius: 12px; padding: 12px 14px; color: #0d2315; text-decoration: none; font-size: 14px; font-weight: 600; }
+    .kept span { display: block; margin-top: 2px; color: #5f6e65; font-size: 12px; font-weight: 400; }
+    .back { margin-top: 4px; color: #17604f; font-size: 13px; min-height: 18px; }
   </style>
 </head>
 <body>
   <main>
     <h1>You are offline</h1>
     <p>FutureRealm could not reach the internet. Anything you saved while offline is kept on this device and will be sent when the connection is back.</p>
+    <!--
+      The page used to offer "Try again" and nothing else, so a teacher with no signal had no way to the
+      register already kept on their phone and had to keep pressing the button to find out if they were
+      back (MO-007). These are the two screens that work from what is held here.
+    -->
+    <ul class="kept">
+      <li><a href="/attendance/mark">Mark a register<span>Opens from what is kept on this phone</span></a></li>
+      <li><a href="/score-entry-results/enter">Enter scores<span>Opens from what is kept on this phone</span></a></li>
+      <li><a href="/sync-support">What is waiting to send<span>Everything saved here, and when it last synced</span></a></li>
+    </ul>
     <button type="button" onclick="location.reload()">Try again</button>
+    <p class="back" id="back" role="status"></p>
   </main>
+  <script>
+    // It comes back on its own: the moment the phone reports a connection, this reloads rather than waiting
+    // to be pressed. `online` can fire while the network is still settling, so it says so first and gives it
+    // a moment.
+    var back = document.getElementById("back");
+    window.addEventListener("online", function () {
+      if (back) back.textContent = "The connection is back — reopening…";
+      setTimeout(function () { location.reload(); }, 900);
+    });
+  </script>
 </body>
 </html>

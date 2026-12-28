@@ -6,7 +6,10 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "FutureRealm SMS",
     short_name: "FutureRealm",
     description: "School management for Nigerian schools — attendance, results, fees and messages that keep working offline.",
-    start_url: "/",
+    // Not "/": that is the public marketing page, so a signed-in teacher opening the app from their home
+    // screen was met by a sales page offering only "Sign up" (MO-007). /start sends each person to their own
+    // workspace, and anybody signed out to the sign-in page.
+    start_url: "/start",
     scope: "/",
     display: "standalone",
     background_color: "#f7faf8",
