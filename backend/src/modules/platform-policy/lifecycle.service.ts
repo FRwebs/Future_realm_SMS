@@ -22,7 +22,7 @@ import { schoolStage } from "../../../../src/lib/domain/school-stage";
 
 const DAY = 86_400_000;
 
-export type LifecycleKind = "REACTIVATION_ENDED" | "CONCESSION_DUE" | "CONCESSION_EXPIRED" | "TRIAL_ENDING" | "TRIAL_READ_ONLY" | "TRIAL_LOCK_DUE" | "TRIAL_LOCK" | "DORMANT_WATCH" | "DORMANT" | "RECOVERED" | "ADDRESS_RELEASE" | "OVERDUE_GRACE" | "INVOICE_DUE_SOON";
+export type LifecycleKind = "SUSPENSION_COMING" | "REACTIVATION_ENDED" | "CONCESSION_DUE" | "CONCESSION_EXPIRED" | "TRIAL_ENDING" | "TRIAL_READ_ONLY" | "TRIAL_LOCK_DUE" | "TRIAL_LOCK" | "DORMANT_WATCH" | "DORMANT" | "RECOVERED" | "ADDRESS_RELEASE" | "OVERDUE_GRACE" | "INVOICE_DUE_SOON";
 
 export type SchoolFacts = {
   status: string; billingStatus: string; isPersonalWorkspace: boolean;
@@ -147,6 +147,44 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /**
+   * Schools reactivated for a period that is nearly over, and whose owner has not been warned about this one yet.
+   *
+   * A school could be suspended with no warning at all: every other ending on the platform is announced in
+   * advance, but this one simply arrived (BA-096). The window is the same `lockReminderDays` used before a trial
+   * locks, because it is the same thing from the school's side — the day it stops being able to work.
+   */
+  private async reactivationsEnding(now: Date, withinDays: number) {
+    if (withinDays <= 0) return [];
+    const schools = await prisma.school.findMany({
+      where: { deletedAt: null, status: "ACTIVE", activeUntil: { gt: now, lte: new Date(now.getTime() + withinDays * DAY) } },
+      select: { id: true, name: true, ownerEmail: true, status: true, activeUntil: true }
+    });
+    if (!schools.length) return [];
+    // One warning per reactivation: the audit entry for this school carries the date it was warned about.
+    const told = await prisma.auditLog.findMany({
+      where: { entityType: "Lifecycle", schoolId: { in: schools.map((school) => school.id) }, metadata: { path: ["kind"], equals: "SUSPENSION_COMING" } },
+      select: { schoolId: true, metadata: true }
+    });
+    const warnedFor = new Set(told.map((row) => `${row.schoolId}:${((row.metadata ?? {}) as { endsAt?: unknown }).endsAt ?? ""}`));
+    return schools.filter((school) => !warnedFor.has(`${school.id}:${school.activeUntil?.toISOString() ?? ""}`));
+  }
+
+  /** The warning itself. Nothing on the school changes: it is still open, and still open after this is sent. */
+  private async warnOfSuspension(school: { id: string; name: string; ownerEmail: string | null; activeUntil: Date | null }, now: Date) {
+    const endsAt = school.activeUntil;
+    if (!endsAt) return;
+    const days = Math.max(1, Math.ceil((endsAt.getTime() - now.getTime()) / DAY));
+    const endDate = endsAt.toISOString().slice(0, 10);
+    await this.tell(
+      school,
+      "Your school will be suspended soon",
+      `${school.name} was reopened for a period, and that period ends on ${endDate} — ${days} ${days === 1 ? "day" : "days"} from now. Unless it is extended, everyone at the school will be signed out and unable to sign in. Nothing is deleted. Contact your account manager or support to keep it open.`,
+      { key: "billing.suspension_coming", vars: { school: school.name, days, endDate } }
+    );
+    await this.note(school.id, "SUSPENSION_COMING", `Reactivation ends in ${days} ${days === 1 ? "day" : "days"} — owner warned`, { endsAt: endsAt.toISOString() });
+  }
+
   /** Schools reactivated for a period whose period is over. */
   private async reactivationsEnded(now: Date) {
     return prisma.school.findMany({ where: { deletedAt: null, status: "ACTIVE", activeUntil: { not: null, lte: now } }, select: { id: true, name: true, ownerEmail: true, status: true } });
@@ -168,7 +206,10 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
     const entries = await this.load(now);
     const due = await this.concessionsDue(now);
     const ended = await this.reactivationsEnded(now);
+    const policy = await this.policy.get();
+    const ending = await this.reactivationsEnding(now, policy.trial.lockReminderDays);
     return [
+      ...ending.map((school) => ({ schoolId: school.id, school: school.name, kind: "SUSPENSION_COMING" as LifecycleKind, status: schoolStage({ status: school.status }), lastLoginAt: null })),
       ...ended.map((school) => ({ schoolId: school.id, school: school.name, kind: "REACTIVATION_ENDED" as LifecycleKind, status: schoolStage({ status: school.status }), lastLoginAt: null })),
       ...entries.flatMap((entry) => entry.actions.map((kind) => ({ schoolId: entry.school.id, school: entry.school.name, kind, status: schoolStage({ status: entry.school.status, billingStatus: entry.school.billingStatus, dormantAt: entry.school.dormantAt, lifecycleNote: entry.school.lifecycleNote, signedInEver: entry.lastLoginAt !== null }), lastLoginAt: entry.lastLoginAt?.toISOString() ?? null }))),
       ...due.map(({ row, kind }) => ({ schoolId: row.school.id, school: row.school.name, kind, status: schoolStage({ status: row.school.status }), lastLoginAt: null })),
@@ -189,6 +230,14 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
           } catch (error) {
             this.log.warn(`${entry.school.name} · ${kind}: ${error instanceof Error ? error.message : "failed"}`);
           }
+        }
+      }
+      for (const school of await this.reactivationsEnding(now, policy.trial.lockReminderDays)) {
+        try {
+          await this.warnOfSuspension(school, now);
+          applied.push({ school: school.name, kind: "SUSPENSION_COMING" });
+        } catch (error) {
+          this.log.warn(`${school.name} · SUSPENSION_COMING: ${error instanceof Error ? error.message : "failed"}`);
         }
       }
       for (const school of await this.reactivationsEnded(now)) {

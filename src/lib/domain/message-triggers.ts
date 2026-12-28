@@ -19,6 +19,7 @@ export const TRIGGERS = [
   { key: "billing.invoice_issued", label: "Invoice sent to the school", vars: ["school", "invoiceNo", "amount", "dueDate"] },
   { key: "billing.due_soon", label: "Payment due soon", vars: ["school", "invoiceNo", "amount", "dueDate"] },
   { key: "billing.overdue", label: "Payment overdue (school becomes read-only)", vars: ["school"] },
+  { key: "billing.suspension_coming", label: "School will be suspended soon", vars: ["school", "days", "endDate"] },
   { key: "billing.suspended", label: "School has been suspended", vars: ["school", "reason"] },
   { key: "billing.reactivated", label: "School has been reopened", vars: ["school"] }
 ] as const;

@@ -56,25 +56,60 @@ async function loadList<T>(path: string, contract: z.ZodType<T[]>): Promise<T[] 
   }
 }
 
-const wizardSchema = z.object({
-  schoolName: z.string().trim().min(2, "Enter the school's full name."),
+/** Anything with a letter in it. A name of "1" or "2" is not a name, and the server refuses it. */
+const hasALetter = /\p{L}/u;
+/** Markup in a school or person's name, which the server refuses outright. */
+const hasMarkup = /[<>]/;
+/** A Nigerian mobile number, typed either locally or with the country code. */
+const looksLikeMobile = (value: string) => /^(?:\+?234|0)[789]\d{9}$/.test(value.replace(/[\s()-]/g, ""));
+/** RC123456, 123456, or the newer BN/IT prefixes. Letters on their own are not a registration number. */
+const looksLikeCac = (value: string) => /^(?:RC|BN|IT)?[\s-]?\d{5,9}$/i.test(value.trim());
+
+export const wizardSchema = z.object({
+  /*
+   * The server refuses markup, a name with no letters, a phone number that is not one, and an empty address,
+   * city or state — but the form let every one of them through and opened the next step, so the values were
+   * only caught at the end, if at all. These are the same rules, said here, where the person is typing (BA-090).
+   */
+  schoolName: z
+    .string()
+    .trim()
+    .min(2, "Enter the school's full name.")
+    .refine((value) => !hasMarkup.test(value), "A school name cannot contain < or >.")
+    .refine((value) => hasALetter.test(value), "A school name needs letters."),
   slug: z.string(),
-  country: z.string(),
-  state: z.string(),
-  city: z.string(),
+  country: z.string().trim().min(1, "Choose the country."),
+  state: z.string().trim().min(1, "Choose the state."),
+  city: z
+    .string()
+    .trim()
+    .min(1, "Enter the city or town.")
+    .refine((value) => hasALetter.test(value), "A city or town needs letters."),
   lga: z.string(),
-  address: z.string(),
+  address: z.string().trim().min(5, "Enter the school's street address."),
   schoolType: z.string(),
   curriculum: z.string(),
   levels: z.record(z.string(), z.boolean()),
-  studentCount: z.string(),
-  cacNumber: z.string(),
-  firstName: z.string().trim().min(1, "Enter the administrator's first name."),
-  lastName: z.string().trim().min(1, "Enter the administrator's last name."),
+  studentCount: z
+    .string()
+    .refine((value) => value.trim() === "" || /^\d+$/.test(value.trim()), "How many students, as a whole number — a count cannot be negative."),
+  cacNumber: z.string().refine((value) => value.trim() === "" || looksLikeCac(value), "A CAC number is digits, with or without an RC, BN or IT prefix."),
+  firstName: z
+    .string()
+    .trim()
+    .min(1, "Enter the administrator's first name.")
+    .refine((value) => !hasMarkup.test(value), "A name cannot contain < or >.")
+    .refine((value) => hasALetter.test(value), "A first name needs letters."),
+  lastName: z
+    .string()
+    .trim()
+    .min(1, "Enter the administrator's last name.")
+    .refine((value) => !hasMarkup.test(value), "A name cannot contain < or >.")
+    .refine((value) => hasALetter.test(value), "A last name needs letters."),
   position: z.string(),
   gender: z.string(),
   email: z.string().trim().min(1, "Enter the administrator's email.").email("That does not look like an email address."),
-  phone: z.string(),
+  phone: z.string().trim().min(1, "Enter the administrator's phone number.").refine(looksLikeMobile, "That is not a mobile number we can send an invitation to."),
   sendChannels: z.record(z.string(), z.boolean()),
   tier: z.string(),
   accountType: z.string(),
@@ -85,13 +120,22 @@ const wizardSchema = z.object({
   accountManager: z.string(),
   notificationCredits: z.string(),
   internalNote: z.string(),
+}).superRefine((values, context) => {
+  // Nigeria is the only country with a list of its own, and a school there belongs to one of its LGAs.
+  if (values.country.trim() === "Nigeria" && !values.lga.trim()) {
+    context.addIssue({ code: "custom", path: ["lga"], message: "Choose the local government area." });
+  }
+  // A school with no level teaches nobody: the classes, timetable and fees all hang off this.
+  if (!Object.values(values.levels).some(Boolean)) {
+    context.addIssue({ code: "custom", path: ["levels"], message: "Choose at least one level the school teaches." });
+  }
 });
 type WizardValues = z.infer<typeof wizardSchema>;
 
 /** What each step asks for, so Continue checks only the part of the form the person is looking at. */
 const STEP_FIELDS: Record<number, Array<keyof WizardValues>> = {
-  1: ["schoolName"],
-  2: ["firstName", "lastName", "email"],
+  1: ["schoolName", "country", "state", "city", "lga", "address", "levels", "studentCount", "cacNumber"],
+  2: ["firstName", "lastName", "email", "phone"],
   3: [],
 };
 
