@@ -274,6 +274,17 @@ export function RowsCard({ rows, empty, per = 10 }: { rows: Row[]; empty?: strin
 
 /* ───────────────────────── a table, as rows ───────────────────────── */
 
+/**
+ * The column whose figure is what the list is about.
+ *
+ * A payment is about its amount, a fee structure about its price, a subject on a
+ * report card about its total. Those read at the right of the row, in the figure
+ * the mockup draws there — not third in a queue of labelled pairs, where the row
+ * dropped them altogether (MO-006, MO-008).
+ */
+const FIGURE_HEAD = /^(total|amount|balance|owed|outstanding|paid|unpaid|due|price|fee|charge|cost|value|net|gross|average|avg|score|mark|received|collected|handed in)\b/i;
+
+
 function tableRow(row: TableRow, head: string[], index: number, router: ReturnType<typeof useRouter>, openDrawer: OpenDrawer): Row {
   const cells = row.cells;
   const lead = cells.find((cell): cell is Extract<TableCellKind, { kind: "name" }> => cell.kind === "name") ?? null;
@@ -283,11 +294,24 @@ function tableRow(row: TableRow, head: string[], index: number, router: ReturnTy
   // More than one thing to choose from: each is a button on the row, so none is hidden behind a tap on the row.
   const choices = actions.length > 1 && !row.href && !row.drawer ? actions.map((entry) => ({ label: entry.label, run: () => (entry.drawer ? openDrawer(entry.drawer) : router.push(entry.href as Route)) })) : undefined;
   const first = lead ?? cells.find((cell) => cell.kind === "text" && cell.text.trim()) ?? null;
+  const said = (cell: TableCellKind) => plain(cell).trim();
+  const worth = (cell: TableCellKind) => Boolean(said(cell)) && said(cell) !== "—";
+  const figureCell =
+    cells.find(
+      (cell) =>
+        cell !== lead && cell !== first && cell !== pill && cell.kind !== "action" && worth(cell) && FIGURE_HEAD.test(head[cells.indexOf(cell)] ?? ""),
+    ) ?? null;
   const others = cells
-    .filter((cell) => cell !== lead && cell !== pill && cell !== action && cell !== first && cell.kind !== "action")
+    .filter((cell) => cell !== lead && cell !== pill && cell !== action && cell !== first && cell !== figureCell && cell.kind !== "action")
     .map((cell) => ({ cell, label: head[cells.indexOf(cell)] }))
-    .filter(({ cell }) => plain(cell).trim() && plain(cell).trim() !== "—");
-  const sub = [lead?.sub, ...others.slice(0, 2).map(({ cell, label }) => (label && plain(cell).length < 18 ? `${label} ${plain(cell)}` : plain(cell)))].filter(Boolean).join(" · ");
+    .filter(({ cell }) => worth(cell));
+  /*
+   * Every column the row carries, not the first two. Keeping two dropped the
+   * amount from a payment, the child from a reversal, the price from a fee
+   * structure and every permission past Create from a person's access — the
+   * same fault on nineteen lists (MO-008). A row is taller; nothing is lost.
+   */
+  const sub = [lead?.sub, ...others.map(({ cell, label }) => (label && plain(cell).length < 18 ? `${label} ${plain(cell)}` : plain(cell)))].filter(Boolean).join(" · ");
   const target = row.drawer ?? action?.drawer;
   const href = row.href ?? action?.href;
   return {
@@ -295,6 +319,7 @@ function tableRow(row: TableRow, head: string[], index: number, router: ReturnTy
     title: plain(first ?? undefined) || head[0] || "—",
     sub: sub || undefined,
     pill: pill ? { label: pill.label, tone: pill.tone } : undefined,
+    figure: figureCell ? plain(figureCell) : undefined,
     choices,
     open: choices ? undefined : target ? () => openDrawer(target) : href ? () => router.push(href as Route) : undefined,
   };

@@ -64,7 +64,7 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
   if (!mounted) return null;
 
   return createPortal(
-    <aside aria-label={`${panel.name}, in brief`} className="fixed bottom-0 right-0 top-0 z-30 flex w-full flex-col border-l bg-white shadow-[-12px_0_30px_-18px_rgba(13,35,21,0.35)] md:w-[410px]" style={{ borderColor: CARD_BORDER }}>
+    <aside aria-label={`${panel.name}, in brief`} className="fixed bottom-0 right-0 top-0 z-[41] flex w-full flex-col border-l bg-white shadow-[-12px_0_30px_-18px_rgba(13,35,21,0.35)] md:w-[410px]" style={{ borderColor: CARD_BORDER }}>
       <header className="flex items-start gap-[12px] border-b px-[20px] py-[16px]" style={{ borderColor: "#EDF3EF" }}>
         <span aria-hidden="true" className="flex h-[40px] w-[40px] flex-none items-center justify-center rounded-full bg-[#EAF6F0] text-[13px] font-bold text-[#17714F]">
           {initialsOf(panel.name)}
@@ -81,7 +81,7 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
             {panel.status.label} · {panel.status.since}
           </p>
         </div>
-        <Link href={closeHref as Route} scroll={false} aria-label="Close" className="flex h-[28px] w-[28px] flex-none items-center justify-center rounded-full hover:bg-[#F1F5F3]" style={{ color: MUTED }}>
+        <Link href={closeHref as Route} scroll={false} aria-label="Close" className="flex h-[28px] w-[28px] flex-none items-center justify-center rounded-full hover:bg-[#F1F5F3] max-md:h-[40px] max-md:w-[40px] max-md:bg-[#F1F5F3]" style={{ color: MUTED }}>
           <X size={16} aria-hidden="true" />
         </Link>
       </header>
@@ -245,7 +245,7 @@ export function PersonPanel({ panel, closeHref, openDrawer }: { panel: PersonPan
         ) : null}
       </div>
 
-      <footer className="flex flex-wrap items-center gap-[8px] border-t px-[20px] py-[12px]" style={{ borderColor: CARD_BORDER }}>
+      <footer className="flex flex-wrap items-center gap-[8px] border-t px-[20px] py-[12px] max-md:pb-[calc(12px+env(safe-area-inset-bottom))]" style={{ borderColor: CARD_BORDER }}>
         <Link href={panel.footer.record as Route} className="flex items-center gap-[6px] rounded-full border bg-white px-[14px] py-[7px] text-[12px] font-semibold no-underline" style={{ borderColor: CARD_BORDER, color: INK }}>
           Full record <ChevronRight size={12} aria-hidden="true" />
         </Link>

@@ -4,7 +4,7 @@ import { toldApart } from "@/lib/domain/namesakes";
 import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import Link from "next/link";
 import type { Route } from "next";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useHoldingUnsaved } from "@/lib/offline/unsaved";
 
@@ -30,10 +30,12 @@ const CHOICES: Array<{ value: Status; short: string; label: string; tone: "posit
   { value: "LATE", short: "L", label: "Late", tone: "attention" },
   { value: "EXCUSED", short: "E", label: "Excused", tone: "submitted" },
 ];
+// The filter that shows only the marks still owing a reason.
+const NO_REASON_FILTER = "Needs a reason";
 const LABEL: Record<Status, string> = { PRESENT: "Present", ABSENT: "Absent", LATE: "Late", EXCUSED: "Excused" };
 // The whole roster on one scrolling list: a class of thirty is not thirty taps and a page turn.
 const PER = 1000;
-const SHELL = "min-w-0 overflow-hidden rounded-[14px] border bg-(--color-bg-surface) px-[18px] pb-[12px]";
+const SHELL = "min-w-0 overflow-clip rounded-[14px] border bg-(--color-bg-surface) px-[18px] pb-[12px]";
 const NEEDS_REASON = new Set<Status>(["ABSENT", "EXCUSED"]);
 
 function Kpi({ label, value, unit, sub, tone }: { label: string; value: string; unit?: string; sub: string; tone?: "positive" | "negative" | "attention" | "submitted" | "neutral" }) {
@@ -59,10 +61,28 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
   const [filter, setFilter] = useState("All");
   const [page, setPage] = useState(0);
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const locked = Boolean(panel.whyNot);
   const reasonRequired = panel.reasonRule === "absent" || panel.reasonRule === "absentLate";
   const submitted = panel.mode === "submitted";
+
+  // One rule for "this mark still owes a reason", used by the tally, the
+  // filter and the check before submitting.
+  const wantsReason = useCallback(
+    (entry: Entry | undefined) => {
+      const needs = entry?.status === "ABSENT" || entry?.status === "EXCUSED" || (panel.reasonRule === "absentLate" && entry?.status === "LATE");
+      return Boolean(needs) && !hasReason(entry ?? { reason: "", reasonCode: "" });
+    },
+    [panel.reasonRule],
+  );
+
+  // Show the notice and take the teacher back to the top of the roster, which
+  // on a phone is thousands of pixels above the button they just tapped.
+  const sayAtTheTop = useCallback((said: { tone: "ok" | "error"; text: string }) => {
+    setNote(said);
+    requestAnimationFrame(() => topRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }, []);
 
   const counts = useMemo(() => {
     const tally = { PRESENT: 0, ABSENT: 0, LATE: 0, EXCUSED: 0, unmarked: 0, noReason: 0 };
@@ -71,12 +91,11 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
       if (!entry?.status) tally.unmarked += 1;
       else {
         tally[entry.status] += 1;
-        const needsReason = entry.status === "ABSENT" || entry.status === "EXCUSED" || (panel.reasonRule === "absentLate" && entry.status === "LATE");
-        if (needsReason && !hasReason(entry)) tally.noReason += 1;
+        if (wantsReason(entry)) tally.noReason += 1;
       }
     }
     return tally;
-  }, [marks, panel.students, panel.reasonRule]);
+  }, [marks, panel.students, wantsReason]);
   const total = panel.students.length;
   const done = counts.unmarked === 0;
 
@@ -97,10 +116,11 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
     return panel.students.filter((student) => {
       const entry = marks[student.id];
       if (filter === "Unmarked" && entry?.status) return false;
-      if (filter !== "All" && filter !== "Unmarked" && entry?.status !== filter.toUpperCase()) return false;
+      if (filter === NO_REASON_FILTER && !wantsReason(entry)) return false;
+      if (filter !== "All" && filter !== "Unmarked" && filter !== NO_REASON_FILTER && entry?.status !== filter.toUpperCase()) return false;
       return !needle || student.name.toLowerCase().includes(needle) || student.adm.toLowerCase().includes(needle);
     });
-  }, [filter, marks, panel.students, query]);
+  }, [filter, marks, panel.students, query, wantsReason]);
   const pages = Math.max(1, Math.ceil(visible.length / PER));
   const current = Math.min(page, pages - 1);
   const shown = visible.slice(current * PER, current * PER + PER);
@@ -150,32 +170,27 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
 
   function review() {
     if (!done) {
-      openDrawer({
-        mode: "view",
-        kicker: `Attendance · ${panel.arm}`,
-        title: "The register is not complete",
-        sub: `${counts.unmarked} of ${total} children have no status yet.`,
-        readOnly: true,
-        readOnlyNote: "A register with unmarked children cannot be submitted.",
-        facts: [
-          ["Unmarked", String(counts.unmarked), "These children have no status at all"],
-          ["Marked so far", String(total - counts.unmarked), `Of ${total}`],
-          ["Why this matters", "An unmarked child is not a present one", "Submitting a partial register would record attendance the school never took"],
-          ["What to do", "Set every row, or use Mark the rest present", "Set the exceptions first, then mark the remainder present in one tap"],
-        ],
+      // Show those children rather than describe them: an unmarked child is not
+      // a present one, so the register cannot go in until each row is set.
+      setFilter("Unmarked");
+      setPage(0);
+      setQuery("");
+      sayAtTheTop({
+        tone: "error",
+        text: `${counts.unmarked} of ${total} ${counts.unmarked === 1 ? "child has" : "children have"} no status yet, and an unmarked child is not a present one. Only those ${counts.unmarked === 1 ? "is" : "are"} shown below — set each row, or mark the rest present.`,
       });
       return;
     }
     if (reasonRequired && counts.noReason) {
-      const bare = panel.students.filter((student) => {
-        const entry = marks[student.id];
-        const needs = entry?.status === "ABSENT" || entry?.status === "EXCUSED" || (panel.reasonRule === "absentLate" && entry?.status === "LATE");
-        return needs && !hasReason(entry);
-      });
-      openDrawer({
-        mode: "view", kicker: `Attendance · ${panel.arm}`, title: "Some marks need a reason", sub: `${counts.noReason} ${counts.noReason === 1 ? "mark has" : "marks have"} no reason yet.`, readOnly: true,
-        readOnlyNote: "Your school's policy: a register will not save with an unexplained absence.",
-        facts: [...bare.slice(0, 12).map((student): PanelFact => [toldApart(panel.students)(student), LABEL[marks[student.id].status as Status], "Pick a reason from the list, or type one in their own words"]), ["What to do", "Give each a reason", "Pick one from the list on the row — or type it in their own words — then preview again"]],
+      // Each of those children, with their own reason box, instead of a list of
+      // names the teacher then has to hunt for.
+      const bare = panel.students.filter((student) => wantsReason(marks[student.id]));
+      setFilter(NO_REASON_FILTER);
+      setPage(0);
+      setQuery("");
+      sayAtTheTop({
+        tone: "error",
+        text: `${counts.noReason} ${counts.noReason === 1 ? "mark has" : "marks have"} no reason yet — your school will not save an unexplained absence. ${bare.slice(0, 3).map(toldApart(panel.students)).join(", ")}${bare.length > 3 ? ` and ${bare.length - 3} more` : ""} ${bare.length === 1 ? "is" : "are"} shown below: pick a reason on each row, or type one in their own words.`,
       });
       return;
     }
@@ -254,6 +269,8 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
         <Kpi label="Excused" value={String(counts.EXCUSED)} sub="Explanation accepted" tone={counts.EXCUSED ? "submitted" : "neutral"} />
       </div>
 
+      <div ref={topRef} aria-hidden className="scroll-mt-[96px]" />
+
       {panel.whyNot ? (
         <div className="rounded-[12px] border px-[14px] py-[11px]" style={{ background: "#FDF6E7", borderColor: "#F2E4C6" }}>
           <p className="text-[12px] font-bold" style={{ color: "#8A6410" }}>This register cannot be edited here</p>
@@ -291,7 +308,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
             <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Find a child by name or roll number" aria-label="Find a child" className="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none" style={{ color: INK }} />
           </label>
           <div className="-mx-[18px] flex gap-[8px] overflow-x-auto px-[18px] pb-[2px]" style={{ scrollbarWidth: "none" }} role="tablist" aria-label="Show">
-            {([["All", total], ["Unmarked", counts.unmarked], ["Present", counts.PRESENT], ["Absent", counts.ABSENT], ["Late", counts.LATE], ["Excused", counts.EXCUSED]] as const).map(([name, n]) => (
+            {([["All", total], ["Unmarked", counts.unmarked], ...(reasonRequired && counts.noReason ? [[NO_REASON_FILTER, counts.noReason] as const] : []), ["Present", counts.PRESENT], ["Absent", counts.ABSENT], ["Late", counts.LATE], ["Excused", counts.EXCUSED]] as const).map(([name, n]) => (
               <button key={name} type="button" role="tab" aria-selected={filter === name} onClick={() => { setFilter(name); setPage(0); }} className="flex min-h-[40px] flex-none items-center gap-[7px] rounded-full border px-[15px] text-[14px] font-bold" style={filter === name ? { background: "#E3F1EA", borderColor: "#5FBF9F", color: INK } : { background: "#fff", borderColor: "#E4EDE8", color: "#435048" }}>
                 {name}<span className="rounded-full px-[7px] text-[12px] font-black" style={{ background: filter === name ? INK : "#EDF3EF", color: filter === name ? "#fff" : "#435048" }}>{n}</span>
               </button>
@@ -321,7 +338,7 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
             className="rounded-[9px] border bg-white px-[10px] py-[7px] text-[12px]"
             style={{ borderColor: "#DEE8E2" }}
           >
-            {["All", "Unmarked", "Present", "Absent", "Late", "Excused"].map((option) => (
+            {["All", "Unmarked", ...(reasonRequired && counts.noReason ? [NO_REASON_FILTER] : []), "Present", "Absent", "Late", "Excused"].map((option) => (
               <option key={option} value={option}>{option === "All" ? "Status · All" : option}</option>
             ))}
           </select>

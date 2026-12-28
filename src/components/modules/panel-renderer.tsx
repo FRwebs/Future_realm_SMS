@@ -336,10 +336,10 @@ export function PanelHeader({
         ) : null}
       </div>
       {metaLine || acts?.length ? (
-        <div className="flex min-w-0 flex-[0_1_auto] items-center justify-end gap-[12px]">
+        <div className="flex min-w-0 flex-[0_1_auto] items-center justify-end gap-[12px] max-md:w-full max-md:flex-col max-md:items-stretch max-md:gap-[8px]">
           {metaLine ? (
             <p
-              className="text-pretty text-right text-[11px] leading-[1.45]"
+              className="text-pretty text-right text-[11px] leading-[1.45] max-md:text-left"
               style={{ color: MUTED }}
             >
               {metaLine}
@@ -890,6 +890,11 @@ function ServedTablePanel({ panel, openDrawer }: { panel: Extract<Panel, { type:
 function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type: "table" }>; openDrawer: OpenDrawer; engine: TableEngine }) {
   const router = useRouter();
   const [switching, startSwitching] = useTransition();
+  // MO-056: opening a row can take seconds on a phone, and nothing said so — the
+  // person tapped again, or thought the tap had missed. One transition covers
+  // both the card list and the table, and draws a bar while the page is coming.
+  const [opening, startOpening] = useTransition();
+  const openPage = (href: string) => startOpening(() => router.push(href as Route));
 
   /**
    * A filter whose choices are other pages — the sheet switchers, which swap the arm or the subject
@@ -1336,6 +1341,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
         </div>
       ) : (
         <>
+        {opening ? <OpeningBar /> : null}
         <PhoneRows
           rows={visible}
           head={panel.head}
@@ -1346,7 +1352,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
             const own = row.cells.find((cell): cell is Extract<TableCellKind, { kind: "action" }> => cell.kind === "action" && Boolean(cell.href || cell.drawer));
             const href = row.href ?? (row.drawer ? undefined : own?.href);
             const spec = row.href ? undefined : (row.drawer ?? own?.drawer ?? (panel.noRowOpen ? undefined : rowDetailDrawer(panel, row) ?? undefined));
-            if (href) router.push(href as Route);
+            if (href) openPage(href);
             else if (spec) openDrawer(spec);
           }}
         />
@@ -1426,7 +1432,7 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
                         ? (event) => {
                             // A control inside the row keeps its own behaviour.
                             if ((event.target as HTMLElement).closest("a,button,input,select,textarea,label")) return;
-                            if (rowHref) router.push(rowHref as Route);
+                            if (rowHref) openPage(rowHref);
                             else if (rowDrawer) openDrawer(rowDrawer);
                           }
                         : undefined
@@ -1683,7 +1689,7 @@ function TrackerPanel({
                     <p className="text-[12px] text-(--color-text-muted)">{trackerRow.sub}</p>
                   ) : null}
                 </div>
-                <div className="flex flex-none flex-wrap items-center gap-2.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                   {byOwner ? null : (
                     <span className="text-[12px] text-(--color-text-secondary)">
                       {trackerRow.owner}
@@ -1732,6 +1738,16 @@ function TrackerPanel({
         })}
       </ul>
     </section>
+  );
+}
+
+/** A thin moving bar while a row's page is on its way, so a slow open never looks like a missed tap. */
+function OpeningBar() {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] overflow-hidden bg-[#D8E7DF]" role="status" aria-label="Opening">
+      <div className="h-full w-1/3 animate-[opening_1.1s_ease-in-out_infinite] rounded-full bg-[#12796A]" />
+      <style>{"@keyframes opening{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}"}</style>
+    </div>
   );
 }
 
@@ -2939,7 +2955,7 @@ function FormPanel({
             {note}
           </p>
           {panel.actions?.length ? (
-            <div className="flex flex-none flex-wrap gap-2">
+            <div className="flex min-w-0 flex-wrap gap-2 max-md:w-full">
               {panel.actions.map((act) => {
                 const className = cn(
                   "inline-flex items-center whitespace-nowrap rounded-[9px] text-[12px] font-semibold transition",

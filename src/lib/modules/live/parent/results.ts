@@ -301,12 +301,18 @@ function childResults(kid: Kid, data: Results, school: string, query: Record<str
     row("1fr", [{
       type: "table", title: `${latest.term} ${latest.session} report card`, sub: `Published ${dLong(latest.published)}${revised(latest)}. Tap any subject to see how its score was reached.`,
       noun: "subject", nounPlural: "subjects", dense: true, per: 0,
-      head: ["Subject", ...names.map((part) => (part.max ? `${part.short} · ${part.max}` : part.short)), "Total", "Grade", ...(card.subjects.some((subject) => subject.pos) ? ["Position"] : [])],
+      head: ["Subject", ...names.map((part) => part.short), "Total", "Grade", ...(card.subjects.some((subject) => subject.pos) ? ["Position"] : [])],
       rows: card.subjects.map((subject): TableRow => ({
         keywords: subject.name, drawer: explainDrawer(kid, latest, subject, card.frameworkNote),
         cells: [
           nameCell(subject.name, subject.teacher ?? "", { avatar: false }),
-          ...names.map((part) => { const own = subject.components.find((item) => item.short === part.short); return text(own?.score === null || own?.score === undefined ? "—" : String(own.score), { mono: true }); }),
+          // A mark is a mark out of something: "24 of 40", not a bare 24 the
+          // phone then reads as part of the next figure (MO-006).
+          ...names.map((part) => {
+            const own = subject.components.find((item) => item.short === part.short);
+            const got = own?.score;
+            return text(got === null || got === undefined ? "—" : part.max ? `${got} of ${part.max}` : String(got), { mono: true });
+          }),
           text(subject.total === null ? "—" : String(subject.total), { strong: true, mono: true }),
           subject.grade ? pill(subject.grade, gradeTone(subject.total)) : text("—"),
           ...(card.subjects.some((entry) => entry.pos) ? [text(subject.pos ? ord(subject.pos) : "—")] : []),
