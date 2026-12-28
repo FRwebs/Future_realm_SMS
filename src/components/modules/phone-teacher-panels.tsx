@@ -90,6 +90,17 @@ function PhoneFoot({ foot }: { foot?: string }) {
 
 /* ───────────────────────── stat cards ───────────────────────── */
 
+/**
+ * How large a figure is drawn on a half-width tile. A short one is big, as the design wants; a long one steps
+ * down rather than being cut, because a figure that does not show is worse than a small one — "₦29,025 due"
+ * showed as nothing at all and a 100% credit rate showed as "1" (MO-001).
+ */
+function figureSize(value: string): string {
+  if (value.length <= 7) return "min(26px, 7.3vw)";
+  if (value.length <= 12) return "min(19px, 5.3vw)";
+  return "min(15px, 4.2vw)";
+}
+
 export function PhoneStats({ panel, openDrawer }: { panel: Extract<Panel, { type: "kpi" }>; openDrawer: OpenDrawer }) {
   const router = useRouter();
   const held = useHeldCounts(panel.cards.some((card) => card.device));
@@ -105,7 +116,6 @@ export function PhoneStats({ panel, openDrawer }: { panel: Extract<Panel, { type
           const [outline] = iconPaths(glyphs[index] ?? "bars");
           const span = cards.length % 2 === 1 && index === cards.length - 1;
           const value = String(card.value ?? "—");
-          const big = value.length <= 7;
           const drawer = card.drawer;
           const go = card.href ? () => router.push(card.href as Route) : drawer ? () => openDrawer(drawer) : undefined;
           return (
@@ -127,17 +137,17 @@ export function PhoneStats({ panel, openDrawer }: { panel: Extract<Panel, { type
                 >
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={outline} /></svg>
                 </span>
-                <span className="min-w-0 pt-[2px] text-pretty text-[12px] font-bold leading-[1.3]" style={{ color: dark ? "rgba(255,255,255,0.8)" : "#5F6E65" }}>{card.label}</span>
               </div>
-              <div className="relative mt-[12px] flex items-baseline gap-[6px]">
+              <div className="relative mt-[11px] flex flex-wrap items-baseline gap-x-[6px] gap-y-[2px]">
                 <span
-                  className="min-w-0 truncate font-black leading-[1.05] tracking-[-0.02em] tabular-nums"
-                  style={{ fontSize: big ? "min(26px, 7.3vw)" : "min(19px, 5.3vw)", color: dark ? "#fff" : swatch && card.tone === "negative" ? swatch.fg : "#0D2315" }}
+                  className="min-w-0 break-words font-black leading-[1.05] tracking-[-0.02em] tabular-nums"
+                  style={{ fontSize: figureSize(value), color: dark ? "#fff" : swatch && card.tone === "negative" ? swatch.fg : "#0D2315" }}
                 >
                   {value}
                 </span>
                 {card.unit ? <span className="whitespace-nowrap text-[12px] font-bold" style={{ color: dark ? "rgba(255,255,255,0.62)" : "#5C6B62" }}>{card.unit}</span> : null}
               </div>
+              <span className="relative mt-[6px] text-pretty text-[12px] font-bold leading-[1.3]" style={{ color: dark ? "rgba(255,255,255,0.8)" : "#5F6E65" }}>{card.label}</span>
               {/* The same line the laptop's card carries, cut by the same rule: a phone has least room
                   of all for a sentence that repeats the label above it. */}
             </div>

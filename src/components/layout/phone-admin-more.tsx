@@ -64,7 +64,8 @@ export function AdminMoreSheet({ groups, counts, urgent, session, schoolName, ro
   };
 
   const rows: Array<{ label: string; sub: string; icon: string; href: string }> = [
-    { label: "Notifications", sub: "Everything routed to you", icon: BELL, href: "/account/notifications" },
+    // The notices are a sheet on the bell, not a page of their own; this asks the bell to open it (MO-040).
+    { label: "Notifications", sub: "Everything routed to you", icon: BELL, href: "/account/profile?notices=open" },
     { label: "Emergency broadcast", sub: "Every family, every channel, at once", icon: WARN, href: "/communication-center/emergency" },
     { label: "My profile", sub: "What the school holds about you", icon: USER, href: "/account" },
     { label: "Sign-in and security", sub: "Password, devices, two-step", icon: LOCK, href: "/account/security" },

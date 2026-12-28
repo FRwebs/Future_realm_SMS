@@ -321,6 +321,15 @@ export function NotificationBell({
   phone?: "light" | "dark";
 }) {
   const [open, setOpen] = useState(false);
+  /*
+   * The More menu's "Notifications" row pointed at /account/notifications, which is not a page and never was,
+   * so it answered "We could not find that page" (MO-040). There is no notifications page for school staff —
+   * the notices live in this sheet, on the bell — so the row asks for the sheet instead, with ?notices=open.
+   */
+  const askedForNotices = useSearchParams().get("notices") === "open";
+  useEffect(() => {
+    if (askedForNotices) setOpen(true);
+  }, [askedForNotices]);
   const bellRef = useRef<HTMLDivElement>(null);
   const endpoint = notificationsEndpoint(session);
   const queryClient = useQueryClient();

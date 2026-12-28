@@ -77,18 +77,31 @@ export default async function AppLayout({
     if (adminGroups.length) {
       // A module is its own first path segment, so the rail's items map back to the mockup's m1–m16 by that.
       const codeOf = (href: string) => Object.entries(SCHOOL_MODULE_SLUG).find(([, slug]) => href.split("?")[0]!.split("/").filter(Boolean)[0] === slug)?.[0] ?? null;
-      const sections = adminGroups.map((group) => ({
-        title: group.title,
-        ids: group.items.map((item) => codeOf(item.href)).filter((code): code is string => Boolean(code)).map((code) => `a_${code}`),
-      }));
-      const reachable = sections.flatMap((section) => section.ids).map((id) => id.replace(/^a_/, ""));
-      const items = reachable.map((code) => ({
-        id: `a_${code}`,
-        label: adminGroups.flatMap((group) => group.items).find((item) => item.href.split("/").filter(Boolean)[0] === SCHOOL_MODULE_SLUG[code])?.label ?? SCHOOL_PHONE_LABEL[code] ?? code,
-        short: SCHOOL_PHONE_LABEL[code] ?? code,
-        icon: SCHOOL_PHONE_ICON[code] ?? "",
-        href: `/${SCHOOL_MODULE_SLUG[code]}`,
-      }));
+      /*
+       * Everything the rail offers, not only the sixteen modules. An area with no module code of its own —
+       * Lesson Notes — was dropped by the filter here, so it was on the computer's menu and nowhere on the
+       * phone's, and the pages under it could only be reached from a notice in the bell (MO-040). An unknown
+       * area now keeps its own label, href and a notebook glyph instead of disappearing.
+       */
+      const slugOf = (href: string) => href.split("?")[0]!.split("/").filter(Boolean)[0] ?? "";
+      const OTHER_GLYPH = "M5 4.5h9.5A2.5 2.5 0 0 1 17 7v12.5H7.5A2.5 2.5 0 0 1 5 17zM9 8.5h5M9 12h5";
+      const entries = adminGroups.flatMap((group, at) =>
+        group.items.map((item) => {
+          const code = codeOf(item.href);
+          return {
+            at,
+            id: code ? `a_${code}` : `a_x_${slugOf(item.href)}`,
+            code,
+            label: item.label,
+            short: (code ? SCHOOL_PHONE_LABEL[code] : undefined) ?? item.label,
+            icon: (code ? SCHOOL_PHONE_ICON[code] : undefined) ?? OTHER_GLYPH,
+            href: code ? `/${SCHOOL_MODULE_SLUG[code]}` : item.href,
+          };
+        }),
+      );
+      const sections = adminGroups.map((group, at) => ({ title: group.title, ids: entries.filter((entry) => entry.at === at).map((entry) => entry.id) }));
+      const reachable = entries.map((entry) => entry.code).filter((code): code is string => Boolean(code));
+      const items = entries.map(({ id, label, short, icon, href }) => ({ id, label, short, icon, href }));
       if (!items.length) return null;
       return { items, primaryIds: schoolPhoneTabs(session.role, reachable).map((code) => `a_${code}`), label: "School admin", sections };
     }
