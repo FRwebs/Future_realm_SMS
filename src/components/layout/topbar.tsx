@@ -1,5 +1,7 @@
 "use client";
 
+import { useBackCloses } from "@/lib/ui/back-closes";
+
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -321,6 +323,8 @@ export function NotificationBell({
   phone?: "light" | "dark";
 }) {
   const [open, setOpen] = useState(false);
+  // The phone's own Back shuts the bell instead of leaving the page (MO-065).
+  useBackCloses(open, () => setOpen(false));
   /*
    * The More menu's "Notifications" row pointed at /account/notifications, which is not a page and never was,
    * so it answered "We could not find that page" (MO-040). There is no notifications page for school staff —

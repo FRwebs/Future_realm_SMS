@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 
+import { useBackCloses } from "@/lib/ui/back-closes";
+
 import { initials } from "@/components/layout/topbar";
 import type { TabBarItem } from "@/components/layout/portal-tab-bar";
 import type { SessionUser } from "@/lib/domain/types";
@@ -62,6 +64,9 @@ export function ParentMoreSheet({ items, primaryIds, counts, urgent, session, ki
   onClose: () => void;
 }) {
   const router = useRouter();
+  // The phone's own Back closes the menu instead of leaving the page (MO-065).
+  useBackCloses(true, onClose);
+
   const shown = new Set(items.map(slugOf));
   const rest = items.filter((item) => !primaryIds.includes(item.id));
   const groups = GROUPS.map((group) => ({ title: group.title, items: group.pages.map((page) => rest.find((item) => slugOf(item) === page)).filter((item): item is TabBarItem => Boolean(item)) })).filter((group) => group.items.length);

@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 
+import { useBackCloses } from "@/lib/ui/back-closes";
+
 import { initials } from "@/components/layout/topbar";
 import type { TabBarItem } from "@/components/layout/portal-tab-bar";
 import type { SessionUser } from "@/lib/domain/types";
@@ -45,6 +47,9 @@ export function AdminMoreSheet({ groups, counts, urgent, session, schoolName, ro
   onClose: () => void;
 }) {
   const router = useRouter();
+  // The phone's own Back closes the menu instead of leaving the page (MO-065).
+  useBackCloses(true, onClose);
+
 
   async function signOut() {
     await fetch("/api/v1/auth/logout", { method: "POST", credentials: "include" });

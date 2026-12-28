@@ -20,6 +20,7 @@ import { useUiText } from "@/hooks/use-ui-text";
 import { focusOnMount, useFocusTrap } from "@/lib/ui/focus";
 import { apiRaw } from "@/lib/api/client";
 import { readDevicePreferences } from "@/lib/preferences";
+import { useBackCloses } from "@/lib/ui/back-closes";
 
 /** What a switch will do, in words, with the invoices and families of what is ticked. */
 export function confirmWords(by: NonNullable<DrawerSpec["confirmBy"]>, values: Record<string, unknown>): string {
@@ -758,6 +759,32 @@ function DrawerPanel({
       spec.mode === "edit");
   const submit = spec.submit;
   const steps = spec.steps ?? [];
+
+  /**
+   * What the phone's own Back button does here, which is what Escape does:
+   * shut the question that is up, else leave the read-back, else go back one
+   * step, else close — asking first where there is something to lose (MO-065).
+   */
+  function backOut() {
+    if (confirm) {
+      setConfirm(null);
+      return;
+    }
+    if (!committed && staged && reviewing) {
+      setReviewing(false);
+      return;
+    }
+    if (!committed && steps.length && stepIndex > 0) {
+      setStepIndex((at) => at - 1);
+      return;
+    }
+    requestClose();
+  }
+  const backOutRef = useRef(backOut);
+  useEffect(() => {
+    backOutRef.current = backOut;
+  });
+  useBackCloses(true, () => backOutRef.current());
   const onLastStep = !steps.length || stepIndex === steps.length - 1;
   const step = steps[stepIndex] ?? null;
   const visibleFields = (step ? step.fields : (spec.fields ?? [])).filter((field) => fieldVisible(field, values));

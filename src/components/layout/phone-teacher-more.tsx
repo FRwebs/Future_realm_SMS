@@ -3,6 +3,8 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
+
+import { useBackCloses } from "@/lib/ui/back-closes";
 import { useQuery } from "@tanstack/react-query";
 
 import { initials } from "@/components/layout/topbar";
@@ -118,6 +120,9 @@ export function TeacherMoreSheet({
   onClose: () => void;
 }) {
   const router = useRouter();
+  // The phone's own Back closes the menu instead of leaving the page (MO-065).
+  useBackCloses(true, onClose);
+
   const open = new Set(items.map((item) => baseOf(item.href)));
   const rest = items.filter((item) => !primaryIds.includes(item.id));
   const grouped = GROUPS.map((group) => ({ title: group.title, items: rest.filter((item) => group.bases.includes(baseOf(item.href))).sort((a, b) => group.bases.indexOf(baseOf(a.href)) - group.bases.indexOf(baseOf(b.href))) })).filter((group) => group.items.length);

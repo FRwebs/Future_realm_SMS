@@ -1,5 +1,7 @@
 "use client";
 
+import { useBackCloses } from "@/lib/ui/back-closes";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
@@ -62,6 +64,10 @@ export function PortalTabBar({
   const pathname = usePathname();
   const params = useSearchParams();
   const [moreOpen, setMoreOpen] = useState(false);
+  // Each portal's own More sheet handles the phone's Back itself; this covers
+  // the plain sheet drawn when no portal sheet matches (MO-065).
+  const ownSheet = Boolean(account) && (kind === "admin" || kind === "teacher" || kind === "student" || kind === "parent");
+  useBackCloses(moreOpen && !ownSheet, () => setMoreOpen(false));
 
   // A route change closes the sheet; otherwise it sits over the page just asked for.
   useEffect(() => { setMoreOpen(false); }, [pathname, params]);
