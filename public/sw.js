@@ -12,13 +12,17 @@
  *      tab closed, where the browser offers background sync. What the school does not answer for stays held.
  *   5. Stays out of the way of everything else private: what a person sees always comes from the server.
  */
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC_CACHE = `fr-static-${VERSION}`;
 const PAGES_CACHE = `fr-pages-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 
-/** The only signed-in pages kept: marking a register, and entering scores on a sheet. */
-const KEPT_PAGES = [/^\/attendance\/mark(\/|$)/, /^\/score-entry-results\/enter(\/|$)/];
+/**
+ * The only signed-in pages kept: marking a register, entering scores on a sheet, and the screen that
+ * says what this device is still holding — which the offline page points at, and which used to land
+ * back on the offline page because it was not kept (MO-007).
+ */
+const KEPT_PAGES = [/^\/attendance\/mark(\/|$)/, /^\/score-entry-results\/enter(\/|$)/, /^\/sync-support(\/|$)/];
 /** A stored page older than this is not shown: the register it holds may long since have changed. */
 const PAGE_TTL = 12 * 60 * 60 * 1000;
 /** A sign-in or sign-out changes who is using this device, so what was stored for the last person goes. */
@@ -26,8 +30,18 @@ const WIPES_PAGES = new Set(["/api/v1/auth/login", "/api/v1/auth/logout"]);
 const keptPage = (url) => url.origin === self.location.origin && KEPT_PAGES.some((pattern) => pattern.test(url.pathname));
 const pageKey = (url) => new Request(`${url.origin}${url.pathname}${url.search}`);
 
+/*
+ * Always from the network, never from the browser's own HTTP cache: the saved offline page has to be
+ * the one this release ships, and a phone that already had the app was keeping the old one (MO-007).
+ */
+const keepOfflinePage = async () => {
+  const asked = new Request(`${self.location.origin}${OFFLINE_URL}`, { cache: "reload" });
+  const cache = await caches.open(STATIC_CACHE);
+  await cache.put(asked, await fetch(asked));
+};
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.add(OFFLINE_URL)).then(() => self.skipWaiting()));
+  event.waitUntil(keepOfflinePage().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -35,6 +49,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((key) => key.startsWith("fr-") && key !== STATIC_CACHE && key !== PAGES_CACHE).map((key) => caches.delete(key))))
+      .then(() => keepOfflinePage())
       .then(() => self.clients.claim()),
   );
 });
@@ -99,6 +114,12 @@ const isStaticAsset = (url) =>
 
 self.addEventListener("message", (event) => {
   if (event.data === "fr:wipe-pages") event.waitUntil(caches.delete(PAGES_CACHE));
+  /*
+   * The app asks for this each time it loads with a connection. Install only runs when this file's own
+   * bytes change, so a release that changed nothing but offline.html left every phone that already had
+   * the app on the page it was first given (MO-007).
+   */
+  if (event.data === "fr:refresh-offline") event.waitUntil(keepOfflinePage().catch(() => undefined));
 });
 
 /** A kept page: the network first, so a person online always sees the school's own copy; the stored copy only when there is no network. */

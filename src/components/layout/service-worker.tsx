@@ -3,8 +3,11 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
-/** The pages a teacher must be able to open with no connection — keep in step with KEPT_PAGES in public/sw.js. */
-const KEPT_PAGES = [/^\/attendance\/mark(\/|$)/, /^\/score-entry-results\/enter(\/|$)/];
+/** The pages a person must be able to open with no connection — keep in step with KEPT_PAGES in public/sw.js. */
+const KEPT_PAGES = [/^\/attendance\/mark(\/|$)/, /^\/score-entry-results\/enter(\/|$)/, /^\/sync-support(\/|$)/];
+
+/** Which portal this path belongs to, so the offline page offers that person's own links and nobody else's. */
+const portalOf = (path: string) => (path.startsWith("/portals/parent") ? "parent" : path.startsWith("/portals/student") ? "student" : "school");
 
 /**
  * Registers the service worker once the page has finished loading — in production only, so development never serves a stale file.
@@ -23,7 +26,25 @@ export function ServiceWorker() {
     if (document.readyState === "complete") register();
     else window.addEventListener("load", register, { once: true });
     void navigator.storage?.persist?.().catch(() => undefined);
+    /*
+     * Ask the worker to take the offline page again from the network. Its install only runs when sw.js
+     * itself changes, so a release that changed nothing but offline.html left every phone that already
+     * had the app showing the page it was first given (MO-007).
+     */
+    if (navigator.onLine) void navigator.serviceWorker.ready.then((ready) => ready.active?.postMessage("fr:refresh-offline")).catch(() => undefined);
   }, []);
+
+  /*
+   * Which portal this person is in, for the offline page — a static file, which cannot ask the server
+   * who is reading it, and so was offering parents and students a register and a score sheet (MO-007).
+   */
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("fr:portal", portalOf(pathname));
+    } catch {
+      /* A phone with storage turned off simply gets every link, as before. */
+    }
+  }, [pathname]);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator) || !navigator.onLine) return;

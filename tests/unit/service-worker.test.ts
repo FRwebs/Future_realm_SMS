@@ -7,6 +7,12 @@ import { runInNewContext } from "node:vm";
  */
 type Listener = (event: unknown) => void;
 
+/** The worker names its caches after its own VERSION; read it rather than repeating it here. */
+const VERSION = /const VERSION = "([^"]+)"/.exec(readFileSync("public/sw.js", "utf8"))![1]!;
+const PAGES = `fr-pages-${VERSION}`;
+const STATIC = `fr-static-${VERSION}`;
+const OFFLINE = "http://school.test/offline.html";
+
 async function boot() {
   const listeners: Record<string, Listener> = {};
   const store = new Map<string, Map<string, Response>>();
@@ -68,6 +74,9 @@ async function boot() {
     caches,
     fetch: async (input: unknown, init?: { method?: string; headers?: Record<string, string>; body?: string }) => {
       if (!world.online) throw new TypeError("offline");
+      // The worker takes the plain offline page from the network, so that it is this release's copy
+      // and not the one a phone was given when it first installed the app.
+      if (String(typeof input === "object" && input !== null ? (input as Request).url : input).endsWith("/offline.html")) return new Response("offline page");
       if (init?.method === "POST") posted.push({ url: String(input), token: init.headers?.["x-csrf-token"] ?? "", ids: (JSON.parse(init.body ?? "{}") as { entries: Array<{ clientId: string }> }).entries.map((entry) => entry.clientId) });
       return world.reply();
     },
@@ -93,7 +102,13 @@ async function boot() {
     listeners.sync!({ tag, waitUntil: (value: Promise<unknown>) => (work = value) });
     await work;
   }
-  return { ask, sync, held, posted, told, world, store, wipes: () => wiped };
+  /** A message from a tab, the way the app sends one. */
+  async function tell(message: unknown) {
+    const waits: Promise<unknown>[] = [];
+    listeners.message!({ data: message, waitUntil: (value: Promise<unknown>) => waits.push(value) });
+    await Promise.all(waits);
+  }
+  return { ask, sync, tell, held, posted, told, world, store, wipes: () => wiped };
 }
 
 /** A response the way the browser hands one to a worker: a real page from this site. */
@@ -137,7 +152,7 @@ describe("the service worker", () => {
     const sw = await boot();
     const others = ["http://school.test/student-records/registry", "http://school.test/fee-management/collections", "http://school.test/attendance/register"];
     for (const url of others) await sw.ask({ url, mode: "navigate" });
-    expect(sw.store.get("fr-pages-v2")?.size ?? 0).toBe(0);
+    expect(sw.store.get(PAGES)?.size ?? 0).toBe(0);
     sw.world.online = false;
     for (const url of others) expect(await (((await sw.ask({ url, mode: "navigate" })) as Response).text())).toBe("offline page");
   });
@@ -153,7 +168,7 @@ describe("the service worker", () => {
       const sw = await boot();
       sw.world.reply = () => reply;
       await sw.ask({ url: REGISTER, mode: "navigate" });
-      expect(sw.store.get("fr-pages-v2")?.size ?? 0).toBe(0);
+      expect(sw.store.get(PAGES)?.size ?? 0).toBe(0);
     }
   });
 
@@ -161,9 +176,9 @@ describe("the service worker", () => {
     for (const path of ["/api/v1/auth/logout", "/api/v1/auth/login"]) {
       const sw = await boot();
       await sw.ask({ url: REGISTER, mode: "navigate" });
-      expect(sw.store.get("fr-pages-v2")?.size).toBe(1);
+      expect(sw.store.get(PAGES)?.size).toBe(1);
       await sw.ask({ url: `http://school.test${path}`, method: "POST" });
-      expect(sw.store.has("fr-pages-v2")).toBe(false);
+      expect(sw.store.has(PAGES)).toBe(false);
       sw.world.online = false;
       expect(await (((await sw.ask({ url: REGISTER, mode: "navigate" })) as Response).text())).toBe("offline page");
     }
@@ -172,11 +187,11 @@ describe("the service worker", () => {
   it("does not show a kept page that is more than twelve hours old", async () => {
     const sw = await boot();
     await sw.ask({ url: REGISTER, mode: "navigate" });
-    const key = [...sw.store.get("fr-pages-v2")!.keys()][0]!;
-    const stored = sw.store.get("fr-pages-v2")!.get(key)!;
+    const key = [...sw.store.get(PAGES)!.keys()][0]!;
+    const stored = sw.store.get(PAGES)!.get(key)!;
     const headers = new Headers(stored.headers);
     headers.set("x-fr-kept-at", String(Date.now() - 13 * 60 * 60 * 1000));
-    sw.store.get("fr-pages-v2")!.set(key, new Response(await stored.clone().text(), { status: 200, headers }));
+    sw.store.get(PAGES)!.set(key, new Response(await stored.clone().text(), { status: 200, headers }));
     sw.world.online = false;
     expect(await (((await sw.ask({ url: REGISTER, mode: "navigate" })) as Response).text())).toBe("offline page");
   });
@@ -200,6 +215,31 @@ describe("the service worker", () => {
     expect(sw.posted).toEqual([{ url: "/api/v1/sync/replay", token: "tok", ids: ["a", "b"] }]);
     expect([...sw.held.keys()]).toEqual(["b"]);
     expect(sw.told).toEqual([{ type: "fr:outbox-sent", sent: 1 }]);
+  });
+
+  it("replaces the saved offline page when the app asks, so an update is not stuck on the old one", async () => {
+    /*
+     * The worker's install only runs when sw.js itself changes. A release that changed nothing but
+     * offline.html left every phone that already had the app showing the page it was first given, with
+     * only "Try again" on it (MO-007). The app asks each time it loads with a connection.
+     */
+    const sw = await boot();
+    sw.store.get(STATIC)!.set(OFFLINE, new Response("the page from last year"));
+
+    await sw.tell("fr:refresh-offline");
+
+    expect(await sw.store.get(STATIC)!.get(OFFLINE)!.clone().text()).toBe("offline page");
+  });
+
+  it("keeps the screen that says what is waiting to send, which the offline page points at", async () => {
+    // It used to land back on the offline page, because that screen was not kept (MO-007).
+    const sw = await boot();
+    const waiting = "http://school.test/sync-support";
+    await sw.ask({ url: waiting, mode: "navigate" });
+    sw.world.online = false;
+
+    const offline = (await sw.ask({ url: waiting, mode: "navigate" })) as Response;
+    expect(await offline.text()).toContain("register");
   });
 
   it("keeps everything and fails the sync, so the browser tries again, when the school does not take it", async () => {
