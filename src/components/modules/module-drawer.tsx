@@ -649,6 +649,7 @@ function DrawerPanel({
   const [committed, setCommitted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const bodyTop = (smooth = false) => bodyRef.current?.scrollTo({ top: 0, ...(smooth ? { behavior: "smooth" as const } : {}) });
   const [reason, setReason] = useState("");
   const [doneKind, setDoneKind] = useState<"saved" | "deleted">("saved");
   const [undoing, setUndoing] = useState(false);
@@ -663,8 +664,25 @@ function DrawerPanel({
     Object.fromEntries(allFields.map((field) => [field.label, initialValue(field)])),
   );
   const [stepIndex, setStepIndex] = useState(0);
+  /**
+   * What the person sees when the sheet changes under them.
+   *
+   * On a phone the whole form does not fit, so a step that opens where the last one was scrolled to opens in
+   * the middle of itself: the check step for a payment opened at "Date received", with the child and the
+   * amount above the screen. And a refusal came back with its reason off the top — on a late score sheet
+   * "Say why these marks are late" sat about 1,000 px above the button that had just been pressed (MO-038).
+   */
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   /** Stage 1 of a staged form: reading back exactly what will be written. */
   const [reviewing, setReviewing] = useState(false);
+
+  useEffect(() => {
+    bodyTop();
+  }, [stepIndex, reviewing, committed]);
+
+  useEffect(() => {
+    if (error) bodyTop(true);
+  }, [error]);
   const [tried, setTried] = useState(false);
   /** Fields the person has been in and left: a required one left empty is marked then, not only at the end. */
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
@@ -1089,7 +1107,7 @@ function DrawerPanel({
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-[23.5px] py-[21.5px] max-md:px-[16px] max-md:py-[16px]">
+        <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-[23.5px] py-[21.5px] max-md:px-[16px] max-md:py-[16px]">
           {/* The phone's copy rule: the sentence under a sheet's title keeps its lead, since the fields below it say the rest. */}
           {phone && tightFor(true, "shsub", spec.sub) && !committed ? <p className="mb-[12px] px-[2px] text-pretty text-[14px] leading-[1.5] md:hidden" style={{ color: MUTED }}>{tightFor(true, "shsub", spec.sub)}</p> : null}
           <div className={`grid gap-[14px]${phone ? " max-md:rounded-[20px] max-md:bg-white max-md:p-[16px] max-md:shadow-[0_1px_2px_rgba(13,35,21,0.05),0_8px_22px_-16px_rgba(13,35,21,0.22)]" : ""}`}>
