@@ -5,17 +5,27 @@ import { useEffect, useSyncExternalStore } from "react";
 /**
  * Work typed on this screen and not yet saved.
  *
- * The sync pill in the top bar counts what the device is holding to *send*. Marks being typed into a score
- * grid are not that: they are in the page, not in the outbox, so the pill said "All work saved" at the very
- * moment leaving the page would have thrown the marks away. An editor registers here while it is dirty, and
- * the pill tells the truth about both kinds of unsaved work.
+ * The sync pill counts what the device is holding to *send*. Marks being typed into a score grid are not
+ * that: they are in the page, not in the outbox, so the pill said "All work saved" — and on a phone
+ * "Synced · nothing waiting on this phone" — at the very moment leaving the page would have thrown the
+ * marks away (MO-036). An editor registers here while it is dirty, saying how much it is holding, and
+ * both bars tell the truth about both kinds of unsaved work.
  */
-let open = 0;
+const held = new Map<symbol, number>();
 const listeners = new Set<() => void>();
 
-function set(next: number) {
-  if (next === open) return;
-  open = next;
+function total() {
+  let sum = 0;
+  for (const count of held.values()) sum += count;
+  return sum;
+}
+
+let last = 0;
+
+function tell() {
+  const now = total();
+  if (now === last) return;
+  last = now;
   for (const listener of listeners) listener();
 }
 
@@ -24,16 +34,32 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-/** Registers this editor as holding unsaved work for as long as `dirty` is true. */
-export function useHoldingUnsaved(dirty: boolean): void {
+/**
+ * Registers this editor as holding unsaved work.
+ *
+ * `unsaved` is how much: a count where the editor knows one (marks changed, rows touched), or simply
+ * true while it is dirty. Zero or false is saved, and takes the editor off the list.
+ */
+export function useHoldingUnsaved(unsaved: number | boolean): void {
+  const count = unsaved === true ? 1 : unsaved === false ? 0 : Math.max(0, Math.round(unsaved));
   useEffect(() => {
-    if (!dirty) return;
-    set(open + 1);
-    return () => set(Math.max(0, open - 1));
-  }, [dirty]);
+    if (!count) return;
+    const mine = Symbol("unsaved");
+    held.set(mine, count);
+    tell();
+    return () => {
+      held.delete(mine);
+      tell();
+    };
+  }, [count]);
 }
 
-/** Whether anything on this screen is typed and unsaved. False on the server, where nothing has been typed. */
+/** How much is typed and unsaved on this screen. Zero on the server, where nothing has been typed. */
+export function useUnsavedHereCount(): number {
+  return useSyncExternalStore(subscribe, () => last, () => 0);
+}
+
+/** Whether anything on this screen is typed and unsaved. */
 export function useUnsavedHere(): boolean {
-  return useSyncExternalStore(subscribe, () => open > 0, () => false);
+  return useUnsavedHereCount() > 0;
 }

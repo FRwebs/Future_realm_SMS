@@ -99,3 +99,63 @@ export function useBackCloses(open: boolean, onBack: () => void) {
     };
   }, [open]);
 }
+
+/**
+ * Holds a page against the phone's own Back while something is typed and not
+ * saved, and asks before letting it go.
+ *
+ * The same entry trick as `useBackCloses`, but the answer may be to leave after
+ * all: say yes and the page goes, because the entry has already been popped and
+ * one more step back is the page the person came from. Say no and a fresh entry
+ * takes its place, so the next press asks again (MO-036).
+ */
+export function useAskBeforeLeaving(unsaved: number, ask: (unsaved: number) => boolean) {
+  const latest = useRef({ unsaved, ask });
+  useEffect(() => {
+    latest.current = { unsaved, ask };
+  });
+
+  const holding = unsaved > 0;
+  useEffect(() => {
+    if (!holding || typeof window === "undefined") return;
+
+    const push = (value: string) =>
+      History.prototype.pushState.call(window.history, { ...(window.history.state ?? {}), overlay: value }, "");
+    let mark = newMark();
+    push(mark);
+    claimed.add(mark);
+    let gone = false;
+
+    function onPop() {
+      if (unwinding > 0) {
+        unwinding -= 1;
+        return;
+      }
+      const now = latest.current;
+      if (now.unsaved > 0 && !now.ask(now.unsaved)) {
+        // Staying: put the entry back, so the next press asks again.
+        claimed.delete(mark);
+        mark = newMark();
+        push(mark);
+        claimed.add(mark);
+        return;
+      }
+      gone = true;
+      claimed.delete(mark);
+      window.history.back();
+    }
+    window.addEventListener("popstate", onPop);
+
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      if (gone) return;
+      const going = mark;
+      claimed.delete(going);
+      setTimeout(() => {
+        if (claimed.has(going) || onTop() !== going) return;
+        unwinding += 1;
+        window.history.back();
+      }, 0);
+    };
+  }, [holding]);
+}

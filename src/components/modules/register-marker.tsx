@@ -99,9 +99,11 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
   const total = panel.students.length;
   const done = counts.unmarked === 0;
 
-  // A page that still has unsaved marks says so before it is left.
-  const touched = useMemo(() => panel.students.some((student) => (marks[student.id]?.status ?? null) !== student.status), [marks, panel.students]);
-  useHoldingUnsaved(touched);
+  // A page that still has unsaved marks says so before it is left, and says how
+  // many: the bar counts them, as the computer's does (MO-036).
+  const unsaved = useMemo(() => panel.students.filter((student) => (marks[student.id]?.status ?? null) !== student.status).length, [marks, panel.students]);
+  const touched = unsaved > 0;
+  useHoldingUnsaved(locked ? 0 : unsaved);
   useEffect(() => {
     if (!touched || locked) return;
     const warn = (event: BeforeUnloadEvent) => {

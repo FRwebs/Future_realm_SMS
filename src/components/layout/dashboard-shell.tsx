@@ -31,6 +31,7 @@ import { canAccessPathWithPermissions, isUnknownModuleAddress } from "@/lib/navi
 
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
+import { KeepUnsavedWork } from "@/components/layout/keep-unsaved-work";
 import { OpenAtTheTop } from "@/components/layout/open-at-the-top";
 
 export function DashboardShell({
@@ -246,6 +247,7 @@ export function DashboardShell({
           {portalType !== "super_admin" ? <IdleSignOut /> : null}
           <PageLoadBeacon />
           <OpenAtTheTop />
+          <KeepUnsavedWork />
           <main
             // A phone's page can be taller than its window with nothing in it to tab to; the page itself takes focus so a keyboard can scroll it.
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex

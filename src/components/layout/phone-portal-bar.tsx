@@ -1,5 +1,8 @@
 "use client";
 
+import { askBeforeLosing } from "@/components/layout/keep-unsaved-work";
+import { useUnsavedHereCount } from "@/lib/offline/unsaved";
+
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
@@ -13,14 +16,31 @@ import type { SessionUser } from "@/lib/domain/types";
 function useLink() {
   const [online, setOnline] = useState(true);
   const [at, setAt] = useState<string | null>(null);
+  const where = usePathname();
+  /*
+   * The time is when this phone last read from the school, so it is stamped
+   * again on each page read and whenever the outbox sends — it was stamped once
+   * on mount and then sat there, reading "synced at 13:53" at 14:15 with
+   * several saves in between (MO-036).
+   */
   useEffect(() => {
     const read = () => setOnline(navigator.onLine);
+    const stamp = () => setAt(new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit", hour12: false }));
     read();
-    setAt(new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit", hour12: false }));
-    window.addEventListener("online", read);
+    stamp();
+    const again = () => {
+      read();
+      stamp();
+    };
+    window.addEventListener("online", again);
     window.addEventListener("offline", read);
-    return () => { window.removeEventListener("online", read); window.removeEventListener("offline", read); };
-  }, []);
+    window.addEventListener("fr:outbox", stamp);
+    return () => {
+      window.removeEventListener("online", again);
+      window.removeEventListener("offline", read);
+      window.removeEventListener("fr:outbox", stamp);
+    };
+  }, [where]);
   return { online, at };
 }
 
@@ -89,6 +109,8 @@ export function PhonePortalBar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  // The arrow asks before it throws away marks typed on this screen (MO-036).
+  const unsavedHere = useUnsavedHereCount();
   const link = useLink();
   const path = pathname.replace(/\/$/, "");
   const atHome = home.includes(path);
@@ -96,9 +118,20 @@ export function PhonePortalBar({
   const title = Object.entries(pages)
     .filter(([at]) => path === at || path.startsWith(`${at}/`))
     .sort((a, b) => b[0].length - a[0].length)[0]?.[1] ?? "";
-  const status = link.online ? `Up to date${link.at ? ` · synced at ${link.at}` : ""}` : "Offline · showing what was last loaded";
-  const short = link.online ? "Up to date" : "Offline";
-  const tone = link.online ? { bg: "#EAF6F0", fg: "#17714F", dot: "#22A06B" } : { bg: "#F4F6F5", fg: "#5A6862", dot: "#8A9A92" };
+  // Marks typed on this screen are not saved anywhere yet, so the bar must not
+  // say the phone is up to date — the owner enters scores too (MO-036).
+  const typed = unsavedHere;
+  const status = typed
+    ? `${typed} ${typed === 1 ? "change is" : "changes are"} not saved yet · save before you leave this screen`
+    : link.online
+      ? `Up to date${link.at ? ` · synced at ${link.at}` : ""}`
+      : "Offline · showing what was last loaded";
+  const short = typed ? `${typed} not saved` : link.online ? "Up to date" : "Offline";
+  const tone = typed
+    ? { bg: "#FDF3F3", fg: "#B23B3B", dot: "#C93F3F" }
+    : link.online
+      ? { bg: "#EAF6F0", fg: "#17714F", dot: "#22A06B" }
+      : { bg: "#F4F6F5", fg: "#5A6862", dot: "#8A9A92" };
 
   if (atHome) {
     return (
@@ -135,7 +168,7 @@ export function PhonePortalBar({
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={leftAction.icon} /></svg>
                 </button>
               ) : deep ? (
-                <button type="button" onClick={() => router.back()} aria-label="Back" className="flex h-[44px] w-[44px] items-center justify-center rounded-full active:bg-white/10">
+                <button type="button" onClick={() => { if (askBeforeLosing(unsavedHere)) router.back(); }} aria-label="Back" className="flex h-[44px] w-[44px] items-center justify-center rounded-full active:bg-white/10">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
                 </button>
               ) : null}

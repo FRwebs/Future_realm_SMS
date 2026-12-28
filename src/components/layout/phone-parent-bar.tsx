@@ -1,5 +1,8 @@
 "use client";
 
+import { askBeforeLosing } from "@/components/layout/keep-unsaved-work";
+import { useUnsavedHereCount } from "@/lib/offline/unsaved";
+
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -18,14 +21,31 @@ const HOME = "/portals/parent/overview";
 function useLink() {
   const [online, setOnline] = useState(true);
   const [at, setAt] = useState<string | null>(null);
+  const where = usePathname();
+  /*
+   * The time is when this phone last read from the school, so it is stamped
+   * again on each page read and whenever the outbox sends — it was stamped once
+   * on mount and then sat there, reading "synced at 13:53" at 14:15 with
+   * several saves in between (MO-036).
+   */
   useEffect(() => {
     const read = () => setOnline(navigator.onLine);
+    const stamp = () => setAt(new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit", hour12: false }));
     read();
-    setAt(new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit", hour12: false }));
-    window.addEventListener("online", read);
+    stamp();
+    const again = () => {
+      read();
+      stamp();
+    };
+    window.addEventListener("online", again);
     window.addEventListener("offline", read);
-    return () => { window.removeEventListener("online", read); window.removeEventListener("offline", read); };
-  }, []);
+    window.addEventListener("fr:outbox", stamp);
+    return () => {
+      window.removeEventListener("online", again);
+      window.removeEventListener("offline", read);
+      window.removeEventListener("fr:outbox", stamp);
+    };
+  }, [where]);
   return { online, at };
 }
 
@@ -66,6 +86,8 @@ export function PhoneParentBar({
   const pathname = usePathname();
   const params = useSearchParams();
   const router = useRouter();
+  // The arrow asks before it throws away marks typed on this screen (MO-036).
+  const unsavedHere = useUnsavedHereCount();
   const link = useLink();
   const slug = pathname.replace(/\/$/, "").split("/")[3] ?? "overview";
   const home = pathname.replace(/\/$/, "") === HOME || pathname.replace(/\/$/, "") === "/portals/parent";
@@ -113,7 +135,7 @@ export function PhoneParentBar({
                   </svg>
                 </button>
               ) : pushed || slug === "account" ? (
-                <button type="button" onClick={() => router.back()} aria-label="Back" className="flex h-[44px] w-[44px] items-center justify-center rounded-full active:bg-white/10">
+                <button type="button" onClick={() => { if (askBeforeLosing(unsavedHere)) router.back(); }} aria-label="Back" className="flex h-[44px] w-[44px] items-center justify-center rounded-full active:bg-white/10">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
                 </button>
               ) : null}

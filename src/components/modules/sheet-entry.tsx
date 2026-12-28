@@ -89,8 +89,12 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
   }, [read]);
 
   const twins = useMemo(() => namesakesOf(panel.rows.map((row) => row.name)), [panel.rows]);
-  const dirty = useMemo(() => panel.rows.some((row) => panel.columns.some((column) => (cells[row.id]?.[column.key] ?? "") !== (baseline[row.id]?.[column.key] ?? ""))), [baseline, cells, panel.columns, panel.rows]);
-  useHoldingUnsaved(dirty);
+  const unsaved = useMemo(
+    () => panel.rows.reduce((sum, row) => sum + panel.columns.filter((column) => (cells[row.id]?.[column.key] ?? "") !== (baseline[row.id]?.[column.key] ?? "")).length, 0),
+    [baseline, cells, panel.columns, panel.rows],
+  );
+  const dirty = unsaved > 0;
+  useHoldingUnsaved(locked ? 0 : unsaved);
   useEffect(() => {
     if (!dirty || locked) return;
     const warn = (event: BeforeUnloadEvent) => { if (readDevicePreferences().confirmLeave) event.preventDefault(); };

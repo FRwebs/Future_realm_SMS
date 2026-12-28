@@ -1,5 +1,8 @@
 "use client";
 
+import { askBeforeLosing } from "@/components/layout/keep-unsaved-work";
+import { useUnsavedHereCount } from "@/lib/offline/unsaved";
+
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
@@ -25,7 +28,25 @@ type Sync = { tone: "positive" | "offline" | "critical"; label: string; short: s
  */
 function useSync(): Sync {
   const { online, queued } = useDeviceSync();
-  if (!online) return { tone: "offline", label: queued ? `${queued} ${queued === 1 ? "item" : "items"} saved on this phone · sends when you reconnect` : "Offline · everything saves to this phone", short: queued ? `${queued} waiting` : "Offline" };
+  /*
+   * Marks typed into a sheet are not in the outbox: they are in the page, and
+   * leaving would throw them away. The bar said "Synced · nothing waiting on
+   * this phone" at that exact moment, and offline it said "everything saves to
+   * this phone", which was not true of them. It counts them now, as the
+   * computer's pill does (MO-036).
+   */
+  const typed = useUnsavedHereCount();
+  if (typed) {
+    const what = `${typed} ${typed === 1 ? "change" : "changes"}`;
+    return {
+      tone: "critical",
+      label: queued
+        ? `${what} not saved yet · save before you leave · ${queued} more waiting to send`
+        : `${what} not saved yet · save before you leave this screen`,
+      short: `${typed} not saved`,
+    };
+  }
+  if (!online) return { tone: "offline", label: queued ? `${queued} ${queued === 1 ? "item" : "items"} saved on this phone · sends when you reconnect` : "Offline · everything saved so far is on this phone", short: queued ? `${queued} waiting` : "Offline" };
   if (queued) return { tone: "offline", label: `${queued} ${queued === 1 ? "item" : "items"} waiting to sync · tap to send`, short: `${queued} waiting` };
   return { tone: "positive", label: "Synced · nothing waiting on this phone", short: "Synced" };
 }
@@ -88,6 +109,8 @@ export function PhoneTeacherBar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  // The arrow asks before it throws away marks typed on this screen (MO-036).
+  const unsavedHere = useUnsavedHereCount();
   const sync = useSync();
   const clean = pathname.replace(/\/$/, "");
   const home = clean === TEACHER_HOME || clean === "/command-center";
@@ -135,7 +158,7 @@ export function PhoneTeacherBar({
             <div className="relative grid h-[62px] grid-cols-[52px_minmax(0,1fr)_52px] items-center px-[4px]">
               <div className="flex justify-center">
                 {pushed ? (
-                  <button type="button" onClick={() => router.back()} aria-label="Back" className="flex h-[44px] w-[44px] items-center justify-center rounded-full active:bg-white/10">
+                  <button type="button" onClick={() => { if (askBeforeLosing(unsavedHere)) router.back(); }} aria-label="Back" className="flex h-[44px] w-[44px] items-center justify-center rounded-full active:bg-white/10">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
                   </button>
                 ) : null}

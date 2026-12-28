@@ -129,8 +129,9 @@ export function TeacherSheet(props: TeacherSheetProps) {
     rows
       .map((row) => ({ studentId: row.id, cells: Object.fromEntries(columns.filter((column) => (cells[row.id]?.[column.key] ?? "") !== (baseline[row.id]?.[column.key] ?? "")).map((column) => [column.key, cells[row.id]?.[column.key] ?? ""])) }))
       .filter((entry) => Object.keys(entry.cells).length);
-  const dirty = changes().length > 0;
-  useHoldingUnsaved(dirty && !locked);
+  const unsaved = changes().reduce((sum, entry) => sum + Object.keys(entry.cells).length, 0);
+  const dirty = unsaved > 0;
+  useHoldingUnsaved(locked ? 0 : unsaved);
   useEffect(() => {
     if (!dirty || locked) return;
     // Whether to ask before leaving is the person's own choice (Preferences).
