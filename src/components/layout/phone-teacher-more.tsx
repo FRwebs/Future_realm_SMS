@@ -67,7 +67,7 @@ const QUICK: Entry[] = [
 
 /** Which heading each of the teacher's modules sits under, as the teacher mobile mockup groups them. */
 const GROUPS: Array<{ title: string; bases: string[] }> = [
-  { title: "Teaching", bases: ["/class-timetable", "/report-cards", "/student-records", "/parents-guardians", "/communication-center", "/approvals-workflow"] },
+  { title: "Teaching", bases: ["/class-timetable", "/report-cards", "/student-records", "/student-work", "/parents-guardians", "/communication-center", "/approvals-workflow"] },
   { title: "You", bases: ["/my-employment", "/training", "/school-configuration"] },
   { title: "This device", bases: ["/sync-support"] },
 ];
@@ -123,6 +123,15 @@ export function TeacherMoreSheet({
   const grouped = GROUPS.map((group) => ({ title: group.title, items: rest.filter((item) => group.bases.includes(baseOf(item.href))).sort((a, b) => group.bases.indexOf(baseOf(a.href)) - group.bases.indexOf(baseOf(b.href))) })).filter((group) => group.items.length);
   const placed = new Set(grouped.flatMap((group) => group.items.map((item) => item.id)));
   const others = rest.filter((item) => !placed.has(item.id));
+  /*
+   * Student work is a teacher's page rather than one of the school's modules, so it is on no rail and was on no
+   * menu: it could be opened only from a card on Today (MO-040). Every teaching person has it, and this is the
+   * menu the row asks for it on, so it is added here rather than to the rail the mockup specifies.
+   */
+  const STUDENT_WORK: TabBarItem = { id: "t_student_work", label: "Student work", short: "Work", icon: "M6 3.5h12v17H6zM9.5 8.5h5M9.5 12.5h5M9.5 16.5h3", href: "/student-work" };
+  const teaching = grouped.find((group) => group.title === "Teaching");
+  if (teaching && !teaching.items.some((item) => baseOf(item.href) === "/student-work")) teaching.items.push(STUDENT_WORK);
+
   const here = (ON_THIS_SCREEN[baseOf(pathname)] ?? []).filter((link) => open.has(baseOf(link.href)));
   const quick = QUICK.filter((link) => open.has(baseOf(link.href)));
 

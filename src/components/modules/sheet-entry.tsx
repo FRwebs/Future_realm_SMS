@@ -243,7 +243,17 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
                             disabled={locked || column.closed}
                             inputMode="decimal"
                             placeholder="–"
+                            data-score-box=""
                             aria-label={`${column.name} out of ${column.max} — ${entry.row.name}`}
+                            onFocus={(event) => event.currentTarget.select()}
+                            onKeyDown={(event) => {
+                              // Typing replaces the mark already there, and Enter goes to the next box rather
+                              // than nowhere — the same two rules the teacher's own sheet now follows (MO-035).
+                              if (event.key !== "Enter") return;
+                              event.preventDefault();
+                              const boxes = Array.from(document.querySelectorAll<HTMLInputElement>("input[data-score-box]")).filter((box) => !box.disabled);
+                              boxes[boxes.indexOf(event.currentTarget) + 1]?.focus();
+                            }}
                             onChange={(event) => type(entry.row.id, column.key, event.target.value, isErasure(event))}
                             className="w-[60px] rounded-[8px] border px-[6px] py-[6px] text-center text-[12px] font-semibold tabular-nums disabled:bg-[#F4F6F5]"
                             style={absent ? { background: "#F5F0FA", borderColor: "#E7DDF2", color: "#6B4E9E", fontSize: 11, letterSpacing: "0.04em" } : bad ? { background: "#FDF3F3", borderColor: "#E8B4B4", color: "#B23B3B" } : { borderColor: "#DEE8E2", color: INK }}

@@ -202,6 +202,23 @@ export function TeacherSheet(props: TeacherSheetProps) {
     k("Out of range", String(stats.bad), stats.bad ? "Not a number, below 0, over the maximum, or more than two decimals" : "Every mark is within its maximum", stats.bad ? "negative" : "positive"),
   ];
 
+  /*
+   * What a score box does when a thumb lands on it.
+   *
+   * Tapping put the cursor after the mark already there, so typing 9 over a 0 gave "09" and a 5 after a 3 gave
+   * 35 — a valid exam mark, and the wrong one. Selecting on focus makes typing replace, which is what everyone
+   * expects of a box with a number already in it. And Enter moved nowhere, so every mark needed a tap: it now
+   * goes to the next box, which is what makes a sheet enterable from a keyboard at all (MO-035).
+   */
+  const selectOnFocus = (event: React.FocusEvent<HTMLInputElement>) => event.currentTarget.select();
+  const nextOnEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const boxes = Array.from(document.querySelectorAll<HTMLInputElement>("input[data-score-box]")).filter((box) => !box.disabled);
+    const at = boxes.indexOf(event.currentTarget);
+    boxes[at + 1]?.focus();
+  };
+
   const tableRows: TableRow[] = read.map((entry) => {
     const { row } = entry;
     const out: TableCellKind[] = [{ kind: "name", name: row.name, sub: identity(row) }];
@@ -217,7 +234,10 @@ export function TeacherSheet(props: TeacherSheetProps) {
             disabled={locked || column.closed}
             inputMode="decimal"
             placeholder="–"
+            data-score-box=""
             aria-label={`${column.name} out of ${column.max} — ${row.name}`}
+            onFocus={selectOnFocus}
+            onKeyDown={nextOnEnter}
             onChange={(event) => type(row.id, column.key, event.target.value, isErasure(event))}
             className="w-[56px] rounded-[8px] border px-[6px] py-[6px] text-center text-[12px] font-semibold tabular-nums outline-hidden focus:border-[#12796A] disabled:bg-[#F4F6F5]"
             style={absent ? { background: "#F5F0FA", borderColor: "#E7DDF2", color: "#6B4E9E", fontSize: 11, letterSpacing: "0.04em" } : bad ? { background: "#FDF3F3", borderColor: "#E8B4B4", color: "#B23B3B" } : { borderColor: "#DEE8E2", color: "#0D2315" }}
@@ -312,11 +332,26 @@ export function TeacherSheet(props: TeacherSheetProps) {
                           disabled={locked || column.closed}
                           inputMode="decimal"
                           placeholder="–"
+                          data-score-box=""
                           aria-label={`${column.name} out of ${column.max} — ${row.name}`}
+                          onFocus={selectOnFocus}
+                          onKeyDown={nextOnEnter}
                           onChange={(event) => type(row.id, column.key, event.target.value, isErasure(event))}
                           className="h-[50px] w-full min-w-0 rounded-[14px] border-0 text-center text-[18px] font-extrabold tabular-nums outline-hidden focus:ring-2 focus:ring-[#12796A] disabled:opacity-60"
                           style={absent ? { background: "#F1EEFA", color: "#6B4E9E", fontSize: 14 } : bad ? { background: "#FDF3F3", color: "#B23B3B" } : { background: "#F1F5F3", color: "#0D2315" }}
                         />
+                        {/* The keypad a score box opens has no letters, so "type A for absent" cannot be done on
+                            a phone at all; without this the only way through is 0, which is a real zero. */}
+                        <button
+                          type="button"
+                          disabled={locked || column.closed}
+                          onClick={() => type(row.id, column.key, absent ? "" : "ABS", absent)}
+                          aria-pressed={absent}
+                          className="rounded-[9px] py-[4px] text-[11px] font-bold disabled:opacity-50"
+                          style={absent ? { background: "#EDE6F7", color: "#5B3F8C" } : { background: "#F4F6F5", color: "#5C6B62" }}
+                        >
+                          {absent ? "Absent" : "Mark absent"}
+                        </button>
                       </label>
                     );
                   })}
