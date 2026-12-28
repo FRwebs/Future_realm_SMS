@@ -304,7 +304,56 @@ export function MatrixField({
           </span>
         </div>
       ) : null}
-      <div className="max-h-[320px] overflow-auto rounded-[11px] border" style={{ borderColor: "#E4EDE8" }}>
+      {/*
+        On a phone each row is its own card. The table below is 420 px wide in a window about 154 px across,
+        with 32 to 63 rows in it, so a name and its ticks were never on screen together (MO-058). Same rows,
+        same toggles; only the shape differs. Groups keep their heading, and a row with nothing available says
+        so rather than showing an empty line.
+      */}
+      <ul className="grid gap-[8px] md:hidden">
+        {rows.map((row) => (
+          <li key={`phone-${row.key}`} className="rounded-[12px] border p-[11px]" style={{ borderColor: "#E4EDE8" }}>
+            {row.group ? (
+              <span className="block text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: "#12796A" }}>{row.group}</span>
+            ) : null}
+            <button type="button" onClick={() => toggleRow(row)} className="mt-[2px] block text-left" title="Tick or clear the whole row">
+              <span className="block text-[13px] font-semibold" style={{ color: INK }}>{row.label}</span>
+              {row.sub ? <span className="block text-[11px]" style={{ color: MUTED }}>{row.sub}</span> : null}
+            </button>
+            <div className="mt-[9px] flex flex-wrap gap-[6px]">
+              {field.cols.map((col) => {
+                const on = set.has(key(row, col));
+                const some = on && Boolean(field.partial?.includes(key(row, col)));
+                const locked = !open(row, col);
+                return locked ? (
+                  <span key={col} className="rounded-full px-[11px] py-[6px] text-[12px] font-semibold" style={{ background: "#F4F6F5", color: "#B8C4BD" }}>
+                    {col} — not here
+                  </span>
+                ) : (
+                  <button
+                    key={col}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={some ? "mixed" : on}
+                    aria-label={`${row.label} — ${col}${some ? " (some tabs)" : ""}`}
+                    onClick={() => toggle(row, col)}
+                    className="rounded-full border px-[11px] py-[6px] text-[12px] font-semibold"
+                    style={some ? { background: "#EEF4F0", borderColor: "#7C9A87", color: "#36604A" } : on ? { background: INK, borderColor: INK, color: "#fff" } : { background: "#fff", borderColor: "#C2D2C8", color: "#5C6B62" }}
+                  >
+                    {some ? `${col} · some` : on ? `${col} ✓` : col}
+                  </button>
+                );
+              })}
+            </div>
+          </li>
+        ))}
+        {!rows.length ? (
+          <li className="rounded-[12px] border px-[12px] py-[16px] text-center text-[12px]" style={{ borderColor: "#E4EDE8", color: MUTED }}>
+            Nothing to set yet. Tick a module above and its tabs arrive here.
+          </li>
+        ) : null}
+      </ul>
+      <div className="hidden max-h-[320px] overflow-auto rounded-[11px] border md:block" style={{ borderColor: "#E4EDE8" }}>
         <EqualTable className="w-full min-w-[420px] border-collapse">
           <thead>
             <tr style={{ background: "#F7FAF8" }}>
@@ -427,7 +476,59 @@ export function LinesField({
           ))}
         </div>
       ) : null}
-      <div className="overflow-x-auto">
+      {/*
+        On a phone each line is its own card: the grid below is 560 px wide in a window about 155 px across, so
+        Type, Frequency and Amount sat off the side, and swiping to them took the item's name away — a fee
+        structure could not be filled in at all (MO-058). Same values, same handlers; only the shape differs.
+      */}
+      <ul className="grid gap-[10px] md:hidden">
+        {value.map((row, index) => (
+          <li key={index} className="rounded-[14px] border p-[12px]" style={{ borderColor: CARD_BORDER }}>
+            <div className="mb-[8px] flex items-center justify-between gap-[8px]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: MUTED }}>
+                {field.cols[0]?.label ?? "Line"} {index + 1}
+              </span>
+              <button
+                type="button"
+                onClick={() => setValue(value.filter((_, i) => i !== index))}
+                aria-label={`Remove line ${index + 1}`}
+                className="flex h-[30px] w-[30px] items-center justify-center rounded-[9px] border border-[#DEE8E2] bg-white text-[#8B9A91]"
+              >
+                ×
+              </button>
+            </div>
+            <div className="grid gap-[8px]">
+              {field.cols.map((col) => (
+                <label key={col.key} className="grid gap-[4px]">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: MUTED }}>{col.label}</span>
+                  {col.kind === "select" ? (
+                    <select
+                      value={row[col.key] ?? ""}
+                      onChange={(event) => change(index, col.key, event.target.value)}
+                      className={cn(SEARCH, "cursor-pointer")}
+                      style={{ borderColor: CARD_BORDER }}
+                    >
+                      {(col.options ?? []).map((option) => (
+                        <option key={option}>{option}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      value={row[col.key] ?? ""}
+                      inputMode={col.num ? "decimal" : undefined}
+                      onChange={(event) => change(index, col.key, event.target.value)}
+                      placeholder={col.placeholder}
+                      className={cn(SEARCH, col.num && "text-right tabular-nums")}
+                      style={{ borderColor: CARD_BORDER }}
+                    />
+                  )}
+                </label>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto md:block">
         <div className="grid min-w-[560px] gap-[5px]">
           <div className="grid items-end gap-[6px]" style={{ gridTemplateColumns: template }}>
             {field.cols.map((col) => (
