@@ -21,13 +21,18 @@ const TONE: Record<Tone, string> = {
 const stamp = (value: string) =>
   formatDay(new Date(value), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }, "en-NG");
 
-function Notice({ tone, icon: Icon, title, children, onClose }: { tone: Tone; icon: typeof Info; title: string; children?: React.ReactNode; onClose?: () => void }) {
+function Notice({ tone, icon: Icon, title, children, onClose, everywhere = false }: { tone: Tone; icon: typeof Info; title: string; children?: React.ReactNode; onClose?: () => void; everywhere?: boolean }) {
   // On a teacher's phone a notice is one of the page's own soft cards, not a ruled box laid over it.
   const soft = usePhoneKind() !== null;
   // The teacher mobile mockup keeps every screen but the first clear of announcements. What is only information waits on Today; what
   // changes what the teacher can do — maintenance, read-only, a warning — is never hidden.
+  //
+  // `everywhere` is the exception the platform's own message takes. It is set when something is true of the
+  // whole product rather than of this school — today, that email, SMS and WhatsApp are paused — and a person
+  // picking a channel on a phone needs to know it where they are picking, not only on Today. Hiding it
+  // everywhere else is how an owner could tick SMS at ₦3.80 believing a family would be reached (MO-011).
   const here = usePathname().replace(/\/$/, "");
-  const home = here === "/command-center/today" || here === "/portals/parent/overview" || here === "/portals/parent";
+  const home = everywhere || here === "/command-center/today" || here === "/portals/parent/overview" || here === "/portals/parent";
   return (
     <div
       role={tone === "critical" ? "alert" : "status"}
@@ -105,7 +110,7 @@ export function PlatformNotices({ sync, operational = true, inline = false }: { 
         </Notice>
       ))}
       {platformMessage && !shut("platform-message") ? (
-        <Notice tone="info" icon={Megaphone} title="From FutureRealm" onClose={() => close("platform-message")}>
+        <Notice tone="info" icon={Megaphone} title="From FutureRealm" everywhere onClose={() => close("platform-message")}>
           {platformMessage}
         </Notice>
       ) : null}
