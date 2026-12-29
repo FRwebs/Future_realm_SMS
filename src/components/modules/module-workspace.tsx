@@ -36,6 +36,18 @@ function MobileFab({ act, openDrawer }: { act: PanelAction; openDrawer: (spec: D
   const [lane, setLane] = useState<HTMLElement | null>(null);
   const reason = useBlocked()(act);
   useEffect(() => { setLane(document.getElementById("phone-fab-lane")); }, []);
+  /*
+    A page's main action is about the page, not about the one record being read on top of it.
+    A message opened on a phone fills the screen and brings its own Back and its own reply; the
+    page's "Ask the school" went on floating over it, under the message's own bar (MO-013).
+    The same signal the phone's top bar already reads, so the two never disagree.
+  */
+  const [reading, setReading] = useState(false);
+  useEffect(() => {
+    const on = (event: Event) => setReading(Boolean((event as CustomEvent).detail));
+    window.addEventListener("fr:phone-reading", on);
+    return () => window.removeEventListener("fr:phone-reading", on);
+  }, []);
   const className =
     "pointer-events-auto flex h-[56px] max-w-full items-center gap-[10px] rounded-[18px] pl-[8px] pr-[20px] text-[15px] font-extrabold text-white active:scale-[0.97] transition-transform";
   const style = { background: "#0D2315", boxShadow: "0 18px 32px -14px rgba(13,35,21,0.75), 0 2px 6px rgba(13,35,21,0.18)" };
@@ -50,7 +62,7 @@ function MobileFab({ act, openDrawer }: { act: PanelAction; openDrawer: (spec: D
     </>
   );
   // Nothing floats for a school that may not write: the banner above the page already says why.
-  if (reason) return null;
+  if (reason || reading) return null;
   const button = act.href ? (
     act.download
       ? <a href={act.href} download className={className} style={style}>{body}</a>

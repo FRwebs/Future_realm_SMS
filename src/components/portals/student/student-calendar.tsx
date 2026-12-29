@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { Route } from "next";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { toneOf } from "@/lib/modules/tones";
 import type { PanelTone } from "@/lib/modules/panels";
@@ -29,6 +29,19 @@ export function StudentCalendar({ items, today, months, legend }: StudentCalenda
   const on = useMemo(() => (value: string) => items.filter((item) => value >= item.date && value <= item.end), [items]);
   const chosen = on(selected);
 
+  /*
+    Tapping a day on a phone changed a panel that sits under the whole month, so nothing seemed to
+    happen at all (MO-013). The panel is brought into view instead — only where it is actually below
+    the grid, which is below the split; side by side there is nothing to scroll to.
+  */
+  const dayPanel = useRef<HTMLElement | null>(null);
+  const pick = (value: string) => {
+    setSelected(value);
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
+      dayPanel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   const cells: Array<{ day: number; value: string } | null> = [...Array.from({ length: lead }, () => null), ...Array.from({ length: last }, (_, i) => ({ day: i + 1, value: iso(year, mo, i + 1) }))];
   const go = (next: number) => { setIndex(next); const target = months[next]!; setSelected(target.ym === today.slice(0, 7) ? today : `${target.ym}-01`); };
 
@@ -54,16 +67,28 @@ export function StudentCalendar({ items, today, months, legend }: StudentCalenda
               <button
                 key={cell.value}
                 type="button"
-                onClick={() => setSelected(cell.value)}
-                className="flex min-h-[74px] min-w-0 flex-col gap-[3px] rounded-[10px] border p-[6px] text-left"
+                onClick={() => pick(cell.value)}
+                className="flex min-h-[74px] min-w-0 flex-col gap-[3px] rounded-[10px] border p-[6px] text-left max-lg:min-h-[48px] max-lg:items-center max-lg:p-[4px]"
                 style={{ background: cell.value === selected ? "#F1F7F4" : weekend ? "#FBFDFC" : "#fff", borderColor: cell.value === selected ? "#0D2315" : "#E6EEE9", borderWidth: cell.value === selected ? 1.5 : 1 }}
               >
                 <span className="mb-px flex h-[20px] w-[20px] items-center justify-center rounded-full text-[11px] font-bold" style={isToday ? { background: "#12796A", color: "#fff" } : { color: weekend ? "#5E6D64" : "#0D2315" }}>{cell.day}</span>
-                {list.slice(0, 2).map((item) => {
-                  const swatch = toneOf(CAT_TONE[item.cat] ?? "neutral");
-                  return <span key={item.id} className="truncate rounded-[5px] px-[5px] py-[2px] text-[11px] font-semibold leading-tight" style={{ background: swatch.bg, color: swatch.fg }}>{item.cat === "Due" ? item.title.split(" · ")[0] : item.title}</span>;
-                })}
-                {list.length > 2 ? <span className="px-[5px] text-[11px]" style={{ color: "#5E6D64" }}>+{list.length - 2} more</span> : null}
+                {/*
+                  A phone gives each cell about 44px, so a title truncated into it read "P…" and
+                  "F…" — a label that says less than no label at all (MO-013). Below the split each
+                  event is a dot in its own colour and the titles are read in the day's own panel,
+                  which is what a tap now scrolls to.
+                */}
+                <span className="flex flex-wrap gap-[3px] lg:hidden" aria-hidden>
+                  {list.slice(0, 4).map((item) => <span key={item.id} className="h-[6px] w-[6px] rounded-full" style={{ background: toneOf(CAT_TONE[item.cat] ?? "neutral").dot }} />)}
+                </span>
+                <span className="sr-only">{list.length ? `${list.length} ${list.length === 1 ? "thing" : "things"} on this day` : ""}</span>
+                <span className="contents max-lg:hidden">
+                  {list.slice(0, 2).map((item) => {
+                    const swatch = toneOf(CAT_TONE[item.cat] ?? "neutral");
+                    return <span key={item.id} className="truncate rounded-[5px] px-[5px] py-[2px] text-[11px] font-semibold leading-tight" style={{ background: swatch.bg, color: swatch.fg }}>{item.cat === "Due" ? item.title.split(" · ")[0] : item.title}</span>;
+                  })}
+                  {list.length > 2 ? <span className="px-[5px] text-[11px]" style={{ color: "#5E6D64" }}>+{list.length - 2} more</span> : null}
+                </span>
               </button>
             );
           })}
@@ -73,8 +98,8 @@ export function StudentCalendar({ items, today, months, legend }: StudentCalenda
         </div>
       </section>
 
-      <section className="min-w-0 rounded-[14px] border bg-(--color-bg-surface) px-[16px] pb-[8px] pt-[14px]" style={{ borderColor: "#DEE8E2" }}>
-        <h2 className="text-[13px] font-semibold" style={{ color: "#0D2315" }}>{longDay(selected)}</h2>
+      <section ref={dayPanel} className="min-w-0 scroll-mt-[72px] rounded-[14px] border bg-(--color-bg-surface) px-[16px] pb-[8px] pt-[14px]" style={{ borderColor: "#DEE8E2" }}>
+        <h2 className="text-[13px] font-semibold max-lg:text-[17px] max-lg:font-extrabold" style={{ color: "#0D2315" }}>{longDay(selected)}</h2>
         <p className="mt-[3px] text-[11px]" style={{ color: "#5E6D64" }}>{chosen.length ? `${chosen.length} on this day.` : "Nothing on this day."}</p>
         <ul className="mt-[8px]">
           {chosen.map((item) => {

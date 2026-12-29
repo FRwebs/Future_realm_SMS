@@ -189,13 +189,20 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
                       {reply.outcome ? <p className="mt-[4px] text-[13px] font-semibold" style={{ color: "#17714F" }}>The school: {reply.outcome}</p> : null}
                     </div>
                   ))}
-                  <div className="grid gap-[8px] rounded-[20px] bg-white px-[16px] py-[14px]" style={{ boxShadow: "0 1px 2px rgba(13,35,21,0.05), 0 8px 22px -16px rgba(13,35,21,0.22)" }}>
+                  <div className="grid scroll-mb-[88px] gap-[8px] rounded-[20px] bg-white px-[16px] py-[14px]" style={{ boxShadow: "0 1px 2px rgba(13,35,21,0.05), 0 8px 22px -16px rgba(13,35,21,0.22)" }}>
                     <label htmlFor="parent-reply-phone" className="text-[14px] font-extrabold" style={{ color: "#0D2315" }}>Reply to the school</label>
                     <textarea id="parent-reply-phone" rows={3} value={draft} onChange={(event) => { setDraft(event.target.value); setChecking(false); }} placeholder="Your reply goes to the school office." className="rounded-[14px] border-0 bg-[#F1F5F3] px-[14px] py-[12px] text-[16px]" />
                     <button type="button" disabled={busy || draft.trim().length < 2} onClick={() => (checking ? void call(open.id, "reply") : setChecking(true))} className="h-[48px] rounded-[14px] text-[15px] font-extrabold disabled:opacity-50" style={{ background: checking ? "#12796A" : "#EEF4F0", color: checking ? "#fff" : "#0D2315" }}>{checking ? "Yes, send it to the school" : "Send reply"}</button>
                     {checking ? <p className="text-[13px]" style={{ color: "#5E6D64" }}>It goes to the school office as written and cannot be taken back. <button type="button" onClick={() => setChecking(false)} className="font-bold underline">Keep editing</button></p> : null}
                     {note ? <p className="rounded-[12px] px-[12px] py-[8px] text-[13px]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>{note}</p> : null}
                   </div>
+                  {/*
+                    The bar stays within reach, but it is opaque and sticky, so what sits directly
+                    above it needs room of its own: the reply box and its Send button were under it
+                    whenever the message was long enough to scroll (MO-013). The page's own floating
+                    action is gone while a message is being read — it was under this bar.
+                  */}
+                  <div aria-hidden className="h-[14px] md:hidden" />
                   <div className="sticky bottom-0 z-[30] -mx-4 -mb-4 mt-[6px] flex gap-[10px] rounded-t-[24px] bg-white px-[14px] pb-[12px] pt-[10px]" style={{ boxShadow: "0 -12px 30px -22px rgba(13,35,21,0.45)" }}>
                     <button type="button" onClick={() => setReading(false)} className="h-[52px] flex-none rounded-[16px] px-[22px] text-[15px] font-extrabold" style={{ background: "#EEF4F0", color: "#0D2315" }}>Back</button>
                     {open.acknowledgeAsked && !open.acknowledgedAt ? (
