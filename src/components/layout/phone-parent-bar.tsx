@@ -12,6 +12,7 @@ import { NotificationBell, initials } from "@/components/layout/topbar";
 import type { PortalType } from "@/lib/navigation/registry";
 import type { SessionUser } from "@/lib/domain/types";
 import type { ParentChrome } from "@/lib/api/parent-workspace";
+import { useShowSelected } from "@/lib/ui/show-selected";
 
 /** The pages that are about the parent, not a child: no child chips, and the bar names the page by who it covers. */
 const ABOUT_PARENT = ["prefs", "account", "privacy", "sync"];
@@ -179,6 +180,8 @@ export function PhoneParentChips({ chrome }: { chrome: ParentChrome }) {
     const base = `/portals/parent${slug === "overview" ? "" : `/${slug}`}`;
     return (child: string) => (child === "all" ? base || "/portals/parent" : `${base}?child=${child}`);
   }, [slug]);
+  // The strip is wider than a phone with three children on it, so it opens showing whoever's page this is.
+  const strip = useShowSelected<HTMLDivElement>(`${slug}/${selected}`);
   const [reading, setReading] = useState(false);
   useEffect(() => {
     const on = (event: Event) => setReading(Boolean((event as CustomEvent).detail));
@@ -209,7 +212,7 @@ export function PhoneParentChips({ chrome }: { chrome: ParentChrome }) {
   };
 
   return (
-    <div className="-mx-4 mb-[16px] flex gap-[10px] overflow-x-auto px-4 pb-[6px] pt-[6px] md:hidden" style={{ scrollbarWidth: "none" }} aria-label="Whose page" role="group">
+    <div ref={strip} className="-mx-4 mb-[16px] flex gap-[10px] overflow-x-auto px-4 pb-[6px] pt-[6px] md:hidden" style={{ scrollbarWidth: "none" }} aria-label="Whose page" role="group">
       {chip("all", "All", "Family", chrome.family.stats, ["#BFE8D6", "#0D2315", "#9ED6BC"], chrome.family.needs, chrome.family.urgent, null)}
       {chrome.children.map((child) => chip(child.id, child.initials, child.first, child.stats, child.swatch, child.needs, child.urgent, child.photoUrl))}
     </div>

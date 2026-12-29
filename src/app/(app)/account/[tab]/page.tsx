@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
-import { HideOnTeacherPhone, OnePageOnPhone, PhoneSection, TabsOnLaptop, TeacherPhoneHead } from "@/components/account/teacher-phone-head";
+import { HideOnTeacherPhone, TeacherPhoneHead } from "@/components/account/teacher-phone-head";
 import { ModuleHero } from "@/components/data-display/module-hero";
 import { PanelRows } from "@/components/modules/panel-renderer";
 import { TabBar } from "@/components/modules/tab-bar";
@@ -72,23 +72,22 @@ export default async function AccountTabPage({ params }: PageProps) {
       </HideOnTeacherPhone>
       <TeacherPhoneHead eyebrow={roleLabelOf(session.role)} name={session.name} line={`${session.email} · ${schoolName}`} />
 
-      <TabsOnLaptop>
+      {/*
+        The same four tabs on a phone as on a laptop, one at a time.
+
+        A teacher's phone used to read the whole account as one page, with the tabs hidden; every
+        other phone got the hiding without the one page, so My activity could not be reached at all
+        and Preferences only opened from the foot of the bell. One page also put four screens'
+        worth of account into a single scroll (MO-063).
+      */}
+      <div className="grid gap-5">
         <TabBar
           ariaLabel={t("tabs")}
-          hideOnTeacherPhone
           items={accountTabs.map((entry) => ({ href: `/account/${entry.slug}`, label: ui(entry.label) }))}
         />
 
         {content ? <PanelRows rows={content.rows} /> : null}
-      </TabsOnLaptop>
-
-      {/* A teacher's phone reads the account as one page: who they are, how the product reaches and opens for them, how it is secured, what was done. */}
-      <OnePageOnPhone>
-        {([["Your account", "Held by the school office. A change is a request, so the record stays trustworthy.", "profile"], ["Notifications and preferences", "How Nooria reaches you, and how it opens.", "preferences"], ["Security", "Your password, two-step sign-in and where you are signed in.", "security"], ["Recent activity", "Sign-ins and changes on your account.", "my-activity"]] as const).map(([title, sub, key]) => {
-          const part = all[key];
-          return part ? <PhoneSection key={key} title={title} sub={sub}><PanelRows rows={part.rows} /></PhoneSection> : null;
-        })}
-      </OnePageOnPhone>
+      </div>
     </div>
   );
 }

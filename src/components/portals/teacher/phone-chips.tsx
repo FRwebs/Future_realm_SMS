@@ -3,6 +3,8 @@
 import Link from "next/link";
 import type { Route } from "next";
 
+import { useShowSelected } from "@/lib/ui/show-selected";
+
 export type Chip = { label: string; href: string; on?: boolean; count?: number };
 
 /**
@@ -10,8 +12,10 @@ export type Chip = { label: string; href: string; on?: boolean; count?: number }
  * the others is a link to its own address, so what is lit is the server's to say.
  */
 export function PhoneChips({ chips }: { chips: Chip[] }) {
+  // A row of terms is wider than a phone, so it opens on the one being read.
+  const strip = useShowSelected<HTMLDivElement>(chips.find((chip) => chip.on)?.label);
   return (
-    <div className="-mx-4 flex gap-[10px] overflow-x-auto px-4 pb-[2px]" style={{ scrollbarWidth: "none" }} role="tablist">
+    <div ref={strip} className="-mx-4 flex gap-[10px] overflow-x-auto px-4 pb-[2px]" style={{ scrollbarWidth: "none" }} role="tablist">
       {chips.map((chip) => (
         <Link
           key={chip.label}

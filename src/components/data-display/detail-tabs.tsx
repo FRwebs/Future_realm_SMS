@@ -1,5 +1,9 @@
+"use client";
+
 import type { Route } from "next";
 import Link from "next/link";
+
+import { useShowSelected } from "@/lib/ui/show-selected";
 
 interface DetailTab {
   label: string;
@@ -13,12 +17,15 @@ interface DetailTabsProps {
 }
 
 export function DetailTabs({ tabs }: DetailTabsProps) {
+  // The strip scrolls sideways, so the open section is brought into view rather than left off the end.
+  const strip = useShowSelected<HTMLElement>(tabs.find((tab) => tab.active)?.href);
   return (
-    <nav className="mb-[6px] flex items-center gap-[3.5px] overflow-x-auto border-b border-[#DEE8E2]" aria-label="Detail sections">
+    <nav ref={strip} className="mb-[6px] flex items-center gap-[3.5px] overflow-x-auto border-b border-[#DEE8E2]" aria-label="Detail sections">
       {tabs.map((tab) => (
         <Link
           key={tab.href}
           href={tab.href as Route}
+          aria-current={tab.active ? "page" : undefined}
           className={[
             "-mb-px inline-flex flex-none items-center gap-[7px] whitespace-nowrap border-b-2 px-[12.5px] py-[11px] text-[12px] leading-[normal] transition-[color,border-color] duration-150",
             tab.active

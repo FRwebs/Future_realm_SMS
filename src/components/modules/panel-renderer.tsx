@@ -56,6 +56,7 @@ import { onDevice, useHeldCounts } from "@/lib/offline/use-held";
 import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import { columnWidths, planColumns } from "@/lib/ui/table-columns";
 import { deskTrim } from "@/lib/ui/tight-copy";
+import { withCallLinks } from "@/lib/ui/call-links";
 import { safeCell } from "@/lib/domain/spreadsheet-safe";
 
 /*
@@ -446,7 +447,7 @@ function FactList({ facts, per }: { facts: PanelFact[]; per?: number }) {
               className="block text-[13px] font-semibold leading-[1.35]"
               style={{ color: tone ? toneOf(tone).fg : "#0D2315" }}
             >
-              {value}
+              {withCallLinks(value)}
             </span>
             {hint ? (
               <span className="mt-[3px] block text-[11px] leading-[1.45] text-[#6B7A71]">
@@ -1715,7 +1716,7 @@ function TrackerPanel({
                   {trackerRow.href ? (
                     <Link
                       href={trackerRow.href as Route}
-                      className="text-[11px] font-semibold hover:underline"
+                      className="text-[11px] font-semibold hover:underline max-md:inline-flex max-md:min-h-[44px] max-md:items-center"
                       style={{ color: "#12796A" }}
                     >
                       {trackerRow.state === "Complete" ? "Review" : "Open"}
@@ -1725,7 +1726,7 @@ function TrackerPanel({
                     <button
                       type="button"
                       onClick={() => openDrawer(trackerRow.drawer as DrawerSpec)}
-                      className="text-[11px] font-semibold hover:underline"
+                      className="text-[11px] font-semibold hover:underline max-md:inline-flex max-md:min-h-[44px] max-md:items-center"
                       style={{ color: "#12796A" }}
                     >
                       {trackerRow.act ?? (TRACKER_DONE.has(trackerRow.state) ? "Review" : "Open")}
@@ -2679,7 +2680,7 @@ function PanelViewDesktop({
                 trigger={item}
                 label={item.action}
                 openDrawer={openDrawer}
-                className="flex flex-none items-center gap-[5px] whitespace-nowrap text-[11px] font-semibold hover:underline"
+                className="flex min-h-[44px] flex-none items-center gap-[5px] whitespace-nowrap text-[11px] font-semibold hover:underline"
                 style={{ color: "#12796A" }}
               >
                 {item.action}
@@ -3096,7 +3097,7 @@ function FormPanel({
             className="mt-[3px] text-[11px] leading-[1.55]"
             style={{ color: swatch.fg }}
           >
-            {panel.body}
+            {withCallLinks(panel.body)}
           </p>
           {panel.acts?.length ? (
             <div className="mt-[11px] flex flex-wrap items-center gap-[7px]">

@@ -58,6 +58,10 @@ function callDrawer(guardian: GuardiansView["rows"][number]): DrawerSpec {
   const kids = guardian.children.map((entry) => entry.name);
   return {
     mode: "form", kicker: `Guardian · ${kids.join(", ")}`, title: guardian.name, sub: "Contact details only. Everything else about this family belongs to somebody else.",
+    // The number is the point of this drawer, so it rings before anything is filled in.
+    ...(guardian.phone
+      ? { call: { number: guardian.phone, label: `Call ${guardian.phone}`, note: "Say how it went below once the call is over — a call nobody answered is worth keeping too." } }
+      : {}),
     commitLabel: "Log the call", commitDone: "Call logged", commitDoneBody: `It is on ${kids.length === 1 ? `${kids[0]}’s` : "the"} record, under your name.`,
     reviewNote: "A call that was not answered is as worth keeping as one that was: it is how the next person knows this number has been tried.",
     facts: [

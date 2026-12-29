@@ -64,7 +64,7 @@ const explainDrawer = (childId: string, childName: string, date?: string): Drawe
     { kind: "text", type: "date", label: "Which day?", required: true, value: date ?? "" },
     { kind: "area", label: "What happened?", required: true, value: "", placeholder: "Your own words — the school reads this, not a form" },
     // A hospital card or a letter saves the school asking for it later; it is never required, because many absences have no paper at all.
-    { kind: "file", label: "Anything that shows it", optional: true, accept: "application/pdf,image/png,image/jpeg,image/webp", maxKb: 1500, hint: "A photo of a hospital card or a letter (PDF, PNG, JPEG or WebP, up to 1.5 MB). Where the photo was taken is removed before the school sees it." },
+    { kind: "file", label: "Anything that shows it", optional: true, accept: "application/pdf,image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif", maxKb: 1500, hint: "A photo of a hospital card or a letter, or a PDF. A photo straight off a phone is fine — it is shrunk here before it is sent, iPhone photos included. Where the photo was taken is removed before the school sees it." },
   ],
   commitLabel: "Send the explanation", commitDone: "Sent to the school",
   commitDoneBody: "You can follow it under Requests. The mark changes when the school accepts it.",

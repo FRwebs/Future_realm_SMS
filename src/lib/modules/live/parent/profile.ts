@@ -64,7 +64,7 @@ function personDrawer(kid: Kid): DrawerSpec {
       { kind: "text", label: "Their full name", required: true, value: "" },
       { kind: "select", label: "Who are they to " + kid.first + "?", required: true, value: RELATIONS[0]!, options: RELATIONS },
       { kind: "text", label: "Their phone number", required: true, value: "", placeholder: "A number the gate can call" },
-      { kind: "file", label: "Their photograph", optional: true, accept: "image/png,image/jpeg,image/webp", hint: "A clear photo of their face (PNG, JPEG or WebP, up to 1.5 MB). The gate checks people against it; without one the school has to take it before they can collect." } as FormField,
+      { kind: "file", label: "Their photograph", optional: true, accept: "image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif", hint: "A clear photo of their face, straight off a phone — it is shrunk here before it is sent, iPhone photos included. The gate checks people against it; without one the school has to take it before they can collect." } as FormField,
     ],
     confirmTitle: "Send this to the school?",
     commitLabel: "Send the request", commitDone: "Sent to the school",
@@ -92,7 +92,7 @@ function removePersonDrawer(kid: Kid, person: Kid["collectors"][number]): Drawer
 function uploadDrawer(kids: Kid[], chosen?: Kid): DrawerSpec {
   return {
     kicker: "Documents", title: chosen ? `A document for ${chosen.first}’s record` : "A document for the record", mode: "form",
-    sub: "The registrar checks it before it counts. Attach a scan or a clear photo of the paper (a PDF or an image, up to 1.5 MB), or leave it off and bring the paper to the office.",
+    sub: "The registrar checks it before it counts. Attach a scan or a clear photo of the paper — a photo straight off a phone is fine — or leave it off and bring the paper to the office.",
     fields: [
       ...(chosen ? [] : [{ kind: "select", label: "Which child?", required: true, value: kids[0]?.name ?? "", options: kids.map((kid) => kid.name) } as FormField]),
       { kind: "select", label: "What is it?", required: true, value: DOCUMENTS[0]!, options: DOCUMENTS },

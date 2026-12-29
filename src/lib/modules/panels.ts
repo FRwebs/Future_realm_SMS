@@ -228,6 +228,15 @@ export type DrawerSpec = {
    * the person reading it gets to look at the thing itself.
    */
   files?: Array<{ label: string; href: string }>;
+  /**
+   * A number this drawer exists to ring, offered as the first thing in it.
+   *
+   * "Call" on a guardian used to open a form to log a call that the app had no way of starting:
+   * the number was printed as text and had to be read, remembered and typed into the dialler
+   * (MO-046). With this set the drawer dials first and logs second — the button hands the number
+   * to the phone, and the form underneath is there for afterwards.
+   */
+  call?: { number: string; label?: string; note?: string };
   /** A record that can be read but never edited — an audit entry, say. */
   readOnly?: boolean;
   readOnlyNote?: string;

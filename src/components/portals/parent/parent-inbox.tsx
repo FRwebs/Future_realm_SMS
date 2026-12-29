@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePhoneKind } from "@/components/layout/phone-shell";
 import { formatDay } from "@/lib/date-format";
 import { sendJsonForData } from "@/lib/modules/submit";
+import { useShowSelected } from "@/lib/ui/show-selected";
 
 export type InboxMessage = {
   id: string; title: string; preview: string; body: string[]; category: "Academic" | "Financial" | "Events" | "General" | "Safety";
@@ -39,6 +40,8 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
   const [search, setSearch] = useState("");
   // The phone's chips narrow the list; the laptop has none, so on a laptop this stays "All".
   const [only, setOnly] = useState<string>("All");
+  // Seven kinds do not fit a phone, so the chosen one is brought into view rather than left off the end.
+  const kinds = useShowSelected<HTMLDivElement>(only);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   // A reply goes to the school as written and cannot be recalled, so the first press asks to confirm it.
@@ -110,7 +113,7 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
         <span className="text-[11px] max-md:hidden" style={{ color: "#5E6D64" }}>{list.length} {list.length === 1 ? "message" : "messages"}</span>
         <button type="button" disabled={busy || !unread} onClick={() => void readAll()} className="rounded-[9px] border bg-white px-[12px] py-[6px] text-[12px] font-semibold disabled:opacity-50 max-md:hidden" style={{ borderColor: "#CFDDD5", color: "#435048" }}>Mark all as read</button>
       </div>
-      <div className={`-mx-4 mb-[14px] flex gap-[8px] overflow-x-auto px-4 pb-[2px] md:hidden${readingOnPhone ? " max-md:hidden" : ""}`} style={{ scrollbarWidth: "none" }} role="tablist" aria-label="Kind of message">
+      <div ref={kinds} className={`-mx-4 mb-[14px] flex gap-[8px] overflow-x-auto px-4 pb-[2px] md:hidden${readingOnPhone ? " max-md:hidden" : ""}`} style={{ scrollbarWidth: "none" }} role="tablist" aria-label="Kind of message">
         {["All", "Unread", "Academic", "Financial", "Events", "General", "Safety"].map((name) => (
           <button key={name} type="button" role="tab" aria-selected={only === name} onClick={() => setOnly(name)} className="flex min-h-[42px] flex-none items-center gap-[7px] rounded-full border px-[16px] text-[14px] font-bold" style={only === name ? { background: "#E3F1EA", borderColor: "#5FBF9F", color: "#0D2315" } : { background: "#fff", borderColor: "#E4EDE8", color: "#435048" }}>
             {name}

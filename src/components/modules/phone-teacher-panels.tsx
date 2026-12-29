@@ -10,6 +10,7 @@ import { onDevice, useHeldCounts } from "@/lib/offline/use-held";
 import type { DrawerSpec, KpiCard, Panel, PanelAction, PanelTone, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { toneOf } from "@/lib/modules/tones";
 import { tightFor } from "@/lib/ui/tight-copy";
+import { withCallLinks } from "@/lib/ui/call-links";
 import { useUiText } from "@/hooks/use-ui-text";
 import { cn } from "@/lib/utils/cn";
 
@@ -145,7 +146,18 @@ export function PhoneStats({ panel, openDrawer }: { panel: Extract<Panel, { type
                 >
                   {value}
                 </span>
-                {card.unit ? <span className="whitespace-nowrap text-[12px] font-bold" style={{ color: dark ? "rgba(255,255,255,0.62)" : "#5C6B62" }}>{card.unit}</span> : null}
+                {/* A short unit ("due", "%", "of 36") stays on the figure's line and is never broken
+                    across it. A long one — "invoice FR-INV-2026-0003 · 30 students × ₦900 + VAT" —
+                    takes a line of its own and wraps on it; kept on the figure's line it was cut by
+                    the card's own overflow and the end of it never showed at all (MO-001). */}
+                {card.unit ? (
+                  <span
+                    className={cn("min-w-0 text-[12px] font-bold", card.unit.length <= 14 ? "whitespace-nowrap" : "basis-full text-pretty leading-[1.35] break-words")}
+                    style={{ color: dark ? "rgba(255,255,255,0.62)" : "#5C6B62" }}
+                  >
+                    {card.unit}
+                  </span>
+                ) : null}
               </div>
               <span className="relative mt-[6px] text-pretty text-[12px] font-bold leading-[1.3]" style={{ color: dark ? "rgba(255,255,255,0.8)" : "#5F6E65" }}>{card.label}</span>
               {/* The same line the laptop's card carries, cut by the same rule: a phone has least room
@@ -394,7 +406,7 @@ export function PhoneNote({ panel, openDrawer }: { panel: Extract<Panel, { type:
       </span>
       <div className="min-w-0 flex-1 pt-[2px]">
         {title ? <p className="text-pretty text-[14px] font-extrabold leading-[1.3]" style={{ color: tinted ? swatch.fg : "#0D2315" }}>{title}</p> : null}
-        {body ? <p className="mt-[4px] text-pretty text-[13px] font-medium leading-[1.55] text-[#435048]">{body}</p> : null}
+        {body ? <p className="mt-[4px] text-pretty text-[13px] font-medium leading-[1.55] text-[#435048]">{withCallLinks(body)}</p> : null}
         {panel.acts?.length ? (
           <div className="mt-[12px] flex flex-wrap gap-[8px]">
             {panel.acts.map((act) => {
@@ -449,7 +461,7 @@ export function PhoneFacts({ panel, openDrawer }: { panel: Extract<Panel, { type
           {panel.facts.map(([label, value, hint], index) => (
             <div key={`${index}-${label}`} className="mx-[16px] border-t py-[11px]" style={{ borderColor: "#EEF2F0" }}>
               <p className="text-[12px] font-semibold leading-[1.4] text-[#5C6B62]">{label}</p>
-              <p className="mt-[2px] text-pretty text-[14px] font-bold leading-[1.4] text-[#0D2315]">{value || "—"}</p>
+              <p className="mt-[2px] text-pretty text-[14px] font-bold leading-[1.4] text-[#0D2315]">{withCallLinks(value) || "—"}</p>
               {hint ? <p className="mt-[2px] text-pretty text-[12px] leading-[1.45] text-[#5C6B62]">{hint}</p> : null}
             </div>
           ))}

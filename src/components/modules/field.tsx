@@ -10,8 +10,40 @@ import { usePhoneKind } from "@/components/layout/phone-shell";
 import { tightFor } from "@/lib/ui/tight-copy";
 import { useNarrow, useTightLine } from "@/components/modules/tight-line";
 
+/*
+  One input.
+
+  The phone sizes are not decoration. Safari on iOS zooms the whole page in whenever a box with
+  text under 16px is tapped, and then leaves it zoomed — so a 12px box turns every tap into a
+  pinch back out. 44px is the smallest target a thumb hits reliably, and what the mobile design
+  asks for; a 38px box misses (MO-024). The laptop keeps its own compact sizes.
+*/
 const CONTROL =
-  "w-full min-w-0 rounded-[10px] border-[1.5px] px-[11.5px] py-[10px] text-[12px] font-medium leading-normal text-[#0D2315] outline-hidden min-h-[38px] box-border focus:border-[#12796A]";
+  "w-full min-w-0 rounded-[10px] border-[1.5px] px-[11.5px] py-[10px] text-[12px] font-medium leading-normal text-[#0D2315] outline-hidden min-h-[38px] box-border focus:border-[#12796A] max-md:min-h-[46px] max-md:rounded-[12px] max-md:px-[13px] max-md:text-[16px]";
+
+/** Words in a label that say what a box holds, and so which keypad the phone should open for it. */
+const ASKS_FOR_A_NUMBER = /\b(amount|amounts|price|fee|fees|cost|charge|balance|total|naira|₦|quantity|qty|marks?|score|percent|percentage|%|days?|weeks?|minutes?|periods?|capacity|limit|count|number of)\b/i;
+const ASKS_FOR_A_PHONE = /\b(phone|mobile|telephone|whatsapp|msisdn)\b/i;
+const ASKS_FOR_AN_EMAIL = /\b(e-?mail)\b/i;
+
+/**
+ * The keypad a phone should open for a box, and what the browser may offer to fill it with.
+ *
+ * Amounts, marks, phone numbers and email addresses were all plain text, so every one of them
+ * opened the letter keyboard — a parent entering what they paid had to find the number row, and
+ * an "@" was three taps away (MO-024). An explicit `type` on the field always wins; otherwise the
+ * box is read from what it is for. A phone number stays `type="tel"` rather than `number`, which
+ * would strip a leading zero and refuse a "+".
+ */
+function keypadFor(field: Extract<FormField, { kind: "text" }>): { type: string; inputMode?: "numeric" | "decimal" | "tel" | "email"; autoComplete?: string } {
+  if (field.type) return { type: field.type };
+  const label = field.label;
+  if (ASKS_FOR_A_PHONE.test(label)) return { type: "tel", inputMode: "tel", autoComplete: "tel" };
+  if (ASKS_FOR_AN_EMAIL.test(label)) return { type: "email", inputMode: "email", autoComplete: "email" };
+  // A box with a figure's limits on it holds a figure, whatever it is called.
+  if (field.amount || ASKS_FOR_A_NUMBER.test(label)) return { type: "text", inputMode: "decimal" };
+  return { type: "text" };
+}
 
 import { cn } from "@/lib/utils/cn";
 
@@ -48,6 +80,60 @@ async function shrinkImage(file: File, edge = 320): Promise<string> {
   const result = png.length > 60_000 ? canvas.toDataURL("image/jpeg", 0.82) : png;
   if (result.length > 90_000) throw new Error("That image is too detailed to keep. Use a simpler or smaller one.");
   return result;
+}
+
+/**
+ * A photo, made small enough to attach as proof.
+ *
+ * Proof of a payment, a hospital card behind an absence, a letter behind a leave request: these
+ * are photographed, and a phone photograph is 2–5 MB where the form accepts 1.5 (MO-052). Nobody
+ * carries a resizing app to school, so the app does it: the picture is scaled to 1,600px on its
+ * longer side and written back out as a JPEG, which is plenty to read a bank slip or a stamp by
+ * and lands comfortably inside the limit.
+ *
+ * iPhones save as HEIC, which no browser will upload as an image the server can read. Decoding it
+ * is the operating system's job, and Safari on an iPhone can — so the same canvas pass that
+ * shrinks a photo also converts one. Where the browser cannot decode it (Chrome on Android, a
+ * laptop opening an AirDropped file) this says so rather than sending bytes nothing can open.
+ *
+ * Returns null when the file is not an image at all, so a PDF goes through untouched.
+ */
+async function photoWithin(file: File, limitKb: number): Promise<{ name: string; data: string; size: number } | null> {
+  const heic = /\.(heic|heif)$/i.test(file.name) || /^image\/(heic|heif)/i.test(file.type);
+  const image = file.type.startsWith("image/") || heic;
+  if (!image) return null;
+  // A small JPEG or PNG is already fine; only a photo that is too big, or one nothing can read, is reworked.
+  if (!heic && file.size <= limitKb * 1024) return null;
+
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) {
+    throw new Error(
+      heic
+        ? "This browser cannot read an iPhone HEIC photo. On the iPhone open Settings › Camera › Formats and choose “Most Compatible”, or share the photo as a JPEG."
+        : "That image could not be read.",
+    );
+  }
+
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("This browser cannot prepare that image.");
+
+  // Each pass halves the quality floor, so a very large photograph still lands inside the limit.
+  for (const [edge, quality] of [[1600, 0.82], [1280, 0.72], [1024, 0.62]] as const) {
+    const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL("image/jpeg", quality);
+    // A data URL is base64: three bytes become four characters.
+    const bytes = Math.round((data.length - (data.indexOf(",") + 1)) * 0.75);
+    if (bytes <= limitKb * 1024) {
+      bitmap.close?.();
+      return { name: file.name.replace(/\.(heic|heif|png|webp)$/i, ".jpg"), data, size: bytes };
+    }
+  }
+  bitmap.close?.();
+  throw new Error("That photo is too large even after shrinking. Take it again from further back, or send a PDF.");
 }
 
 export function initialValue(field: FormField): unknown {
@@ -119,7 +205,12 @@ function FieldHelp({ text, id }: { text: string; id: string }) {
         aria-label={`What to put here: ${text}`}
         title={text}
         aria-describedby={id}
-        className="flex h-[13px] w-[13px] items-center justify-center rounded-full border border-[#CFE0D6] text-[11px] font-bold text-[#6B7A71] transition hover:border-[#12796A] hover:text-[#12796A] focus-visible:border-[#12796A] focus-visible:text-[#12796A] focus-visible:outline-hidden"
+        /*
+          The mark stays 13px, which is what the design draws; what a thumb has to hit is the
+          invisible 45px square around it. Growing the mark itself would put a bauble beside every
+          label, and 13px was unhittable on a phone (MO-024).
+        */
+        className="relative flex h-[13px] w-[13px] items-center justify-center rounded-full border border-[#CFE0D6] text-[11px] font-bold text-[#6B7A71] transition before:absolute before:-inset-[16px] before:content-[''] hover:border-[#12796A] hover:text-[#12796A] focus-visible:border-[#12796A] focus-visible:text-[#12796A] focus-visible:outline-hidden"
       >
         ?
       </button>
@@ -293,12 +384,25 @@ export function Field({
         <div className="flex flex-wrap items-center gap-[10px]">
           <input
             type="file"
-            accept={field.accept ?? "application/pdf,image/png,image/jpeg,image/webp"}
+            // iPhone photographs arrive as HEIC, so they are offered and converted rather than refused.
+            accept={field.accept ?? "application/pdf,image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"}
             aria-label={`${field.label} file`}
-            className="max-w-full text-[11px] text-[#435048] file:mr-[10px] file:cursor-pointer file:rounded-[8px] file:border file:border-[#CFDDD5] file:bg-white file:px-[11px] file:py-[6px] file:text-[11px] file:font-semibold file:text-[#435048]"
+            className="max-w-full text-[12px] text-[#435048] file:mr-[10px] file:min-h-[44px] file:cursor-pointer file:rounded-[8px] file:border file:border-[#CFDDD5] file:bg-white file:px-[13px] file:py-[6px] file:text-[12px] file:font-semibold file:text-[#435048] max-md:text-[13px] max-md:file:text-[13px]"
             onChange={async (event) => {
               const chosen = event.target.files?.[0];
               if (!chosen) { setValue(""); return; }
+
+              // A photograph that is too big, or that no server can open, is shrunk and converted
+              // here rather than being handed back to somebody standing in a school car park.
+              const photo = await photoWithin(chosen, limit).catch((error: Error) => error);
+              if (photo instanceof Error) {
+                setValue("");
+                event.target.value = "";
+                window.alert(photo.message);
+                return;
+              }
+              if (photo) { setValue(photo satisfies FileValue); return; }
+
               if (chosen.size > limit * 1024) {
                 setValue("");
                 event.target.value = "";
@@ -564,7 +668,7 @@ export function Field({
     <div className={wrap}>
       {label}
       <input
-        type={field.type ?? "text"}
+        {...keypadFor(field)}
         min={field.notBefore?.day}
         max={field.notAfter?.day}
         value={value as string}

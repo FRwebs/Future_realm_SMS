@@ -21,6 +21,7 @@ import { focusOnMount, useFocusTrap } from "@/lib/ui/focus";
 import { apiRaw } from "@/lib/api/client";
 import { readDevicePreferences } from "@/lib/preferences";
 import { useBackCloses } from "@/lib/ui/back-closes";
+import { telHref, withCallLinks } from "@/lib/ui/call-links";
 
 /** What a switch will do, in words, with the invoices and families of what is ticked. */
 export function confirmWords(by: NonNullable<DrawerSpec["confirmBy"]>, values: Record<string, unknown>): string {
@@ -64,7 +65,7 @@ export function FactRows({ facts }: { facts: PanelFact[] }) {
             className="min-w-0 max-w-full flex-1 whitespace-pre-line break-words text-pretty text-right text-[12px] font-semibold leading-[1.45] max-md:order-1 max-md:text-left max-md:text-[14px]"
             style={{ color: INK }}
           >
-            {value}
+            {withCallLinks(value)}
           </p>
         </div>
       ))}
@@ -1084,7 +1085,7 @@ function DrawerPanel({
                   className="mt-[4.5px] text-pretty text-[11px] leading-normal"
                   style={{ color: "rgba(255,255,255,0.6)" }}
                 >
-                  {spec.sub}
+                  {withCallLinks(spec.sub)}
                 </p>
               ) : null}
 
@@ -1136,7 +1137,7 @@ function DrawerPanel({
 
         <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-[23.5px] py-[21.5px] max-md:px-[16px] max-md:py-[16px]">
           {/* The phone's copy rule: the sentence under a sheet's title keeps its lead, since the fields below it say the rest. */}
-          {phone && tightFor(true, "shsub", spec.sub) && !committed ? <p className="mb-[12px] px-[2px] text-pretty text-[14px] leading-[1.5] md:hidden" style={{ color: MUTED }}>{tightFor(true, "shsub", spec.sub)}</p> : null}
+          {phone && tightFor(true, "shsub", spec.sub) && !committed ? <p className="mb-[12px] px-[2px] text-pretty text-[14px] leading-[1.5] md:hidden" style={{ color: MUTED }}>{withCallLinks(tightFor(true, "shsub", spec.sub))}</p> : null}
           <div className={`grid gap-[14px]${phone ? " max-md:rounded-[20px] max-md:bg-white max-md:p-[16px] max-md:shadow-[0_1px_2px_rgba(13,35,21,0.05),0_8px_22px_-16px_rgba(13,35,21,0.22)]" : ""}`}>
             {committed ? (
               <CommitDone spec={spec} result={result} doneTitle={doneTitle} doneBody={doneBody} doneLines={doneKind === "saved" && staged ? doneLines : undefined} />
@@ -1163,6 +1164,29 @@ function DrawerPanel({
                 <p className="text-[12px] font-semibold leading-normal" style={{ color: "#A32B2B" }}>
                   {error}
                 </p>
+              </div>
+            ) : null}
+
+            {/* Dial first, log second. The number is handed straight to the phone's dialler, so
+                nobody has to read it off the screen and type it in (MO-046); the form underneath
+                is for saying how the call went once it is over. */}
+            {!committed && spec.call ? (
+              <div className="grid gap-[6px]">
+                <a
+                  href={telHref(spec.call.number)}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-[8px] rounded-[12px] px-[14px] py-[10px] text-[13px] font-bold text-white transition hover:brightness-110"
+                  style={{ background: "#12796A" }}
+                >
+                  <svg aria-hidden viewBox="0 0 24 24" className="h-[16px] w-[16px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
+                  </svg>
+                  {spec.call.label ?? `Call ${spec.call.number}`}
+                </a>
+                {spec.call.note ? (
+                  <p className="text-[11px] leading-[1.45]" style={{ color: MUTED }}>
+                    {spec.call.note}
+                  </p>
+                ) : null}
               </div>
             ) : null}
 

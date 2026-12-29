@@ -111,7 +111,7 @@ function reportPaid(kids: FeeChild[], chosen: FeeChild | null): DrawerSpec {
     { kind: "text", type: "date", label: "Day you paid", required: true, value: today(), notAfter: { day: today(), says: "That day has not come yet. Give the day you actually paid." } },
     { kind: "text", label: "Bank reference", optional: true, value: "", placeholder: "From your transfer receipt or bank app", hint: "It helps the bursar find it on the statement." },
     // A photographed slip is what settles it fastest, so it is asked for here rather than fetched by a phone call afterwards.
-    { kind: "file", label: "Your receipt or slip", optional: true, accept: "application/pdf,image/png,image/jpeg,image/webp", maxKb: 1500, hint: "A photo of the transfer receipt or the bursary slip (PDF, PNG, JPEG or WebP, up to 1.5 MB). Where the photo was taken is removed before the school sees it." },
+    { kind: "file", label: "Your receipt or slip", optional: true, accept: "application/pdf,image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif", maxKb: 1500, hint: "A photo of the transfer receipt or the bursary slip, or a PDF. A photo straight off a phone is fine — it is shrunk here before it is sent, iPhone photos included. Where the photo was taken is removed before the school sees it." },
     { kind: "area", label: "Anything the bursar should know?", optional: true, value: "" },
   ];
   return {

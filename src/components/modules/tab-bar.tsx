@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { usePhoneKind } from "@/components/layout/phone-shell";
 import { useUiText } from "@/hooks/use-ui-text";
+import { useShowSelected } from "@/lib/ui/show-selected";
 import { cn } from "@/lib/utils/cn";
 
 export type TabBarItem = {
@@ -27,9 +28,16 @@ export type TabBarItem = {
 export function TabBar({ items, ariaLabel, hideOnTeacherPhone }: { items: TabBarItem[]; ariaLabel: string; hideOnTeacherPhone?: boolean }) {
   const pathname = usePathname();
   const ui = useUiText();
-  const teacherPhone = usePhoneKind() !== null;
+  const kind = usePhoneKind();
+  const teacherPhone = kind !== null;
+  // Only a teacher's phone replaces the tabs with something else (the account's one-page reading);
+  // on every other phone hiding them left no way at all to reach the other tabs (MO-063).
+  const hidden = hideOnTeacherPhone && kind === "teacher";
   const router = useRouter();
   const asked = useRef<Set<string>>(new Set());
+  // Both strips scroll sideways, so both bring the current tab into view when the page opens.
+  const pill = useShowSelected<HTMLDivElement>(pathname);
+  const underline = useShowSelected<HTMLElement>(pathname);
 
   /**
    * Fetch the tab before it is clicked.
@@ -73,8 +81,8 @@ export function TabBar({ items, ariaLabel, hideOnTeacherPhone }: { items: TabBar
     <>
     {teacherPhone ? (
       // On a teacher's phone the tabs are a segmented control: one white pill, the current segment filled ink.
-      <nav aria-label={ariaLabel} className={cn("min-w-0 md:hidden", hideOnTeacherPhone && "max-md:hidden")}>
-        <div className="flex gap-[4px] overflow-x-auto rounded-[15px] bg-white p-[4px]" style={{ boxShadow: "0 1px 2px rgba(13,35,21,0.05), 0 8px 22px -14px rgba(13,35,21,0.22)" }}>
+      <nav aria-label={ariaLabel} className={cn("min-w-0 md:hidden", hidden && "max-md:hidden")}>
+        <div ref={pill} className="flex gap-[4px] overflow-x-auto rounded-[15px] bg-white p-[4px]" style={{ boxShadow: "0 1px 2px rgba(13,35,21,0.05), 0 8px 22px -14px rgba(13,35,21,0.22)" }}>
           {items.map((item) => {
             const active = pathname === item.href;
             return (
@@ -98,6 +106,7 @@ export function TabBar({ items, ariaLabel, hideOnTeacherPhone }: { items: TabBar
       </nav>
     ) : null}
     <nav
+      ref={underline}
       aria-label={ariaLabel}
       className={cn("-mx-1 flex items-center gap-[3px] overflow-x-auto border-b border-[#DEE8E2] px-1", teacherPhone && "max-md:hidden")}
     >

@@ -139,8 +139,8 @@ const PAPER_KINDS = new Set(["Absence explanation", "Fee query", "Result query"]
  * on one turns a two-minute message into a trip to the hospital for a copy.
  */
 const proofField = (hint: string): FormField => ({
-  kind: "file", label: PROOF, optional: true, accept: "application/pdf,image/png,image/jpeg,image/webp", maxKb: 1500,
-  hint: `${hint} (PDF, PNG, JPEG or WebP, up to 1.5 MB). Where the photo was taken is removed before the school sees it.`,
+  kind: "file", label: PROOF, optional: true, accept: "application/pdf,image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif", maxKb: 1500,
+  hint: `${hint} — a photo or a PDF. A photo straight off a phone is fine: it is shrunk here before it is sent, iPhone photos included. Where the photo was taken is removed before the school sees it.`,
 } as FormField);
 
 /** What a family may ask the school, and the one thing each type promises: an owner, and a clock. */
