@@ -441,7 +441,7 @@ export function Field({
                 type="button"
                 onClick={() => setValue(option === keep ? { choice: option } : { ...asset, choice: option })}
                 aria-pressed={on}
-                className="flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-[10px] border-[1.5px] px-[13px] py-[9px] text-[12px] font-medium"
+                className="flex min-h-[38px] max-w-full items-center justify-center rounded-[10px] border-[1.5px] px-[13px] py-[9px] text-[12px] font-medium max-md:min-h-[44px] max-md:text-pretty sm:whitespace-nowrap"
                 style={{
                   borderColor: on ? "#0D2315" : CARD_BORDER,
                   background: on ? "#F7FAF8" : "#fff",
@@ -535,7 +535,7 @@ export function Field({
                 title={why}
                 aria-pressed={on}
                 aria-disabled={why ? true : undefined}
-                className="flex min-h-[38px] min-w-0 items-center justify-center gap-[6px] whitespace-nowrap rounded-[10px] border-[1.5px] px-[13px] py-[9px] text-[12px] font-medium disabled:cursor-not-allowed"
+                className="flex min-h-[38px] min-w-0 max-w-full items-center justify-center gap-[6px] rounded-[10px] border-[1.5px] px-[13px] py-[9px] text-[12px] font-medium disabled:cursor-not-allowed max-md:min-h-[44px] max-md:text-pretty sm:whitespace-nowrap"
                 style={{
                   borderColor: why ? "#E8EFEB" : on ? "#0D2315" : CARD_BORDER,
                   background: why ? "#F4F7F5" : on ? "#F7FAF8" : "#fff",
@@ -588,7 +588,7 @@ export function Field({
                 }
                 className={
                   rowWise
-                    ? "inline-flex items-center gap-[7px] whitespace-nowrap rounded-full border py-[6px] pl-[9px] pr-[11px]"
+                    ? "inline-flex max-w-full items-center gap-[7px] rounded-full border py-[6px] pl-[9px] pr-[11px] max-md:min-h-[44px] max-md:text-pretty sm:whitespace-nowrap"
                     : "flex min-h-[32px] items-center gap-[9px] text-left"
                 }
                 style={

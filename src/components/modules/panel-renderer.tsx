@@ -1507,14 +1507,17 @@ function TableView({ panel, openDrawer, engine }: { panel: Extract<Panel, { type
       )}
 
       {pageCount > 1 ? (
+        // The count and the page buttons sat on one line, the buttons sized to themselves and never
+        // wrapping, so with enough pages the Next arrow ended past the right edge of a phone
+        // (MO-018). On a phone the buttons take their own line, and each is a thumb-sized target.
         <div
-          className="mx-[-18px] flex items-center justify-between gap-3 border-t px-[18px] py-[10px]"
+          className="mx-[-18px] flex items-center justify-between gap-3 border-t px-[18px] py-[10px] max-md:flex-col max-md:items-stretch max-md:gap-[8px]"
           style={{ background: "#FCFDFC", borderColor: "#EDF3EF" }}
         >
-          <p className="text-[11px]" style={{ color: MUTED }}>
+          <p className="min-w-0 text-[11px] max-md:text-[12px]" style={{ color: MUTED }}>
             {`Showing ${safePage * perPage + 1}–${Math.min(shownTotal, safePage * perPage + perPage)} of ${shownTotal.toLocaleString("en-NG")} ${shownTotal === 1 ? noun : nounPlural}`}
           </p>
-          <div className="flex flex-none items-center gap-[5px]">
+          <div className="flex min-w-0 flex-none flex-wrap items-center gap-[5px] max-md:justify-center">
             <button
               type="button"
               onClick={() => turnTo(Math.max(0, safePage - 1))}
@@ -1754,7 +1757,8 @@ function OpeningBar() {
 
 function pagerClass(active: boolean) {
   return cn(
-    "inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] border px-[7px] text-[11px] font-semibold tabular-nums transition disabled:opacity-40",
+    // 26px is the mockup's own size on a laptop; a thumb needs 44 (MO-024).
+    "inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] border px-[7px] text-[11px] font-semibold tabular-nums transition disabled:opacity-40 max-md:h-[44px] max-md:min-w-[44px] max-md:rounded-[10px] max-md:text-[13px]",
     active
       ? "border-[#0D2315] bg-[#0D2315] text-white"
       : "border-[#DEE8E2] bg-white text-[#435048] enabled:hover:border-[#BFDCD1] enabled:hover:bg-[#F7FAF8]",
@@ -2653,9 +2657,12 @@ function PanelViewDesktop({
         />
         <ul>
           {panel.items.map((item) => (
+            // The action is nowrap and sized to its words — "Compiling each class's broadsheet once
+            // its scores are approved" ran 6px past a 375px screen with it beside the text. On a
+            // phone it takes the line under them instead (MO-018).
             <li
               key={item.title}
-              className="flex items-start gap-[11px] border-b py-[11px]"
+              className="flex items-start gap-[11px] border-b py-[11px] max-md:flex-wrap"
               style={{ borderColor: "#F2F7F4" }}
             >
               <span
@@ -2680,7 +2687,7 @@ function PanelViewDesktop({
                 trigger={item}
                 label={item.action}
                 openDrawer={openDrawer}
-                className="flex min-h-[44px] flex-none items-center gap-[5px] whitespace-nowrap text-[11px] font-semibold hover:underline"
+                className="flex min-h-[44px] flex-none items-center gap-[5px] whitespace-nowrap text-[11px] font-semibold hover:underline max-md:ml-[18px] max-md:min-w-0 max-md:basis-full max-md:whitespace-normal"
                 style={{ color: "#12796A" }}
               >
                 {item.action}

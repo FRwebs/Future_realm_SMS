@@ -51,7 +51,7 @@ export function AddableChecks({
               onClick={() => setValue(on ? value.filter((item) => item !== option) : [...value, option])}
               className={
                 rowWise
-                  ? "inline-flex items-center gap-[7px] whitespace-nowrap rounded-full border py-[6px] pl-[9px] pr-[11px]"
+                  ? "inline-flex max-w-full items-center gap-[7px] rounded-full border py-[6px] pl-[9px] pr-[11px] max-md:min-h-[44px] max-md:text-pretty sm:whitespace-nowrap"
                   : "flex min-h-[32px] items-center gap-[9px] text-left"
               }
               style={rowWise ? { borderColor: on ? INK : CARD_BORDER, background: on ? "#F1F8F4" : "#fff" } : undefined}

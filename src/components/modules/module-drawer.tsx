@@ -45,7 +45,12 @@ export function FactRows({ facts }: { facts: PanelFact[] }) {
           className="flex items-start justify-between gap-[14px] px-[13px] py-[10px] last:border-b-0 max-md:flex-col max-md:gap-[4px]"
           style={{ borderBottom: "1px solid #F2F7F4" }}
         >
-          <div className="min-w-0 basis-[40%] max-md:order-2 max-md:basis-auto">
+          {/*
+            On a phone the label was ordered after its own value, so a read-back of a form put
+            every answer above the question it answers — "Tuition", then "Fee item" (MO-032). The
+            laptop keeps label and value side by side; a phone stacks them in reading order.
+          */}
+          <div className="min-w-0 basis-[40%] max-md:basis-auto">
             <p
               className="text-[11px] font-bold uppercase leading-[1.35] tracking-[0.06em]"
               style={{ color: MUTED }}
@@ -62,7 +67,7 @@ export function FactRows({ facts }: { facts: PanelFact[] }) {
             ) : null}
           </div>
           <p
-            className="min-w-0 max-w-full flex-1 whitespace-pre-line break-words text-pretty text-right text-[12px] font-semibold leading-[1.45] max-md:order-1 max-md:text-left max-md:text-[14px]"
+            className="min-w-0 max-w-full flex-1 whitespace-pre-line break-words text-pretty text-right text-[12px] font-semibold leading-[1.45] max-md:text-left max-md:text-[14px]"
             style={{ color: INK }}
           >
             {withCallLinks(value)}

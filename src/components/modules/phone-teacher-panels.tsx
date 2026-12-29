@@ -66,9 +66,15 @@ export function BlockHead({ title, sub, tag, tagTone, acts, openDrawer }: { titl
   return (
     <div className="mb-[10px] px-[2px]">
       <div className="flex items-center justify-between gap-[10px]">
-        <h2 className="flex min-w-0 flex-wrap items-center gap-[8px] text-[18px] font-extrabold leading-[1.2] tracking-[-0.01em] text-[#0D2315]">
-          <span>{title ? ui(title) : null}</span>
-          {tag ? <Pill label={tag} tone={tagTone ?? "attention"} /> : null}
+        {/*
+          The count stays beside its title. A title with no room to shrink took the whole line to
+          itself and pushed the count onto the next one, where it read as an indented orphan under
+          the heading (MO-032). Aligned on the first line's baseline, so a title that wraps still
+          has its count beside its own beginning.
+        */}
+        <h2 className="flex min-w-0 flex-wrap items-baseline gap-[8px] text-[18px] font-extrabold leading-[1.2] tracking-[-0.01em] text-[#0D2315]">
+          <span className="min-w-0 text-pretty">{title ? ui(title) : null}</span>
+          {tag ? <span className="flex-none"><Pill label={tag} tone={tagTone ?? "attention"} /></span> : null}
         </h2>
         {(acts ?? []).slice(0, 1).map((act) =>
           act.href ? (
