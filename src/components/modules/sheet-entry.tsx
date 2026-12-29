@@ -204,15 +204,88 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
           <p className="text-right text-[11px] leading-[1.45]" style={{ color: MUTED }}>{panel.rows.length} children · {panel.status}</p>
         </div>
         <div className="mx-[-18px] flex flex-wrap items-center gap-[8px] border-b px-[18px] py-[10px]" style={{ borderColor: "#EDF3EF", background: "#FAFCFB" }}>
-          <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Find a child by name or admission number" aria-label="Find a child" className="min-w-[200px] flex-1 rounded-[9px] border bg-white px-[11px] py-[7px] text-[12px]" style={{ borderColor: "#DEE8E2" }} />
-          <select value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }} aria-label="State" className="rounded-[9px] border bg-white px-[10px] py-[7px] text-[12px]" style={{ borderColor: "#DEE8E2" }}>
+          <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Find a child by name or admission number" aria-label="Find a child" className="min-w-[200px] flex-1 rounded-[9px] border bg-white px-[11px] py-[7px] text-[12px] max-md:min-h-[46px] max-md:rounded-[12px] max-md:px-[13px] max-md:text-[16px]" style={{ borderColor: "#DEE8E2" }} />
+          <select value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }} aria-label="State" className="rounded-[9px] border bg-white px-[10px] py-[7px] text-[12px] max-md:min-h-[46px] max-md:rounded-[12px] max-md:text-[16px]" style={{ borderColor: "#DEE8E2" }}>
             {["All", "Scored", "Blank", "Out of range"].map((option) => <option key={option} value={option}>{option === "All" ? "State · All" : option}</option>)}
           </select>
-          <button type="button" disabled={locked || busy} onClick={() => save()} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>{busy ? "Saving…" : "Save as a draft"}</button>
-          <button type="button" disabled={locked || busy} onClick={preview} className="rounded-[8px] px-[11px] py-[6.5px] text-[11px] font-semibold text-white disabled:opacity-50" style={{ background: INK }}>Preview the whole sheet</button>
+          <button type="button" disabled={locked || busy} onClick={() => save()} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50 max-md:min-h-[44px] max-md:rounded-[12px] max-md:px-[14px] max-md:text-[13px]" style={{ borderColor: "#DEE8E2", color: "#435048" }}>{busy ? "Saving…" : "Save as a draft"}</button>
+          <button type="button" disabled={locked || busy} onClick={preview} className="rounded-[8px] px-[11px] py-[6.5px] text-[11px] font-semibold text-white disabled:opacity-50 max-md:min-h-[44px] max-md:rounded-[12px] max-md:px-[15px] max-md:text-[13px]" style={{ background: INK }}>Preview the whole sheet</button>
         </div>
 
-        <div className="mx-[-18px] overflow-x-auto">
+        {/*
+          One card per child, below laptop width.
+
+          The grid is 520px before any column gets room, so on a 390px phone it was an eleven-column
+          table swiping sideways — and swiping to Test 2 or the exam took the names off the screen
+          entirely, which is how a mark goes to the wrong child (MO-002). This is the shape the
+          teacher's own sheet already uses, down to the "Mark absent" button: the keypad a score box
+          opens has no letters, so "type A for absent" cannot be done on a phone at all, and without
+          the button the only way through is 0, which is a real zero.
+        */}
+        <ul className="mx-[-18px] md:hidden">
+          {shown.map((entry, index) => {
+            const { row } = entry;
+            const gradeColour = entry.grade === null ? "#C2D2C8" : /^[AB]/.test(entry.grade) ? "#17714F" : /^[C]/.test(entry.grade) ? "#4A44A0" : /^[DE]/.test(entry.grade) ? "#8A6410" : "#B23B3B";
+            return (
+              <li key={row.id} className="px-[18px] py-[14px]" style={index ? { borderTop: "1px solid #EDF3EF" } : undefined}>
+                <div className="flex items-start justify-between gap-[10px]">
+                  <div className="min-w-0">
+                    <p className="text-pretty text-[15px] font-bold leading-[1.3]" style={{ color: INK }}>{row.name}</p>
+                    <p className="mt-[1px] font-mono text-[13px]" style={{ color: MUTED }}>{row.adm}</p>
+                    {isNamesake(twins, row.name) ? <p className="mt-[4px] inline-block rounded-full px-[8px] py-[2px] text-[12px] font-semibold" style={{ background: "#FDF6E7", color: "#8A6410" }}>Same name as another child</p> : null}
+                  </div>
+                  <div className="flex flex-none items-center gap-[8px]">
+                    <span className="text-[20px] font-black leading-none tabular-nums" style={{ color: entry.done ? INK : "#B8C4BD" }}>{entry.done && entry.total !== null ? entry.total : "—"}</span>
+                    {entry.grade ? <span className="rounded-full px-[9px] py-[2px] text-[12px] font-extrabold" style={{ background: "#F1F5F3", color: gradeColour }}>{entry.grade}</span> : null}
+                  </div>
+                </div>
+                <div className="mt-[10px] grid gap-[8px]" style={{ gridTemplateColumns: `repeat(${Math.min(panel.columns.length, 3)}, minmax(0, 1fr))` }}>
+                  {panel.columns.map((column) => {
+                    const value = cells[row.id]?.[column.key] ?? "";
+                    const absent = value === "ABS";
+                    const bad = !absent && value !== "" && (Number.isNaN(Number(value)) || Number(value) < 0 || Number(value) > column.max || hasTooManyDecimals(value));
+                    return (
+                      <label key={column.key} className="grid gap-[4px]">
+                        <span className="truncate text-[12px] font-bold" style={{ color: MUTED }}>{column.short} /{column.max}</span>
+                        <input
+                          value={value}
+                          disabled={locked || column.closed}
+                          inputMode="decimal"
+                          placeholder="–"
+                          data-score-box=""
+                          aria-label={`${column.name} out of ${column.max} — ${row.name}`}
+                          onFocus={(event) => event.currentTarget.select()}
+                          onKeyDown={(event) => {
+                            if (event.key !== "Enter") return;
+                            event.preventDefault();
+                            const boxes = Array.from(document.querySelectorAll<HTMLInputElement>("input[data-score-box]")).filter((box) => !box.disabled && box.offsetParent !== null);
+                            boxes[boxes.indexOf(event.currentTarget) + 1]?.focus();
+                          }}
+                          onChange={(event) => type(row.id, column.key, event.target.value, isErasure(event))}
+                          className="h-[50px] w-full min-w-0 rounded-[14px] border-0 text-center text-[18px] font-extrabold tabular-nums outline-hidden focus:ring-2 focus:ring-[#12796A] disabled:opacity-60"
+                          style={absent ? { background: "#F1EEFA", color: "#6B4E9E", fontSize: 16 } : bad ? { background: "#FDF3F3", color: "#B23B3B" } : { background: "#F1F5F3", color: INK }}
+                        />
+                        <button
+                          type="button"
+                          disabled={locked || column.closed}
+                          onClick={() => type(row.id, column.key, absent ? "" : "ABS", absent)}
+                          aria-pressed={absent}
+                          className="min-h-[36px] rounded-[9px] py-[4px] text-[12px] font-bold disabled:opacity-50"
+                          style={absent ? { background: "#EDE6F7", color: "#5B3F8C" } : { background: "#F4F6F5", color: MUTED }}
+                        >
+                          {absent ? "Absent" : "Mark absent"}
+                        </button>
+                      </label>
+                    );
+                  })}
+                </div>
+              </li>
+            );
+          })}
+          {!shown.length ? <li className="px-[18px] py-[24px] text-center text-[13px]" style={{ color: MUTED }}>{panel.rows.length ? "Nobody matches that." : "Nobody is on this arm's roll."}</li> : null}
+        </ul>
+
+        <div className="mx-[-18px] overflow-x-auto max-md:hidden">
           <table ref={tableRef} className="w-full border-collapse text-left" style={{ minWidth: 520 + panel.columns.length * 74 }}>
             <thead>
               <tr style={{ background: "#F7FAF8" }}>
@@ -286,16 +359,16 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
           <div className="flex flex-wrap items-center gap-[6px]">
             {pages > 1 ? (
               <>
-                <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[11px] font-semibold disabled:opacity-40" style={{ borderColor: "#DEE8E2" }}>Previous</button>
+                <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[11px] font-semibold disabled:opacity-40 max-md:min-h-[44px] max-md:rounded-[12px] max-md:px-[14px] max-md:text-[13px]" style={{ borderColor: "#DEE8E2" }}>Previous</button>
                 <span className="text-[11px]" style={{ color: MUTED }}>Page {current + 1} of {pages}</span>
-                <button type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[11px] font-semibold disabled:opacity-40" style={{ borderColor: "#DEE8E2" }}>Next</button>
+                <button type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="rounded-[7px] border bg-white px-[9px] py-[4px] text-[11px] font-semibold disabled:opacity-40 max-md:min-h-[44px] max-md:rounded-[12px] max-md:px-[14px] max-md:text-[13px]" style={{ borderColor: "#DEE8E2" }}>Next</button>
               </>
             ) : null}
-            <button type="button" disabled={locked || busy} onClick={() => save()} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Save as a draft</button>
+            <button type="button" disabled={locked || busy} onClick={() => save()} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50 max-md:min-h-[44px] max-md:rounded-[12px] max-md:px-[14px] max-md:text-[13px]" style={{ borderColor: "#DEE8E2", color: "#435048" }}>Save as a draft</button>
             {panel.remove && panel.status !== "Not started" ? (
-              <button type="button" disabled={locked} onClick={() => openDrawer(panel.remove as DrawerSpec)} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50" style={{ borderColor: "#E8B4B4", color: "#B23B3B" }}>Delete this entry</button>
+              <button type="button" disabled={locked} onClick={() => openDrawer(panel.remove as DrawerSpec)} className="rounded-[8px] border bg-white px-[10px] py-[6px] text-[11px] font-semibold disabled:opacity-50 max-md:min-h-[44px] max-md:rounded-[12px] max-md:px-[14px] max-md:text-[13px]" style={{ borderColor: "#E8B4B4", color: "#B23B3B" }}>Delete this entry</button>
             ) : null}
-            <button type="button" disabled={locked || busy} onClick={preview} className="rounded-[8px] px-[11px] py-[6.5px] text-[11px] font-semibold text-white disabled:opacity-50" style={{ background: INK }}>Preview, then submit for approval</button>
+            <button type="button" disabled={locked || busy} onClick={preview} className="rounded-[8px] px-[11px] py-[6.5px] text-[11px] font-semibold text-white disabled:opacity-50 max-md:min-h-[44px] max-md:rounded-[12px] max-md:px-[15px] max-md:text-[13px]" style={{ background: INK }}>Preview, then submit for approval</button>
           </div>
         </div>
       </section>
