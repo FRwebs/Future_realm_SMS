@@ -49,7 +49,7 @@ export function LoginForm() {
   const codeForm = useForm<SignInCodeValues>({ resolver: zodResolver(signInCodeSchema), defaultValues: { code: "" } });
 
   useEffect(() => {
-    if (typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 767.98px)").matches) return;
+    if (typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 1023.98px)").matches) return;
     const device = readKnownDevice();
     if (!device) return;
     setKnown(device);

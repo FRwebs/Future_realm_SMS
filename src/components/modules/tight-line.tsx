@@ -47,7 +47,7 @@ export function useNarrow(): boolean {
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return undefined;
-    const query = window.matchMedia("(max-width: 767.98px)");
+    const query = window.matchMedia("(max-width: 1023.98px)");
     const read = () => setNarrow(query.matches);
     read();
     query.addEventListener("change", read);

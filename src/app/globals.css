@@ -16,6 +16,21 @@
    */
   --app-frame: 1800px;
 
+  /*
+   * Where the phone's layout gives way to the laptop's.
+   *
+   * Tailwind's own `md` is 768px, which is a tablet held upright and a phone turned sideways —
+   * and at that width the laptop frame appears with a 272px menu nailed to the side of it, which
+   * on a 844px screen leaves well under half the width for the page itself and puts "Emergency"
+   * over the term and part of the bell (MO-017). The whole product splits phone from laptop on
+   * this one breakpoint, so moving it here moves every screen at once: the phone's layout, which
+   * is the one built for a hand, now holds until there is genuinely room for the menu beside it.
+   *
+   * `lg` is 1024 too, so the two coincide. Only the Back Office staged a layout between them, and
+   * it is read on a desk.
+   */
+  --breakpoint-md: 1024px;
+
   --color-primary-50: rgb(var(--color-primary-50-rgb));
   --color-primary-100: rgb(var(--color-primary-100-rgb));
   --color-primary-200: rgb(var(--color-primary-200-rgb));
@@ -1284,7 +1299,7 @@
   animation: shimmer 1.5s linear infinite;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .finance-title {
     font-size: 32px;
   }
@@ -1415,9 +1430,10 @@ summary:focus-visible,
  * corridor rather than studied on a desk.
  *
  * It applies only to the portals whose mockups draw a bottom bar, and only
- * below tablet width, so the school admin and the Back Office are untouched.
+ * below laptop width, so the school admin and the Back Office are untouched.
+ * The width here is `md`'s own, which moved to 1024 with it (MO-017).
  */
-@media (max-width: 767.98px) {
+@media (max-width: 1023.98px) {
   [data-phone-skin="on"] {
     --font-display: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -1477,7 +1493,7 @@ summary:focus-visible,
 }
 
 /* A form on a phone is a page with a bar of buttons under it: each button is a thumb's width tall, and the one that goes forward takes the room. */
-@media (max-width: 767.98px) {
+@media (max-width: 1023.98px) {
   [data-drawer-phone] [data-drawer-panel] {
     max-width: none !important;
     max-height: none !important;
