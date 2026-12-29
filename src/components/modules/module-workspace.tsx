@@ -403,9 +403,12 @@ export function spilled(launchers: PanelAction[] | undefined, primary?: PanelAct
  * five stat tiles: 437px under the title, a screen and a half away (MO-023). A student's asks are
  * left out, because that portal draws its own row of them at the foot of the page.
  */
-function PhoneQuickActions({ acts, openDrawer, kind }: { acts: PanelAction[]; openDrawer: (spec: DrawerSpec) => void; kind: string | null }) {
+function PhoneQuickActions({ acts, openDrawer, kind, main }: { acts: PanelAction[]; openDrawer: (spec: DrawerSpec) => void; kind: string | null; main?: PanelAction }) {
   const blocked = useBlocked();
-  const shown = (kind === "student" ? acts.filter((act) => !act.drawer) : acts).filter((act) => !blocked(act));
+  const shown = (kind === "student" ? acts.filter((act) => !act.drawer) : acts)
+    // Never what the floating button already says: a page that lists its own main action among its
+    // shortcuts would otherwise offer it twice, a thumb's width apart.
+    .filter((act) => act.label !== main?.label && !blocked(act));
   if (!shown.length) return null;
   return (
     <div className="-mx-4 flex gap-[8px] overflow-x-auto px-4 pb-[2px] md:hidden" style={{ scrollbarWidth: "none" }}>
@@ -585,7 +588,7 @@ export function ModuleWorkspace({
 
       {/* The teacher's phone puts the segments first and the screen's name under them, as its mockup does. */}
       {kind !== null && !PHONE_NO_HEAD.includes(pathname.replace(/\/$/, "")) ? <PhoneHead eyebrow={phoneEyebrow ?? eyebrow} title={phoneTitle ?? title} description={phoneDesc ?? description} /> : null}
-      {kind !== null && launchers?.length ? <PhoneQuickActions acts={launchers} openDrawer={setDrawer} kind={kind} /> : null}
+      {kind !== null && launchers?.length ? <PhoneQuickActions acts={launchers} openDrawer={setDrawer} kind={kind} main={floats ? mainAction : undefined} /> : null}
 
       {body}
 

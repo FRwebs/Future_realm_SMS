@@ -105,7 +105,12 @@ export function completionTab(o: CompletionOverview, school: string): TabContent
   });
   return {
     title: "Completion", desc: "Which arms can go out, and what is holding the rest.",
-    primary: k.ready ? { label: `Publish the ${plural(k.ready, "ready card")}`, icon: DOWNLOAD, drawer: publishAll } : { label: "Nothing is ready to publish yet", icon: WARN, href: "/report-cards/remarks" },
+    // A page's main action is the thing to do, and on a phone it floats over the page as that one
+    // thing — so "Nothing is ready to publish yet" was a button whose whole message was that there
+    // is no button (MO-032). With nothing ready, the thing to do is go and see what is holding it.
+    primary: k.ready
+      ? { label: `Publish the ${plural(k.ready, "ready card")}`, icon: DOWNLOAD, drawer: publishAll }
+      : { label: "See what is holding them up", icon: WARN, href: "/report-cards/remarks" },
     launchers: [{ label: "Print by class or by arm", drawer: printAll }, ...(k.published ? [{ label: "Send to guardians off-app", drawer: send }] : []), { label: "Open the outstanding remarks", href: "/report-cards/remarks" }, ...(owing.length ? [{ label: "Notify the form masters", drawer: notifyBehind(owing, school, "Notify the form masters holding this up") }] : [])],
     rows,
   };
@@ -199,7 +204,13 @@ export function completionArmPage(a: CompletionArmPage, school: string): { conte
     content: {
       crumb: { label: "Back to every arm", href: "/report-cards/completion" },
       title: `${a.arm.name} · report cards`, desc: `Where each of the ${sum.roll} children in ${a.arm.name} stands, and what you can send.`,
-      primary: sum.ready ? { label: sum.ready === todo ? (todo === 1 ? "Publish the card" : `Publish all ${todo} cards`) : `Publish the ${sum.ready} ready`, icon: DOWNLOAD, drawer: publish } : { label: sum.published === sum.roll ? "Every card is published" : "Nothing is ready to publish yet", icon: WARN, href: "/report-cards/remarks" },
+      // As above: a statement is not an action. With every card already published there is nothing
+      // left to do on this arm at all, so the page floats nothing (MO-032).
+      ...(sum.ready
+        ? { primary: { label: sum.ready === todo ? (todo === 1 ? "Publish the card" : `Publish all ${todo} cards`) : `Publish the ${sum.ready} ready`, icon: DOWNLOAD, drawer: publish } }
+        : sum.published === sum.roll
+          ? {}
+          : { primary: { label: "See what is holding them up", icon: WARN, href: "/report-cards/remarks" } }),
       launchers: [{ label: `Print all ${sum.roll - sum.blocked} cards`, drawer: print }, ...(sum.published ? [{ label: "Send to guardians off-app", drawer: send }] : []), { label: "Write the outstanding remarks", href: `/report-cards/remarks?arm=${a.arm.id}` }, { label: `Open ${a.arm.name}`, href: `/class-timetable/classes/${a.arm.id}` }],
       rows,
     },

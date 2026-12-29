@@ -90,8 +90,20 @@ describe("M6 pages and drawers", () => {
     };
     const content = completionArmPage(arm, "Greenfield").content;
     expect(content.primary?.drawer).toBeUndefined();
-    expect(content.primary?.label).toBe("Nothing is ready to publish yet");
+    // A page's main action is the thing to do, and on a phone it floats over the page as that one
+    // thing — so it names what to do next rather than stating that there is nothing to do (MO-032).
+    expect(content.primary?.label).toBe("See what is holding them up");
+    expect(content.primary?.href).toBe("/report-cards/remarks");
     expect(markup(content)).toContain("Nobody named");
+  });
+
+  it("floats nothing at all on an arm whose cards have all gone out", () => {
+    const arm: CompletionArmPage = {
+      school: "Greenfield", term, arm: { id: "a1", name: "JSS 1 A", level: "JSS 1" }, policy, master: null, sum: { roll: 1, ready: 0, blocked: 0, owed: 0, inReview: 0, published: 1, withheld: 0 }, state: "Published", subjects: { approved: 2, of: 2 },
+      children: [{ id: "s1", name: "Ada Obi", adm: "GFC/1", average: 72, pos: 1, grade: "B", scores: true, remark: "Written", review: true, state: "Published", portal: "Active", fee: "Settled", withheld: false, blockedBy: [], revision: 1, published: true }],
+      principalWritten: 1, remarksWritten: 1, emails: 1, guardians: 1, publishDate: null,
+    };
+    expect(completionArmPage(arm, "Greenfield").content.primary).toBeUndefined();
   });
 
   it("puts the form master's own words on the review page", () => {

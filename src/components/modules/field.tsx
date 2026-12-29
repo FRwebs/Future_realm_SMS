@@ -199,7 +199,8 @@ function Hint({ text }: { text?: string }) {
  */
 function FieldHelp({ text, id }: { text: string; id: string }) {
   return (
-    <span className="group/hint relative inline-flex">
+    // Not positioned itself: the tooltip is anchored to the label row instead (see below).
+    <span className="group/hint inline-flex">
       <button
         type="button"
         aria-label={`What to put here: ${text}`}
@@ -217,7 +218,15 @@ function FieldHelp({ text, id }: { text: string; id: string }) {
       <span
         id={id}
         role="tooltip"
-        className="pointer-events-none absolute bottom-[calc(100%+6px)] left-[-6px] z-30 w-[220px] max-w-[70vw] rounded-[8px] px-[9px] py-[7px] text-[11px] font-normal leading-[1.45] text-white opacity-0 shadow-[0_10px_24px_-12px_rgba(13,35,21,0.9)] transition-opacity duration-100 group-hover/hint:opacity-100 group-focus-within/hint:opacity-100"
+        /*
+          Anchored to the label row, not to the mark.
+
+          Hung off the mark, a 220px tooltip started wherever the mark happened to sit — so on a
+          phone a mark near the end of a label put most of it past the right edge of the screen
+          (MO-018). The label row spans the field, so a tooltip that fills it is inside the screen
+          wherever the mark is, and it reads on one width rather than two.
+        */
+        className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+6px)] z-30 rounded-[8px] px-[9px] py-[7px] text-[11px] font-normal leading-[1.45] text-white opacity-0 shadow-[0_10px_24px_-12px_rgba(13,35,21,0.9)] transition-opacity duration-100 md:left-[-6px] md:right-auto md:w-[220px] group-hover/hint:opacity-100 group-focus-within/hint:opacity-100"
         style={{ background: "#0D2315" }}
       >
         {text}
@@ -252,7 +261,8 @@ export function Field({
 }) {
   const slug = field.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
   const label = (
-    <div className="mb-[7px] flex flex-wrap items-baseline gap-x-[6px]">
+    // `relative` so a field's help tooltip can span this row rather than hang off its own mark.
+    <div className="relative mb-[7px] flex flex-wrap items-baseline gap-x-[6px]">
       <span className="text-[11px] font-semibold leading-[1.4] text-[#435048]">{field.label}</span>
       {/* Required is a mark, not a word: a column of red "Required" labels says nothing a reader
           cannot see from the one field that is blank. The word appears on the field that stopped

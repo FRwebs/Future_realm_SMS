@@ -58,11 +58,20 @@ function Chevron() {
 }
 
 /** A block's heading sits above its card, as the mockup draws it: the name, a small tag beside it, one line under. */
+/**
+ * The actions a panel draws on a phone.
+ *
+ * A page's own shortcuts are drawn in its quick-buttons row under the title, and spill onto a
+ * panel's strip for a laptop only — whose head card has room for two. Drawn here as well they
+ * would be said twice, a screen apart (MO-023, MO-032).
+ */
+const onPhone = (acts: PanelAction[] | undefined) => (acts ?? []).filter((act) => !act.laptopOnly);
+
 export function BlockHead({ title, sub, tag, tagTone, acts: given, openDrawer }: { title?: string; sub?: string; tag?: string; tagTone?: PanelTone; acts?: PanelAction[]; openDrawer: OpenDrawer }) {
   const ui = useUiText();
   // A page's own shortcuts are drawn in its quick-buttons row on a phone, and spill onto this strip
   // for a laptop only; drawing them here as well would say everything twice (MO-023).
-  const acts = (given ?? []).filter((act) => !act.laptopOnly);
+  const acts = onPhone(given);
   // The phone's copy rule, same as a panel's sub-heading on a laptop.
   const line = tightFor(true, "bsub", sub);
   if (!title && !line) return null;
@@ -443,9 +452,9 @@ export function PhoneNote({ panel, openDrawer }: { panel: Extract<Panel, { type:
       <div className="min-w-0 flex-1 pt-[2px]">
         {title ? <p className="text-pretty text-[14px] font-extrabold leading-[1.3]" style={{ color: tinted ? swatch.fg : "#0D2315" }}>{title}</p> : null}
         {body ? <p className="mt-[4px] text-pretty text-[13px] font-medium leading-[1.55] text-[#435048]">{withCallLinks(body)}</p> : null}
-        {panel.acts?.length ? (
+        {onPhone(panel.acts).length ? (
           <div className="mt-[12px] flex flex-wrap gap-[8px]">
-            {panel.acts.map((act) => {
+            {onPhone(panel.acts).map((act) => {
               const className = "inline-flex min-h-[40px] items-center rounded-[13px] bg-white px-[14px] text-[13px] font-extrabold text-[#0D2315] active:scale-[0.97]";
               return act.href ? (
                 <Link key={act.label} href={act.href as Route} className={className}>{act.label}</Link>
@@ -501,9 +510,9 @@ export function PhoneFacts({ panel, openDrawer }: { panel: Extract<Panel, { type
               {hint ? <p className="mt-[2px] text-pretty text-[12px] leading-[1.45] text-[#5C6B62]">{hint}</p> : null}
             </div>
           ))}
-          {panel.acts?.length ? (
+          {onPhone(panel.acts).length ? (
             <div className="mx-[16px] flex flex-wrap gap-[8px] border-t py-[12px]" style={{ borderColor: "#EEF2F0" }}>
-              {panel.acts.map((act) => act.href ? (
+              {onPhone(panel.acts).map((act) => act.href ? (
                 <Link key={act.label} href={act.href as Route} className="inline-flex min-h-[40px] items-center rounded-[12px] bg-[#EEF4F0] px-[14px] text-[13px] font-extrabold text-[#0D2315]">{act.label}</Link>
               ) : act.drawer ? (
                 <button key={act.label} type="button" onClick={() => openDrawer(act.drawer!)} className="inline-flex min-h-[40px] items-center rounded-[12px] bg-[#EEF4F0] px-[14px] text-[13px] font-extrabold text-[#0D2315]">{act.label}</button>
