@@ -48,7 +48,25 @@ function Section({ heading, children }: { heading: string; children: React.React
 
 function Rows({ head, rows }: { head: string[]; rows: Array<Array<string | number>> }) {
   return (
-    <div className="mt-3 max-h-[340px] overflow-auto rounded-[10px] border" style={{ borderColor: BORDER }}>
+    <>
+    {/*
+      One card per row, below laptop width.
+
+      The last column is the reason a row was refused — a sentence — and three columns of a table
+      cannot hold one on a phone, so it was cut off at exactly the point it starts to help
+      (MO-018). The card gives it the width of the screen.
+    */}
+    <ul className="mt-3 grid max-h-[340px] gap-[8px] overflow-auto md:hidden">
+      {rows.map((row, index) => (
+        <li key={index} className="rounded-[10px] border px-[12px] py-[10px]" style={{ borderColor: BORDER }}>
+          <p className="text-[13px] font-bold" style={{ color: INK }}>{row[1] || "—"}</p>
+          <p className="mt-[2px] text-[12px]" style={{ color: MUTED }}>{head[0]} {row[0]}</p>
+          {row[2] ? <p className="mt-[6px] text-pretty text-[13px] leading-[1.45]" style={{ color: INK }}>{row[2]}</p> : null}
+        </li>
+      ))}
+      {rows.length === 0 ? <li className="rounded-[10px] border px-[12px] py-[10px] text-[13px]" style={{ borderColor: BORDER, color: MUTED }}>Nothing here.</li> : null}
+    </ul>
+    <div className="mt-3 max-h-[340px] overflow-auto rounded-[10px] border max-md:hidden" style={{ borderColor: BORDER }}>
       <EqualTable className="w-full text-left text-[12px]">
         <thead><tr style={{ color: MUTED }}>{head.map((label) => <th key={label} className="px-3 py-2">{label}</th>)}</tr></thead>
         <tbody>
@@ -60,6 +78,7 @@ function Rows({ head, rows }: { head: string[]; rows: Array<Array<string | numbe
         </tbody>
       </EqualTable>
     </div>
+    </>
   );
 }
 
