@@ -2190,7 +2190,10 @@ function PanelViewDesktop({
   if (panel.type === "calendar") {
     const columns = panel.per ?? 5;
     return (
-      <section className={PANEL_SHELL} style={{ borderColor: CARD_BORDER }}>
+      // The shell has no top padding of its own — the panel's header supplies it. This panel hides
+      // its header on a phone, so without this the row of weekday names sits against the card's
+      // top edge (MO-032).
+      <section className={cn(PANEL_SHELL, "max-md:pt-[14px]")} style={{ borderColor: CARD_BORDER }}>
         <div className="max-md:hidden"><PanelHeader title={panel.title} sub={panel.sub} openDrawer={openDrawer} /></div>
         {panel.acts?.length ? (
           <div className="mb-[10px] flex flex-wrap gap-[5px] max-md:hidden">

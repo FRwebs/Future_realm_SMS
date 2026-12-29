@@ -136,7 +136,20 @@ function coverWhy(entry: { subject: string; arm: string; coverOf: string | null;
   };
 }
 
+/**
+ * The order a teacher's own sheets are read in: what is still owed, first.
+ *
+ * The list came back in the school's order, which put the approved ones at the top — so on a phone,
+ * where the list pages after eight, the one sheet still to enter sat behind "Show 4 more" (MO-032).
+ * A sheet sent back for correction is the most urgent thing on the screen; an approved one is a
+ * record, and records can wait.
+ */
+const WORK_FIRST: Record<string, number> = { Returned: 0, "Not started": 1, "In progress": 2, Draft: 2, Submitted: 3, Approved: 4 };
+export const whatIsOwedFirst = <T extends { state: string }>(rows: T[]): T[] =>
+  [...rows].sort((a, b) => (WORK_FIRST[a.state] ?? 2) - (WORK_FIRST[b.state] ?? 2));
+
 function enterTab(v: SheetsView, me: TeacherWorkspaceView): TabContent {
+  const ordered = whatIsOwedFirst(v.rows);
   const open = v.rows.filter((entry) => entry.state !== "Submitted" && entry.state !== "Approved");
   const lead = v.kpis.firstReturned ? v.rows.find((entry) => entry.classId === v.kpis.firstReturned!.classId && entry.subjectId === v.kpis.firstReturned!.subjectId) : open[0];
   const locked = (state: string) => state === "Submitted" || state === "Approved";
@@ -147,7 +160,7 @@ function enterTab(v: SheetsView, me: TeacherWorkspaceView): TabContent {
     : entry.window.shut === "late" ? `Closed ${short(entry.window.closes)} · late with a reason`
     : `Closes ${short(entry.window.closes)}`;
   const approvedNote = (entry: { entered: number; roll: number }) => (entry.entered < entry.roll ? `Approved · ${plural(entry.roll - entry.entered, "child has", "children have")} no mark — open it to add them` : "Final · feeds the report cards");
-  const sheets: TableRow[] = v.rows.map((entry) => {
+  const sheets: TableRow[] = ordered.map((entry) => {
     const lockedNow = locked(entry.state);
     const note = entry.basis === "Cover" && !lockedNow ? `Cover until ${entry.until ? shortDay(entry.until) : "the cover ends"} · attributed to you`
       : entry.state === "Submitted" ? "Locked to you · with the reviewer" : entry.state === "Approved" ? approvedNote(entry)
@@ -199,7 +212,7 @@ function enterTab(v: SheetsView, me: TeacherWorkspaceView): TabContent {
       type: "list", title: "Your sheets", sub: "One subject-arm is one sheet. Open one and every child in that arm is on it.",
       empty: "Nothing is assigned to you for score entry. If you teach a subject, ask the office to add it in Timetable → Teaching.",
       items: [
-        ...v.rows.map((entry) => ({
+        ...ordered.map((entry) => ({
           label: `${entry.subject} · ${entry.arm}`, pill: entry.state, tone: tone(entry.state), sub: sheetNote(entry),
           bar: { pct: entry.roll ? Math.round((entry.entered / entry.roll) * 100) : 0, label: `${entry.entered} of ${entry.roll}`, tone: entry.entered === entry.roll ? ("positive" as const) : ("attention" as const) },
           href: locked(entry.state) ? previewHref(entry.classId, entry.subjectId) : gridHref(entry.classId, entry.subjectId),

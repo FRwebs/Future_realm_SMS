@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+import { useEffect, useRef, useState } from "react";
 
 import { toneOf } from "@/lib/modules/tones";
 import type { PanelTone } from "@/lib/modules/panels";
@@ -122,7 +123,30 @@ export function LineChart({ points, ceiling = 100, target = null, keys, format, 
   // figure, so the line stays readable.
   const showAll = values.length <= 9;
   const lastWithValue = points.map((point) => point.v !== null).lastIndexOf(true);
-  const step = Math.max(1, Math.ceil(n / 15));
+  /*
+    How many labels the axis can hold without them running into one another.
+
+    A fixed "at most fifteen" takes no account of how wide the chart is or how long a label is, so
+    on a phone fifteen labels reading "w/c 12 Jan" wanted about 900px of a 343px axis and simply
+    overlapped (MO-032). The axis is measured instead, and the longest label costed at roughly
+    6.2px a character plus a gap — so a narrow chart with long labels prints every third or fourth
+    one, and a wide chart with short ones still prints them all.
+
+    Before the first measurement it behaves exactly as it did, so the server's own markup is
+    unchanged and nothing jumps when it is read.
+  */
+  const axis = useRef<HTMLDivElement | null>(null);
+  const [axisWidth, setAxisWidth] = useState(0);
+  useEffect(() => {
+    const box = axis.current;
+    if (!box || typeof ResizeObserver !== "function") return undefined;
+    const watch = new ResizeObserver(([entry]) => setAxisWidth(entry?.contentRect.width ?? 0));
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
+  const longest = points.reduce((most, point) => Math.max(most, point.label.length), 0);
+  const fits = axisWidth ? Math.max(2, Math.floor(axisWidth / Math.max(28, longest * 6.2 + 10))) : 15;
+  const step = Math.max(1, Math.ceil(n / fits));
   const highestAt = points.findIndex((point) => point.v === highest);
   const lowestAt = points.findIndex((point) => point.v === lowest);
   const showTarget = target !== null && floor < target.value && target.value <= ceiling;
@@ -175,9 +199,11 @@ export function LineChart({ points, ceiling = 100, target = null, keys, format, 
               );
             })}
           </div>
-          <div className="relative h-[30px]">
+          <div ref={axis} className="relative h-[30px]">
             {points.map((point, index) => {
+              // The last label always prints; one before it that would collide is dropped.
               if (!(index % step === 0 || index === n - 1)) return null;
+              if (index !== n - 1 && n - 1 - index < step / 2) return null;
               const go = onPoint?.(index);
               const href = hrefFor?.(index);
               const style = { left: `${x(index)}%`, top: 7, color: point.on ? "#0D2315" : point.v === null ? "#5E6D64" : "#5E6D64", fontWeight: point.on ? 700 : 500 };

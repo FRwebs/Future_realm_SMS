@@ -14,8 +14,10 @@ import { cn } from "@/lib/utils/cn";
 
 const API = "/api/v1/class-structure/timetables";
 const CARD = "min-w-0 rounded-[14px] border border-[#DEE8E2] bg-(--color-bg-surface) p-[18px]";
+// 16px and 44px on a phone, as every other box in the product: below 16px an iPhone zooms the page
+// in on every tap and leaves it zoomed, and a thumb misses anything shorter than 44 (MO-024).
 const INPUT =
-  "w-full min-w-0 rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[12px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
+  "w-full min-w-0 rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[12px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A] max-md:min-h-[46px] max-md:rounded-[10px] max-md:px-[11px] max-md:text-[16px]";
 const GHOST =
   "inline-flex items-center gap-[6px] whitespace-nowrap rounded-[9px] border border-[#CFDDD5] bg-white px-[14px] py-[9px] text-[12px] font-semibold text-[#435048] transition hover:bg-[#F7FAF8] disabled:opacity-60";
 const SOLID =
@@ -485,11 +487,19 @@ export function TimetableBuilder({
   );
 }
 
+/**
+ * One labelled box in the builder's settings row.
+ *
+ * The boxes are a grid of equal columns, so a label that wraps to two lines — "Period length
+ * (minutes)" beside "Periods a day" — pushed its own box down and left the row looking broken
+ * (MO-032). The box is pinned to the bottom of its cell, so every box on a row lines up however
+ * its label breaks.
+ */
 function Labelled({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return (
-    <div className={cn("min-w-0", wide && "col-[span_2]")}>
-      <span className="mb-[5px] block text-[11px] font-semibold text-[#435048]">{label}</span>
-      {children}
+    <div className={cn("flex min-w-0 flex-col", wide && "col-[span_2]")}>
+      <span className="mb-[5px] block text-pretty text-[11px] font-semibold text-[#435048]">{label}</span>
+      <div className="mt-auto min-w-0">{children}</div>
     </div>
   );
 }
