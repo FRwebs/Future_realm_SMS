@@ -618,7 +618,17 @@ export type FormField = {
   | { kind: "area"; value?: string; placeholder?: string }
   | { kind: "select"; value?: string; options: string[]; /** Takes this value whenever another field changes to the key. */ seeds?: { field: string; sets: Record<string, string> }; /** The options depend on another field: what that field holds picks the list, and the field falls back to the list's first option when its answer is no longer in it. */ optionsBy?: { field: string; options: Record<string, string[]> } }
   | { kind: "toggle"; on?: boolean; onLabel?: string; offLabel?: string; seeds?: { field: string; sets: Record<string, boolean> } }
-  | { kind: "choice"; value?: string; options: string[] }
+  | {
+      kind: "choice";
+      value?: string;
+      options: string[];
+      /**
+       * Options that cannot be picked, by option, with the reason. A channel with no provider behind it
+       * is still shown — an owner has to see that SMS exists and why it will not go — but it cannot be
+       * ticked, and a message cannot be sent on it in the belief that a family was reached (MO-011).
+       */
+      unavailable?: Record<string, string>;
+    }
   | {
       kind: "checks";
       checked?: string[];

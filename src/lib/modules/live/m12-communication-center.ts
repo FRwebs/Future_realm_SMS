@@ -75,6 +75,28 @@ type DraftRow = { id: string; name: string; channel: string; to: string; savedAt
 
 const CHANNEL_WORDS: Record<string, string> = { IN_APP: "In-app · free", SMS: "SMS · ₦3.80 each", EMAIL: "Email", WHATSAPP: "Rich messaging" };
 
+/**
+ * Which channels a message can actually leave on.
+ *
+ * In-app always works — it is this system writing to its own people. The three that leave the
+ * building need delivery switched on and a provider with keys behind them, and until then a message
+ * sent on one is queued, not delivered. SMS was offered, ticked from the start, and priced at ₦3.80
+ * while it was paused, so an owner could send and believe a family had been reached (MO-011).
+ */
+function pausedChannels(delivery: DeliveryStatus | null): Record<string, string> {
+  // Nothing to go on — the status could not be read — is not the same as "paused":
+  // say nothing rather than stop an owner sending.
+  if (!delivery?.carriers) return {};
+  const out: Record<string, string> = {};
+  for (const [channel, words] of Object.entries(CHANNEL_WORDS)) {
+    if (channel === "IN_APP") continue;
+    const carrier = delivery.carriers.find((entry) => entry.channel === channel);
+    if (delivery.enabled && carrier?.configured) continue;
+    out[words] = !carrier || !carrier.configured ? "paused · no provider" : "paused";
+  }
+  return out;
+}
+
 type CampaignsPayload = {
   drafts?: DraftRow[];
   threshold: number | null;
@@ -193,7 +215,10 @@ type DirectTo = { staffIds: string[]; who: string };
 
 type Named = { options: PickerOption[]; picked: string[] };
 
-function composeTab(audiences: Audience[], to: string, direct: DirectTo | null = null, named: Named = { options: [], picked: [] }, draft: SavedDraft | null = null): TabContent {
+function composeTab(audiences: Audience[], to: string, direct: DirectTo | null = null, named: Named = { options: [], picked: [] }, draft: SavedDraft | null = null, delivery: DeliveryStatus | null = null): TabContent {
+  const paused = pausedChannels(delivery);
+  /** What the form opens on: never a channel that cannot send, whatever was drafted or defaulted. */
+  const opensOn = (wanted: string) => (paused[wanted] ? "In-app · free" : wanted);
   const base = audiences.find((item) => item.key === to) ?? audiences[2] ?? audiences[0];
   // "Message them": the audience is that one person, not the staff list they belong to.
   const chosen: Audience = direct && base.key === "Staff"
@@ -334,8 +359,11 @@ function composeTab(audiences: Audience[], to: string, direct: DirectTo | null =
                 label: "Channel",
                 kind: "choice",
                 // Staff are written to in-app first; the cost line is for the paid channels.
-                value: draft ? (CHANNEL_WORDS[draft.channel] ?? "SMS · ₦3.80 each") : staffTo ? "In-app · free" : "SMS · ₦3.80 each",
+                value: opensOn(draft ? (CHANNEL_WORDS[draft.channel] ?? "SMS · ₦3.80 each") : staffTo ? "In-app · free" : "SMS · ₦3.80 each"),
                 options: ["In-app · free", "SMS · ₦3.80 each", "Email", "Rich messaging"],
+                // A paused channel stays on the page, so the owner sees it exists and why it will not
+                // go, but it cannot be ticked and nothing can be sent on it (MO-011).
+                unavailable: Object.keys(paused).length ? paused : undefined,
               },
               // What the channel costs, worked out for the channel chosen above: nothing for in-app, the SMS price for SMS.
               {
@@ -864,7 +892,11 @@ export async function communicationCenterLiveTab(
   query?: Record<string, string | undefined>,
 ): Promise<TabContent | undefined> {
   if (tabSlug === "compose") {
-    const audiences = await apiGet(`${BASE}/audience`, observe<Audience[]>(localContracts["src/lib/modules/live/m12-communication-center.ts#cba35da2"]));
+    // What can actually leave the building, so a paused channel is not offered as if it would (MO-011).
+    const [audiences, delivery] = await Promise.all([
+      apiGet(`${BASE}/audience`, observe<Audience[]>(localContracts["src/lib/modules/live/m12-communication-center.ts#cba35da2"])),
+      apiGet("/api/v1/delivery/status", observe<DeliveryStatus>(localContracts["src/lib/modules/live/m12-communication-center.ts#0836f464"])).catch(() => null),
+    ]);
     // A draft opened from Sent: its words, channel and audience come back as they were left.
     const draft = query?.draft ? await apiGet<SavedDraft>(`${BASE}/campaigns/${encodeURIComponent(query.draft)}/draft`).catch(() => null) : null;
     const who = query?.who?.trim();
@@ -874,7 +906,7 @@ export async function communicationCenterLiveTab(
     const people = byName ? await apiGet<{ people: PickerOption[] }>(`${BASE}/recipients`).catch(() => ({ people: [] })) : { people: [] };
     const picked = draft?.people.length ? draft.people : (query?.guardians ?? "").split(",").filter(Boolean).map((id) => `g:${id}`);
     const chosenDirect = direct ?? (draft?.to === "Staff" && draft.staffIds.length ? { staffIds: draft.staffIds, who: "The people this draft was written for" } : null);
-    return composeTab(audiences ?? [], to, chosenDirect, { options: people.people, picked: picked.filter((value) => people.people.some((entry) => entry.value === value)) }, draft);
+    return composeTab(audiences ?? [], to, chosenDirect, { options: people.people, picked: picked.filter((value) => people.people.some((entry) => entry.value === value)) }, draft, delivery);
   }
 
   if (tabSlug === "sent") {

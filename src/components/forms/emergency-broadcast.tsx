@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { sendJsonForData } from "@/lib/modules/submit";
 
-type Plan = { channel: string; label: string; reach: number; left: number; credits: number; balance: number | null; short: boolean };
+type Plan = { channel: string; label: string; reach: number; left: number; credits: number; balance: number | null; short: boolean; paused?: boolean };
 type Outcome = {
   families: number; reached: number; unreached: string[]; channels: Plan[]; smsNaira: number; sent: boolean;
   results?: Array<{ label: string; reach: number; failed: string | null }>;
@@ -71,14 +71,22 @@ export function EmergencyBroadcast() {
           <h2 className="text-[13px] font-semibold text-[#0D2315]">{check.reached} of {check.families} families can be reached</h2>
           <ul className="mt-[8px] grid gap-[4px] text-[12px] text-[#435048]">
             {check.channels.map((plan) => (
-              <li key={plan.channel}>
-                <strong>{plan.label}</strong>: {plan.reach} reached{plan.left ? `, ${plan.left} cannot be` : ""}
-                {plan.credits ? ` · ${plan.credits} credits (balance ${plan.balance})` : ""}
-                {plan.short ? " — not enough credits, so this channel will be skipped" : ""}
+              <li key={plan.channel} style={plan.paused ? { color: "#8A6410" } : undefined}>
+                {/* A channel with no provider behind it reaches nobody, whatever the contact details say (MO-011). */}
+                <strong>{plan.label}</strong>: {plan.paused ? "0 reached" : `${plan.reach} reached`}
+                {!plan.paused && plan.left ? `, ${plan.left} cannot be` : ""}
+                {!plan.paused && plan.credits ? ` · ${plan.credits} credits (balance ${plan.balance})` : ""}
+                {plan.paused ? " — paused: no provider is connected, so nothing would leave" : plan.short ? " — not enough credits, so this channel will be skipped" : ""}
               </li>
             ))}
           </ul>
           {check.unreached.length ? <p className="mt-[8px] text-[12px] font-semibold text-[#A32B2B]">No channel reaches: {check.unreached.join(", ")}.</p> : null}
+          {check.channels.some((plan) => plan.paused) ? (
+            <p className="mt-[8px] text-[12px] font-semibold" style={{ color: "#8A6410" }}>
+              {check.channels.filter((plan) => plan.paused).map((plan) => plan.label).join(", ")} {check.channels.filter((plan) => plan.paused).length === 1 ? "is" : "are"} paused, so {check.reached} of {check.families} families is what this message really reaches
+              {check.reached < check.families ? ". Reach the rest another way." : " — every one of them, but only in the app."}
+            </p>
+          ) : null}
           <div className="mt-[12px] flex justify-end">
             <button type="button" disabled={busy || !check.reached} onClick={() => run(true)} className={`${button} bg-[#B23B3B] text-white`}>
               {busy ? "Sending…" : `Send to ${check.reached} families now`}

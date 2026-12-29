@@ -420,20 +420,26 @@ export function Field({
         <div className="flex flex-wrap gap-[7px]">
           {field.options.map((option) => {
             const on = value === option;
+            // Shown, so the person sees it exists and why it is out, but not pickable.
+            const why = field.unavailable?.[option];
             return (
               <button
                 key={option}
                 type="button"
                 onClick={() => setValue(option)}
+                disabled={Boolean(why)}
+                title={why}
                 aria-pressed={on}
-                className="flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-[10px] border-[1.5px] px-[13px] py-[9px] text-[12px] font-medium"
+                aria-disabled={why ? true : undefined}
+                className="flex min-h-[38px] min-w-0 items-center justify-center gap-[6px] whitespace-nowrap rounded-[10px] border-[1.5px] px-[13px] py-[9px] text-[12px] font-medium disabled:cursor-not-allowed"
                 style={{
-                  borderColor: on ? "#0D2315" : CARD_BORDER,
-                  background: on ? "#F7FAF8" : "#fff",
-                  color: on ? "#0D2315" : MUTED,
+                  borderColor: why ? "#E8EFEB" : on ? "#0D2315" : CARD_BORDER,
+                  background: why ? "#F4F7F5" : on ? "#F7FAF8" : "#fff",
+                  color: why ? "#8C9A92" : on ? "#0D2315" : MUTED,
                 }}
               >
-                {option}
+                <span className={why ? "line-through" : undefined}>{option}</span>
+                {why ? <span className="text-[11px] font-semibold not-italic" style={{ color: "#8A6410" }}>{why}</span> : null}
               </button>
             );
           })}
