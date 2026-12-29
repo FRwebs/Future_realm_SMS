@@ -1303,6 +1303,30 @@
   body:has([data-doc-print]) > *:not([data-doc-print]) {
     display: none !important;
   }
+  /*
+    Paper prints as paper.
+
+    A phone reads a report card or a receipt as one card per subject or fee item, because the
+    table is far wider than any phone (MO-020). Printed, it is the table again, and the letterhead
+    puts the reference back beside the school's name rather than under it — a sheet of A4 has
+    always had room for both. Said here rather than with a `print:` variant: whether a width rule
+    or a media rule wins depends on the order they land in the stylesheet, which is not something
+    to stake a term's report cards on.
+  */
+  [data-print-grid] [data-paper-cards] {
+    display: none !important;
+  }
+  [data-print-grid] [data-paper-table] {
+    display: block !important;
+  }
+  [data-print-grid] > header {
+    flex-direction: row !important;
+    gap: 18px !important;
+  }
+  [data-print-grid] > header > div:last-child {
+    width: auto !important;
+    text-align: right !important;
+  }
   [data-doc-print] {
     position: static !important;
     display: block !important;

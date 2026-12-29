@@ -14,7 +14,12 @@ export function DocumentPaper({ doc, className = "" }: { doc: DocumentSpec; clas
   const stamp = doc.stamp ? toneOf(doc.stamp.tone) : null;
   return (
     <section data-print-grid="true" className={`relative break-inside-avoid overflow-hidden rounded-[12px] border border-[#DEE8E2] bg-white px-[26px] py-[24px] text-[#0D2315] print:rounded-none print:border-0 print:px-6 print:py-6 ${className}`}>
-      <header className="flex items-start justify-between gap-[18px] border-b-2 border-[#0D2315] pb-[14px]">
+      {/*
+        The letterhead and the reference sat side by side at every width, so on a phone the
+        reference number printed over the school's name and its phone number (MO-020). They stack
+        below laptop width; the printed copy is unchanged.
+      */}
+      <header className="flex items-start justify-between gap-[18px] border-b-2 border-[#0D2315] pb-[14px] max-md:flex-col max-md:gap-[10px]">
         <div className="min-w-0">
           {doc.letterhead.logo?.startsWith("data:image/") ? (
             <img src={doc.letterhead.logo} alt="" className="mb-[8px] h-[44px] w-auto max-w-[140px] object-contain" />
@@ -23,7 +28,7 @@ export function DocumentPaper({ doc, className = "" }: { doc: DocumentSpec; clas
           {doc.letterhead.place ? <p className="mt-[3px] text-[11px] leading-normal text-[#5F6E65]">{doc.letterhead.place}</p> : null}
           {doc.letterhead.contact ? <p className="text-[11px] leading-normal text-[#5F6E65]">{doc.letterhead.contact}</p> : null}
         </div>
-        <div className="flex-none text-right">
+        <div className="flex-none text-right max-md:w-full max-md:text-left">
           <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#5f6e65]">{doc.kicker}</p>
           <p className="mt-[3px] font-(family-name:--font-heading) text-[13px] font-bold leading-[1.3] text-[#12796A]">{doc.title}</p>
           {doc.ref ? <p className="mt-[2px] text-[11px] text-[#5f6e65]">{doc.ref}</p> : null}
@@ -46,8 +51,46 @@ export function DocumentPaper({ doc, className = "" }: { doc: DocumentSpec; clas
         </dl>
       ) : null}
 
+      {/*
+        Each row as its own card, below laptop width.
+
+        The table is 460px at its narrowest and a report card's is far wider, so on a phone the
+        total, the grade and the position were a sideways scroll away — and scrolling to them took
+        the subject's own name off the screen, which is the one thing that made the figures mean
+        anything (MO-020). The printed copy keeps the table: paper is wide enough for it.
+      */}
       {(doc.tables ?? []).map((table, index) => (
-        <div key={table.title ?? index} className="mt-[16px] overflow-x-auto rounded-[9px] border border-[#E6EEE9]">
+        <ul key={`phone-${table.title ?? index}`} data-paper-cards="" className="mt-[16px] grid gap-[9px] md:hidden">
+          {table.title ? <li className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#5f6e65]">{table.title}</li> : null}
+          {table.rows.map((row, r) => {
+            const lead = cellOf(row[0] ?? "");
+            return (
+              <li key={r} className="rounded-[9px] border border-[#E6EEE9] bg-[#FBFDFC] px-[12px] py-[10px]">
+                <p className="text-pretty text-[13px] font-bold leading-[1.3]">{lead.text}</p>
+                <dl className="mt-[7px] grid grid-cols-2 gap-x-[12px] gap-y-[5px]">
+                  {row.slice(1).map((raw, c) => {
+                    const cell = cellOf(raw);
+                    const head = table.heads[c + 1];
+                    if (!head || cell.text === "") return null;
+                    return (
+                      <div key={c} className="min-w-0">
+                        <dt className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#5f6e65]">{head.label}</dt>
+                        <dd className={`text-pretty text-[12px] leading-[1.35] ${cell.mono ? "font-mono" : ""}`} style={{ fontWeight: cell.bold ? 700 : 600, color: cell.tone ? toneOf(cell.tone).fg : "#0D2315", fontVariantNumeric: "tabular-nums" }}>
+                          {cell.text}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </li>
+            );
+          })}
+          {table.rows.length === 0 ? <li className="rounded-[9px] border border-[#E6EEE9] px-[12px] py-[10px] text-[12px] text-[#5f6e65]">Nothing on this document yet.</li> : null}
+        </ul>
+      ))}
+
+      {(doc.tables ?? []).map((table, index) => (
+        <div key={table.title ?? index} data-paper-table="" className="mt-[16px] overflow-x-auto rounded-[9px] border border-[#E6EEE9] max-md:hidden">
           <EqualTable className="w-full min-w-[460px] border-collapse text-[11px]">
             <thead className="bg-[#F7FAF8]">
               <tr>
