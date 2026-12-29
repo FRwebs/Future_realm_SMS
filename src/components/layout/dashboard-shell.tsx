@@ -34,6 +34,24 @@ import { Topbar } from "@/components/layout/topbar";
 import { KeepUnsavedWork } from "@/components/layout/keep-unsaved-work";
 import { OpenAtTheTop } from "@/components/layout/open-at-the-top";
 
+/**
+ * The name to greet somebody by.
+ *
+ * An administrator's account is sometimes the school itself rather than a person — the owner of
+ * Living Academy is on file as "Living Academy", and the first word of that is "Living", so the
+ * phone greeted them "Good morning, Living" (MO-032). A name that is the school's own, or that
+ * starts with it, is not a person's name, so the greeting drops it rather than inventing one.
+ * Honorifics go the same way a teacher's greeting already drops them: "Dr Ngozi Eze" is Ngozi.
+ */
+const HONORIFIC = /^(mr|mrs|ms|miss|dr|prof|engr|chief|rev|pastor|alhaji|alhaja|sir|madam)\.?$/i;
+export function givenName(name: string, schoolName?: string): string {
+  const tidy = (value: string) => value.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  const whole = tidy(name);
+  const school = schoolName ? tidy(schoolName) : "";
+  if (school && (whole === school || whole.startsWith(`${school} `) || school.startsWith(`${whole} `))) return "";
+  return name.split(/\s+/).filter(Boolean).find((word) => !HONORIFIC.test(word)) ?? name;
+}
+
 export function DashboardShell({
   session,
   permissions = [],
@@ -212,7 +230,7 @@ export function DashboardShell({
               school={schoolName ?? ""}
               pages={Object.fromEntries(phoneTabs.items.map((item) => [item.href.split("?")[0]!, item.label]))}
               subtitle={[currentTermName, currentSessionName].filter(Boolean).join(" · ")}
-              greetingName={session.name.split(" ")[0] ?? session.name}
+              greetingName={givenName(session.name, schoolName)}
               dateLine={[new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }), currentTermName].filter(Boolean).join(" · ")}
               ownDepth={2}
               leftAction={null}

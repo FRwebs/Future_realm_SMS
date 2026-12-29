@@ -142,7 +142,9 @@ export function PhonePortalBar({
           <Link href={accountHref as Route} aria-label={`${initials(session.name)}, your account`} className="flex h-[42px] w-[42px] flex-none items-center justify-center rounded-full text-[13px] font-extrabold text-[#0D2315]" style={{ background: "#E3F1EA" }}>{initials(session.name)}</Link>
         </div>
         <div className="px-[20px] pt-[4px]">
-          <p className="text-[21px] font-extrabold leading-[1.15] tracking-[-0.02em] text-[#0D2315]">{greeting()}, {greetingName}</p>
+          {/* No name where the account has no person's name to give (MO-032): "Good morning" alone,
+              never "Good morning, Living" from a school called Living Academy. */}
+          <p className="text-[21px] font-extrabold leading-[1.15] tracking-[-0.02em] text-[#0D2315]">{greetingName ? `${greeting()}, ${greetingName}` : greeting()}</p>
           <div className="mt-[9px] flex flex-wrap items-center justify-between gap-[8px_10px]">
             <span className="text-[13px] font-semibold text-[#6E7C74]">{dateLine}</span>
             <Link href={syncHref as Route} className="inline-flex min-h-[36px] items-center gap-[7px] whitespace-nowrap rounded-full px-[13px] text-[13px] font-extrabold" style={{ background: tone.bg, color: tone.fg }}>
