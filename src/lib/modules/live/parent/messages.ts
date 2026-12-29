@@ -26,7 +26,7 @@ export async function messagesPage(child: string, query: Record<string, string |
     // The mobile mockup floats this on the inbox: a parent reading a message is
     // the parent most likely to have a question about it, and the reply box on a
     // message only answers that one message.
-    primary: { label: "Ask the school", href: `/portals/parent/requests?new=1${one ? `&child=${one.id}` : ""}` },
+    primary: { label: "Ask the school", href: `/portals/parent/requests?do=start-a-request${one ? `&child=${one.id}` : ""}` },
     rows: [row("1fr", [{
       type: "embed", component: "parent-inbox",
       props: {

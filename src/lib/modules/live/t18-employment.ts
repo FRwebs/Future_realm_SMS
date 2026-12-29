@@ -132,7 +132,7 @@ function leaveTab(v: Leave): TabContent {
     title: "Leave", desc: `${v.session ?? "This session"}. Your balance, your requests, and where each one is.`,
     primary: { label: "Request leave", icon: PLUS, drawer: request },
     // The mockup sends a person to My assignments to report it: that is where who holds their classes is shown.
-    launchers: [{ label: "Report an absence today", href: "/my-employment/my-assignments" }],
+    launchers: [{ label: "Report an absence today", href: "/my-employment/my-assignments?do=report-an-absence-today" }],
     rows: ([
       row("1fr", [{
         type: "kpi", sub: `${v.session ?? ""} · entitlements are set by the school${v.reportsTo ? `, and ${v.reportsTo} is who you report to` : ""}.`, per: 4,

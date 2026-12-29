@@ -78,8 +78,8 @@ function homeBlocks(me: ParentMe, child: string, learning: Learning | null, cale
   }
   const quick: ListItem[] = [
     ...(me.sees.includes("Fees") ? [{ icon: "M3.5 6.5h17v11h-17zM3.5 10.5h17", label: "Pay fees", sub: "What is owed, and the ways to pay it", href: "/portals/parent/fees" }] : []),
-    ...(me.sees.includes("Attendance") ? [{ icon: "M4 5.5h16V20H4zM8 3v4M16 3v4M8.5 14l2 2 4-4.5", label: "Explain an absence", sub: "Tell the school why, in a minute", href: "/portals/parent/attendance" }] : []),
-    { icon: "M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4M12 16.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", label: "Ask the school", sub: "Goes to a named person", href: "/portals/parent/requests?new=1" },
+    ...(me.sees.includes("Attendance") ? [{ icon: "M4 5.5h16V20H4zM8 3v4M16 3v4M8.5 14l2 2 4-4.5", label: "Explain an absence", sub: "Tell the school why, in a minute", href: "/portals/parent/attendance?do=explain-an-absence" }] : []),
+    { icon: "M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4M12 16.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", label: "Ask the school", sub: "Goes to a named person", href: "/portals/parent/requests?do=start-a-request" },
   ];
   blocks.push(phoneOnly({ type: "list", noFind: true, title: "Quick actions", items: quick }));
   return blocks;
@@ -94,6 +94,9 @@ const needRow = (need: NeedItem, kids: ParentMe["children"]): ListItem => {
   const kid = kids.find((entry) => entry.id === need.childId);
   return {
     ...(kid || need.child ? { avatar: kid?.initials ?? need.child.slice(0, 2).toUpperCase() } : { icon: "M12 3.2 19 6v6c0 4-3 7.4-7 8.3-4-.9-7-4.3-7-8.3V6zM9.3 12l2 2 3.4-3.7" }), label: need.label, sub: `${need.child ? `${need.child} · ` : ""}${need.sub}`,
+    // The laptop's row carries the pill and the phone's did not, so "Instalment · ₦8,883" reached a
+    // phone with nothing saying when it is due — the one thing a parent is looking for (MO-014).
+    ...(need.pill ? { pill: need.pill } : {}),
     tone: need.tone, act: { label: need.action, href: need.href },
   };
 };
@@ -117,7 +120,7 @@ function familyOverview(me: ParentMe, needs: NeedItem[], more: PanelRow[]): Pare
     eyebrow: `${dDow(me.today)} · ${me.now}${me.term ? ` · ${me.term.name}, week ${me.term.week}` : ""}`,
     title: `${greeting(me.now)}, ${me.first}`,
     desc: `${stillHere(me.children).length === 1 ? "Your child is" : `Your ${stillHere(me.children).length} children are`} at ${me.school}. ${sub}`,
-    primary: { label: "Start a request", href: "/portals/parent/requests?new=1" },
+    primary: { label: "Start a request", href: "/portals/parent/requests?do=start-a-request" },
     // The phone opens on the greeting and the date, then who is in the family and what is asked of the parent, the way its mockup does.
     phoneEyebrow: "", phoneTitle: `${greeting(me.now)}, ${me.first}`, phoneDesc: `${dDow(me.today)} · ${me.now}${me.term ? ` · ${me.term.name}, week ${me.term.week}` : ""}`,
     rows: [
@@ -184,7 +187,7 @@ function childOverview(me: ParentMe, child: ParentMe["children"][number], needs:
     eyebrow: `${child.level} · ${child.admissionNumber}`,
     title: child.name,
     desc: `${child.arm} · ${me.school}`,
-    primary: { label: "Ask the school something", href: `/portals/parent/requests?new=1&child=${child.id}` },
+    primary: { label: "Ask the school something", href: `/portals/parent/requests?do=start-a-request&child=${child.id}` },
     phoneEyebrow: `${child.level} · ${child.admissionNumber}`, phoneTitle: child.name, phoneDesc: `${child.arm} · ${me.school}`,
     rows: [
       phoneOnly({

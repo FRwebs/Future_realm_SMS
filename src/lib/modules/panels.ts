@@ -220,8 +220,16 @@ export type DrawerSpec = {
    * (title, kicker) while the rest arrives, and is replaced by it.
    */
   load?: string;
-  /** Offered once it has gone through, for the page that follows from it — "Back to the register". */
-  next?: { label: string; href: string };
+  /**
+   * Offered once it has gone through, for the page that follows from it — "Back to the register".
+   *
+   * `inOnePress` additionally puts a button beside the main one that saves and goes straight there
+   * without stopping on the done sheet. For a run of one-per-child forms — a form master's remark
+   * for thirty-five children — the stop between each is most of the work: opening, writing, saving,
+   * reading the confirmation and closing came to about six taps a child, some two hundred for a
+   * class (MO-050).
+   */
+  next?: { label: string; href: string; inOnePress?: string };
   /**
    * Papers the record carries, opened straight from the drawer — the bank slip behind a reported
    * payment, the hospital card behind an absence. A fact can only say a file is there; this is how
@@ -1156,6 +1164,13 @@ export type Panel =
       type: "list";
       /** On a phone a long list is searchable; this turns the box off where the list is a to-do, not a directory. */
       noFind?: boolean;
+      /**
+       * What the search box says it looks through, where "Find by name" is wrong — a list of
+       * request types, of papers, of events. Left out, the box reads from the list's own noun.
+       */
+      search?: string;
+      /** What one row of this list is, for the search box and the empty line — "request type", "paper". */
+      noun?: string;
       /** Lifted off the page: offered as one line at its foot, which opens it. The rule behind a page without making the page half rules. */
       tuck?: string;
       tuckIcon?: string;

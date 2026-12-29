@@ -444,6 +444,27 @@ export function ModuleWorkspace({
   }, [mainAction, router]);
 
   /**
+   * A shortcut that opens this page's own form, rather than the page and nothing else.
+   *
+   * "Ask a teacher", "Explain this absence", "Report an absence today" are one action each, but a
+   * shortcut can only be a link — so each of them landed on a list with the form still to be found
+   * and opened (MO-016). A link may now name the action it means: `?do=ask-a-teacher` matches a
+   * launcher or the primary by its own label, and opens it as the page arrives. A name that
+   * matches nothing does nothing, so a link that outlives its action still opens the page.
+   *
+   * Read once, as the page opens.
+   */
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("do")?.trim();
+    if (!wanted) return;
+    const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+    const hit = [...(launchers ?? []), primary, phonePrimary].find((act) => act && slug(act.label) === wanted);
+    if (hit?.drawer) setDrawer(hit.drawer);
+    else if (hit?.href) router.push(hit.href as Route);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /**
    * What this page can do, offered in the phone's More sheet as well as its own header.
    *
    * The sheet is a sibling of the page, not a child, so it cannot reach a launcher's drawer

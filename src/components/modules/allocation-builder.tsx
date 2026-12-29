@@ -21,8 +21,10 @@ import { toneSwatches } from "@/lib/modules/tones";
 import { cn } from "@/lib/utils/cn";
 
 const CARD = "min-w-0 rounded-[14px] border border-[#DEE8E2] bg-(--color-bg-surface)";
+// The phone sizes are the same rule as every other box in the product: 16px, below which Safari
+// zooms the page in and leaves it zoomed, and 44px, the smallest target a thumb hits (MO-024).
 const CELL =
-  "w-full min-w-0 rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[12px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A]";
+  "w-full min-w-0 rounded-[8px] border-[1.5px] border-[#E4EDE8] bg-white px-[9px] py-[7px] text-[12px] font-medium text-[#0D2315] outline-hidden focus:border-[#12796A] max-md:min-h-[44px] max-md:rounded-[10px] max-md:px-[11px] max-md:text-[16px]";
 
 function naira(value: number): string {
   return `₦${Math.round(value).toLocaleString("en-NG")}`;
@@ -92,9 +94,10 @@ function RemoveButton({ onClick, label }: { onClick: () => void; label: string }
   );
 }
 
-const ITEM_COLS = "grid-cols-[minmax(0,1.9fr)_62px_104px_104px_96px_26px]";
+// Prefixed, so the phone's own two-column card layout is never fighting it for specificity.
+const ITEM_COLS = "md:grid-cols-[minmax(0,1.9fr)_62px_104px_104px_96px_26px]";
 /** The draft row has nothing to mark required yet, so its last two cells merge. */
-const DRAFT_COLS = "grid-cols-[minmax(0,1.9fr)_62px_104px_104px_128px]";
+const DRAFT_COLS = "md:grid-cols-[minmax(0,1.9fr)_62px_104px_104px_128px]";
 
 export function AllocationBuilder({
   backHref,
@@ -474,7 +477,15 @@ export function AllocationBuilder({
                 </div>
 
                 <div className="grid gap-[6px] px-[13px] py-[11px]">
-                  <div className={cn("grid items-center gap-[7px] px-[2px]", ITEM_COLS)}>
+                  {/*
+                    The grid's own columns come to 492 px before the item's name gets any, so on a
+                    390 px phone the name box measured 19 px and Line total, Needed, Add and Remove
+                    sat off the right-hand side — the form could not be filled in at all (MO-058).
+                    Below laptop width each item is its own card instead, the same shape a fee
+                    structure's lines already take: the name at the top, every box under it with
+                    its own label. Same values, same handlers; only the shape differs.
+                  */}
+                  <div className={cn("grid items-center gap-[7px] px-[2px] max-md:hidden", ITEM_COLS)}>
                     {["Item", "Qty", "Unit price", "Line total", "Needed", ""].map((head, index) => (
                       <span
                         key={head || index}
@@ -489,35 +500,53 @@ export function AllocationBuilder({
                   </div>
 
                   {own.map(({ item, index }) => (
-                    <div key={index} className={cn("grid items-center gap-[7px]", ITEM_COLS)}>
-                      <input
-                        value={item.item}
-                        onChange={(event) => patch(index, { item: event.target.value })}
-                        className={cn(CELL, "font-semibold")}
-                      />
+                    <div
+                      key={index}
+                      className={cn(
+                        "items-center gap-[7px] max-md:grid max-md:grid-cols-2 max-md:gap-[9px] max-md:rounded-[12px] max-md:border max-md:border-[#E4EDE8] max-md:bg-[#FBFDFC] max-md:p-[11px] md:grid",
+                        ITEM_COLS,
+                      )}
+                    >
+                      <label className="grid gap-[4px] max-md:col-span-2">
+                        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91] md:hidden">Item</span>
+                        <input
+                          value={item.item}
+                          onChange={(event) => patch(index, { item: event.target.value })}
+                          className={cn(CELL, "font-semibold")}
+                        />
+                      </label>
                       {/* Left empty while it is being retyped — never snapped back to 1, which turned a typed 3 into 13. */}
-                      <input
-                        value={item.qty || ""}
-                        inputMode="numeric"
-                        aria-label={`Quantity of ${item.item || "this item"}`}
-                        aria-invalid={item.qty < 1}
-                        onChange={(event) => patch(index, { qty: Math.max(0, Math.round(num(event.target.value))) })}
-                        className={cn(CELL, "text-right", item.qty < 1 && "border-[#B23B3B] bg-[#FBEFEF]")}
-                        placeholder="Qty"
-                      />
-                      <input
-                        value={item.unit}
-                        onChange={(event) => patch(index, { unit: num(event.target.value) })}
-                        className={cn(CELL, "text-right")}
-                      />
-                      <span className="text-right text-[12px] font-semibold text-[#0D2315]">
+                      <label className="grid gap-[4px]">
+                        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91] md:hidden">Qty</span>
+                        <input
+                          value={item.qty || ""}
+                          inputMode="numeric"
+                          aria-label={`Quantity of ${item.item || "this item"}`}
+                          aria-invalid={item.qty < 1}
+                          onChange={(event) => patch(index, { qty: Math.max(0, Math.round(num(event.target.value))) })}
+                          className={cn(CELL, "text-right", item.qty < 1 && "border-[#B23B3B] bg-[#FBEFEF]")}
+                          placeholder="Qty"
+                        />
+                      </label>
+                      <label className="grid gap-[4px]">
+                        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91] md:hidden">Unit price</span>
+                        <input
+                          value={item.unit}
+                          inputMode="decimal"
+                          aria-label={`Unit price of ${item.item || "this item"}`}
+                          onChange={(event) => patch(index, { unit: num(event.target.value) })}
+                          className={cn(CELL, "text-right")}
+                        />
+                      </label>
+                      <span className="text-right text-[12px] font-semibold text-[#0D2315] max-md:flex max-md:items-baseline max-md:justify-between max-md:text-left">
+                        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91] md:hidden">Line total</span>
                         {naira(lineTotal(item))}
                       </span>
                       <button
                         type="button"
                         onClick={() => patch(index, { req: !item.req })}
                         className={cn(
-                          "rounded-full border px-[9px] py-[5px] text-[11px] font-semibold transition",
+                          "rounded-full border px-[9px] py-[5px] text-[11px] font-semibold transition max-md:min-h-[40px]",
                           item.req
                             ? "border-[#CFE4DB] bg-[#EAF6F0] text-[#17714F]"
                             : "border-[#E4EDE8] bg-[#F2F7F4] text-[#5F6E65]",
@@ -525,40 +554,62 @@ export function AllocationBuilder({
                       >
                         {item.req ? "Required" : "Optional"}
                       </button>
-                      <RemoveButton
-                        onClick={() => setItems(items.filter((_, other) => other !== index))}
-                        label={`Remove ${item.item}`}
-                      />
+                      <span className="flex justify-end max-md:col-span-2 max-md:justify-start">
+                        <RemoveButton
+                          onClick={() => setItems(items.filter((_, other) => other !== index))}
+                          label={`Remove ${item.item}`}
+                        />
+                      </span>
                     </div>
                   ))}
 
-                  <div className={cn("mt-[3px] grid items-center gap-[7px]", DRAFT_COLS)}>
-                    <input
-                      value={draft.name}
-                      onChange={(event) => setDraft(cat, { name: event.target.value })}
-                      placeholder={
-                        cat === "Books"
-                          ? "Add a book — e.g. New General Mathematics"
-                          : cat === "Uniform"
-                            ? "Add a uniform item — e.g. Daily uniform"
-                            : `Add an item to ${cat}`
-                      }
-                      className={CELL}
-                    />
-                    <input
-                      value={draft.qty}
-                      onChange={(event) => setDraft(cat, { qty: event.target.value })}
-                      placeholder="Qty"
-                      className={cn(CELL, "text-right")}
-                    />
-                    <input
-                      value={draft.price}
-                      onChange={(event) => setDraft(cat, { price: event.target.value })}
-                      placeholder="Price"
-                      className={cn(CELL, "text-right")}
-                    />
-                    <span />
-                    <Button label="Add" onClick={() => addItem(cat)} />
+                  <div
+                    className={cn(
+                      "mt-[3px] items-center gap-[7px] max-md:grid max-md:grid-cols-2 max-md:gap-[9px] max-md:rounded-[12px] max-md:border max-md:border-dashed max-md:border-[#CFE0D6] max-md:p-[11px] md:grid",
+                      DRAFT_COLS,
+                    )}
+                  >
+                    <label className="grid gap-[4px] max-md:col-span-2">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91] md:hidden">New item</span>
+                      <input
+                        value={draft.name}
+                        onChange={(event) => setDraft(cat, { name: event.target.value })}
+                        placeholder={
+                          cat === "Books"
+                            ? "Add a book — e.g. New General Mathematics"
+                            : cat === "Uniform"
+                              ? "Add a uniform item — e.g. Daily uniform"
+                              : `Add an item to ${cat}`
+                        }
+                        className={CELL}
+                      />
+                    </label>
+                    <label className="grid gap-[4px]">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91] md:hidden">Qty</span>
+                      <input
+                        value={draft.qty}
+                        inputMode="numeric"
+                        aria-label={`Quantity of the new ${cat} item`}
+                        onChange={(event) => setDraft(cat, { qty: event.target.value })}
+                        placeholder="Qty"
+                        className={cn(CELL, "text-right")}
+                      />
+                    </label>
+                    <label className="grid gap-[4px]">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B9A91] md:hidden">Unit price</span>
+                      <input
+                        value={draft.price}
+                        inputMode="decimal"
+                        aria-label={`Unit price of the new ${cat} item`}
+                        onChange={(event) => setDraft(cat, { price: event.target.value })}
+                        placeholder="Price"
+                        className={cn(CELL, "text-right")}
+                      />
+                    </label>
+                    <span className="max-md:hidden" />
+                    <span className="max-md:col-span-2">
+                      <Button label="Add" onClick={() => addItem(cat)} />
+                    </span>
                   </div>
                 </div>
               </div>

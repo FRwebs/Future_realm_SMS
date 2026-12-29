@@ -25,9 +25,13 @@ export function reviewDrawer(p: RemarkPage): DrawerSpec {
   const preset = p.mine.text || p.suggestion;
   return {
     mode: "form", kicker: `Reports · ${p.arm.name}`, title: `Your review of ${p.student.name}`, sub: "It goes onto the card beside the form master's remark.",
-    commitLabel: next ? "Submit and open the next" : "Submit the review", commitDone: "Review submitted", commitDoneBody: next ? `Opening ${next.name} is one tap away.` : `That was the last child in ${p.arm.name}.`,
+    commitLabel: "Submit the review", commitDone: "Review submitted", commitDoneBody: next ? `Opening ${next.name} is one tap away.` : `That was the last child in ${p.arm.name}.`,
     reviewNote: "This is the sentence a family reads most carefully. It prints under the form master's. Nothing reaches a family until the card is published.",
-    next: next ? { label: `Open ${next.name}`, href: remarkHref(p.arm.id, next.id) } : { label: `Back to reports`, href: "/report-cards/remarks" },
+    // Thirty-five children, one review each: "Save & next" writes this one and opens the next child
+    // without the stop in between (MO-050). The main button still saves and stays.
+    next: next
+      ? { label: `Open ${next.name}`, href: remarkHref(p.arm.id, next.id), inOnePress: "Save & next" }
+      : { label: `Back to reports`, href: "/report-cards/remarks" },
     fields: [
       fixed("This term", s.average === null ? "No result yet" : `${s.average} average · ${s.pos === null ? "position once every sheet is in" : `position ${s.pos} of ${s.outOf}`} · grade ${s.grade ?? "—"}`, { hint: `Band: ${s.band} · best ${s.best?.name ?? "—"} · weakest ${s.weakest?.name ?? "—"}` }),
       ...(p.teacher.state === "Submitted" && p.teacher.flags?.length ? [fixed("Flagged by the form master", p.teacher.flags.join(", "), { span: 2 })] : []),
@@ -41,9 +45,15 @@ export function reviewDrawer(p: RemarkPage): DrawerSpec {
 }
 
 export function formMasterDrawer(p: RemarkPage): DrawerSpec {
+  const next = p.next;
   return {
     mode: "form", kicker: `Remarks · ${p.arm.name}`, title: `Form master's remark · ${p.student.name}`, sub: p.teacher.state === "Submitted" ? "Already on the card. Saving replaces it until the card is published." : "A card cannot generate without it.",
     commitLabel: "Save the remark", commitDone: "Remark saved", commitDoneBody: `It is on ${p.student.name}'s card. Nothing is published to the family yet.`,
+    // A form master writes one of these for every child in the arm, so saving and opening the next
+    // is one press rather than save, read, close, find, open (MO-050).
+    next: next
+      ? { label: `Open ${next.name}`, href: remarkHref(p.arm.id, next.id), inOnePress: "Save & next" }
+      : { label: "Back to remarks", href: "/report-cards/remarks" },
     reviewNote: `This appears on the printed card, in the guardian portal, and in the school's permanent record of this child. If you are not the form master it is logged as written on their behalf.`,
     fields: [
       fixed("This term", p.summary.average === null ? "No result yet" : `${p.summary.average} average · position ${p.summary.pos ?? "once every sheet is in"} · grade ${p.summary.grade ?? "—"}`, { hint: `Band: ${p.summary.band} · best ${p.summary.best?.name ?? "—"} · weakest ${p.summary.weakest?.name ?? "—"}` }),

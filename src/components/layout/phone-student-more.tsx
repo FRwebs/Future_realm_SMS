@@ -30,8 +30,11 @@ type Entry = { label: string; sub: string; icon: string; href: string; page: str
  */
 const QUICK: Entry[] = [
   { label: "Hand in work", sub: "What is still waiting for you", icon: SEND, href: "/portals/student/assignments", page: "assignments" },
-  { label: "Ask a teacher", sub: "About work, a topic or a result", icon: HELP, href: "/portals/student/messages?ask=1", page: "messages" },
-  { label: "Ask for more time", sub: "Your teacher decides, and replies in Messages", icon: CLOCK, href: "/portals/student/messages?ask=1&about=time", page: "messages" },
+  // `?do=` names the action on the page it lands on, so each of these opens its own form rather
+  // than the inbox with the form still to be found (MO-016). "Ask for more time" is a launcher on
+  // Assignments, where the question already knows what it is about.
+  { label: "Ask a teacher", sub: "About work, a topic or a result", icon: HELP, href: "/portals/student/messages?do=ask-a-teacher", page: "messages" },
+  { label: "Ask for more time", sub: "Your teacher decides, and replies in Messages", icon: CLOCK, href: "/portals/student/assignments?do=ask-for-more-time", page: "assignments" },
 ];
 
 /** The mockup's own four headings over the pages that are not on the bar. */

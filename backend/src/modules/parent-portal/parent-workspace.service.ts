@@ -348,7 +348,12 @@ export class ParentWorkspaceService {
             kind: "consent", childId: kid?.id ?? null, child: kid?.firstName ?? "",
             // The line is already headed by the child's name, so naming them again inside it reads as a stutter.
             label: `${consent.name} has never been recorded`,
-            sub: `${asking} a yes or no. ${consent.blocks ? `Without one: ${consent.blocks.charAt(0).toLowerCase()}${consent.blocks.slice(1)}.` : ""}`.trim(),
+            // The consequence leads, because that is what a family is deciding on — and because a
+            // phone keeps a line's first sentence and drops the rest, so second it never showed
+            // at all: "Student account has never been recorded" with no reason (MO-014).
+            sub: consent.blocks
+              ? `Without one: ${consent.blocks.charAt(0).toLowerCase()}${consent.blocks.slice(1)}. ${asking} a yes or no.`
+              : `${asking} a yes or no.`,
             pill: "Not recorded", tone: "attention",
             action: "Decide", href: kid ? `/portals/parent/consents?child=${kid.id}` : "/portals/parent/consents", due: "9999-12-31",
           });

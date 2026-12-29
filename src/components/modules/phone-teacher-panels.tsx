@@ -381,7 +381,8 @@ export function PhoneList({ panel, openDrawer }: { panel: Extract<Panel, { type:
       {searchable ? (
         <label className="mb-[14px] flex h-[48px] items-center gap-[10px] rounded-[16px] bg-white px-[14px]" style={{ boxShadow: RAISED }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C9A92" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
-          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Find by name" aria-label="Find in this list" className="min-w-0 flex-1 bg-transparent text-[14px] font-medium text-[#0D2315] outline-none placeholder:text-[#8C9A92]" />
+          {/* "Find by name" over a list of request types or papers is simply untrue (MO-016). */}
+          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder={panel.search ?? (panel.noun ? `Find a ${panel.noun}` : "Find by name")} aria-label={panel.search ?? "Find in this list"} className="min-w-0 flex-1 bg-transparent text-[14px] font-medium text-[#0D2315] outline-none placeholder:text-[#8C9A92]" />
         </label>
       ) : null}
       <BlockHead title={panel.title} sub={panel.sub} tag={panel.tag} tagTone={panel.tagTone} acts={panel.acts} openDrawer={openDrawer} />

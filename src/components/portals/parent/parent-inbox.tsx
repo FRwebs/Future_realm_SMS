@@ -201,7 +201,7 @@ export function ParentInbox({ school, you, messages, showChildren, empty }: Inbo
                     {open.acknowledgeAsked && !open.acknowledgedAt ? (
                       <button type="button" disabled={busy} onClick={() => void call(open.id, "acknowledge")} className="h-[52px] min-w-0 flex-1 rounded-[16px] text-[15px] font-extrabold text-white disabled:opacity-60" style={{ background: "#0D2315" }}>I have read this</button>
                     ) : (
-                      <Link href={"/portals/parent/requests?new=1" as Route} className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-[16px] text-[15px] font-extrabold text-white" style={{ background: "#0D2315" }}>Ask about this</Link>
+                      <Link href={"/portals/parent/requests?do=start-a-request" as Route} className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-[16px] text-[15px] font-extrabold text-white" style={{ background: "#0D2315" }}>Ask about this</Link>
                     )}
                   </div>
                 </div>

@@ -864,6 +864,14 @@ function DrawerPanel({
   }, [reviewing, outlookEndpoint]);
   const outlookBlocks = Boolean(outlookEndpoint) && reviewing && (!outlook || outlook.state !== "ready" || !outlook.canSend);
 
+  /**
+   * Where to go the moment the write lands, instead of stopping on the done sheet.
+   *
+   * Held in a ref rather than passed to `commit`, because the confirmation sheet hands `commit`
+   * straight to its own button and would call it with an event.
+   */
+  const straightOn = useRef<string | null>(null);
+
   async function commit() {
     setConfirm(null);
     // No endpoint means the drawer was authored as a confirmation only. It
@@ -878,6 +886,14 @@ function DrawerPanel({
     try {
       const answer = await sendJsonForData<typeof result>(submit.endpoint, submit.method ?? "POST", buildBody(submit, allFields, values, reason));
       setResult(answer && typeof answer === "object" ? answer : null);
+      // Straight on to the next one in the run: the confirmation is the new page appearing.
+      const onwards = straightOn.current;
+      straightOn.current = null;
+      if (onwards) {
+        router.push(onwards as Route);
+        onClose();
+        return;
+      }
       setDoneKind("saved");
       setCommitted(true);
       // The page is a server component reading live figures, so the decision
@@ -910,6 +926,15 @@ function DrawerPanel({
     }
   }
 
+  /** What both the main button and "Save & next" do: the same checks, then confirm or write. */
+  function send() {
+    if (blocked) { straightOn.current = null; stop(); return; }
+    if (gridUntouched) { straightOn.current = null; setError("Nothing has changed, so there is nothing to save. Tick or clear something, or close this."); return; }
+    if (reasonMissing) { straightOn.current = null; setTried(true); setError("Say why first: give the reason above."); return; }
+    // An action that names its own question (taking a request back) is asked it, form or no form.
+    if (staged || spec.confirmTitle) setConfirm("save"); else void commit();
+  }
+
   const primaryLabel = spec.commitLabel ?? (isEdit ? "Save changes" : "Confirm");
   const askBeforeWriting = spec.confirmTitle ??
     (staged && /^(add|create|new)\s/i.test(spec.title) && !isEdit
@@ -926,7 +951,7 @@ function DrawerPanel({
       cancel: "Go back",
       tone: "progress",
       pending,
-      onCancel: () => setConfirm(null),
+      onCancel: () => { straightOn.current = null; setConfirm(null); },
       onConfirm: commit,
     },
     discard: {
@@ -1422,15 +1447,26 @@ function DrawerPanel({
                     Next
                   </button>
                 ) : null}
+                {/*
+                  Saving and moving on in one press, for a form that is one of a run — the next
+                  child's remark, the next sheet. The done sheet is skipped: the new page appearing
+                  is the confirmation.
+                */}
+                {spec.next?.inOnePress ? (
+                  <button
+                    type="button"
+                    onClick={() => { straightOn.current = spec.next!.href; send(); }}
+                    hidden={!onLastStep || (staged && !reviewing)}
+                    disabled={pending || outlookBlocks}
+                    className="whitespace-nowrap rounded-[9px] border bg-white px-[15.5px] py-[9px] text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-[44px]"
+                    style={{ borderColor: "#CFDDD5", color: "#17604F" }}
+                  >
+                    {spec.next.inOnePress}
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => {
-                    if (blocked) { stop(); return; }
-                    if (gridUntouched) { setError("Nothing has changed, so there is nothing to save. Tick or clear something, or close this."); return; }
-                    if (reasonMissing) { setTried(true); setError("Say why first: give the reason above."); return; }
-                    // An action that names its own question (taking a request back) is asked it, form or no form.
-                    if (staged || spec.confirmTitle) setConfirm("save"); else void commit();
-                  }}
+                  onClick={() => { straightOn.current = null; send(); }}
                   hidden={!onLastStep || (staged && !reviewing)}
                   disabled={pending || outlookBlocks}
                   className="whitespace-nowrap rounded-[9px] px-[17px] py-[10px] text-[12px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"

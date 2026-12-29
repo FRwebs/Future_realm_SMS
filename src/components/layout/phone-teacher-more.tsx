@@ -62,7 +62,7 @@ const ON_THIS_SCREEN: Record<string, Entry[]> = {
 
 const QUICK: Entry[] = [
   { label: "Request leave", sub: "Balance and classes affected worked out for you", icon: PLUS, href: "/my-employment/leave" },
-  { label: "Report an absence today", sub: "The Principal is told straight away", icon: WARN, href: "/my-employment/my-assignments" },
+  { label: "Report an absence today", sub: "The Principal is told straight away", icon: WARN, href: "/my-employment/my-assignments?do=report-an-absence-today" },
   { label: "Ask about an assignment", sub: "A class, subject or cover is listed wrongly", icon: HELP, href: "/class-timetable/teaching" },
   { label: "Get help", sub: "Guides that work offline, or raise a ticket", icon: INFO, href: "/sync-support/help-support" },
 ];

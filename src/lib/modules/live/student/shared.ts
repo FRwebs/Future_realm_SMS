@@ -2,7 +2,7 @@ import { formatDay, isDefaultDateFormat } from "@/lib/date-format";
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import { SW } from "@/lib/api/student-workspace";
-import type { DrawerSpec, FormField, PanelTone, TabContent } from "@/lib/modules/panels";
+import type { DrawerSpec, FormField, PanelFact, PanelTone, TabContent } from "@/lib/modules/panels";
 
 export type Me = {
   id: string; name: string; first: string; admissionNumber: string; userCode?: string | null; arm: string; classId: string | null; level: string; category: string | null; stream: string | null; room: string | null;
@@ -127,9 +127,17 @@ export function askDrawer(people: Askable["people"], preset: { to?: string; topi
   };
 }
 
-export function handInDrawer(work: Work): DrawerSpec {
+export function handInDrawer(work: Work, today?: string): DrawerSpec {
   return {
     kicker: work.subject, title: `Hand in · ${work.title}`, mode: "form", sub: `Set by ${work.teacher}. ${work.state === "overdue" ? "It is late — hand it in anyway; your teacher is told it is late." : "Your teacher is told as soon as you hand it in."}`,
+    // What the work actually is, and when it is wanted. The form opened with neither, so a student
+    // reaching it from Today had to leave it again to find out what to write (MO-014).
+    facts: [
+      ["Due", today ? dueText(work, today) : dDow(work.due), work.state === "overdue" ? "Your teacher is told it is late" : `Set ${dDow(work.set)}`],
+      ["Marks", `${num(work.out)}`, "What this is out of"],
+      ["Instructions", work.description || "Your teacher gave no written instructions.", work.attachmentUrl ? "A file came with it" : ""],
+      ...(work.attachmentUrl ? [["The file", work.attachmentUrl, "Open it from your teacher’s link"] as PanelFact] : []),
+    ],
     fields: [
       { kind: "area", label: "A note for your teacher", placeholder: "What you did, or anything they should know.", value: "", span: 2, optional: true },
       { kind: "text", label: "Link to your work", placeholder: "A shared document or photo link, if you have one", value: "", span: 2, optional: true },

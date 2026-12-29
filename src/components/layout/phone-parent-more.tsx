@@ -28,7 +28,7 @@ type Entry = { label: string; sub: string; icon: string; href: string; page: str
 const QUICK: Entry[] = [
   { label: "Explain an absence", sub: "Tell the school why, in a minute", icon: CHECK, href: "/portals/parent/attendance", page: "attendance" },
   { label: "Pay fees", sub: "What is owed, and the ways to pay it", icon: CARDPAY, href: "/portals/parent/fees", page: "fees" },
-  { label: "Ask the school", sub: "Goes to a named person", icon: HELP, href: "/portals/parent/requests?new=1", page: "requests" },
+  { label: "Ask the school", sub: "Goes to a named person", icon: HELP, href: "/portals/parent/requests?do=start-a-request", page: "requests" },
   { label: "Book conferences", sub: "Pick a time with a teacher", icon: PEOPLE, href: "/portals/parent/meetings", page: "meetings" },
   { label: "Add school dates to my phone", sub: "Kept up to date, in your time zone", icon: CAL, href: "/portals/parent/calendar", page: "calendar" },
 ];

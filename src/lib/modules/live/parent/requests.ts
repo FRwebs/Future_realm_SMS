@@ -71,7 +71,8 @@ export async function requestsPage(child: string, query: Record<string, string |
           items: list.map((item) => requestItem(item, !one, data)),
         },
         {
-          type: "list", title: "Start a request", sub: "Choose what you need. Each type goes to one named role.",
+          // A list of request types is not found by name (MO-016).
+          type: "list", title: "Start a request", sub: "Choose what you need. Each type goes to one named role.", search: "Find what you need — fees, an absence, a result",
           items: startItems(data, one?.id),
         },
       ]),

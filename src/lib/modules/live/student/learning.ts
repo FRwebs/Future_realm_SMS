@@ -204,10 +204,14 @@ export async function subjectsPage(query: Record<string, string | undefined> = {
 
 /* ───────────────────────── assignments ───────────────────────── */
 
-function workDrawer(work: Work, today: string): DrawerSpec {
+function workDrawer(work: Work, today: string, canHandIn = true): DrawerSpec {
   const [state, tone] = workPill(work, today);
+  const owed = work.state === "todo" || work.state === "overdue";
   return {
     kicker: work.subject, title: work.title, sub: `Set by ${work.teacher} · ${dDow(work.set)}`, mode: "view", readOnly: true,
+    // Opening a piece of work still to do offered only "Close", so a student who read the
+    // instructions had to shut it and find the row again to hand anything in (MO-014).
+    ...(owed && canHandIn ? { edit: handInDrawer(work, today), editLabel: "Hand it in" } : {}),
     facts: [
       ["Status", state, work.state === "marked" && work.markedAt ? `Marked ${dDow(work.markedAt)}` : work.state === "handed" && work.handedAt ? `Handed in ${dDow(work.handedAt.slice(0, 10))}` : `Due ${dDow(work.due)}`],
       ["Instructions", work.description || "Your teacher gave no written instructions.", work.attachmentUrl ? "A file came with it" : ""],
@@ -249,14 +253,14 @@ export async function assignmentsPage(query: Record<string, string | undefined>)
   } else {
     table = {
       type: "table", title: "To do", sub: todo.length ? "Late work first, then by due date." : "You are all caught up.", noun: "piece of work", nounPlural: "pieces of work", head: ["Assignment", "Teacher", "Set", "Due", "Status", ""], per: 10, dense: true,
-      rows: todo.map((item): TableRow => ({ drawer: workDrawer(item, today), keywords: `${item.title} ${item.subject}`, cells: [nameCell(item), txt(item.teacher), txt(dDow(item.set)), txt(dueText(item, today), item.state === "overdue" ? "negative" : undefined), pillCell(item), { kind: "action", label: me.policy?.homework === false ? "Open" : "Hand in", drawer: me.policy?.homework === false ? workDrawer(item, today) : handInDrawer(item) }] })),
+      rows: todo.map((item): TableRow => ({ drawer: workDrawer(item, today, me.policy?.homework !== false), keywords: `${item.title} ${item.subject}`, cells: [nameCell(item), txt(item.teacher), txt(dDow(item.set)), txt(dueText(item, today), item.state === "overdue" ? "negative" : undefined), pillCell(item), { kind: "action", label: me.policy?.homework === false ? "Open" : "Hand in", drawer: me.policy?.homework === false ? workDrawer(item, today, false) : handInDrawer(item, today) }] })),
       empty: "Nothing to hand in.",     };
   }
   return {
     eyebrow: `${me.arm}${me.term ? ` · Week ${me.term.week}` : ""}`, title: "Assignments", desc: "Homework from all your subjects, in one place. Homework is practice — it is not part of your CA.", tabs, tab,
     // The phone floats this, as the mockup does, and only while something is actually waiting: it opens the oldest piece still
     // to hand in — the late one first — because that is the one a student has come to the page for.
-    ...(todo.length && me.policy?.homework !== false ? { primary: { label: "Hand in work", drawer: handInDrawer(todo[0]!) } } : {}),
+    ...(todo.length && me.policy?.homework !== false ? { primary: { label: "Hand in work", drawer: handInDrawer(todo[0]!, today) } } : {}),
     launchers: askable.people.length ? [
       { label: "Ask for more time", drawer: askDrawer(askable.people, { topic: "More time for an assignment", fmReads: askable.formMasterReads }) },
       { label: "Ask about the work", drawer: askDrawer(askable.people, { topic: "A question about work", fmReads: askable.formMasterReads }) },

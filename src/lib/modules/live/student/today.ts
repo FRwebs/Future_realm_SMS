@@ -101,7 +101,7 @@ export async function todayPage(): Promise<StudentContent> {
       row("minmax(0,1.25fr) minmax(0,1fr)", [
         {
           type: "list", title: "Due soon", sub: todo.length ? "Late work first, then by due date." : "Nothing to hand in.", empty: "You are all caught up.", acts: [{ label: "All work", href: "/portals/student/assignments" }],
-          items: todo.slice(0, 6).map((item): ListItem => { const [label, tone] = workPill(item, today); const x = dayOf(item.due); return { lead: { top: MON3[x.getUTCMonth()]!.toUpperCase(), value: String(x.getUTCDate()), tone }, label: item.title, sub: `${item.subject} · due ${dueText(item, today).replace(/^(Today|Tomorrow)/, (m) => m.toLowerCase())}`, pill: label, tone, viewLabel: canHandIn ? "Hand in" : "Open", ...(canHandIn ? { drawer: handInDrawer(item) } : { href: "/portals/student/assignments" }) }; }),
+          items: todo.slice(0, 6).map((item): ListItem => { const [label, tone] = workPill(item, today); const x = dayOf(item.due); return { lead: { top: MON3[x.getUTCMonth()]!.toUpperCase(), value: String(x.getUTCDate()), tone }, label: item.title, sub: `${item.subject} · due ${dueText(item, today).replace(/^(Today|Tomorrow)/, (m) => m.toLowerCase())}`, pill: label, tone, viewLabel: canHandIn ? "Hand in" : "Open", ...(canHandIn ? { drawer: handInDrawer(item, today) } : { href: "/portals/student/assignments" }) }; }),
         },
         { type: "list", title: "Coming up", sub: "From the school calendar.", acts: [{ label: "Calendar", href: "/portals/student/calendar" }], items: upcoming.map((event) => eventItem(event)), empty: "Nothing is on the calendar yet." },
       ]),
