@@ -311,7 +311,13 @@ function tableRow(row: TableRow, head: string[], index: number, router: ReturnTy
    * structure and every permission past Create from a person's access — the
    * same fault on nineteen lists (MO-008). A row is taller; nothing is lost.
    */
-  const sub = [lead?.sub, ...others.map(({ cell, label }) => (label && plain(cell).length < 18 ? `${label} ${plain(cell)}` : plain(cell)))].filter(Boolean).join(" · ");
+  /*
+   * A person named in a column carries a line about them — a requester's role, a
+   * guardian's relationship — which `plain` drops, so the row read "Amaka" and
+   * nothing else about who had asked (MO-008).
+   */
+  const detail = (cell: TableCellKind) => (cell.kind === "name" && cell.sub?.trim() ? `${cell.name} · ${cell.sub.trim()}` : plain(cell));
+  const sub = [lead?.sub, ...others.map(({ cell, label }) => (label && detail(cell).length < 18 ? `${label} ${detail(cell)}` : detail(cell)))].filter(Boolean).join(" · ");
   const target = row.drawer ?? action?.drawer;
   const href = row.href ?? action?.href;
   return {

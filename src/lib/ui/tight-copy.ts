@@ -100,7 +100,7 @@ export function isData(text: string): boolean {
 
 /** Keep as many of a data line's segments as fit the budget, dropping any that are really a sentence in disguise. */
 export function segments(text: string, max: number): string {
-  const parts = text
+  const trimmed = text
     .split(" · ")
     .map((part) => {
       const inner = sentences(part);
@@ -108,8 +108,25 @@ export function segments(text: string, max: number): string {
       const data = inner.filter((piece) => isData(piece.replace(/\.$/, "")));
       return data.length ? data.join(" ").replace(/\.$/, "") : part;
     })
-    .map((part) => (part.length > 34 && !isData(part) ? cut(part.replace(/\.$/, "")) : part))
-    .filter((part) => part.length <= 44 || isData(part));
+    .map((part) => (part.length > 34 && !isData(part) ? cut(part.replace(/\.$/, "")) : part));
+
+  /*
+   * The first segment is what the line is about, and it is never dropped — only
+   * shortened. Dropping it left "What reached this family" showing a channel and
+   * a date with no message, which is the one part a parent's record is read for
+   * (MO-008). The segments after it are detail, and a long one still goes.
+   */
+  const [about = "", ...rest] = trimmed;
+  const leadIn = (part: string) => {
+    if (part.length <= max) return part;
+    const seam = fit(part, max);
+    if (seam && seam.length <= max) return seam;
+    // One long sentence with no seam to cut at — a parent's message is often
+    // exactly that. Whole words up to the budget, and a mark saying there is
+    // more; the row opens the whole of it.
+    return `${part.slice(0, max - 1).replace(/\s+\S*$/, "").replace(/[,;:.]$/, "")}…`;
+  };
+  const parts = [leadIn(about), ...rest.filter((part) => part.length <= 44 || isData(part))];
 
   let out = parts.shift() ?? "";
   for (const part of parts) {
