@@ -88,7 +88,16 @@ async function curriculumTab(query: Q): Promise<TabContent> {
   const opened = Number.isFinite(week) && week > 0;
   const workspace = embed("scheme-workspace", { overview, scheme, initialWeek: opened ? week : undefined });
   // A week that has been opened is the editor on every screen. Until then the phone reads the scheme as a list: one row for each week.
-  const phone = opened ? [] : phoneScheme(overview, scheme, chosen, Boolean(query.subject));
+  /*
+   * Except when there is nothing to list. The three ways to plan a term — fill it from the published
+   * outline, import a file, or start blank — live in the workspace and lay out in one column, so the
+   * phone reads that. It used to get an empty list and a line telling the teacher to find a bigger
+   * screen, with "Add a subject" beside it, which then refused because the subject was already
+   * theirs (MO-039).
+   */
+  const choosing = overview.subjects.length > 1 && !query.subject;
+  const nothingPlanned = Boolean(scheme) && !choosing && !scheme!.weeks.some((entry) => entry.kind === "teach" || entry.kind === "rev");
+  const phone = opened || nothingPlanned ? [] : phoneScheme(overview, scheme, chosen, Boolean(query.subject));
   const thisWeek = scheme && !scheme.readOnly && scheme.term.current ? scheme.weeks.find((entry) => entry.week === scheme.term.current && entry.kind !== "free" && entry.kind !== "pre") : undefined;
   // The mockup's Curriculum opens on this week's note, as Notes does, and its word follows where
   // that note stands. "Add a subject" is a launcher beside it, not the thing the page is for.
@@ -152,7 +161,7 @@ export function phoneScheme(overview: Overview, scheme: SchemeData | null, chose
     ] }),
     shown({
       type: "list", title: `${scheme.subject} · ${term.name.toLowerCase()}`, sub: scheme.readOnly ? "You read this scheme; the subject’s teacher plans it." : "Tap a week to open its note, edit its topic, mark it covered, or push it on.",
-      empty: "Nothing is planned for this term yet. Open the scheme on a larger screen, or add the subject from the standard curriculum.",
+      empty: "Nothing is planned for this term yet.",
       items: teach.length || scheme.weeks.some((entry) => entry.kind === "free" && entry.topic)
         ? scheme.weeks.filter((entry) => entry.kind !== "pre" && (entry.kind !== "free" || entry.topic)).map((entry) => {
             const now = term.current === entry.week;

@@ -283,7 +283,7 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
             </div>
             <p className="mt-[3.5px] text-[11px] leading-normal" style={{ color: MUTED }}>{scheme.arms.join(", ")} · {scheme.term.name}, {scheme.term.session}{scheme.schemeStatus !== "None" ? ` · scheme ${scheme.schemeStatus.toLowerCase()}` : ""}</p>
           </div>
-          <div className="flex flex-none flex-wrap items-center justify-end gap-[7px]">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-[7px] max-md:w-full max-md:justify-start">
             {editing ? (
               <>
                 <Act onClick={() => (changedCount ? setConfirm("discard") : setDraft(null))}>Discard changes</Act>
@@ -370,7 +370,7 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
             {/* the weeks, and the one that is open */}
             <div className="grid max-md:flex max-md:flex-col lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,1fr)]">
               <div className="min-w-0">
-                <div className="grid items-center gap-3 border-b px-[18px] py-[9px]" style={{ gridTemplateColumns: cols, background: "#F7FAF8", borderColor: "#E6EEE9" }}>
+                <div className="grid items-center gap-3 border-b px-[18px] py-[9px] max-md:hidden" style={{ gridTemplateColumns: cols, background: "#F7FAF8", borderColor: "#E6EEE9" }}>
                   {["Wk", "Topic", "Status", editing ? "Move" : "Note"].map((head, i) => <span key={head} className={LABEL} style={{ color: MUTED, textAlign: i === 3 ? "right" : undefined }}>{head}</span>)}
                 </div>
                 <ul>
@@ -386,9 +386,9 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
                       <li key={entry.week} className="relative border-b" style={{ borderColor: "#F2F7F4", background: on ? "#F1F8F4" : marked ? "#FFFCF2" : "#fff", boxShadow: on ? "inset 3px 0 0 #12796A" : undefined }}>
                         {/* A click anywhere on the row opens the week for the mouse; the week-number button is the same action for the keyboard. */}
                         {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-                        <div className="grid cursor-pointer items-center gap-3 px-[18px]" style={{ gridTemplateColumns: cols, paddingTop: editing ? 7 : 9, paddingBottom: editing ? 7 : 9 }} onClick={() => setSelected(entry.week)}>
-                          <button type="button" aria-label={`Open week ${entry.week}`} aria-current={on ? "true" : undefined} onClick={(event) => { event.stopPropagation(); setSelected(entry.week); }} className="flex h-[28px] w-[28px] items-center justify-center rounded-[8px] text-[11px] font-extrabold tabular-nums" style={badge}>{entry.week}</button>
-                          <span className="min-w-0">
+                        <div className="cursor-pointer gap-x-3 gap-y-[7px] px-[18px] max-md:flex max-md:flex-wrap max-md:items-center md:grid md:items-center" style={{ gridTemplateColumns: cols, paddingTop: editing ? 7 : 9, paddingBottom: editing ? 7 : 9 }} onClick={() => setSelected(entry.week)}>
+                          <button type="button" aria-label={`Open week ${entry.week}`} aria-current={on ? "true" : undefined} onClick={(event) => { event.stopPropagation(); setSelected(entry.week); }} className="flex h-[28px] w-[28px] flex-none items-center justify-center rounded-[8px] text-[11px] font-extrabold tabular-nums" style={badge}>{entry.week}</button>
+                          <span className="min-w-0 max-md:flex-1 max-md:basis-[calc(100%-42px)]">
                             {editing ? (
                               <input className="min-h-[30px] w-full min-w-0 rounded-[8px] border bg-white px-[9px] py-[6px] text-[12px] font-semibold outline-hidden focus:border-[#12796A]" style={{ color: INK, borderColor: free && !entry.topic ? "#C2D2C8" : marked ? "#BFDCD1" : CARD_BORDER, borderStyle: free && !entry.topic ? "dashed" : "solid" }} value={entry.topic} placeholder={free ? `Name a topic for week ${entry.week}` : `Topic for week ${entry.week}`} onClick={(event) => event.stopPropagation()} onFocus={() => setSelected(entry.week)} onChange={(event) => patch(index, { topic: event.target.value })} aria-label={`Week ${entry.week} topic`} />
                             ) : (
@@ -466,6 +466,16 @@ function Workspace({ overview, scheme, initialWeek }: WorkspaceProps) {
           </>
         ) : null}
       </section>
+
+      {editing ? (
+        <div className="sticky bottom-0 z-[30] -mt-[12px] flex items-center gap-[10px] rounded-t-[20px] border-t bg-white px-[14px] pb-[calc(12px+env(safe-area-inset-bottom))] pt-[11px] md:hidden" style={{ borderColor: RULE, boxShadow: "0 -12px 30px -22px rgba(13,35,21,0.45)" }}>
+          <span className="min-w-0 flex-1 text-[12px] font-semibold" style={{ color: changedCount ? "#8A6410" : MUTED }}>
+            {changedCount ? `${changedCount} week${changedCount === 1 ? "" : "s"} changed, not saved yet` : "Change a week to enable saving"}
+          </span>
+          <Btn small onClick={() => (changedCount ? setConfirm("discard") : setDraft(null))}>Discard</Btn>
+          <Btn small kind="primary" busy={busy === "save"} disabled={!changedCount} onClick={() => setConfirm("save")}>Save</Btn>
+        </div>
+      ) : null}
 
       {confirm === "save" ? (
         <Confirm title={`Save ${changedCount} changed week${changedCount === 1 ? "" : "s"}?`} body={`This changes the scheme for ${scheme.arms.join(", ")}. ${scheme.schemeStatus === "Approved" || scheme.schemeStatus === "Submitted" ? "The scheme goes back to draft so it can be signed again. " : ""}Notes follow their topics when you move them.`} confirm="Save the scheme" busy={busy === "save"} onConfirm={save} onCancel={() => setConfirm(null)}>
@@ -640,9 +650,9 @@ function WeekEditor({ scheme, index, value, locked, noted, onChange, onClear }: 
           {value.resources.length ? (
             <ul className="mb-2 grid gap-1.5">{value.resources.map((resource, at) => <li key={at} className="flex items-center gap-2 text-[12px]"><span className="rounded-[6px] px-[7px] py-[2px] text-[11px] font-bold" style={{ background: "#EEF4F0", color: MUTED }}>{resource.kind}</span><span className="min-w-0 flex-1 truncate" style={{ color: INK }}>{resource.label}</span><button type="button" aria-label="Remove resource" onClick={() => onChange({ resources: value.resources.filter((_, i) => i !== at) })} className="text-[13px]" style={{ color: "#B23B3B" }}>×</button></li>)}</ul>
           ) : null}
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             <select className={`${inputClass} w-[130px]! flex-none`} value={resourceKind} onChange={(event) => setResourceKind(event.target.value)} aria-label="Kind of resource">{scheme.resourceKinds.map((kind) => <option key={kind}>{kind}</option>)}</select>
-            <input className={inputClass} value={resourceLabel} onChange={(event) => setResourceLabel(event.target.value)} placeholder="What it is, or a link" aria-label="Resource" />
+            <input className={`${inputClass} min-w-0 flex-1`} value={resourceLabel} onChange={(event) => setResourceLabel(event.target.value)} placeholder="What it is, or a link" aria-label="Resource" />
             <Btn small disabled={!resourceLabel.trim()} onClick={() => { onChange({ resources: [...value.resources, { kind: resourceKind, label: resourceLabel.trim() }] }); setResourceLabel(""); }}>Add</Btn>
           </div>
         </div>
