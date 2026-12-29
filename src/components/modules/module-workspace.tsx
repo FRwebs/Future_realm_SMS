@@ -386,8 +386,42 @@ function PhoneAsks({ launchers, openDrawer }: { launchers: PanelAction[]; openDr
 export function spilled(launchers: PanelAction[] | undefined, primary?: PanelAction): PanelAction[] {
   const all = launchers ?? [];
   const onHead = all.slice(0, primary ? 1 : 2);
-  return [...onHead.map((act) => ({ ...act, primary: false, phoneOnly: true })), ...all.slice(onHead.length)];
+  /*
+    A laptop's head card has room for two, so the rest spill onto the first panel's strip. A phone
+    draws every one of them in the page's own quick-buttons row under the title instead, which is
+    where the design puts them — so nothing spills there: the two the head would carry are not
+    repeated, and the rest are marked for laptop width only (MO-023).
+  */
+  return all.slice(onHead.length).map((act) => ({ ...act, laptopOnly: true }));
 }
+
+/**
+ * The page's own shortcuts, as a row of quick buttons under its title on a phone.
+ *
+ * The design draws these at the top of a page — "Send reminders" on Collections — and they were
+ * reaching a phone only by spilling onto the first panel's strip, which on Collections is below
+ * five stat tiles: 437px under the title, a screen and a half away (MO-023). A student's asks are
+ * left out, because that portal draws its own row of them at the foot of the page.
+ */
+function PhoneQuickActions({ acts, openDrawer, kind }: { acts: PanelAction[]; openDrawer: (spec: DrawerSpec) => void; kind: string | null }) {
+  const blocked = useBlocked();
+  const shown = (kind === "student" ? acts.filter((act) => !act.drawer) : acts).filter((act) => !blocked(act));
+  if (!shown.length) return null;
+  return (
+    <div className="-mx-4 flex gap-[8px] overflow-x-auto px-4 pb-[2px] md:hidden" style={{ scrollbarWidth: "none" }}>
+      {shown.map((act) =>
+        act.href ? (
+          <Link key={act.label} href={act.href as Route} className={QUICK_ACTION} style={QUICK_ACTION_STYLE}>{act.label}</Link>
+        ) : act.drawer ? (
+          <button key={act.label} type="button" onClick={() => openDrawer(act.drawer!)} className={QUICK_ACTION} style={QUICK_ACTION_STYLE}>{act.label}</button>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
+const QUICK_ACTION = "inline-flex min-h-[42px] flex-none items-center whitespace-nowrap rounded-full border px-[16px] text-[13px] font-bold";
+const QUICK_ACTION_STYLE = { background: "#fff", borderColor: "#E4EDE8", color: "#0D2315" };
 
 /**
  * One tab of a module: its header, its panels, and the drawer they share.
@@ -551,6 +585,7 @@ export function ModuleWorkspace({
 
       {/* The teacher's phone puts the segments first and the screen's name under them, as its mockup does. */}
       {kind !== null && !PHONE_NO_HEAD.includes(pathname.replace(/\/$/, "")) ? <PhoneHead eyebrow={phoneEyebrow ?? eyebrow} title={phoneTitle ?? title} description={phoneDesc ?? description} /> : null}
+      {kind !== null && launchers?.length ? <PhoneQuickActions acts={launchers} openDrawer={setDrawer} kind={kind} /> : null}
 
       {body}
 

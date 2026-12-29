@@ -147,6 +147,20 @@ export default async function AppLayout({
   const navBadges = session.role === "STUDENT" ? studentBadges.counts : session.role === "PARENT" ? (parentRail?.counts ?? {}) : teacherBadges;
   const navBadgeTones = session.role === "STUDENT" ? studentBadges.tones : session.role === "PARENT" ? parentRail?.tones : undefined;
 
+  /*
+    How many decisions are waiting on this person, for the Approvals tab.
+
+    No tab in the School Admin bar carried a count at all, because the bar's counts were only ever
+    passed for a teacher — so six approvals could be waiting for the Principal with nothing on the
+    bar to say so (MO-023, decided 29 Dec: a count on Approvals and nowhere else). Approvals is the
+    one tab where a number means "you are holding someone up"; a fee that is overdue or a register
+    that is unmarked is the page's business, not the bar's. Read only for someone who has an
+    Approvals tab to put it on, and never allowed to fail the layout.
+  */
+  const adminBadges = adminGroups.length && phoneTabs?.primaryIds.includes("a_m13")
+    ? await apiGet<{ waiting: number }>("/api/v1/approvals-hub/count").then((answer) => ({ a_m13: answer.waiting })).catch(() => ({}))
+    : {};
+
   // A person limited to a department or a campus is told so on every page, so a short list is never read as the whole school.
   const account = adminGroups.length ? await getServerAccount(session.schoolId, session.userId) : null;
   const limited = account?.limited ?? null;
@@ -161,7 +175,7 @@ export default async function AppLayout({
       currentTermName={schoolContext?.currentTerm}
       platformSync={platformSync}
       teacherRail={teacherRail}
-      navBadges={teacherRail ? navBadges : undefined}
+      navBadges={teacherRail ? navBadges : Object.keys(adminBadges).length ? adminBadges : undefined}
       navBadgeTones={teacherRail ? navBadgeTones : undefined}
       studentChrome={studentChrome}
       parentChrome={parentChrome}

@@ -449,6 +449,14 @@ export type PanelAction = {
    * strip and marks them with this, which hides them again on a laptop where the head has them.
    */
   phoneOnly?: boolean;
+  /**
+   * Drawn only from laptop width up.
+   *
+   * A phone draws every one of a page's shortcuts in its own row under the title, where the design
+   * puts them (MO-023) — so the copies the workspace spills onto the first panel's strip, which are
+   * for a laptop whose head card has room for only two, must not appear there as well.
+   */
+  laptopOnly?: boolean;
 } & Trigger;
 
 export type ListItem = {

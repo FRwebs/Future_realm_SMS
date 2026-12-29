@@ -50,7 +50,10 @@ export const SCHOOL_PHONE_ICON: Record<string, string> = {
  * guessed the same four for both would send one of them through More every time.
  */
 const BY_ROLE: Array<{ roles: Role[]; tabs: string[] }> = [
-  { roles: ["SCHOOL_OWNER", "PROPRIETOR"], tabs: ["m1", "m10", "m13", "m14"] },
+  // The owner read Today, Fees, Approvals, Insights where the design and the Principal both have
+  // Today, Attendance, Approvals, Fees — one bar for everyone in the school (MO-023, decided
+  // 29 Dec). Insights is one tap away under More.
+  { roles: ["SCHOOL_OWNER", "PROPRIETOR"], tabs: ["m1", "m4", "m13", "m10"] },
   { roles: ["PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS", "VICE_PRINCIPAL_ADMINISTRATION", "VICE_PRINCIPAL_SPECIAL_DUTIES", "ADMINISTRATOR", "ADMIN_OFFICER"], tabs: ["m1", "m4", "m13", "m10"] },
   { roles: ["EXAM_OFFICER", "EXAMINATION_OFFICER"], tabs: ["m1", "m5", "m6", "m4"] },
   { roles: ["BURSAR", "ACCOUNTANT", "ACCOUNT_OFFICER", "FINANCE_MANAGER"], tabs: ["m1", "m10", "m13", "m12"] },

@@ -58,8 +58,11 @@ function Chevron() {
 }
 
 /** A block's heading sits above its card, as the mockup draws it: the name, a small tag beside it, one line under. */
-export function BlockHead({ title, sub, tag, tagTone, acts, openDrawer }: { title?: string; sub?: string; tag?: string; tagTone?: PanelTone; acts?: PanelAction[]; openDrawer: OpenDrawer }) {
+export function BlockHead({ title, sub, tag, tagTone, acts: given, openDrawer }: { title?: string; sub?: string; tag?: string; tagTone?: PanelTone; acts?: PanelAction[]; openDrawer: OpenDrawer }) {
   const ui = useUiText();
+  // A page's own shortcuts are drawn in its quick-buttons row on a phone, and spill onto this strip
+  // for a laptop only; drawing them here as well would say everything twice (MO-023).
+  const acts = (given ?? []).filter((act) => !act.laptopOnly);
   // The phone's copy rule, same as a panel's sub-heading on a laptop.
   const line = tightFor(true, "bsub", sub);
   if (!title && !line) return null;

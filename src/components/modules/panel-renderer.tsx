@@ -247,7 +247,7 @@ export function splitActs(acts: PanelAction[] | undefined): { shown: PanelAction
   return { shown: all.filter((act) => act.phoneOnly || keep.has(act)), more: own.filter((act) => !keep.has(act)) };
 }
 
-function panelActClass(primary?: boolean, phoneOnly?: boolean) {
+function panelActClass(primary?: boolean, phoneOnly?: boolean, laptopOnly?: boolean) {
   return cn(
     "inline-flex items-center whitespace-nowrap rounded-[8px] text-[11px] font-semibold transition-[background,border-color] duration-150",
     primary
@@ -255,6 +255,8 @@ function panelActClass(primary?: boolean, phoneOnly?: boolean) {
       : "border border-[#DEE8E2] bg-white px-[10px] py-[5.5px] text-[#435048] hover:border-[#BFDCD1] hover:bg-[#F1F8F4]",
     // The page head carries this one on a laptop and is not drawn at all on a phone.
     phoneOnly && "md:hidden",
+    // A phone draws it in the page's own quick-buttons row instead.
+    laptopOnly && "max-md:hidden",
   );
 }
 
@@ -357,7 +359,7 @@ export function PanelHeader({
                     key={act.label}
                     type="button"
                     onClick={onExport}
-                    className={panelActClass(act.primary, act.phoneOnly)}
+                    className={panelActClass(act.primary, act.phoneOnly, act.laptopOnly)}
                   >
                     {act.label}
                   </button>
@@ -367,7 +369,7 @@ export function PanelHeader({
                     trigger={act}
                     label={act.label}
                     openDrawer={openDrawer}
-                    className={panelActClass(act.primary, act.phoneOnly)}
+                    className={panelActClass(act.primary, act.phoneOnly, act.laptopOnly)}
                   />
                 ),
               )}
