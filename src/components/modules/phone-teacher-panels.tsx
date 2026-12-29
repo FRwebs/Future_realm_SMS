@@ -78,13 +78,33 @@ export function BlockHead({ title, sub, tag, tagTone, acts, openDrawer }: { titl
         </h2>
         {(acts ?? []).slice(0, 1).map((act) =>
           act.href ? (
-            <Link key={act.label} href={act.href as Route} className="flex-none text-[13px] font-extrabold text-[#12796A]">{act.label}</Link>
+            <Link key={act.label} href={act.href as Route} className="flex min-h-[44px] flex-none items-center text-[13px] font-extrabold text-[#12796A]">{act.label}</Link>
           ) : act.drawer ? (
-            <button key={act.label} type="button" onClick={() => openDrawer(act.drawer!)} className="flex-none text-[13px] font-extrabold text-[#12796A]">{act.label}</button>
+            <button key={act.label} type="button" onClick={() => openDrawer(act.drawer!)} className="flex min-h-[44px] flex-none items-center text-[13px] font-extrabold text-[#12796A]">{act.label}</button>
           ) : null,
         )}
       </div>
       {line ? <p className="mt-[4px] text-pretty text-[13px] leading-[1.45] text-[#5F6E65]">{line}</p> : null}
+      {/*
+        Everything else this panel can do.
+
+        Only the first was kept, on the line beside the title where there is room for one — so
+        "Print the statement", "Message about one child", "Log a request" and "Publish the cycle"
+        were simply absent from a phone, and an area of someone's access map could be removed but
+        never edited (MO-043). The rest take a wrapping row of their own underneath, where length
+        costs nothing.
+      */}
+      {(acts ?? []).length > 1 ? (
+        <div className="mt-[8px] flex flex-wrap gap-[8px]">
+          {(acts ?? []).slice(1).map((act) =>
+            act.href ? (
+              <Link key={act.label} href={act.href as Route} className="inline-flex min-h-[40px] items-center rounded-[12px] bg-[#EEF4F0] px-[14px] text-[13px] font-extrabold text-[#0D2315]">{act.label}</Link>
+            ) : act.drawer ? (
+              <button key={act.label} type="button" onClick={() => openDrawer(act.drawer!)} className="inline-flex min-h-[40px] items-center rounded-[12px] bg-[#EEF4F0] px-[14px] text-[13px] font-extrabold text-[#0D2315]">{act.label}</button>
+            ) : null,
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
