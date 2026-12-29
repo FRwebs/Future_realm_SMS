@@ -45,6 +45,51 @@ export class TeacherTimetableService {
       prisma.timetableEntry.count({ where: { schoolId, termId: term.id, isPublished: true } })
     ]);
 
+    /*
+      The whole day of each class this teacher is timetabled with.
+
+      Opening one of their own classes showed only their own periods in it, so a teacher could not
+      see what else the class has that day — which is what makes "I have them period 3" mean
+      anything (MO-021). Scoped to classes they already hold a published period in: this says
+      nothing about a class that is not theirs.
+    */
+    const ownClassIds = [...new Set(entries.map((entry) => entry.classId))];
+    const classEntries = ownClassIds.length
+      ? await prisma.timetableEntry.findMany({
+          where: { schoolId, termId: term.id, classId: { in: ownClassIds }, isPublished: true, subjectId: { not: null } },
+          include: { classRoom: true, subject: true },
+          orderBy: [{ dayOfWeek: "asc" }, { periodNumber: "asc" }],
+        })
+      : [];
+    // A period names its teacher by id only, so the names are read in one go.
+    const teacherIds = [...new Set(classEntries.map((entry) => entry.teacherId).filter((id): id is string => Boolean(id)))];
+    const teacherNames = new Map(
+      teacherIds.length
+        ? (await prisma.user.findMany({ where: { schoolId, id: { in: teacherIds } }, select: { id: true, firstName: true, lastName: true } })).map((person) => [person.id, `${person.firstName} ${person.lastName}`.trim()])
+        : [],
+    );
+    const classWeeks = ownClassIds.map((classId) => {
+      const own = classEntries.filter((entry) => entry.classId === classId);
+      const numbers = [...new Set(own.map((entry) => entry.periodNumber))].sort((a, b) => a - b);
+      return {
+        classId,
+        arm: armName(own[0]?.classRoom ?? null),
+        rows: numbers.map((periodNumber) => {
+          const first = own.find((entry) => entry.periodNumber === periodNumber)!;
+          return {
+            n: periodNumber,
+            time: `${first.startsAt}–${first.endsAt}`,
+            cells: DAYS.map((day) => {
+              const entry = own.find((candidate) => candidate.periodNumber === periodNumber && candidate.dayOfWeek === day);
+              if (!entry) return null;
+              const teacher = entry.teacherId ? teacherNames.get(entry.teacherId) ?? "" : "";
+              return { subject: entry.subject?.name ?? "", teacher: teacher || "No teacher", room: entry.venue ?? null, mine: entry.teacherId === session.userId };
+            }),
+          };
+        }),
+      };
+    });
+
     /* the week: one row per period number, five days across */
     const periodNumbers = [...new Set(entries.map((entry) => entry.periodNumber))].sort((a, b) => a - b);
     const week = periodNumbers.map((periodNumber) => {
@@ -72,7 +117,7 @@ export class TeacherTimetableService {
     return {
       date: date.toISOString().slice(0, 10), clock, schoolDay, weekday: DAY_NAMES[dow - 1] ?? null,
       published: publishedAnywhere > 0, week, periods, weekCount, teachingPerWeek: me.teaching.reduce((sum, row) => sum + row.periods, 0),
-      days: DAY_NAMES
+      days: DAY_NAMES, classWeeks
     };
   }
 

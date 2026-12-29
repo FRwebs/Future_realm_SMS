@@ -20,6 +20,8 @@ type TimetableView = {
   published: boolean;
   days: string[];
   week: Array<{ n: number; time: string; cells: Array<{ subject: string; short: string; arm: string; room: string | null } | null> }>;
+  /** The whole week of each class this teacher is timetabled with, their own periods marked. */
+  classWeeks?: Array<{ classId: string; arm: string; rows: Array<{ n: number; time: string; cells: Array<{ subject: string; teacher: string; room: string | null; mine: boolean } | null> }> }>;
   periods: Array<{ periodNumber: number; from: string; to: string; classId: string; arm: string; subjectId: string; subject: string; room: string; note: string; state: "done" | "now" | "next" | "later" }>;
   weekCount: number;
   teachingPerWeek: number;
@@ -85,12 +87,32 @@ function timetableTab(v: TimetableView, me: TeacherWorkspaceView, schoolName: st
   const rank = (entry: Cls) => (entry.form && !entry.cover ? 0 : entry.cover ? 2 : 1);
   classes.sort((a, b) => rank(a) - rank(b));
   const inWeek = (arm: string) => (v.published ? v.week.reduce((sum, line) => sum + line.cells.filter((entry) => entry?.arm === arm).length, 0) : 0);
-  // When this class is taught, day by day. The class's own record belongs to the office, so the list answers here rather than linking there.
-  const whenTaught = (arm: string): PanelFact[] => {
-    const days = v.published
-      ? v.days.map((day, index): PanelFact => [day, v.week.flatMap((line) => { const entry = line.cells[index]; return entry?.arm === arm ? [`${line.time} ${entry.subject}${entry.room ? ` · ${entry.room}` : ""}`] : []; }).join(", ")]).filter((fact) => fact[1])
-      : [];
-    return days.length ? days : [["This week", v.published ? "No period of yours in this class" : "The school has not published its timetable yet"]];
+  /*
+    The class's own week, day by day — not just the teacher's periods in it.
+
+    Showing only their own left a teacher with a list of lesson times and no idea what else the
+    class has that day, which is most of what makes "I have them period 3" mean anything (MO-021).
+    The class's whole day is read now, with the teacher's own lessons marked "yours". It is scoped
+    to classes they already hold a published period in, so it says nothing about anyone else's.
+
+    Where the school has not sent the class's week — an older release, or a class with nothing
+    published — this falls back to the teacher's own periods rather than showing an empty day.
+  */
+  const whenTaught = (classId: string, arm: string): PanelFact[] => {
+    if (!v.published) return [["This week", "The school has not published its timetable yet"]];
+    const whole = v.classWeeks?.find((entry) => entry.classId === classId);
+    if (whole?.rows.length) {
+      const days = v.days.map((day, index): PanelFact => {
+        const lessons = whole.rows.flatMap((line) => {
+          const cell = line.cells[index];
+          return cell ? [`${line.time} ${cell.subject}${cell.mine ? " · yours" : ` · ${cell.teacher}`}${cell.room ? ` · ${cell.room}` : ""}`] : [];
+        });
+        return [day, lessons.join("\n")];
+      }).filter((fact) => fact[1]);
+      return days.length ? days : [["This week", `Nothing is timetabled for ${arm} yet`]];
+    }
+    const own = v.days.map((day, index): PanelFact => [day, v.week.flatMap((line) => { const entry = line.cells[index]; return entry?.arm === arm ? [`${line.time} ${entry.subject}${entry.room ? ` · ${entry.room}` : ""}`] : []; }).join(", ")]).filter((fact) => fact[1]);
+    return own.length ? own : [["This week", "No period of yours in this class"]];
   };
   const nextOne = v.periods.find((period) => period.state === "next" || period.state === "now");
   const phoneTitle = "Your classes";
@@ -119,7 +141,7 @@ function timetableTab(v: TimetableView, me: TeacherWorkspaceView, schoolName: st
                 tone: entry.cover ? ("attention" as const) : entry.form ? ("positive" as const) : ("progress" as const),
                 label: entry.arm,
                 sub: `${entry.subjects.length ? `${entry.subjects.length > 2 ? `${entry.subjects.length} subjects` : entry.subjects.join(", ")}${entry.form ? " · form class" : ""}` : entry.form ? "Form class" : "Timetabled"} · ${week} ${week === 1 ? "period" : "periods"} a week`,
-                pill: entry.cover ? "Cover" : entry.form ? "Form class" : "Subject", facts: whenTaught(entry.arm),
+                pill: entry.cover ? "Cover" : entry.form ? "Form class" : "Subject", facts: whenTaught(entry.id, entry.arm),
               };
             }),
             foot: classes.some((entry) => entry.cover) ? "A cover class leaves this list on the day the cover ends." : "Your classes are set by the office. Something wrong? Ask from Teaching.",
