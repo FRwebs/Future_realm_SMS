@@ -24,9 +24,20 @@ const norm = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
 /** "PRIMARY_4" and "Primary 4" are the same level; the senior school is "SS" in one place and "SSS" in another. */
 const levelKey = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]+/g, "").replace(/^SSS/, "SS");
 const pretty = (code: string) => code.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()).replace(/^(jss|ss|sss)\b/i, (m) => m.toUpperCase());
+/**
+ * The levels of a subject, whatever the server sent.
+ *
+ * The column behind them is nullable JSON, so a subject whose levels the office has never set
+ * arrived as null — and reading `.length` on it inside a map took the whole "Add a subject" page
+ * down with "Cannot read properties of null" (ST-038). The server normalises it now; this is here
+ * so a page served by an older one still opens.
+ */
+const levelsOf = (levels: unknown): string[] => (Array.isArray(levels) ? levels.filter((level): level is string => typeof level === "string") : []);
+
 /** Where a subject is taught, for telling apart the subjects the school lists once for each stage. */
-const stageOf = (levels: string[], section: string) => {
-  if (!levels.length) return section.replace(/_/g, " ").toLowerCase();
+export const stageOf = (given: unknown, section: string) => {
+  const levels = levelsOf(given);
+  if (!levels.length) return (section ?? "").replace(/_/g, " ").toLowerCase();
   const first = pretty(levels[0]!);
   const last = levels.length > 1 ? levels[levels.length - 1]!.match(/(\d+)$/)?.[1] : null;
   return last ? `${first}–${last}` : first;
@@ -108,7 +119,7 @@ export function AddSubject({ options }: { options: AddOptions }) {
   const clash = held ? held.classIds.filter((id) => classIds.includes(id)).length : 0;
   const atLevel = useMemo(() => {
     if (!level) return options.subjects;
-    const fits = options.subjects.filter((entry) => entry.levels.some((code) => levelKey(code) === levelKey(level.name)));
+    const fits = options.subjects.filter((entry) => levelsOf(entry.levels).some((code) => levelKey(code) === levelKey(level.name)));
     return fits.length ? fits : options.subjects;
   }, [options.subjects, level]);
   const shown = useMemo(() => atLevel.filter((entry) => norm(entry.name).includes(norm(query))), [atLevel, query]);

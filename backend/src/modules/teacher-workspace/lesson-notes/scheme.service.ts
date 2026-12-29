@@ -365,7 +365,14 @@ export class TeacherSchemeService {
     return {
       term: this.termView(terms.current), nextTerm: terms.next ? this.termView(terms.next) : null, weeks: terms.current.weeks,
       held: groups.map((group) => ({ subjectId: group.subjectId, subject: group.subject, classIds: group.classIds, arms: group.arms.map((arm) => arm.name) })),
-      subjects: subjects.map((subject) => ({ id: subject.id, name: subject.name, periodsPerWeek: subject.periodsPerWeek, levels: subject.applicableClassLevels, section: String(subject.section) })), levels: levels.filter((level) => level.classRooms.length).map((level) => ({ id: level.id, name: level.name, arms: level.classRooms.map((room) => ({ id: room.id, name: armName(room) })) })),
+      /*
+        `applicableClassLevels` is a nullable JSON column, so a subject the office has not said the
+        levels for comes back as null — and the page it feeds reads `.length` on it inside a map,
+        which is what crashed "Add a subject" outright (ST-038). It is normalised here, where the
+        column is read, the same way the academics service already does it: always an array of
+        strings, whatever is in the column.
+      */
+      subjects: subjects.map((subject) => ({ id: subject.id, name: subject.name, periodsPerWeek: subject.periodsPerWeek, levels: Array.isArray(subject.applicableClassLevels) ? subject.applicableClassLevels.map(String) : [], section: subject.section ? String(subject.section) : "" })), levels: levels.filter((level) => level.classRooms.length).map((level) => ({ id: level.id, name: level.name, arms: level.classRooms.map((room) => ({ id: room.id, name: armName(room) })) })),
       catalogue: entries.filter((entry) => entry.term === termNumber(terms.current.name)), curricula: [...new Set(entries.map((entry) => entry.curriculum))], assessments: ASSESSMENTS, defaultLesson: 40,
     };
   }
