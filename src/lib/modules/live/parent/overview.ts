@@ -93,9 +93,17 @@ const desktopOnly = (rows: PanelRow[]): PanelRow[] => rows.map((entry) => ({ ...
 const needRow = (need: NeedItem, kids: ParentMe["children"]): ListItem => {
   const kid = kids.find((entry) => entry.id === need.childId);
   return {
-    ...(kid || need.child ? { avatar: kid?.initials ?? need.child.slice(0, 2).toUpperCase() } : { icon: "M12 3.2 19 6v6c0 4-3 7.4-7 8.3-4-.9-7-4.3-7-8.3V6zM9.3 12l2 2 3.4-3.7" }), label: need.label, sub: `${need.child ? `${need.child} · ` : ""}${need.sub}`,
-    // The laptop's row carries the pill and the phone's did not, so "Instalment · ₦8,883" reached a
-    // phone with nothing saying when it is due — the one thing a parent is looking for (MO-014).
+    ...(kid || need.child ? { avatar: kid?.initials ?? need.child.slice(0, 2).toUpperCase() } : { icon: "M12 3.2 19 6v6c0 4-3 7.4-7 8.3-4-.9-7-4.3-7-8.3V6zM9.3 12l2 2 3.4-3.7" }),
+    /*
+      Whose it is goes in the title, not in front of the sentence under it.
+      Written as "Daniel · Due Saturday 18 April under the payment plan…", the line reads to the
+      phone's copy rule as data rather than prose, and the rule keeps the segments that fit — which
+      is the child's name and nothing else. "Instalment · ₦62,500 / Daniel" was the whole row
+      (MO-014). The tile beside it already carries the child's initials.
+    */
+    label: need.child ? `${need.child} · ${need.label}` : need.label,
+    sub: need.sub,
+    // The laptop's row carries the pill and the phone's did not.
     ...(need.pill ? { pill: need.pill } : {}),
     tone: need.tone, act: { label: need.action, href: need.href },
   };

@@ -210,6 +210,12 @@ function RowView({ row, last }: { row: Row; last: boolean }) {
       <span className="min-w-0 flex-1">
         <span className="block text-pretty text-[14px] font-bold leading-[1.35] text-[#0D2315]">{row.title}</span>
         {row.sub ? <span className="mt-[3px] block text-pretty text-[13px] font-medium leading-[1.45] text-[#5C6B62]">{row.sub}</span> : null}
+        {/*
+          A row's state, where its button has taken the right-hand slot the pill would use. A row
+          that asks for something is exactly the row whose state matters most — "Instalment ·
+          ₦62,500" with "Pay" beside it and nothing at all saying when it is due (MO-014).
+        */}
+        {row.pill && row.act ? <span className="mt-[7px] flex"><Pill label={row.pill.label} tone={row.pill.tone} /></span> : null}
         {row.quote ? <span className="mt-[10px] block rounded-[14px] px-[14px] py-[11px] text-pretty text-[13px] font-medium italic leading-[1.5]" style={{ background: "#FDF3F3", color: "#B23B3B" }}>{row.quote}</span> : null}
         {row.bar ? (
           <span className="mt-[8px] flex items-center gap-[10px]">
