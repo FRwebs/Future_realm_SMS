@@ -28,7 +28,7 @@ import { writableWhileReadOnly } from "@/lib/domain/read-only";
 import { useTightLine } from "@/components/modules/tight-line";
 import { Field, fieldVisible, initialValue } from "@/components/modules/field";
 import { buildBody } from "@/components/modules/module-drawer";
-import { PhoneFacts, PhoneList, PhoneNote, PhoneStats, PhoneSteps, PhoneTable } from "@/components/modules/phone-teacher-panels";
+import { FIGURE_HEAD, PhoneFacts, PhoneList, PhoneNote, PhoneStats, PhoneSteps, PhoneTable } from "@/components/modules/phone-teacher-panels";
 import { ModuleDrawer } from "@/components/modules/lazy-drawer";
 import { ActionMenu, ActionMenuButton, ActionMenuLink } from "@/components/ui/action-menu";
 import type {
@@ -509,7 +509,27 @@ function PhoneRows({
           .filter(({ cell }) => !(cell.kind === "text" && !cell.text.trim()));
         const title = lead ? lead.name : facts[0] && facts[0].cell.kind === "text" ? facts[0].cell.text : (head[0] ?? "");
         // A plain list of people says the person, one line about them, and the one thing to look at — the rest is the desktop's grid.
-        const rest = row.phone ? [] : lead ? facts : facts.slice(1);
+        const all = row.phone ? [] : lead ? facts : facts.slice(1);
+        /*
+          A row is about 80px, not 280.
+
+          Every remaining column became a labelled pair, so one child in the registry took 284px —
+          seventeen screens for a class of thirty-six, with no two rows breaking in the same place
+          (MO-019). What stays is what the list is about: its state, the figure it is counted in,
+          and then whatever else fits. The rest is a tap away — the row already opens the record,
+          where every column is set out in full.
+
+          The order matters more than the cut. A list of payments that showed "Receipt" and "Method"
+          and dropped the amount would be MO-008 all over again, so the row's state and the figure
+          it is counted in are taken first, whatever column they sit in; the remaining places go to
+          the columns in the order the table itself puts them.
+        */
+        const ON_THE_ROW = 2;
+        const state = all.find(({ cell }) => cell.kind === "pill");
+        const figure = all.find(({ at }) => FIGURE_HEAD.test(head[at] ?? ""));
+        const first = [state, figure].filter((entry): entry is { cell: TableCellKind; at: number } => Boolean(entry));
+        const rest = [...first, ...all.filter((entry) => !first.includes(entry))].slice(0, ON_THE_ROW);
+        const hidden = all.length - rest.length;
         const initials = lead?.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
         const opens = Boolean(row.href || row.drawer || action);
 
@@ -571,6 +591,11 @@ function PhoneRows({
                         </span>
                       </span>
                     ))}
+                    {hidden > 0 ? (
+                      <span className="text-[12px] font-semibold" style={{ color: "#8C9A92" }}>
+                        {`+${hidden} more`}
+                      </span>
+                    ) : null}
                   </span>
                 ) : null}
               </span>

@@ -306,7 +306,7 @@ export function RowsCard({ rows, empty, per = 10 }: { rows: Row[]; empty?: strin
  * the mockup draws there — not third in a queue of labelled pairs, where the row
  * dropped them altogether (MO-006, MO-008).
  */
-const FIGURE_HEAD = /^(total|amount|balance|owed|outstanding|paid|unpaid|due|price|fee|charge|cost|value|net|gross|average|avg|score|mark|received|collected|handed in)\b/i;
+export const FIGURE_HEAD = /^(total|amount|balance|owed|outstanding|paid|unpaid|due|price|fee|charge|cost|value|net|gross|average|avg|score|mark|received|collected|handed in)\b/i;
 
 
 function tableRow(row: TableRow, head: string[], index: number, router: ReturnType<typeof useRouter>, openDrawer: OpenDrawer): Row {
