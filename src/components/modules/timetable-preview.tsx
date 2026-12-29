@@ -94,10 +94,21 @@ export function TimetablePreview({
     return null;
   };
   const arm = arms.find((item) => item.id === armId);
+  /*
+    Which day a phone is reading.
+
+    The week is a grid 640px wide, so on a phone the class opened as a sideways scroll with no way
+    to say "show me Wednesday" — and swiping to Wednesday took the period times off the screen
+    (MO-021). Below laptop width the week is one day at a time: a chip per day, then that day in
+    order, with the free periods and the breaks where they fall. The grid is the laptop's.
+  */
+  const [day, setDay] = useState(0);
   const days = version.schoolDays
     .map((code) => DAY_CODES.indexOf(code) + 1)
     .filter((day) => day >= 1)
     .sort((a, b) => a - b);
+  // A chosen day that is no longer a school day falls back to the first.
+  const chosenDay = day < days.length ? day : 0;
   const state = STATE[version.state] ?? STATE.DRAFT;
   const placed = Object.keys(grid[armId] ?? {}).length;
   const lessonPeriods = periods.filter((period) => period.n !== "break").length;
@@ -288,7 +299,66 @@ export function TimetablePreview({
             No periods are placed in any arm yet. Open the builder to start the week.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="md:hidden">
+            <div className="mb-[12px] flex flex-wrap gap-[6px]">
+              {days.map((entry, index) => {
+                const on = index === chosenDay;
+                return (
+                  <button
+                    key={entry}
+                    type="button"
+                    onClick={() => setDay(index)}
+                    aria-current={on ? "true" : undefined}
+                    className={cn("min-h-[40px] rounded-full border px-[14px] text-[13px] font-bold", on ? "border-[#0D2315] bg-[#0D2315] text-white" : "border-[#DEE8E2] bg-white text-[#5F6E65]")}
+                  >
+                    {DAY_NAMES[entry - 1]}
+                  </button>
+                );
+              })}
+            </div>
+            <ul className="overflow-hidden rounded-[14px] border border-[#E6EEE9] bg-white">
+              {periods.map((period) => {
+                if (period.n === "break") {
+                  return (
+                    <li key={`mbreak-${period.start}`} className="flex items-center justify-between gap-[10px] border-b border-[#EDF3EF] bg-[#F7FAF8] px-[14px] py-[10px] last:border-b-0">
+                      <span className="text-[13px] font-semibold text-[#5E6D64]">Break</span>
+                      <span className="text-[13px] tabular-nums text-[#5E6D64]">{period.start}–{period.end}</span>
+                    </li>
+                  );
+                }
+                const onDay = days[chosenDay] ?? days[0]!;
+                const there = byTeacher ? teacherCell(onDay, period.n as number) : null;
+                const cell = byTeacher ? undefined : grid[armId]?.[`${onDay}|${period.n}`];
+                const subject = cell ? (subjects[armId] ?? []).find((item) => item.subjectId === cell.subjectId) : undefined;
+                const clash = Boolean(cell?.teacherId && clashes.some((item) => item.teacherId === cell.teacherId && item.day === onDay && item.period === period.n));
+                // A lesson this teacher takes is marked, so a class's day reads as the teacher's own day too.
+                const mine = Boolean(teacherId && cell?.teacherId === teacherId);
+                const what = byTeacher ? there?.subject : subject?.name ?? (cell ? "A subject" : null);
+                const who = byTeacher ? there?.arm : subject?.teacher ?? (cell ? "No teacher" : null);
+                return (
+                  <li key={`m-${period.n}`} className="flex items-start gap-[12px] border-b border-[#EDF3EF] px-[14px] py-[12px] last:border-b-0" style={clash ? { background: "#FDF3F3" } : mine ? { background: "#F3F9F6" } : undefined}>
+                    <span className="flex-none">
+                      <span className="block text-[13px] font-bold text-[#0D2315]">{period.n}</span>
+                      <span className="mt-[1px] block whitespace-nowrap text-[12px] tabular-nums text-[#5E6D64]">{period.start}–{period.end}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      {what ? (
+                        <>
+                          <span className="block text-pretty text-[14px] font-bold leading-[1.3]" style={{ color: clash ? "#B23B3B" : "#243B2E" }}>{what}</span>
+                          {who ? <span className="mt-[2px] block text-[13px] text-[#5E6D64]">{who}</span> : null}
+                          {mine ? <span className="mt-[4px] inline-block rounded-full bg-[#E3F1EA] px-[8px] py-[2px] text-[12px] font-bold text-[#17714F]">Yours</span> : null}
+                        </>
+                      ) : (
+                        <span className="block text-[13px] text-[#8C9A92]">Free</span>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div className="overflow-x-auto max-md:hidden">
             <div className="min-w-[640px] overflow-hidden rounded-[11px] border border-[#E6EEE9]">
               <div className="grid gap-px bg-[#E6EEE9]" style={{ gridTemplateColumns: `58px 92px repeat(${days.length}, minmax(0, 1fr))` }}>
                 {["Period", "Time", ...days.map((day) => DAY_NAMES[day - 1])].map((label, index) => (
@@ -345,6 +415,7 @@ export function TimetablePreview({
               </div>
             </div>
           </div>
+          </>
         )}
 
         {armClashes.length ? (
