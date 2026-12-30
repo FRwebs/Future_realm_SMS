@@ -8,6 +8,7 @@ import type { SessionPayload } from "../../../../src/lib/auth/session-core";
 import { prisma } from "../../../../src/lib/db/prisma";
 import { notifyGuardian } from "../guardian-management/guardians.shared";
 import { NOTICE_CODE } from "../../../../src/lib/domain/attendance-reason";
+import { familyIsTold } from "../../../../src/lib/domain/attendance-words";
 import { CARRIERS } from "../notification-delivery/providers";
 import { enoughDays,
   Access, type ArmRow, type Mark, MARK_LABEL, REASONS, type Tally, add, addDays, armName, currentTerm, dayOf, emptyTally, focusDay, fullName,
@@ -638,18 +639,33 @@ export class RegisterService {
     const waiting: string[] = [];
     /** Absent children whose family could not be told — nobody on record, or no channel that reaches them — so the teacher knows who to chase. */
     const notReached: string[] = [];
+    const confirmBy = clock > policy.guardianNotifyAt ? "The school will confirm today." : `The school will confirm by ${policy.guardianNotifyAt}.`;
+    const tell = async (studentId: string, body: string) => {
+      const student = onRoll.get(studentId);
+      const primary = student?.guardians.find((link) => link.isPrimary) ?? student?.guardians[0];
+      if (!student) return;
+      if (!primary) { notReached.push(fullName(student)); return; }
+      const result = await notifyGuardian(schoolId, primary.guardianId, "Attendance alert", body, [policy.alertChannel, "In-app"]);
+      const through = (result.sent.includes("SMS") && CARRIERS.SMS.configured()) || (result.sent.includes("Email") && CARRIERS.EMAIL.configured()) || (result.sent.includes("In-app") && Boolean(primary.guardian.user?.lastLoginAt));
+      if (through) told += 1;
+      else if (result.sent.length) waiting.push(fullName(student));
+      else notReached.push(fullName(student));
+    };
     if (!taken) {
-      const absent = input.entries.filter((entry) => entry.status === "ABSENT");
-      for (const entry of absent) {
+      for (const entry of input.entries.filter((entry) => entry.status === "ABSENT")) {
         const student = onRoll.get(entry.studentId);
-        const primary = student?.guardians.find((link) => link.isPrimary) ?? student?.guardians[0];
-        if (!student) continue;
-        if (!primary) { notReached.push(fullName(student)); continue; }
-        const result = await notifyGuardian(schoolId, primary.guardianId, "Attendance alert", `${fullName(student)} was marked absent in ${arm.display} on ${longDay(date)}. ${clock > policy.guardianNotifyAt ? "The school will confirm today." : `The school will confirm by ${policy.guardianNotifyAt}.`}`, [policy.alertChannel, "In-app"]);
-        const through = (result.sent.includes("SMS") && CARRIERS.SMS.configured()) || (result.sent.includes("Email") && CARRIERS.EMAIL.configured()) || (result.sent.includes("In-app") && Boolean(primary.guardian.user?.lastLoginAt));
-        if (through) told += 1;
-        else if (result.sent.length) waiting.push(fullName(student));
-        else notReached.push(fullName(student));
+        if (student) await tell(entry.studentId, `${fullName(student)} was marked absent in ${arm.display} on ${longDay(date)}. ${confirmBy}`);
+      }
+    } else {
+      // A register that has already been sent still alerts. A child moved to absent on a correction is absent, and
+      // their family was never told — the alert only ever fired on the first submission (ST-056). Only the marks
+      // that actually moved are considered, so a family already told is not told twice; and a family told a child
+      // was away is told when that turns out to be wrong, rather than left with the earlier alert standing.
+      for (const change of changes) {
+        const student = onRoll.get(change.studentId);
+        if (!student || !familyIsTold(change.from, change.to)) continue;
+        if (change.to === "ABSENT") await tell(change.studentId, `${fullName(student)}'s mark in ${arm.display} for ${longDay(date)} has been corrected to absent. ${confirmBy}`);
+        else if (change.from === "ABSENT") await tell(change.studentId, `${fullName(student)}'s mark in ${arm.display} for ${longDay(date)} has been corrected from absent to ${MARK_LABEL[change.to as Mark].toLowerCase()}. The earlier alert was wrong, and there is nothing for you to explain.`);
       }
     }
     await this.cases.syncCases(schoolId, term, policy);
@@ -666,7 +682,12 @@ export class RegisterService {
     }, changes.length ? { was: marks("from"), now: marks("to") } : undefined);
     return {
       classId, date: iso(date), arm: arm.display, marked: input.entries.length, corrected: changes.length, backdated: prior && !taken, late, markedAt: clock, guardiansTold: told,
-      fields: [["Taken at", clock], ["Children", String(input.entries.length)], ...(taken ? [["Marks changed", String(changes.length)]] : [["Families told of an absence", String(told)], ...(waiting.length ? [["Alert not delivered yet — call these families", `${waiting.join(", ")}. No service is connected to send it, and they have not signed in to the portal.`]] : []), ...(notReached.length ? [["Families not reached — follow up", notReached.join(", ")]] : [])]), ...(late ? [["Cutoff", `Taken after ${policy.markCutoff} — recorded as late`]] : [])]
+      fields: [["Taken at", clock], ["Children", String(input.entries.length)],
+        ...(taken ? [["Marks changed", String(changes.length)]] : []),
+        ...(taken && !told && !waiting.length && !notReached.length ? [] : [[taken ? "Families told of the change" : "Families told of an absence", String(told)]]),
+        ...(waiting.length ? [["Alert not delivered yet — call these families", `${waiting.join(", ")}. No service is connected to send it, and they have not signed in to the portal.`]] : []),
+        ...(notReached.length ? [["Families not reached — follow up", notReached.join(", ")]] : []),
+        ...(late ? [["Cutoff", `Taken after ${policy.markCutoff} — recorded as late`]] : [])]
     };
   }
 

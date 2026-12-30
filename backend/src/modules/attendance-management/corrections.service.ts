@@ -1,4 +1,4 @@
-import { CORRECTION_KIND } from "../../../../src/lib/domain/attendance-words";
+import { CORRECTION_KIND, familyIsTold } from "../../../../src/lib/domain/attendance-words";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import {
   Access, CORRECTION_REASONS, LEADER_ROLES, MARK_LABEL, type Mark, REASONS, armName, currentTerm, dayOf, fullName, iso, loadPolicy, markOf, notifyStaff, shortDay, today
 } from "./attendance.shared";
 import { CasesService } from "./cases.service";
+import { notifyGuardian } from "../guardian-management/guardians.shared";
 import { flag } from "../../../../src/lib/domain/flag";
 import { peopleHolding, sayWhoDecides } from "../../common/who-decides";
 import { assertMayDecideOwn } from "../../common/self-approval";
@@ -60,6 +61,23 @@ export class CorrectionsService {
   }
 
   /** The child an entry is about, as the log names them. */
+  /**
+   * The family of a child whose mark moved. A correction that lands on absent is the first the family hears of it
+   * — the register's own alert fires only when the register is first sent (ST-056) — and a correction that takes
+   * a child off absent withdraws an alert they have already had, rather than leaving it standing.
+   */
+  private async tellFamily(schoolId: string, studentId: string, date: Date, from: string, to: string) {
+    if (!familyIsTold(from, to)) return;
+    const student = await prisma.student.findFirst({ where: { id: studentId, schoolId }, select: { firstName: true, lastName: true, guardians: { select: { isPrimary: true, guardianId: true } } } });
+    const primary = student?.guardians.find((link) => link.isPrimary) ?? student?.guardians[0];
+    if (!student || !primary) return;
+    const policy = await loadPolicy(schoolId);
+    const body = to === "ABSENT"
+      ? `${fullName(student)}'s mark for ${shortDay(date)} has been corrected to absent. Please tell the school why, if you have not already.`
+      : `${fullName(student)}'s mark for ${shortDay(date)} has been corrected from absent to ${MARK_LABEL[to as Mark].toLowerCase()}. The earlier alert was wrong, and there is nothing for you to explain.`;
+    await notifyGuardian(schoolId, primary.guardianId, "Attendance alert", body, [policy.alertChannel, "In-app"]);
+  }
+
   private async childName(schoolId: string, studentId: string) {
     const child = await prisma.student.findFirst({ where: { id: studentId, schoolId }, select: { firstName: true, lastName: true } });
     return child ? fullName(child) : "A child";
@@ -145,6 +163,7 @@ export class CorrectionsService {
         prisma.studentAttendance.update({ where: { id: row.id }, data: { status: to, reasonCode: input.reason, reason: input.explanation.slice(0, 200), evidence: input.evidence } })
       ]);
       await this.audit(session, AuditAction.UPDATE, created.id, { name, reason: why, date: iso(date), summary: `Register corrected the same day · ${change.was} → ${change.now}` }, change);
+      await this.tellFamily(schoolId, input.student, date, row.status, to);
       return { id: created.id, applied: true };
     }
     const created = await prisma.attendanceCorrection.create({ data: { ...data, kind: "PRIOR_DAY", status: "AWAITING" } });
@@ -210,6 +229,7 @@ export class CorrectionsService {
     if (term && approve) {
       await this.cases.syncCases(schoolId, term, await loadPolicy(schoolId));
     }
+    if (approve) await this.tellFamily(schoolId, row.studentId, row.date, row.fromStatus, row.toStatus);
     await this.audit(session, approve ? AuditAction.APPROVE : AuditAction.REJECT, id, {
       name: await this.childName(schoolId, row.studentId), summary: `Register correction ${approve ? "approved" : "declined"} · ${iso(row.date)}`, selfApproved,
       // The decider's own note where they wrote one; otherwise why the correction was asked for, so the entry is never without a reason.
