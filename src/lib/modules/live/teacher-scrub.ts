@@ -28,8 +28,18 @@ export function scrubForTeacher<T extends TabContent & { crumb?: { label: string
   };
 }
 
-/** What a teacher's view of a child's record never carries: money, discipline files, record changes made in the registry, publication. */
-const NOT_A_TEACHERS = /fee|billed|outstanding|invoice|payment|waiver|balance|discipline|change request|publish|receipt|owing|owed by/i;
+/**
+ * What a teacher's view of a child's record never carries: money, discipline files, record changes
+ * made in the registry, publication.
+ *
+ * "change request" alone missed the registry's own button, which reads "Request a record change" —
+ * so a form master was offered it, filled it in, and was refused at the last step with "Missing
+ * permission: student-records.changes.create"; and because the registry's list of children is not
+ * theirs to read, the child showed as a raw id with "Nobody matches that" (ST-054). Both orderings
+ * are matched now. The teacher's own version of that request, which posts to their own endpoint
+ * and lists their own class, is added after this runs and is untouched.
+ */
+const NOT_A_TEACHERS = /fee|billed|outstanding|invoice|payment|waiver|balance|discipline|change request|record change|publish|receipt|owing|owed by/i;
 
 type AnyPanel = Record<string, unknown> & { type: string };
 
