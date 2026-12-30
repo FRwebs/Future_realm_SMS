@@ -414,7 +414,9 @@ function payslipsTab(v: Payslips): TabContent {
       select("Type", v.docTypes, { span: 2 }),
       text("Issued by", { optional: true, placeholder: "The awarding body" }),
       text("Expires on", { type: "date", optional: true, hint: "Leave blank if it does not expire." }),
-      { label: "Photo of it", kind: "asset", options: ["No photo", "Attach a photo", "Remove it"], span: 2 } as FormField,
+      // The office verifies the document, so there has to be a document. A credential sent for checking with
+      // nothing attached was filed as waiting for an office that had nothing to look at (ST-065).
+      { label: "Photo of it", kind: "asset", options: ["No photo", "Attach a photo", "Remove it"], span: 2, required: true, hint: "A clear photo of the document itself — the office checks this, not the title." } as FormField,
       area("Note for the office", { span: 2, optional: true }),
     ],
     submit: { endpoint: `${API}/employment/documents`, method: "POST", map: { Title: "title", Type: "type", "Issued by": "issuedBy", "Expires on": "expiresOn", "Photo of it": "file", "Note for the office": "notes" } },

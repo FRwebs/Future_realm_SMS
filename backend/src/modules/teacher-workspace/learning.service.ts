@@ -457,6 +457,9 @@ export class LearningService {
     if (expiresAt && Number.isNaN(expiresAt.getTime())) throw new BadRequestException("Give a real expiry date, or leave it blank.");
     if (expiresAt && expiresAt <= issuedAt) throw new BadRequestException("A certificate cannot expire on or before the day it was issued.");
     const evidence = input.evidence && input.evidence.startsWith("data:") && input.evidence.length < 2_500_000 ? input.evidence : null;
+    // The office verifies the certificate against the photo. Without one there is nothing to verify, and the row
+    // sits in their queue marked as having no file, which nobody can act on (ST-065).
+    if (!evidence) throw new BadRequestException("Attach a photo of the certificate. The office checks it against the photo, so a filing without one cannot be verified.");
     const created = await prisma.trainingCertificate.create({ data: { schoolId: session.schoolId, userId: session.userId, name: input.name, issuedBy: input.issuedBy, issuedAt, expiresAt, hours: input.hours ?? 0, code: code(), state: "PENDING", external: true, evidence } });
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.CREATE, entityType: "TrainingCertificate", entityId: created.id, metadata: { summary: `Outside certificate filed · ${input.name}` } } });
     return { id: created.id };

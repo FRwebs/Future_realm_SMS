@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import { DocumentModal } from "@/components/modules/document-modal";
 import { amountProblem } from "@/lib/modules/panels";
 import type { DrawerSpec, FormField, FormSubmit, PanelFact } from "@/lib/modules/panels";
-import { Field, assetSummary, fieldVisible, initialValue } from "@/components/modules/field";
+import { Field, assetSummary, fieldVisible, initialValue, type AssetValue } from "@/components/modules/field";
 import { sendJson, sendJsonForData } from "@/lib/modules/submit";
 import { INK, MUTED } from "@/lib/modules/tones";
 import { usePhoneKind } from "@/components/layout/phone-shell";
@@ -337,6 +337,21 @@ export function describe(field: FormField, value: unknown): string {
  * One rule for both, because a form on a page and the same form in a drawer must post the same
  * thing: a descriptor chosen on the page cannot mean one payload here and another there.
  */
+/**
+ * Whether a field the form marks required is still unanswered.
+ *
+ * An asset's value is an object, so the string test at the end always passed it: a photo marked required was
+ * never actually asked for, and a credential could be sent to the office for checking with nothing attached to
+ * check (ST-065). An asset is answered when a file is actually on it, not when a choice has been pressed.
+ */
+export function stillUnanswered(field: FormField, value: unknown): boolean {
+  if (!field.required) return false;
+  if (field.kind === "asset") return !(value as AssetValue | undefined)?.data;
+  if (Array.isArray(value)) return value.length === 0;
+  if (field.kind === "select" && PLACEHOLDER.test(String(value ?? "").trim())) return true;
+  return value === undefined || value === null || String(value).trim() === "";
+}
+
 export function buildBody(
   submit: NonNullable<DrawerSpec["submit"]> | FormSubmit,
   allFields: FormField[],
@@ -796,13 +811,7 @@ function DrawerPanel({
   const visibleFields = (step ? step.fields : (spec.fields ?? [])).filter((field) => fieldVisible(field, values));
 
   /** A step cannot be left until everything it marks required is answered. */
-  const unanswered = visibleFields.filter((field) => {
-    if (!field.required) return false;
-    const value = values[field.label];
-    if (Array.isArray(value)) return value.length === 0;
-    if (field.kind === "select" && PLACEHOLDER.test(String(value ?? "").trim())) return true;
-    return value === undefined || value === null || String(value).trim() === "";
-  });
+  const unanswered = visibleFields.filter((field) => stillUnanswered(field, values[field.label]));
 
   /**
    * The mockup sizes the modal by what is in it: 520px reads as one column of

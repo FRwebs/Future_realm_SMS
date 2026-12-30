@@ -398,7 +398,8 @@ function certificatesTab(v: Certificates): TabContent {
     fields: [
       text("Certificate", { required: true, span: 2, placeholder: "e.g. Postgraduate Diploma in Education" }), text("Issued by", { required: true, placeholder: "The awarding body" }), text("Issued on", { type: "date", required: true }),
       text("Expires", { type: "date", optional: true, hint: "Leave blank if it does not expire." }), text("CPD hours", { optional: true, placeholder: "e.g. 12" }),
-      { label: "Photo of the certificate", kind: "asset", options: ["No photo", "Attach a photo", "Remove it"], span: 2 } as FormField,
+      // The drawer promises the office will check it "against the photo you attach", so there has to be one (ST-065).
+      { label: "Photo of the certificate", kind: "asset", options: ["No photo", "Attach a photo", "Remove it"], span: 2, required: true } as FormField,
     ],
     submit: { endpoint: `${API}/learning/certificates`, method: "POST", map: { Certificate: "name", "Issued by": "issuedBy", "Issued on": "issuedOn", Expires: "expiresOn", "CPD hours": "hours", "Photo of the certificate": "evidence" } },
   };

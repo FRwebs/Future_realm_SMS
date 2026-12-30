@@ -9,6 +9,7 @@ import { armName, fullName } from "../fee-management/fees.shared";
 import { forgetTeachingScope } from "../../common/teaching-scope";
 import { TeacherWorkspaceService } from "./workspace.service";
 import { formatDay } from "../../common/date-format";
+import { peopleHolding } from "../../common/who-decides";
 
 const LEADERS = new Set(["SCHOOL_OWNER", "PROPRIETOR", "PRINCIPAL", "HEAD_TEACHER", "VICE_PRINCIPAL_ACADEMICS", "ADMINISTRATOR", "SUPER_ADMIN"]);
 const MAX_COVER_DAYS = 120;
@@ -33,6 +34,9 @@ const documentSchema = z.object({
   file: z.string().optional(),
   notes: z.string().trim().optional()
 });
+
+/** Who checks a credential a member of staff files: the HR officer, and failing that whoever runs the office. */
+const OFFICE_VERIFIES = ["HR_OFFICER", "ADMIN_OFFICER", "ADMINISTRATOR", "PRINCIPAL", "HEAD_TEACHER"];
 
 const dateLabel = (date: Date) => formatDay(date, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -266,11 +270,32 @@ export class TeacherEmploymentService {
       if (expires < today()) throw new BadRequestException("That date has already passed — a lapsed credential is renewed, not filed.");
     }
     const file = input.file && input.file.startsWith("data:") ? input.file : null;
-    if (file && file.length > 2_500_000) throw new BadRequestException("That photo is too large. Use a clearer, smaller one.");
+    if (!file) throw new BadRequestException("Attach a photo of the document. The office verifies the document itself, and there is nothing to verify without it.");
+    if (file.length > 2_500_000) throw new BadRequestException("That photo is too large. Use a clearer, smaller one.");
     const created = await prisma.profileDocument.create({
-      data: { schoolId: session.schoolId, userId: session.userId, title: input.title, type: input.type, issuedBy: input.issuedBy || null, expiresOn: expires, fileUrl: file, fileName: file ? `${input.title}.jpg` : null, notes: input.notes || null, uploadedById: session.userId, verificationStatus: "PENDING" }
+      data: { schoolId: session.schoolId, userId: session.userId, title: input.title, type: input.type, issuedBy: input.issuedBy || null, expiresOn: expires, fileUrl: file, fileName: `${input.title}.jpg`, notes: input.notes || null, uploadedById: session.userId, verificationStatus: "PENDING" }
     });
     await prisma.auditLog.create({ data: { schoolId: session.schoolId, actorId: session.userId, action: AuditAction.CREATE, entityType: "ProfileDocument", entityId: created.id, metadata: { summary: `Document filed · ${input.type}`, userId: session.userId } } });
-    return { id: created.id };
+    // "Send for verification" has to reach somebody. The record was written as waiting for the office and the
+    // office was never told, so it waited until someone happened to open that person's staff file (ST-065).
+    const office = await peopleHolding(session.schoolId, OFFICE_VERIFIES, session.userId);
+    const me = await prisma.user.findFirst({ where: { id: session.userId }, select: { firstName: true, lastName: true } });
+    const whose = me ? `${me.firstName} ${me.lastName}` : "A member of staff";
+    if (office.length) {
+      await prisma.notificationLog.createMany({
+        data: office.map((person) => ({
+          schoolId: session.schoolId, userId: person.id, channel: "IN_APP" as const, status: "QUEUED", sentAt: new Date(),
+          title: `Document to verify · ${whose}`,
+          body: `${input.title} (${input.type})${input.issuedBy ? ` · ${input.issuedBy}` : ""} is waiting to be checked.${input.notes ? ` ${input.notes.slice(0, 160)}` : ""}`,
+          metadata: { link: `/staff-access/people?person=${session.userId}` }
+        }))
+      });
+    }
+    return {
+      id: created.id,
+      fields: office.length
+        ? ([["Sent to", office.slice(0, 3).map((person) => `${person.firstName} ${person.lastName}`).join(", ") + (office.length > 3 ? ` and ${office.length - 3} more` : "")]] as Array<[string, string]>)
+        : ([["Nobody to send it to", "This school has no HR officer, administrator or principal on record, so the document is filed but nobody has been told. Tell the office yourself."]] as Array<[string, string]>)
+    };
   }
 }
