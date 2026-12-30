@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 
 import { PANEL_SHELL, PanelHeader } from "@/components/modules/panel-renderer";
 import type { DrawerSpec, FlowPanel, GridCell, GridPanel, PanelTone, QuotesPanel } from "@/lib/modules/panels";
+import { useHoldingUnsaved } from "@/lib/offline/unsaved";
 import { sendJson } from "@/lib/modules/submit";
 import { CARD_BORDER, INK, MUTED, toneOf } from "@/lib/modules/tones";
 import { cn } from "@/lib/utils/cn";
@@ -82,6 +83,9 @@ export function GridPanelView({ panel, openDrawer }: { panel: GridPanel; openDra
   const align = (index: number) => (panel.right?.includes(index) ? "text-right" : "text-left");
 
   const dirty = held.some((row, r) => row.some((value, c) => value !== original[r][c]));
+  // Figures typed over and not saved are unsaved work like any other: the bars count them, and the shell asks
+  // before a click on the rail or a breadcrumb throws them away (ST-055).
+  useHoldingUnsaved(held.reduce((sum, row, r) => sum + row.filter((value, c) => value !== original[r][c]).length, 0));
 
   /** The figure a cell shows: typed, or worked out from its row. */
   function shown(r: number, c: number): string {

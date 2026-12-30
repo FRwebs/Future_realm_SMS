@@ -132,13 +132,6 @@ export function TeacherSheet(props: TeacherSheetProps) {
   const unsaved = changes().reduce((sum, entry) => sum + Object.keys(entry.cells).length, 0);
   const dirty = unsaved > 0;
   useHoldingUnsaved(locked ? 0 : unsaved);
-  useEffect(() => {
-    if (!dirty || locked) return;
-    // Whether to ask before leaving is the person's own choice (Preferences).
-    const warn = (event: BeforeUnloadEvent) => { if (readDevicePreferences().confirmLeave) event.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, locked]);
 
   async function save(quiet = false): Promise<boolean> {
     if (stats.bad) {

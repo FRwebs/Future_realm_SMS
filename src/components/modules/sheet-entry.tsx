@@ -4,7 +4,7 @@ import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useHoldingUnsaved } from "@/lib/offline/unsaved";
 import { LateReason } from "@/components/modules/late-reason";
@@ -15,7 +15,6 @@ import { isErasure, typedMark } from "@/lib/domain/score-typing";
 import type { DrawerSpec, SheetEntryPanel } from "@/lib/modules/panels";
 import { sendJson } from "@/lib/modules/submit";
 import { INK, MUTED, toneOf } from "@/lib/modules/tones";
-import { readDevicePreferences } from "@/lib/preferences";
 
 /**
  * Entering a score sheet: every child against every component of one subject. Every column head carries
@@ -93,14 +92,7 @@ export function SheetEntry({ panel, openDrawer }: { panel: SheetEntryPanel; open
     () => panel.rows.reduce((sum, row) => sum + panel.columns.filter((column) => (cells[row.id]?.[column.key] ?? "") !== (baseline[row.id]?.[column.key] ?? "")).length, 0),
     [baseline, cells, panel.columns, panel.rows],
   );
-  const dirty = unsaved > 0;
   useHoldingUnsaved(locked ? 0 : unsaved);
-  useEffect(() => {
-    if (!dirty || locked) return;
-    const warn = (event: BeforeUnloadEvent) => { if (readDevicePreferences().confirmLeave) event.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, locked]);
 
   const visible = read.filter((entry) => {
     const needle = query.trim().toLowerCase();

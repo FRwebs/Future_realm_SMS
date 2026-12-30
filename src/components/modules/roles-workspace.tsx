@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useMemo, useState } from "react";
 
+import { useHoldingUnsaved } from "@/lib/offline/unsaved";
 import type { DrawerSpec } from "@/lib/modules/panels";
 import { CARD_BORDER, INK, MUTED } from "@/lib/modules/tones";
 import { cn } from "@/lib/utils/cn";
@@ -88,6 +89,8 @@ export function RolesWorkspace(props: RolesWorkspaceProps) {
   };
 
   const dirty = useMemo(() => (detail ? detail.areas.filter((area) => flipped[area.slug] !== undefined && flipped[area.slug] !== area.on) : []), [detail, flipped]);
+  // Switches flipped and not saved are unsaved work: the shell asks before a link takes them away (ST-055).
+  useHoldingUnsaved(dirty.length);
 
   const review = () => {
     if (!detail) return;

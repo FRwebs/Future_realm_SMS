@@ -7,6 +7,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { useHoldingUnsaved } from "@/lib/offline/unsaved";
 import { sendJsonForData } from "@/lib/modules/submit";
 import type { Grid, TimetableDetail } from "@/lib/modules/live/m3-types";
 import { buildPeriods, clashesIn, DAY_CODES, DAY_NAMES } from "@/lib/modules/timetable-periods";
@@ -230,6 +231,8 @@ export function TimetableBuilder({
   }
 
   const dirty = JSON.stringify(grid) !== JSON.stringify(saved);
+  // A timetable built and not saved is unsaved work: the shell asks before a link takes it away (ST-055).
+  useHoldingUnsaved(dirty);
 
   return (
     <div className="grid min-w-0 gap-[14px]">

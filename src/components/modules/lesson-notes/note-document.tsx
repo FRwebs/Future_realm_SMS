@@ -11,7 +11,6 @@ import { z } from "zod";
 
 import { Btn, Card, Chip, CARD_BORDER, Confirm, INK, Label, MUTED, GRID_DAYS, GRID_SLOTS, composeGrid, inputClass, longDate, notesHtml, parseGrid, printSheet, useToast, useWrite } from "@/components/modules/lesson-notes/kit";
 import { GRID_SUFFIX, LN_API, stateLabel, stateTone, type Letterhead, type NoteData, type Section, type ThreadEntry } from "@/lib/modules/lesson-notes-types";
-import { readDevicePreferences } from "@/lib/preferences";
 import { usePhoneKind } from "@/components/layout/phone-shell";
 
 const has = (value: string | undefined) => Boolean((value ?? "").trim());
@@ -65,12 +64,6 @@ export function NoteDocument({ data }: { data: NoteData }) {
   useEffect(() => { form.reset(seeded(data.text)); setVersion(data.updatedAt); setStale(false); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.text, data.planId, data.state, data.updatedAt]);
   useHoldingUnsaved(dirty);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { if (readDevicePreferences().confirmLeave) event.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
 
   const sections = data.sections;
   const written = sections.filter((section) => has(text[section.key]));

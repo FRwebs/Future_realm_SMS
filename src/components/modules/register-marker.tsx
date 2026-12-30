@@ -4,7 +4,7 @@ import { toldApart } from "@/lib/domain/namesakes";
 import { useEqualGaps } from "@/lib/ui/equal-gaps";
 import Link from "next/link";
 import type { Route } from "next";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { useHoldingUnsaved } from "@/lib/offline/unsaved";
 
@@ -12,7 +12,6 @@ import type { DrawerSpec, MarkerPanel, PanelFact } from "@/lib/modules/panels";
 import { sendJson } from "@/lib/modules/submit";
 import { INK, MUTED, toneOf } from "@/lib/modules/tones";
 import { cn } from "@/lib/utils/cn";
-import { readDevicePreferences } from "@/lib/preferences";
 import { NOTICE_CODE, NO_REASON_CODE, hasReason, reasonsFor } from "@/lib/domain/attendance-reason";
 
 /**
@@ -102,16 +101,9 @@ export function RegisterMarker({ panel, openDrawer }: { panel: MarkerPanel; open
   // A page that still has unsaved marks says so before it is left, and says how
   // many: the bar counts them, as the computer's does (MO-036).
   const unsaved = useMemo(() => panel.students.filter((student) => (marks[student.id]?.status ?? null) !== student.status).length, [marks, panel.students]);
-  const touched = unsaved > 0;
+  // Registering is the whole of it: closing the tab, pressing Back and following a link are all asked for
+  // once, by the shell, off this same count (ST-055).
   useHoldingUnsaved(locked ? 0 : unsaved);
-  useEffect(() => {
-    if (!touched || locked) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      if (readDevicePreferences().confirmLeave) event.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [touched, locked]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
