@@ -261,6 +261,9 @@ const STAGES = ["Early Years", "Nursery", "Primary", "Junior Secondary", "Senior
 const BRANDED_DOCUMENTS = ["Report cards", "Transcripts", "Receipts", "The guardian portal", "Outgoing email"];
 
 /** A select must hold the value it already has, even when the list has never heard of it. */
+/** The word a choice nobody has made yet shows; the drawer will not let a required field be left on it. */
+const CHOOSE = "Select…";
+
 function withCurrent(options: string[], current: string | null | undefined): string[] {
   return current && !options.includes(current) ? [current, ...options] : options;
 }
@@ -463,11 +466,16 @@ function addressDrawer(school: SchoolRecord) {
         hint: "Sets the regions, the regulating bodies and the phone format",
       },
       {
+        /*
+         * A school with no address on file opened on the first region alphabetically — Abia — so saving any
+         * other box on this form quietly set a state nobody had chosen, on a page the regulator reads
+         * (ST-064). With nothing recorded it starts on the prompt, and being required it cannot be left there.
+         */
         label: "State / region",
         kind: "select" as const,
-        value: school.state && (REGIONS[country] ?? []).includes(school.state) ? school.state : (REGIONS[country] ?? [])[0] ?? "",
-        options: withCurrent(REGIONS[country] ?? [], school.state),
-        optionsBy: { field: "Country", options: Object.fromEntries(COUNTRY_LIST.map((name) => [name, REGIONS[name] ?? []])) },
+        value: school.state && (REGIONS[country] ?? []).includes(school.state) ? school.state : school.state || CHOOSE,
+        options: [CHOOSE, ...withCurrent(REGIONS[country] ?? [], school.state)],
+        optionsBy: { field: "Country", options: Object.fromEntries(COUNTRY_LIST.map((name) => [name, [CHOOSE, ...(REGIONS[name] ?? [])]])) },
         required: true,
       },
       {

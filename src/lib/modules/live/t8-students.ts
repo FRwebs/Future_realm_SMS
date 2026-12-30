@@ -1,7 +1,7 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
-import { area, choice, fixed, select, text as field, toggle } from "@/lib/modules/live/m7-forms";
+import { area, choice, fixed, pick, select, text as field, toggle } from "@/lib/modules/live/m7-forms";
 import type { DrawerSpec, PanelFact, PanelRow, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { pill, row, text } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
@@ -33,16 +33,30 @@ export async function teacherStudentsTab(tabSlug: string, me: TeacherWorkspaceVi
 
 const label = (student: { name: string; adm: string; arm: string }) => `${student.name} · ${student.arm} · ${student.adm}`;
 
+/**
+ * The child a report is about.
+ *
+ * It used to fall back to whoever came first alphabetically, which is a wrong answer sitting there looking
+ * like a right one: a teacher in a hurry reports an incident against Aisha Abubakar because the list opens on
+ * her (ST-064). Opened from a child's own record the child is known and stays filled in; opened from the list
+ * it starts on a prompt, and the form will not go on until somebody has chosen.
+ */
+const childField = (options: Array<{ value: string; label: string }>, pre?: { id: string }) => {
+  const known = options.find((option) => option.value === pre?.id)?.label;
+  return known
+    ? select("Child", options.map((option) => option.label), { required: true, span: 2, value: known })
+    : pick("Child", options.map((option) => option.label), { span: 2 });
+};
+
 export function incidentDrawer(students: StudentsView["rows"], pre?: { id: string }): DrawerSpec {
   const options = students.map((student) => ({ value: student.id, label: label(student) }));
-  const start = options.find((option) => option.value === pre?.id)?.label ?? options[0]?.label;
   return {
     mode: "form", kicker: "My students", title: "Report an incident", sub: "An incident goes to the Deputy — Administration. You report it; you do not read the file.",
     commitLabel: "Send the report", commitDone: "Incident reported", commitDoneBody: "It is with the Deputy — Administration. You will not see the file — that is by design.",
     reviewNote: "A report is a statement of what you saw, in your name. Nothing about the child’s record changes until the school decides it.",
     fields: [
-      select("Child", options.map((option) => option.label), { required: true, span: 2, value: start }),
-      select("What kind of incident", ["Fighting", "Bullying", "Disrespect to staff", "Damage to property", "Truancy", "Cheating or malpractice", "A safety concern", "Something else"], { required: true }),
+      childField(options, pre),
+      pick("What kind of incident", ["Fighting", "Bullying", "Disrespect to staff", "Damage to property", "Truancy", "Cheating or malpractice", "A safety concern", "Something else"]),
       choice("How serious", ["Low", "Medium", "High"], { value: "Low" }),
       area("What happened", { span: 2, required: true, placeholder: "Where, when, who else was there, and what you did about it. Facts, not opinions." }),
       fixed("Goes to", "The Deputy — Administration", { hint: "Not copied to anyone else" }),
@@ -53,13 +67,12 @@ export function incidentDrawer(students: StudentsView["rows"], pre?: { id: strin
 
 export function concernDrawer(students: StudentsView["rows"], pre?: { id: string }): DrawerSpec {
   const options = students.map((student) => ({ value: student.id, label: label(student) }));
-  const start = options.find((option) => option.value === pre?.id)?.label ?? options[0]?.label;
   return {
     mode: "form", kicker: "My students", title: "Raise a safeguarding concern", sub: "It goes to the Safeguarding Lead and to nobody else — not the Principal, not this page.",
     commitLabel: "Raise the concern", commitDone: "Concern raised", commitDoneBody: "The Safeguarding Lead has it. It is not on the child’s record you can read, and the lead’s reading of it is on its own audit stream.",
     reviewNote: "Write what you saw or heard, in your own words. Do not question the child, and do not discuss this with anyone else.",
     fields: [
-      select("Child", options.map((option) => option.label), { required: true, span: 2, value: start }),
+      childField(options, pre),
       area("What you saw or heard", { span: 2, required: true, placeholder: "In the child’s own words where you can. When, where, and who else was there." }),
       toggle("Is anyone in immediate danger?", false, "Yes — the lead is told it is urgent", "No", { span: 2 }),
       fixed("Goes to", "The Safeguarding Lead", { hint: "A separate audit stream — nobody else reads it" }),
@@ -70,14 +83,13 @@ export function concernDrawer(students: StudentsView["rows"], pre?: { id: string
 
 export function changeDrawer(students: StudentsView["rows"], pre?: { id: string }): DrawerSpec {
   const options = students.map((student) => ({ value: student.id, label: label(student) }));
-  const start = options.find((option) => option.value === pre?.id)?.label ?? options[0]?.label;
   return {
     mode: "form", kicker: "My students", title: "Request a record change", sub: "A request with a reason. It reaches the Principal; you never edit a record directly.",
     commitLabel: "Send the request", commitDone: "Request sent", commitDoneBody: "The Principal decides it. You will be told here, and the record changes only if they approve.",
     reviewNote: "The record is the school’s, not yours. A change is asked for with a reason, and decided by someone who can see the whole of it.",
     fields: [
-      select("Child", options.map((option) => option.label), { required: true, span: 2, value: start }),
-      select("What should change", ["Given name", "Surname", "Date of birth", "Gender", "Home address", "Languages at home", "Guardian’s phone number", "Something else"], { required: true }),
+      childField(options, pre),
+      pick("What should change", ["Given name", "Surname", "Date of birth", "Gender", "Home address", "Languages at home", "Guardian’s phone number", "Something else"]),
       field("What it should become", { required: true, placeholder: "e.g. Adaeze, not Adaeze-Ify" }),
       area("Why", { span: 2, required: true, placeholder: "What you saw — a document, the child, a guardian — that shows the record is wrong." }),
     ],

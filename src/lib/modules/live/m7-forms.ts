@@ -31,6 +31,22 @@ export const ACTIONS = schoolModuleActions;
 export const text = (label: string, o: Record<string, unknown> = {}) => ({ label, kind: "text", ...o }) as FormField;
 export const area = (label: string, o: Record<string, unknown> = {}) => ({ label, kind: "area", ...o }) as FormField;
 export const select = (label: string, options: string[], o: Record<string, unknown> = {}) => ({ label, kind: "select", options, value: options[0], ...o }) as FormField;
+/** The word a choice nobody has made yet shows. The drawer knows it, and will not let a required field be left on it. */
+export const CHOOSE = "Select…";
+
+/**
+ * A choice the form must not make on the person's behalf.
+ *
+ * `select` starts on its first option, which reads as an answer somebody gave. On a form that names a child,
+ * a band, a subject or a reason, that is a wrong answer sitting there looking right: an incident could be
+ * reported against whoever happened to be first on the list (ST-064). This one starts on a prompt and is
+ * required, so the form cannot go on until a person has actually chosen.
+ *
+ * Pass `value` where context really does decide it — the child whose record you opened, say.
+ */
+export const pick = (label: string, options: string[], o: Record<string, unknown> = {}) =>
+  ({ label, kind: "select", options: [CHOOSE, ...options], value: CHOOSE, required: true, ...o }) as FormField;
+
 export const choice = (label: string, options: string[], o: Record<string, unknown> = {}) => ({ label, kind: "choice", options, value: options[0], ...o }) as FormField;
 export const checks = (label: string, options: string[], checked: string[], o: Record<string, unknown> = {}) => ({ label, kind: "checks", options, checked, ...o }) as FormField;
 export const toggle = (label: string, on: boolean, onLabel: string, offLabel: string, o: Record<string, unknown> = {}) => ({ label, kind: "toggle", on, onLabel, offLabel, ...o }) as FormField;

@@ -5,6 +5,7 @@ import {
   choice,
   fixed,
   pair,
+  pick,
   select,
   text,
   toggle,
@@ -153,7 +154,6 @@ export function mapStaffDrawer(
   const steps = Array.from({ length: maxSteps }, (_, index) => `Step ${index + 1}`);
   const encodeBand = Object.fromEntries(open.map((band) => [`${band.code} · ${band.name}`, band.id]));
   const encodeStep = Object.fromEntries(steps.map((label, index) => [label, String(index + 1)]));
-  const start = o.band && labels.includes(o.band) ? o.band : labels[0];
   return {
     mode: "form",
     kicker: "Payroll",
@@ -166,10 +166,17 @@ export function mapStaffDrawer(
       ...(o.selection
         ? [fixed("Staff", "The people you ticked", { span: 2 })]
         : [{ label: "Staff member", kind: "picker", required: true, span: 2, options: staffOptions(list), checked: [], placeholder: "Search by name or role", groupAll: "All departments", hint: "Choose one or several — each is given the same band and step." } as FormField]),
-      labels.length ? select("Band", labels, { required: true, value: start, hint: "A closed band is not offered" }) : fixed("Band", "No band is open — create one first", { required: true }),
-      select("Step", steps, { required: true, value: "Step 2", hint: "A step beyond the band’s last rung is refused" }),
+      // What somebody is paid is never chosen for you. The band opened on the first one and the step on
+      // "Step 2", so mapping a person took one press and no decision (ST-064). Where the caller already
+      // knows the band — you opened it from that band — it stays filled in.
+      labels.length
+        ? (o.band && labels.includes(o.band)
+            ? select("Band", labels, { required: true, value: o.band, hint: "A closed band is not offered" })
+            : pick("Band", labels, { hint: "A closed band is not offered" }))
+        : fixed("Band", "No band is open — create one first", { required: true }),
+      pick("Step", steps, { hint: "A step beyond the band’s last rung is refused" }),
       text("Effective from", { type: "date", value: "", hint: "Prorated by working day if it is mid-month" }),
-      select("Reason", [...PAY_OPTIONS.reasons], { required: true, span: 2 }),
+      pick("Reason", [...PAY_OPTIONS.reasons], { span: 2 }),
       area("Note for the record", { span: 2, optional: true, placeholder: "Anyone reviewing pay in two years reads this." }),
       select("Payment method", [...PAY_OPTIONS.methods], { value: "Bank transfer" }),
       toggle("Backdate to the start of the month", false, "Backdated · arrears on the next run", "From the date above", { span: 2 }),
@@ -564,13 +571,14 @@ export function recordLeaveDrawer(staff: Array<{ id: string; name: string; role:
     commitDoneBody: "It is on the register and on their balance, marked as recorded after the fact.",
     reviewNote: "Leave that happened without a request still has to be on the register — otherwise the balance is wrong and the next refusal cannot be justified.",
     fields: [
-      select("Staff member", names.length ? names : [STAFF_PICK], { required: true, span: 2 }),
-      select("Type", types.length ? types.map((type) => type.name) : ["Annual leave"], { required: true }),
+      // Whose leave, and what kind, decide whose balance is cut. Neither is chosen for you (ST-064).
+      names.length ? pick("Staff member", names, { span: 2 }) : select("Staff member", [STAFF_PICK], { required: true, span: 2 }),
+      types.length ? pick("Type", types.map((type) => type.name)) : select("Type", ["Annual leave"], { required: true }),
       text("First day", { type: "date", value: "", required: true }),
       text("Last day", { type: "date", value: "", required: true }),
       text("Working days", { required: true, placeholder: "3", hint: "Weekends and school holidays are never counted" }),
       area("Why it was not requested first", { span: 2, required: true, placeholder: "A bereavement, an emergency admission… This is the part an auditor reads." }),
-      select("Who covered the classes", ["Covered internally", "A named colleague", "Agency cover", "No cover was needed", "Classes were uncovered"], { required: true, span: 2 }),
+      pick("Who covered the classes", ["Covered internally", "A named colleague", "Agency cover", "No cover was needed", "Classes were uncovered"], { span: 2 }),
       toggle("Deduct from their balance", true, "Deducted", "Recorded but not deducted", { span: 2 }),
     ],
     submit: {

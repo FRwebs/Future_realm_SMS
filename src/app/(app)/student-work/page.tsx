@@ -8,6 +8,7 @@ import { getTeacherWorkspace } from "@/lib/api/teacher-workspace";
 import { getServerSession } from "@/lib/auth/session";
 import type { DrawerSpec, TableRow } from "@/lib/modules/panels";
 import { row } from "@/lib/modules/panels";
+import { pick } from "@/lib/modules/live/m7-forms";
 import { formatDay } from "@/lib/date-format";
 
 export const metadata: Metadata = { title: "Student work" };
@@ -42,7 +43,11 @@ export default async function StudentWorkPage() {
   const setDrawer: DrawerSpec = {
     kicker: "Homework", title: "Set homework", mode: "form", sub: "Every child in the arm is told in-app. Homework is practice — it never counts towards the CA.",
     fields: [
-      { kind: "select", label: "For", options: data.options.map((option) => option.label), value: data.options[0]?.label, required: true },
+      // Which arm gets the homework is not the form's to decide: it opened on the first subject-arm the
+      // teacher holds, so a press set work for the wrong class (ST-064). With only one it is not a choice.
+      data.options.length === 1
+        ? { kind: "select", label: "For", options: [data.options[0].label], value: data.options[0].label, required: true }
+        : pick("For", data.options.map((option) => option.label)),
       { kind: "text", label: "Title", value: "", required: true, placeholder: "e.g. Exercise 4, page 62" },
       { kind: "text", label: "Due", type: "date", value: "", required: true },
       { kind: "text", label: "Full mark", value: "100", required: true, unit: "marks", hint: "What the best possible answer scores." },

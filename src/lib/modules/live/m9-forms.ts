@@ -1,4 +1,4 @@
-import { area, checks, choice, fixed, select, text, toggle } from "@/lib/modules/live/m7-forms";
+import { area, checks, choice, fixed, pick, select, text, toggle } from "@/lib/modules/live/m7-forms";
 import { plural } from "@/lib/modules/live/m7-format";
 import type { ConsentOverview, ConsentTypeRow, Families, Family, FamilyRow, GuardianOptions, SubmissionItem, SubmissionOptions } from "@/lib/modules/live/m9-types";
 import type { DrawerSpec, FormField, PickerOption } from "@/lib/modules/panels";
@@ -8,6 +8,10 @@ import { dayAt } from "@/lib/school-clock";
 
 export const PG = "/api/v1/parents-guardians";
 
+/**
+ * How somebody is related to a child. Never chosen for you: the list opened on "Mother", so a grandfather
+ * collecting a child could be recorded as their mother by a form nobody looked twice at (ST-064).
+ */
 const RELATIONS = ["Mother", "Father", "Grandparent", "Aunt", "Uncle", "Sponsor", "Legal guardian", "Sibling over 18"];
 const SEE = ["Results and report cards", "Attendance", "Fee amounts", "Announcements", "Disciplinary and guidance notes"];
 const LANGUAGES = ["English", "French", "Arabic", "Swahili", "Portuguese", "Hausa", "Yoruba", "Igbo"];
@@ -44,7 +48,7 @@ export function addGuardianDrawer(o: GuardianOptions): DrawerSpec {
         fields: [
           fixed("One family, one account", "Map every child in this school to this one guardian", { span: 2, hint: "If this person already exists, link the child from the child's own record — that keeps one login." }),
           text("Full name", { required: true, span: 2, placeholder: "Mrs Ifeoma Adebayo" }),
-          select("Relation to the children", RELATIONS, { required: true }),
+          pick("Relation to the children", RELATIONS),
           select("Contact order", ["Primary contact", "Secondary contact"], { required: true }),
           text("Mobile number", { required: true, placeholder: "08030000000", hint: "Their login, and the number every SMS and the activation link goes to." }),
           text("Email", { optional: true, placeholder: "name@example.com" }),
@@ -144,7 +148,7 @@ export function mapChildDrawer(f: Pick<Family, "id" | "name" | "children">, stud
     reviewNote: "Mapping never creates a second login for the same family.",
     fields: [
       picker("Child", studentOptions(students.filter((student) => !mapped.has(student.id))), { required: true, placeholder: "Search by name, admission number or arm", noun: "child", nounPlural: "children", groupAll: "All classes" }),
-      select("Relation to this child", RELATIONS, { required: true }),
+      pick("Relation to this child", RELATIONS),
       select("Contact order for this child", ["Primary contact", "Secondary contact"], { value: "Primary contact", required: true }),
       checks("What they may see about this child", SEE, ["Results and report cards", "Attendance", "Fee amounts", "Announcements"], { span: 2 }),
       toggle("Authorised to collect this child", true, "Yes · photograph required on file", "No"),

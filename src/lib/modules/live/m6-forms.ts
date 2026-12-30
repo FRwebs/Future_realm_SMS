@@ -1,7 +1,7 @@
 import { documentDrawer } from "@/lib/modules/live/documents";
 import { nudgeDrawer } from "@/lib/modules/live/m4-forms";
 import type { ArchiveOverview, RemarkPage } from "@/lib/modules/live/m6-types";
-import { area, checks, choice, fixed, select, toggle } from "@/lib/modules/live/m7-forms";
+import { area, checks, choice, fixed, pick, select, toggle } from "@/lib/modules/live/m7-forms";
 import { plural } from "@/lib/modules/live/m7-format";
 import type { DrawerSpec, FormField, PickerOption } from "@/lib/modules/panels";
 
@@ -46,6 +46,7 @@ export function reviewDrawer(p: RemarkPage): DrawerSpec {
 
 export function formMasterDrawer(p: RemarkPage): DrawerSpec {
   const next = p.next;
+  const noResult = p.summary.average === null;
   return {
     mode: "form", kicker: `Remarks · ${p.arm.name}`, title: `Form master's remark · ${p.student.name}`, sub: p.teacher.state === "Submitted" ? "Already on the card. Saving replaces it until the card is published." : "A card cannot generate without it.",
     commitLabel: "Save the remark", commitDone: "Remark saved", commitDoneBody: `It is on ${p.student.name}'s card. Nothing is published to the family yet.`,
@@ -57,10 +58,24 @@ export function formMasterDrawer(p: RemarkPage): DrawerSpec {
     reviewNote: `This appears on the printed card, in the guardian portal, and in the school's permanent record of this child. If you are not the form master it is logged as written on their behalf.`,
     fields: [
       fixed("This term", p.summary.average === null ? "No result yet" : `${p.summary.average} average · position ${p.summary.pos ?? "once every sheet is in"} · grade ${p.summary.grade ?? "—"}`, { hint: `Band: ${p.summary.band} · best ${p.summary.best?.name ?? "—"} · weakest ${p.summary.weakest?.name ?? "—"}` }),
-      area("Remark", { span: 2, required: true, value: p.teacher.text || p.suggestion, hint: "The suggestion for this band is pre-filled. A family reads this sentence more carefully than the numbers." }),
+      /*
+       * A child with no result yet has no band, so the suggestion is written about nothing. It used to be
+       * pre-filled anyway, with "Final · ready for the card" already chosen beside it, so a remark nobody had
+       * read could go onto a card in one press (ST-064). Where there is a result the suggestion still fills
+       * in, as it is meant to; where there is not, the box starts empty and the save starts as a draft.
+       */
+      area("Remark", {
+        span: 2,
+        required: true,
+        value: p.teacher.text || (noResult ? "" : p.suggestion),
+        ...(noResult && p.suggestion ? { placeholder: p.suggestion } : {}),
+        hint: noResult
+          ? "No result is in for this child yet, so there is no band to suggest wording for. Write it yourself."
+          : "The suggestion for this band is pre-filled. A family reads this sentence more carefully than the numbers.",
+      }),
       choice("Tone", p.tones, { span: 2, value: p.teacher.tone ?? p.mine.tone }),
       checks("Also flag to the school", p.flagOptions, p.teacher.flags ?? [], { span: 2 }),
-      choice("Save as", ["Final · ready for the card", "Draft · I will come back to it"], { span: 2, value: "Final · ready for the card" }),
+      choice("Save as", ["Final · ready for the card", "Draft · I will come back to it"], { span: 2, value: noResult && !p.teacher.text ? "Draft · I will come back to it" : "Final · ready for the card" }),
     ],
     submit: { endpoint: RC + "/remarks", method: "POST", body: { student: p.student.id, author: "FORM_MASTER" }, map: { Remark: "text", Tone: "tone", "Also flag to the school": "flags", "Save as": "final" }, encode: { "Save as": { "Final · ready for the card": "true", "Draft · I will come back to it": "false" } } },
   };
@@ -73,7 +88,9 @@ export function bandDrawer(arms: Array<{ id: string; name: string }>, preset: st
     reviewNote: "{first} in the wording becomes each child's own first name. Cards already published are never touched.",
     fields: [
       checks("Arms", arms.map((arm) => arm.name), preset, { span: 2, required: true }),
-      select("Band", bands, { required: true, value: bands[0], hint: "By term average: Excellent 75+, Very good 70+, Good 65+, Fair 50+, Weak 40+." }),
+      // The band decides who the wording lands on, so it is never chosen for you: it opened on "Excellent"
+      // and one press would have written an excellent review across the arm's top band (ST-064).
+      pick("Band", bands, { hint: "By term average: Excellent 75+, Very good 70+, Good 65+, Fair 50+, Weak 40+." }),
       area("Wording", { span: 2, required: true, value: "", placeholder: "Write it for the band chosen above. {first} becomes each child’s own first name." }),
       choice("Tone", ["Encouraging", "Plain", "Firm"], { span: 2, value: "Encouraging" }),
       toggle("Only children with no review yet", true, "Anything already written is left as it is", "Overwrite what is there", { span: 2 }),

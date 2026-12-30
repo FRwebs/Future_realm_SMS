@@ -1,5 +1,5 @@
 import { toldApart } from "@/lib/domain/namesakes";
-import { area, choice, fixed, select } from "@/lib/modules/live/m7-forms";
+import { area, choice, fixed, pick, select } from "@/lib/modules/live/m7-forms";
 import { plural } from "@/lib/modules/live/m7-format";
 import type { Correction, CorrectionOptions, Grid, SheetPage } from "@/lib/modules/live/m5-types";
 import type { DrawerSpec, FormField, PanelFact, PickerOption } from "@/lib/modules/panels";
@@ -101,7 +101,11 @@ export function flagOutcomeDrawer(page: SheetPage, flag: SheetPage["flags"][numb
     reviewNote: "A flag is a question the system asks of the numbers. The answer — and who gave it — stays with the sheet.",
     fields: [
       fixed("What was found", flag.detail, { span: 2, hint: flag.blocking ? "Needs an outcome before the sheet can be approved" : "Reported for information" }),
-      select("Outcome", page.outcomes, { required: true, span: 2, value: flag.outcome?.outcome ?? page.outcomes[0] }),
+      // The outcome is the whole decision, and it opened on "Checked against the script — correct": four taps
+      // and a flag nobody had read was cleared (ST-064). One already recorded stays; a new one starts blank.
+      flag.outcome?.outcome
+        ? select("Outcome", page.outcomes, { required: true, span: 2, value: flag.outcome.outcome })
+        : pick("Outcome", page.outcomes, { span: 2 }),
       area("What you checked", { span: 2, optional: true, value: flag.outcome?.note ?? "", placeholder: "Say what you looked at. A follow-up outcome needs this." }),
     ],
     submit: { endpoint: `${SR}/review/${page.arm.id}/${page.subject.id}/flags`, method: "POST", body: { key: flag.key }, map: { Outcome: "outcome", "What you checked": "note" } },
@@ -184,10 +188,11 @@ export function requestCorrectionDrawer(o: CorrectionOptions, preset: { student?
     reviewNote: "A score that has been approved never changes quietly. A correction keeps the old mark, the new mark, your reason and the decision side by side.",
     fields: [
       picker("Child", o.students.map((student) => ({ value: student.id, label: student.name, sub: `${student.adm} · ${student.arm}`, group: student.arm })), { required: true, checked: preset.student ? [preset.student] : [], placeholder: "Search by name or admission number", noun: "child", nounPlural: "children", hint: "Corrections are made one child, one mark at a time." }),
-      select("Subject", o.subjects, { required: true, value: preset.subject ?? o.subjects[0] }),
-      select("Component", o.components, { required: true, value: preset.component ?? o.components[o.components.length - 1] }),
+      // Which subject and which component decide which mark changes, so neither is guessed for you (ST-064).
+      preset.subject ? select("Subject", o.subjects, { required: true, value: preset.subject }) : pick("Subject", o.subjects),
+      preset.component ? select("Component", o.components, { required: true, value: preset.component }) : pick("Component", o.components),
       { label: "Corrected mark", kind: "text", required: true, placeholder: "e.g. 54 — or A for absent", hint: "A mark within the component's maximum." } as FormField,
-      select("Reason", o.reasons, { required: true, span: 2 }),
+      pick("Reason", o.reasons, { span: 2 }),
       area("What happened", { span: 2, required: true, placeholder: "Kept permanently beside both marks, and visible to the family if they ask." }),
       { label: "Evidence", kind: "area", span: 2, optional: true, placeholder: "What was seen: the re-marked script, the register of marks, a query letter." } as FormField,
       fixed("Who can decide it", o.routing, { hint: o.routingNote }),

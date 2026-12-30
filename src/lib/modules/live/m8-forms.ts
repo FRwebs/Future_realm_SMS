@@ -1,4 +1,4 @@
-import { area, checks, choice, fixed, select, text, toggle } from "@/lib/modules/live/m7-forms";
+import { area, checks, choice, fixed, pick, select, text, toggle } from "@/lib/modules/live/m7-forms";
 import { dayLong, plural, waited } from "@/lib/modules/live/m7-format";
 import type { Applicant, AdmissionOptions, AttendanceSession, ChangeItem, Changes, Dossier, EnrolOptions, Registry } from "@/lib/modules/live/m8-types";
 import type { DrawerSpec, FormField, PickerOption } from "@/lib/modules/panels";
@@ -9,6 +9,10 @@ import { dayAt } from "@/lib/school-clock";
 
 export const SR = "/api/v1/student-records";
 
+/**
+ * How somebody is related to a child. Never chosen for you: the list opened on "Mother", so a grandfather
+ * collecting a child could be recorded as their mother by a form nobody looked twice at (ST-064).
+ */
 const RELATIONS = ["Mother", "Father", "Grandparent", "Aunt", "Uncle", "Sponsor", "Legal guardian", "Sibling over 18"];
 const SEE = ["Results and report cards", "Attendance", "Fee amounts", "Announcements", "Disciplinary and guidance notes"];
 // How consent reaches the school; the server keeps the same three words (backend/src/modules/student-records/consent.shared.ts).
@@ -73,7 +77,7 @@ export function enrolDrawer(data: EnrolOptions): DrawerSpec {
           choice("Guardian", ["Link an existing guardian", "Add a new guardian"], { span: 2, value: "Add a new guardian" }),
           when(picker("Existing guardian", guardianOptions, { required: true, placeholder: "Search a guardian by name or phone number", noun: "guardian", nounPlural: "guardians", hint: "Siblings share one account." }), { field: "Guardian", equals: "Link an existing guardian" }),
           when(text("Guardian name", { required: true, placeholder: "Mrs Ada Okonkwo", span: 2 }), { field: "Guardian", equals: "Add a new guardian" }),
-          select("Relationship", RELATIONS, { required: true }),
+          pick("Relationship", RELATIONS),
           when(text("Phone", { required: true, placeholder: "08030000000", hint: "Becomes their portal login." }), { field: "Guardian", equals: "Add a new guardian" }),
           when(text("Email", { optional: true, placeholder: "ada@example.com" }), { field: "Guardian", equals: "Add a new guardian" }),
         ],
@@ -270,7 +274,7 @@ export function collectorDrawer(d: Pick<Dossier, "id" | "name">): DrawerSpec {
     reviewNote: "The gate checks the face, not the name.",
     fields: [
       text("Full name", { required: true, span: 2 }),
-      select("Relation to the child", ["Mother", "Father", "Grandparent", "Aunt", "Uncle", "Driver", "Family friend", "Sibling over 18"], { required: true }),
+      pick("Relation to the child", ["Mother", "Father", "Grandparent", "Aunt", "Uncle", "Driver", "Family friend", "Sibling over 18"]),
       text("Mobile number", { required: true, placeholder: "08030000000" }),
       text("Photograph file", { required: true, placeholder: "collector-photo.jpg", hint: "Required — the gate checks the face, not the name." }),
       select("Applies to", ["This child only", "Every child in this family"], { required: true, span: 2 }),
@@ -317,14 +321,14 @@ export function mapGuardianDrawer(d: Pick<Dossier, "id" | "name">, existing: boo
     fields: existing
       ? [
           picker("Guardian already in the school", options, { required: true, placeholder: "Search by name or phone number", noun: "guardian", nounPlural: "guardians" }),
-          select(`Relation to ${kid}`, RELATIONS, { required: true }),
+          pick(`Relation to ${kid}`, RELATIONS),
           choice("Contact order", ["Primary contact", "Secondary contact"], { span: 2, value: "Primary contact" }),
           checks("What they may see about this child", SEE, ["Results and report cards", "Attendance", "Fee amounts", "Announcements"], { span: 2 }),
           toggle("Authorised to collect this child", true, "Yes · photograph required on file", "No", { span: 2 }),
         ]
       : [
           text("Full name", { required: true, span: 2, placeholder: "Mrs Ifeoma Adebayo" }),
-          select(`Relation to ${kid}`, RELATIONS, { required: true }),
+          pick(`Relation to ${kid}`, RELATIONS),
           select("Contact order", ["Primary contact", "Secondary contact"], { required: true }),
           text("Mobile number", { required: true, placeholder: "08030000000", hint: "The number the portal invite and every SMS goes to." }),
           text("Email", { optional: true }),
@@ -423,7 +427,7 @@ export function addApplicationDrawer(o: AdmissionOptions): DrawerSpec {
       text("Previous school", { optional: true, span: 2 }),
       fixed("Guardian details", "Required — an application with no contact cannot be progressed", { hint: "This becomes the guardian record if the application converts.", span: 2 }),
       text("Guardian full name", { required: true, span: 2 }),
-      select("Relation to the child", ["Mother", "Father", "Grandparent", "Aunt", "Uncle", "Sponsor", "Legal guardian"], { required: true }),
+      pick("Relation to the child", ["Mother", "Father", "Grandparent", "Aunt", "Uncle", "Sponsor", "Legal guardian"]),
       text("Mobile number", { required: true, placeholder: "08030000000", hint: "Every letter and SMS about this application goes here." }),
       text("Email", { optional: true, placeholder: "name@example.com" }),
       text("Second contact name", { optional: true }),
@@ -528,7 +532,7 @@ export function advanceDrawer(a: Applicant, arms: Array<{ name: string }>): Draw
       // The picker starts on an arm of the class applied for. Where that class has none, nothing is chosen for them.
       const fits = arms.map((arm) => arm.name).filter((name) => name === a.forClass || name.startsWith(`${a.forClass} `));
       const ordered = [...fits, ...arms.map((arm) => arm.name).filter((name) => !fits.includes(name))];
-      return { ...base, sub: "This creates the student record and the guardian, and puts the child in an arm.", commitLabel: "Convert to a student record", commitDone: "Student enrolled", commitDoneBody: "They are on the registry and in their arm. The application is closed as Enrolled.", fields: [select("Place them in", fits.length ? ordered : ["Select…", ...ordered], { value: fits[0] ?? "Select…", required: true, span: 2, hint: `They applied for ${a.forClass}` }), select("Guardian's relation", ["Mother", "Father", "Parent", "Guardian", "Sponsor"]), text("Admission number", { optional: true, hint: "Leave blank to generate the next one." }), checks("Consent recorded", CONSENTS, [], { required: true, span: 2, hint: "Tick what the guardian agreed to. Core record processing is needed to hold the record at all." }), select("How it was given", CONSENT_MEANS_CHOICES, { span: 2, required: true, value: "", placeholder: "Choose how the guardian answered", hint: "The guardian is asked, and how they answered is kept with the record." })], submit: post({ "Place them in": "className", "Guardian's relation": "relation", "Admission number": "admission", "Consent recorded": "consent", "How it was given": "consentMeans" }) };
+      return { ...base, sub: "This creates the student record and the guardian, and puts the child in an arm.", commitLabel: "Convert to a student record", commitDone: "Student enrolled", commitDoneBody: "They are on the registry and in their arm. The application is closed as Enrolled.", fields: [select("Place them in", fits.length ? ordered : ["Select…", ...ordered], { value: fits[0] ?? "Select…", required: true, span: 2, hint: `They applied for ${a.forClass}` }), pick("Guardian's relation", ["Mother", "Father", "Parent", "Guardian", "Sponsor"]), text("Admission number", { optional: true, hint: "Leave blank to generate the next one." }), checks("Consent recorded", CONSENTS, [], { required: true, span: 2, hint: "Tick what the guardian agreed to. Core record processing is needed to hold the record at all." }), select("How it was given", CONSENT_MEANS_CHOICES, { span: 2, required: true, value: "", placeholder: "Choose how the guardian answered", hint: "The guardian is asked, and how they answered is kept with the record." })], submit: post({ "Place them in": "className", "Guardian's relation": "relation", "Admission number": "admission", "Consent recorded": "consent", "How it was given": "consentMeans" }) };
     }
     default:
       return null;

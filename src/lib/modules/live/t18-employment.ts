@@ -1,7 +1,7 @@
 import { apiGet, observe } from "@/lib/api/server";
 import { localContracts } from "@/lib/api/local-contracts.zod";
 import type { TeacherWorkspaceView } from "@/lib/api/teacher-workspace";
-import { area, fixed, select, text } from "@/lib/modules/live/m7-forms";
+import { area, fixed, pick, select, text } from "@/lib/modules/live/m7-forms";
 import type { DrawerSpec, FormField, Panel, PanelFact, PanelRow, PanelTone, StepItem, TabContent, TableCellKind, TableRow } from "@/lib/modules/panels";
 import { pill, row, text as cell } from "@/lib/modules/panels";
 import { formatDay } from "@/lib/date-format";
@@ -246,7 +246,8 @@ export function coverDrawer(gap: Gaps["gaps"][number], hold: Gaps["gaps"][number
     mode: "form", kicker: "Cover", title: `Cover ${hold.what} · ${hold.arm}`, sub: `For ${gap.name}, who is away today. The person you name holds it until the end date, and not a day after.`,
     commitLabel: "Assign cover", commitDone: "Cover assigned", commitDoneBody: "They are told, and it appears in their rail as cover with its end date.",
     fields: [
-      select("Who covers", options.map((option) => option.label), { required: true, span: 2 }),
+      // Who covers is the whole decision, and it opened on the first candidate on the list (ST-064).
+      pick("Who covers", options.map((option) => option.label), { span: 2 }),
       select("It grants", hold.subjectId ? ["Register and scores", "Register only"] : ["Register only"], { span: 2 }),
       text("From", { type: "date", required: true }),
       text("Until", { type: "date", required: true, hint: "An end date is mandatory." }),
