@@ -18,6 +18,19 @@ export const hasReason = (entry: { reason?: string | null; reasonCode?: string |
   Boolean((entry.reason ?? "").trim()) || (Boolean((entry.reasonCode ?? "").trim()) && (entry.reasonCode ?? "").trim() !== NO_REASON_CODE);
 
 /**
+ * Codes that are never a family's answer to "why was my child away".
+ *
+ * Correcting a register writes the reason for the *correction* into the same box the absence reason lives in, so
+ * "Marked in error" and "Register taken by the wrong teacher" — the staff room's account of why a record changed —
+ * were being read back to families beside the mark (ST-041). "Other — described below" is not a reason at all: it
+ * points at the note beside it, which is written for colleagues and is not a family's to read.
+ *
+ * The correction reasons that do say something to a family — the child arrived late, the school was closed, the
+ * explanation was accepted — are deliberately not here.
+ */
+const NOT_A_FAMILYS = new Set([NO_REASON_CODE, "Marked in error", "Register taken by the wrong teacher", "Other — described below"]);
+
+/**
  * What a family is told about a mark.
  *
  * The reason chosen from the list is the school's own word for the absence and is safe to show. What a teacher
@@ -27,7 +40,7 @@ export const hasReason = (entry: { reason?: string | null; reasonCode?: string |
  */
 export const familyReason = (entry: { reason?: string | null; reasonCode?: string | null }): string => {
   const code = (entry.reasonCode ?? "").trim();
-  return code && code !== NO_REASON_CODE ? code : "";
+  return code && !NOT_A_FAMILYS.has(code) ? code : "";
 };
 
 /** What a mark carries when the family told the school beforehand and the school accepted it. Offered only on that child's row. */

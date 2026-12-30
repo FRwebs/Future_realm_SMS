@@ -798,7 +798,9 @@ export class ParentWorkspaceService {
         first: student.firstName,
         arm: armName(student.currentClass?.name, student.currentClass?.arm),
         school: many ? siteAt(student.schoolId)?.shortName?.trim() || siteAt(student.schoolId)?.name || "" : "",
-        today: todayMark ? { status: todayMark.status, reason: todayMark.reason, at: todayMark.markedAt ? todayMark.markedAt.toISOString() : null } : null,
+        // The school's own word for the mark, never the note beside it: that box holds what a teacher wrote for
+        // colleagues, and after a correction it holds why the record was changed (ST-041).
+        today: todayMark ? { status: todayMark.status, reason: familyReason(todayMark) || null, at: todayMark.markedAt ? todayMark.markedAt.toISOString() : null } : null,
         schoolDay,
         terms: byTerm,
       };
@@ -812,8 +814,8 @@ export class ParentWorkspaceService {
         termId: mark.termId,
         date: isoDay(mark.date),
         status: mark.status,
-        reason: familyReason(mark),
-        code: familyReason(mark),
+        reason: familyReason(mark) || null,
+        code: familyReason(mark) || null,
         by: mark.markedBy ? `${mark.markedBy.firstName} ${mark.markedBy.lastName}` : "",
         at: mark.markedAt ? mark.markedAt.toISOString() : null,
         /** The family has written in about this one; the school has not changed the mark yet. */
