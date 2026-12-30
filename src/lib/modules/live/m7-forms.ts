@@ -1331,6 +1331,48 @@ export function revealDrawer(person: { id: string; name: string }): DrawerSpec {
   };
 }
 
+/**
+ * The office's answer to a credential a member of staff filed.
+ *
+ * Filing told them it would show "as waiting for the office until it has been checked", and there was nothing
+ * anywhere for the office to check: no queue, no notice, and no panel on their record (ST-065). A return has
+ * to say why — the person is told, and that sentence is all they have to go on.
+ */
+export function credentialDrawer(
+  staffId: string,
+  document: { id: string; title: string; type: string; issuedBy: string | null; hasFile: boolean; note: string | null; state: string },
+  decision: "Accept" | "Return",
+): DrawerSpec {
+  const returning = decision === "Return";
+  return {
+    mode: "commit",
+    kicker: "Credential",
+    title: returning ? `Return ${document.title}` : `Accept ${document.title}`,
+    sub: returning
+      ? "It goes back to them with your reason, and stops counting on their record."
+      : "It counts on their record from today, and they are told.",
+    facts: [
+      ["What it is", `${document.title} · ${document.type}`],
+      ["Issued by", document.issuedBy || "Not given"],
+      ["The document itself", document.hasFile ? "Attached — open it before you decide" : "Nothing attached, so there is nothing to check"],
+      ...(document.note ? ([["What they wrote", document.note]] as Array<[string, string]>) : []),
+    ],
+    commitLabel: returning ? "Return it" : "Accept it",
+    commitDone: returning ? "Returned" : "Accepted",
+    commitDoneBody: returning
+      ? "They have been told, with your reason. The record shows it as returned until they file it again."
+      : "They have been told. It counts on their record from today.",
+    submit: {
+      endpoint: `${API}/staff/${staffId}/credentials/${document.id}`,
+      method: "POST",
+      body: { decision },
+      reasonKey: "note",
+      reasonRequired: returning,
+      reasonLabel: returning ? "Why it cannot be accepted" : "Anything to add (optional)",
+    },
+  };
+}
+
 /** Someone who already has an account — a teacher at two schools, an external examiner — is added with a role here instead of a second account. */
 export function addExistingAccountDrawer(): DrawerSpec {
   const roles: Array<[string, string]> = [["Subject teacher", "SUBJECT_TEACHER"], ["Teaching assistant", "TEACHING_ASSISTANT"], ["Cover / substitute", "COVER_TEACHER"], ["Class teacher", "CLASS_TEACHER"], ["Head of department", "HEAD_OF_DEPARTMENT"], ["Examination officer", "EXAMINATION_OFFICER"], ["Bursar", "BURSAR"], ["Administrator", "ADMINISTRATOR"]];

@@ -129,6 +129,14 @@ export class StaffAccessController {
     return this.staff.ok(this.staff.offboard(session, staffId, body), "Offboarding complete.");
   }
 
+  /** The office's answer to a credential this person filed: accepted, or returned with a reason (ST-065). */
+  @Post("staff/:staffId/credentials/:documentId")
+  @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
+  @RequirePermission("staff-access.directory.edit")
+  decideCredential(@CurrentSession() session: SessionPayload, @Param("staffId") staffId: string, @Param("documentId") documentId: string, @Body() body: Record<string, unknown>) {
+    return this.staff.ok(this.staff.decideCredential(session, staffId, documentId, body), "The person has been told.");
+  }
+
   @Post("staff/:staffId/reveal")
   @UseGuards(SessionGuard, CsrfGuard, PermissionsGuard)
   @RequirePermission("staff-access.directory.view")

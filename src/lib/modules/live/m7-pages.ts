@@ -15,6 +15,7 @@ import {
   offboardDrawer,
   permMapDrawer,
   permTabsDrawer,
+  credentialDrawer,
   revealDrawer,
   scopeDrawer,
   simulateDrawer,
@@ -392,6 +393,31 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
       ["Years of experience", personal.years === null ? "Not recorded" : String(personal.years)],
     ];
     const holding = record.assignments.filter((item) => item.source !== "duty").length;
+    /*
+     * Credentials this person has filed, and the office's answer.
+     *
+     * Filing one said it would show "as waiting for the office until it has been checked" and then reached
+     * nobody: no notice, nothing in Approvals, and no tab of this page that showed it, so it could not be
+     * opened, accepted or returned by anybody (ST-065). It is read here, where the rest of the person is.
+     */
+    // Read defensively: a record from an older API, or any caller that builds one by hand, must not take the
+    // whole page down over a list that is not there — that is exactly how ST-038 happened.
+    const filed = record.credentials ?? [];
+    const waiting = filed.filter((item) => item.state === "Waiting");
+    const credentials: PanelFact[] = filed.length
+      ? filed.map((item): PanelFact => [
+          item.title,
+          `${item.type}${item.issuedBy ? ` · ${item.issuedBy}` : ""} · filed ${dayLabel(item.filed)}${item.expiresOn ? ` · expires ${dayLabel(item.expiresOn)}` : ""}${item.hasFile ? "" : " · nothing attached"}`,
+          item.state === "Waiting" ? "Waiting for you" : item.state,
+          item.state === "Waiting" ? "attention" : item.state === "Returned" ? "negative" : "positive",
+        ])
+      : [["Nothing filed", `${first} has filed no qualification or credential here.`, "", ""]];
+    const credentialActs: PanelAction[] = waiting.length
+      ? [
+          { label: `Accept ${waiting[0].title}`, drawer: credentialDrawer(record.id, waiting[0], "Accept") },
+          { label: "Return it", drawer: credentialDrawer(record.id, waiting[0], "Return") },
+        ]
+      : [];
     return {
       tabs: recordTabs(id),
       name: record.name,
@@ -423,6 +449,21 @@ export async function staffRecordPage(id: string, section: RecordSection): Promi
                 ],
                 acts: [{ label: "Open sensitive fields", drawer: revealDrawer({ id: record.id, name: record.name }) }],
               },
+              {
+                type: "facts",
+                title: "Credentials",
+                sub: "What they have filed for the office to check, and the answer they were given.",
+                per: 1,
+                tag: waiting.length ? `${plural(waiting.length, "waiting")}` : undefined,
+                tagTone: waiting.length ? "attention" : undefined,
+                facts: credentials,
+                acts: credentialActs,
+              },
+            ],
+          },
+          {
+            cols: "1fr",
+            panels: [
               {
                 type: "note",
                 tone: holding ? "attention" : "neutral",

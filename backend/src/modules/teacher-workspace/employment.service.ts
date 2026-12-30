@@ -279,7 +279,10 @@ export class TeacherEmploymentService {
     // "Send for verification" has to reach somebody. The record was written as waiting for the office and the
     // office was never told, so it waited until someone happened to open that person's staff file (ST-065).
     const office = await peopleHolding(session.schoolId, OFFICE_VERIFIES, session.userId);
-    const me = await prisma.user.findFirst({ where: { id: session.userId }, select: { firstName: true, lastName: true } });
+    const [me, mine] = await Promise.all([
+      prisma.user.findFirst({ where: { id: session.userId }, select: { firstName: true, lastName: true } }),
+      prisma.staffProfile.findFirst({ where: { schoolId: session.schoolId, userId: session.userId }, select: { id: true } })
+    ]);
     const whose = me ? `${me.firstName} ${me.lastName}` : "A member of staff";
     if (office.length) {
       await prisma.notificationLog.createMany({
@@ -287,7 +290,9 @@ export class TeacherEmploymentService {
           schoolId: session.schoolId, userId: person.id, channel: "IN_APP" as const, status: "QUEUED", sentAt: new Date(),
           title: `Document to verify · ${whose}`,
           body: `${input.title} (${input.type})${input.issuedBy ? ` · ${input.issuedBy}` : ""} is waiting to be checked.${input.notes ? ` ${input.notes.slice(0, 160)}` : ""}`,
-          metadata: { link: `/staff-access/people?person=${session.userId}` }
+          // Their staff record, where the Credentials panel reads it. The owner has no staff profile, so the
+          // directory is the honest fallback rather than a link that goes nowhere.
+          metadata: { link: mine ? `/staff-access/directory/${mine.id}` : "/staff-access/directory" }
         }))
       });
     }

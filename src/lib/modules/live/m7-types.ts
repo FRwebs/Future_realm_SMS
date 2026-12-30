@@ -227,6 +227,8 @@ export type StaffRecord = {
     years: number | null;
   };
   sensitiveHeld: string[];
+  /** Credentials this person has filed for the office to check: what it is, whether a file came with it, and the office's answer. */
+  credentials: Array<{ id: string; title: string; type: string; issuedBy: string | null; expiresOn: string | null; filed: string; note: string | null; hasFile: boolean; state: "Waiting" | "Accepted" | "Returned" }>;
   periods: number;
   ceiling: number;
   subjects: string[];

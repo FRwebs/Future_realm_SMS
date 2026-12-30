@@ -322,6 +322,13 @@ export class StaffAccessService {
       prisma.platformSession.findMany({ where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { lastActivityAt: "desc" }, take: 5 }),
       prisma.loginAttempt.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 6 })
     ]);
+    // The credentials this person has filed. Without them on the record, a document sent "for verification"
+    // reached nobody: there was no queue, no notice, and no tab of this page that showed it (ST-065).
+    const filed = await prisma.profileDocument.findMany({
+      where: { schoolId, userId: user.id, deletedAt: null },
+      orderBy: [{ verificationStatus: "asc" }, { createdAt: "desc" }],
+      select: { id: true, title: true, type: true, issuedBy: true, expiresOn: true, fileUrl: true, notes: true, verificationStatus: true, createdAt: true }
+    });
     const teacher = teaching.teachers.find((item) => item.id === user.id);
     const state = accountState(user);
     const peer = profile?.departmentId
@@ -368,6 +375,17 @@ export class StaffAccessService {
         years: profile?.yearsOfExperience ?? null
       },
       sensitiveHeld: held,
+      credentials: filed.map((document) => ({
+        id: document.id,
+        title: document.title,
+        type: document.type,
+        issuedBy: document.issuedBy,
+        expiresOn: document.expiresOn?.toISOString() ?? null,
+        filed: document.createdAt.toISOString(),
+        note: document.notes,
+        hasFile: Boolean(document.fileUrl),
+        state: document.verificationStatus === "VERIFIED" ? "Accepted" : document.verificationStatus === "REJECTED" ? "Returned" : "Waiting"
+      })),
       periods: teacher?.periods ?? 0,
       ceiling: teacher?.ceiling ?? teaching.schoolCeiling,
       subjects: teacher?.subjects ?? [],
@@ -901,6 +919,47 @@ export class StaffAccessService {
   /* ───────────────────────── sensitive fields ───────────────────────── */
 
   /** Opening the sensitive fields is logged at the moment it opens, with the reason given. */
+  /**
+   * The office's answer to a credential a member of staff filed: accepted, or returned with a reason.
+   *
+   * Filing said "it shows as waiting for the office until it has been checked", and the office had no way to
+   * check it and the person no way to hear back (ST-065). Both halves are here: the answer is written, the
+   * person is told, and it is on the audit log under the name of whoever decided it.
+   */
+  async decideCredential(session: SessionPayload, staffId: string, documentId: string, body: unknown) {
+    const input = z.object({
+      decision: z.enum(["Accept", "Return"]),
+      note: z.string().trim().optional()
+    }).parse(body);
+    const profile = await this.profileOrThrow(session.schoolId, staffId);
+    const document = await prisma.profileDocument.findFirst({ where: { id: documentId, schoolId: session.schoolId, userId: profile.user.id, deletedAt: null } });
+    if (!document) throw new NotFoundException("That document is not on this person's record.");
+    const returned = input.decision === "Return";
+    if (returned && !(input.note ?? "").trim()) throw new BadRequestException("Say why it is being returned — the person reads it, and it is the only thing they have to go on.");
+    // The office's answer is added to the note, never over it: what the person wrote when they filed it is
+    // theirs, and it is what the next reader needs beside the decision. Who decided is on the audit log.
+    const answer = input.note?.trim() ? `${returned ? "Returned by the office" : "Accepted by the office"}: ${input.note.trim()}` : returned ? "Returned by the office." : "Accepted by the office.";
+    await prisma.profileDocument.update({
+      where: { id: document.id },
+      data: { verificationStatus: returned ? "REJECTED" : "VERIFIED", notes: [document.notes?.trim(), answer].filter(Boolean).join("\n\n").slice(0, 1000) }
+    });
+    await prisma.notificationLog.create({
+      data: {
+        schoolId: session.schoolId, userId: profile.user.id, channel: "IN_APP", status: "QUEUED", sentAt: new Date(),
+        title: returned ? `Document returned · ${document.title}` : `Document accepted · ${document.title}`,
+        body: returned
+          ? `The office could not accept it. ${input.note!.trim()} File it again once that is sorted.`
+          : `The office has checked it. It counts on your record from today.${input.note?.trim() ? ` ${input.note.trim()}` : ""}`,
+        metadata: { link: "/my-employment/payslips" }
+      }
+    });
+    await this.audit(session, returned ? AuditAction.REJECT : AuditAction.APPROVE, "ProfileDocument", document.id, {
+      summary: `Credential ${returned ? "returned" : "accepted"} · ${fullName(profile.user)} · ${document.title}`,
+      ...(input.note?.trim() ? { reason: input.note.trim() } : {})
+    });
+    return { id: document.id, state: returned ? "Returned" : "Accepted" };
+  }
+
   async reveal(session: SessionPayload, staffId: string, body: unknown) {
     const input = z.object({ reason: z.string().trim().min(5, "A reason is required, and it is kept.") }).parse(body);
     const profile = await this.profileOrThrow(session.schoolId, staffId);
